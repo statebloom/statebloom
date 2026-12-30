@@ -4,10 +4,10 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineAccordion } from './accordion.js';
 import { defineCombobox, type ComboboxElement } from './overlays/combobox.js';
-import { defineCommand, type CommandElement } from './overlays/command-element.js';
-import { defineContextMenu } from './overlays/context-menu-element.js';
-import { defineMenu } from './overlays/menu-element.js';
-import { defineMenubar } from './overlays/menubar-element.js';
+import { defineCommand, type CommandElement } from './overlays/command.js';
+import { defineContextMenu } from './overlays/context-menu.js';
+import { defineMenu } from './overlays/menu.js';
+import { defineMenubar } from './overlays/menubar.js';
 import { defineSelect } from './overlays/select.js';
 import { shownText } from './overlays/select.test.support.js';
 import { defineRadioGroup } from './radio-group.js';

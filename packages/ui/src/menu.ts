@@ -1,5 +1,5 @@
-// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu-element.ts`
-// (`<sb-menu>`), `context-menu-element.ts` (`<sb-context-menu>`) and `menubar-element.ts`
+// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu.ts`
+// (`<sb-menu>`), `context-menu.ts` (`<sb-context-menu>`) and `menubar.ts`
 // (`<sb-menubar>`). All three render nothing and share one menu behaviour (`menu-tree.ts`), so one
 // popup, item, separator and label look serves them all; only the part that opens the menu differs:
 // `menuTriggerClass()` for a dropdown button, `contextMenuTriggerClass()` for a right-click target
@@ -11,7 +11,7 @@
 //   - Hooks are the attributes the elements write on consumer-authored nodes (ADR-0008: these are
 //     not custom elements, so there is no `:state()`): `data-state="open"|"closed"` on a dropdown
 //     trigger, a menubar item and a submenu-owning item; `data-submenu` on a submenu-owning item;
-//     `data-context-menu-open` on a context-menu target; `data-highlighted` on the roving item.
+//     and on a context-menu target; `data-highlighted` on the roving item.
 //     Disabled is `aria-disabled="true"`, which the consumer writes and the elements read to refuse
 //     activation; it is the only disabled hook, so the look and the behaviour key off the same
 //     attribute, and the only ARIA attribute styled here (`pnpm run check:aria-styling`).
@@ -151,13 +151,13 @@ export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string 
 /**
  * Classes for a `<sb-context-menu>`'s `[data-context-menu-trigger]`: the target area a right-click,
  * Shift+F10, the ContextMenu key, Enter or Space opens the menu on. A dashed outline marks it as a
- * region; while the menu is open (`data-context-menu-open`) the border turns solid and
+ * region; while the menu is open (`data-context-menu-state="open"`) the border turns solid and
  * accent-coloured. The element makes the area focusable, and gives it `role="button"` when it is a plain
  * element with no controls inside.
  */
 export function contextMenuTriggerClass(options: ContextMenuTriggerClassOptions = {}): string {
   return cn(
-    'sb:flex sb:min-h-24 sb:w-full sb:min-w-0 sb:cursor-context-menu sb:items-center sb:justify-center sb:rounded-surface sb:border sb:border-dashed sb:border-border-control sb:bg-surface-muted sb:p-6 sb:text-center sb:text-sm sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:data-[context-menu-open]:border-solid sb:data-[context-menu-open]:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[context-menu-open]:border-2 sb:forced-colors:data-[context-menu-open]:[border-color:Highlight]',
+    'sb:flex sb:min-h-24 sb:w-full sb:min-w-0 sb:cursor-context-menu sb:items-center sb:justify-center sb:rounded-surface sb:border sb:border-dashed sb:border-border-control sb:bg-surface-muted sb:p-6 sb:text-center sb:text-sm sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:data-[context-menu-state=open]:border-solid sb:data-[context-menu-state=open]:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[context-menu-state=open]:border-2 sb:forced-colors:data-[context-menu-state=open]:[border-color:Highlight]',
     options.class
   );
 }

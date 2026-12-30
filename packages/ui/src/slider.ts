@@ -56,6 +56,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
+import { separateLabelClass } from './field-label.js';
 import { defaultLargeStep, denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -199,7 +200,7 @@ const rangeBase =
 // The RTL variant adds attribute selectors to the class, so it outranks the unvarianted base outright
 // instead of relying on stylesheet order. Nothing else sets `translate-x` on these three boxes,
 // unlike `switch.ts`'s thumb, which does not use this idiom because its
-// `group-data-[state=on]:translate-x-*` would be a rival.
+// `group-data-[state=checked]:translate-x-*` would be a rival.
 const thumbBase = `sb:absolute sb:h-6 sb:min-w-[24px] sb:w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:cursor-grab sb:rounded-full sb:border sb:border-border-control sb:bg-surface sb:shadow sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[dragging]:cursor-grabbing sb:forced-colors:data-[dragging]:outline sb:forced-colors:data-[dragging]:outline-2 sb:forced-colors:data-[dragging]:[outline-color:Highlight]`;
 // `-translate-y-1/2` stays physical and unpaired: the BLOCK axis is not mirrored by `direction`.
 const markBase =
@@ -342,6 +343,10 @@ export class SliderElement
 
   protected override updated(): void {
     this.syncForm();
+  }
+
+  protected override decorateTag(): { readonly class?: string } {
+    return this.authoredControl === null ? {} : { class: separateLabelClass };
   }
 
   protected override decorate(): ControlAdditions {
@@ -646,7 +651,7 @@ export class SliderElement
     const rangeThumb = (end: string, name: string): Thumb => ({
       ...rangeThumbName(ariaLabel, ariaLabelledby, `${id}-${end}`, name),
       id: `${id}-${end}`,
-      testId: testId ? `${testId}-${end}` : undefined,
+      testId: testId ? `${testId}.${end}` : undefined,
     });
     const thumbs: readonly Thumb[] = range
       ? [

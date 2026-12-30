@@ -1,8 +1,8 @@
 // The grid's `grid-key-handler` gate is the library's own: its time includes the adopter's
-// `onActivate`, so it must not throw whatever the budget mode, including the strict mode of a
+// `onRowActivate`, so it must not throw whatever the budget mode, including the strict mode of a
 // development page, a `PERF_STRICT=1` test run or an unbundled import-map page. It reports the
 // first overrun of each list as an SB601 warning instead. Uses the real `measureBudget`; the
-// overrun comes from an `onActivate` that busy-waits past the 16 ms budget.
+// overrun comes from an `onRowActivate` that busy-waits past the 16 ms budget.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { LATENCY_BUDGET_EXCEEDED } from './diagnostic-registry.js';
@@ -19,7 +19,7 @@ let list: VirtualList<Row> | undefined;
 let previousMode: BudgetMode;
 let diagnostics: { readonly events: readonly DiagnosticEvent[]; stop(): void };
 
-/** An `onActivate` that takes longer than the 16 ms keypress budget. */
+/** An `onRowActivate` that takes longer than the 16 ms keypress budget. */
 const slowActivate = (): void => {
   const end = performance.now() + 25;
   while (performance.now() < end) {
@@ -27,7 +27,7 @@ const slowActivate = (): void => {
   }
 };
 
-const mount = (onActivate: () => void): VirtualList<Row> => {
+const mount = (onRowActivate: () => void): VirtualList<Row> => {
   container = document.createElement('div');
   document.body.append(container);
   list = createVirtualList<Row>({
@@ -35,10 +35,10 @@ const mount = (onActivate: () => void): VirtualList<Row> => {
     rowHeight: 20,
     viewportHeight: 100,
     columns: [{ key: 'id', cell: (r) => r.id }],
-    onActivate,
+    onRowActivate,
   });
   const rows = [{ id: 'a' }, { id: 'b' }];
-  const reset: ProjectionDelta<Row> = { type: 'reset', result: { rows, start: 0, count: 2 } };
+  const reset: ProjectionDelta<Row> = { kind: 'reset', result: { rows, start: 0, count: 2 } };
   list.apply(reset);
   return list;
 };
@@ -70,14 +70,14 @@ beforeEach(() => {
 afterEach(() => {
   diagnostics.stop();
   setBudgetMode(previousMode);
-  list?.destroy();
+  list?.dispose();
   list = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
 });
 
 describe('grid keypress budget in strict mode', () => {
-  it('runs a slow onActivate without throwing and reports the overrun once per list', () => {
+  it('runs a slow onRowActivate without throwing and reports the overrun once per list', () => {
     let activations = 0;
     mount(() => {
       activations += 1;

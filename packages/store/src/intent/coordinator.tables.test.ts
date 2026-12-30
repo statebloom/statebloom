@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject } from '../revoke.js';
+import { revokeProject } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import { bootCoordinator, createSyncBackSinks } from './bindings.js';
 import type { NewIntent, ServerResult } from './machine.js';
@@ -46,7 +46,7 @@ const write = (
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
   ...more,
 });
 
@@ -64,7 +64,7 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
     submit: {
       submit: async (it) => {
         sent.push(it.id);
-        return answers[it.id] ?? { retryAfterMs: 1, type: 'retry' };
+        return answers[it.id] ?? { retryAfterMs: 1, kind: 'retry' };
       },
     },
     scheduleRetry: () => {},
@@ -78,8 +78,8 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
       { columns: ['project_id', 'title'], table: 'notes' },
     ]),
     [
-      { coordinator: c, overlayTable: 'tasks' },
-      { coordinator: c, overlayTable: 'notes' },
+      { coordinator: c, baseTable: 'tasks' },
+      { coordinator: c, baseTable: 'notes' },
     ]
   );
   const titles = () => ({
@@ -92,7 +92,7 @@ async function setup(answers: Record<string, ServerResult<Row>> = {}) {
 const ack = (serverRevision: number): ServerResult<Row> => ({
   rebaseSiblings: true,
   serverRevision,
-  type: 'ack',
+  kind: 'ack',
 });
 
 describe('two tables with an entity of the same id', () => {
@@ -117,7 +117,7 @@ describe('two tables with an entity of the same id', () => {
   });
 
   it('a refused create of one leaves the writes to the other', async () => {
-    const { c, statuses } = await setup({ i1: { type: 'reject' } });
+    const { c, statuses } = await setup({ i1: { kind: 'reject' } });
     const NINE = asEntityId('9');
     await c.emit(
       write('i1', 'tasks', 'new', { entityId: NINE, expectedRevision: 0, op: 'create' })
@@ -145,7 +145,7 @@ describe('two tables with an entity of the same id', () => {
   it('revoking the project of one drops nothing of the other', async () => {
     const { c, engine, statuses, titles } = await setup();
     await c.emit(write('i1', 'tasks', 'my task'));
-    await evictProject({
+    await revokeProject({
       coordinator: c,
       engine,
       projectId: asProjectId('1'),

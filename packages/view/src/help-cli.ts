@@ -66,7 +66,7 @@ const USAGE = [
 ];
 
 /** A diagnostic in a {@link HelpDocument}. */
-export type HelpDiagnostic = Pick<DiagnosticEntry, 'code' | 'name' | 'rewrite' | 'title' | 'url'>;
+export type HelpDiagnostic = Pick<DiagnosticEntry, 'code' | 'rewrite' | 'title' | 'url'>;
 
 /** What `statebloom-help --json` prints. README.md, "JSON output of statebloom-help", documents it. */
 export interface HelpDocument {
@@ -113,7 +113,6 @@ function printDiagnostic(entry: HelpDiagnostic, io: HelpIo): void {
   io.out(`${entry.code}  ${entry.title}`);
   io.out(`  Rewrite: ${entry.rewrite}`);
   io.out(`  Docs:    ${entry.url}`);
-  io.out(`  Was:     ${entry.name}`);
 }
 
 function printExport(record: ExportRecord, io: HelpIo): void {
@@ -175,8 +174,8 @@ function suggestions(query: string, exports: readonly ExportRecord[]): string[] 
     .map(([name]) => name);
 }
 
-function diagnosticFacts({ code, name, rewrite, title, url }: DiagnosticEntry): HelpDiagnostic {
-  return { code, title, rewrite, url, name };
+function diagnosticFacts({ code, rewrite, title, url }: DiagnosticEntry): HelpDiagnostic {
+  return { code, title, rewrite, url };
 }
 
 /** The answer to `query`, or to `--list` without one. */

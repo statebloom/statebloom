@@ -130,10 +130,10 @@ describe('styles.css: fixed-size button children without preflight in Chromium',
 
   it('keeps the date picker month arrows at their icon size and without the browser border', async () => {
     await load('ltr');
-    await page.locator('#date [data-dp-trigger]').click();
-    expect((await insets('[data-dp-prev-month]')).width).toBeCloseTo(16);
-    expect((await insets('[data-dp-next-month]')).width).toBeCloseTo(16);
-    for (const selector of ['[data-dp-prev-month]', '[data-dp-next-month]']) {
+    await page.locator('#date [data-date-picker-trigger]').click();
+    expect((await insets('[data-date-picker-prev-month]')).width).toBeCloseTo(16);
+    expect((await insets('[data-date-picker-next-month]')).width).toBeCloseTo(16);
+    for (const selector of ['[data-date-picker-prev-month]', '[data-date-picker-next-month]']) {
       const borders = await page.$eval(selector, (button) => {
         const style = getComputedStyle(button);
         return [

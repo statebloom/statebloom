@@ -457,7 +457,7 @@ describe('FormAssociatedElement — live per-field validation (reward early, pun
 
   // A blur during a pointer press inside the form waits for the press to end, so the summary it
   // renders cannot move the pressed button before its release (the real-browser half is
-  // `packages/ui/src/forms/declarative-form-element.browser.test.ts`). These pin the ways it ends.
+  // `packages/ui/src/forms/declarative-form.browser.test.ts`). These pin the ways it ends.
   const press = (target: Element, type: string): void =>
     void target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
   const errorFields = (element: LiveFieldFormElement): string[] =>

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const BOOT_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -28,7 +28,7 @@ function harness() {
         });
       }
       if (req.kind === 'subscribe') subscriptionIds.push(req.subscriptionId);
-      if (req.kind === 'evict-project' && req.requestId !== undefined) {
+      if (req.kind === 'revokeProject' && req.requestId !== undefined) {
         onmessage?.({ data: { kind: 'answered', requestId: req.requestId } });
       }
       if (req.kind === 'dispose') onmessage?.({ data: { kind: 'closed' } });
@@ -54,19 +54,19 @@ function harness() {
 }
 
 const reset = (names: ReadonlyArray<string>): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { count: names.length, rows: names.map((name) => ({ name })), start: 0 },
 });
 
 const patch = (pos: number, name: string, count: number): ProjectionDelta<Row> => ({
-  type: 'patch',
+  kind: 'patch',
   changes: [{ pos, row: { name } }],
   count,
 });
 
 async function subscribed() {
   const h = harness();
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     schedule: (flush) => h.frames.push(flush),
     worker: h.worker,
@@ -89,18 +89,18 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['Pilot', 'New']), patch(1, 'New (archived)', 2)]);
-    await store.destroy();
+    await store.dispose();
   });
 
-  it('delivers no rows after an eviction resolved that were read before it', async () => {
+  it('delivers no rows after a revocation resolved that were read before it', async () => {
     const { deliver, received, runFrame, store } = await subscribed();
     deliver(reset(['Secret']));
 
-    await store.evictProject(asProjectId('project-1'));
-    expect(received).toEqual([reset(['Secret'])]); // while the eviction was pending
+    await store.revokeProject(asProjectId('project-1'));
+    expect(received).toEqual([reset(['Secret'])]); // while the revocation was pending
     runFrame();
     expect(received).toHaveLength(1);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a reset supersedes every delta pending before it in the frame', async () => {
@@ -112,7 +112,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['Pilot', 'New'])]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('patches within one frame are delivered once; the latest row per position wins', async () => {
@@ -128,7 +128,7 @@ describe('store handle delta coalescing', () => {
 
     expect(received).toEqual([
       {
-        type: 'patch',
+        kind: 'patch',
         changes: [
           { pos: 0, row: { name: 'A2' } },
           { pos: 1, row: { name: 'B1' } },
@@ -136,7 +136,7 @@ describe('store handle delta coalescing', () => {
         count: 3,
       },
     ]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('k patches to one row with no frame deliver one change', async () => {
@@ -149,7 +149,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([patch(0, 'A4999', 1)]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a reset-then-patch burst in one frame still delivers both', async () => {
@@ -160,7 +160,7 @@ describe('store handle delta coalescing', () => {
     runFrame();
 
     expect(received).toEqual([reset(['A', 'B']), patch(1, 'B2', 2)]);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a patch is never folded across a count delta between patches', async () => {
@@ -170,11 +170,11 @@ describe('store handle delta coalescing', () => {
     received.length = 0;
 
     deliver(patch(0, 'A1', 1));
-    deliver({ type: 'count', count: 2 });
+    deliver({ kind: 'count', count: 2 });
     deliver(patch(0, 'A2', 2));
     runFrame();
 
-    expect(received).toEqual([patch(0, 'A1', 1), { type: 'count', count: 2 }, patch(0, 'A2', 2)]);
-    await store.destroy();
+    expect(received).toEqual([patch(0, 'A1', 1), { kind: 'count', count: 2 }, patch(0, 'A2', 2)]);
+    await store.dispose();
   });
 });

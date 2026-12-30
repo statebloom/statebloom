@@ -21,13 +21,13 @@ import { VENDOR_PATH } from './vendor-view.mjs';
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // The internal packages the install of either project can reach: the declared @statebloom/* and
-// statebloom-lint-preset dependencies plus their workspace-internal dependencies
+// @statebloom/lint-preset dependencies plus their workspace-internal dependencies
 // (@statebloom/boundaries and @statebloom/observe, through @statebloom/store and
 // @statebloom/view). Build order matters:
 // each package's tsconfig `references` only its own upstream deps, and `build` is plain `tsc` (not
 // `tsc -b`), so a dependency's dist/ must exist before its dependents type-check against it. This
 // list is in topological order (core -> boundaries -> observe -> view -> store, router, ui);
-// statebloom-lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
+// @statebloom/lint-preset has no internal deps but has its own build (it compiles oxlint/preset.ts
 // to dist/oxlint/preset.js; see the smoke header).
 // @statebloom/devtools is not listed: the template neither declares nor reaches it.
 export const PACKAGES = [
@@ -42,16 +42,16 @@ export const PACKAGES = [
   // @statebloom/view, built above.
   { name: '@statebloom/router', build: true },
   { name: '@statebloom/ui', build: true },
-  { name: 'statebloom-lint-preset', build: true },
+  { name: '@statebloom/lint-preset', build: true },
   // @statebloom/template-check: the check of html`` templates, a devDependency. Plain `.mjs`, no build.
   { name: '@statebloom/template-check', build: false },
   // @statebloom/mcp: the lookups for a coding agent, a devDependency.
   { name: '@statebloom/mcp', build: true },
-  // @statebloom/vite-hmr: the versioned Vite plugin behind state-preserving defineView HMR. A
+  // @statebloom/vite-plugin: the versioned Vite plugin behind state-preserving defineView HMR. A
   // devDependency: `apply: 'serve'` means it never runs in a production build. Its only internal
   // reference is a peer on @statebloom/view, satisfied by the scaffold's own dependency, so its
   // build order relative to it does not matter.
-  { name: '@statebloom/vite-hmr', build: true },
+  { name: '@statebloom/vite-plugin', build: true },
   // @statebloom/testing: the adopter-facing component testing kit (registry-safe fresh tags,
   // fixture mount/cleanup, connect/disconnect/reconnect, an opt-in DOM-shims setup entry). A
   // devDependency, never in a production build, with no @statebloom/* dependency of its own. The

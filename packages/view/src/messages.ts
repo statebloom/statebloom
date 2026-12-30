@@ -67,8 +67,8 @@ export interface FormErrorSummaryMessages {
   readonly title: string;
 }
 
-/** Text of `<sb-overlay>`, and of `dialog()` and `drawer()`. */
-export interface OverlayMessages {
+/** Text of `<sb-dialog>`, and of `openDialog()` and `openDrawer()`. */
+export interface DialogMessages {
   /** Accessible name of the close button. */
   readonly close: string;
 }
@@ -143,11 +143,11 @@ export interface ResizableMessages {
 export interface MessageCatalog {
   readonly combobox: ComboboxMessages;
   readonly command: CommandMessages;
+  readonly dialog: DialogMessages;
   readonly fieldArray: FieldArrayMessages;
   readonly form: FormMessages;
   readonly formErrorSummary: FormErrorSummaryMessages;
   readonly grid: GridMessages;
-  readonly overlay: OverlayMessages;
   readonly resizable: ResizableMessages;
   readonly shortcut: ShortcutMessages;
   readonly table: TableMessages;
@@ -165,7 +165,7 @@ export interface MessageSource<M extends object> {
   /** The text now, with `override` over it. Tracked, like a signal. */
   read(override?: Partial<M>): M;
   /** Call `listener` after a change, until the returned function is called. */
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => void): Dispose;
 }
 
 /** A {@link MessageSource} whose text is in the catalog. */
@@ -216,7 +216,7 @@ const listeners = /* @__PURE__ */ new Set<() => void>();
 let stopListening: Dispose | undefined;
 
 /** One effect for all elements, for as long as there is one. */
-function subscribe(listener: () => void): () => void {
+function subscribe(listener: () => void): Dispose {
   // A closure of its own, so that two elements sharing a listener both stay subscribed.
   const entry = (): void => listener();
   listeners.add(entry);

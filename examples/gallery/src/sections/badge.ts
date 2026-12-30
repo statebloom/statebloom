@@ -7,7 +7,7 @@ const TONES: ReadonlyArray<[BadgeTone, string]> = [
   ['info', 'In review'],
   ['success', 'Active'],
   ['warning', 'Expiring'],
-  ['destructive', 'Failed'],
+  ['danger', 'Failed'],
 ];
 
 export const section: GallerySection = {
@@ -27,7 +27,7 @@ export const section: GallerySection = {
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">With an accessible name</h3>
         <div class="sb-cluster">
           ${badge({ label: '3 unread messages', tone: 'info' }, '3')}
-          ${badge({ label: '12 failed jobs', tone: 'destructive' }, '12')}
+          ${badge({ label: '12 failed jobs', tone: 'danger' }, '12')}
         </div>
       </div>
       <div class="sb-stack">

@@ -16,7 +16,7 @@ afterEach(() => {
 
 async function mountSingle(overrides: PickerOptions): Promise<DatePickerElement> {
   const el = mountPicker({ label: 'Date', locale: 'en-US', ...overrides });
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
   return el;
 }
@@ -43,7 +43,7 @@ describe('years 0000-0099', () => {
 
   it("the grid uses the real year's leap rule (year 0000 is a leap year, 1900 is not)", async () => {
     const el = await mountSingle({ value: '0000-02-10' });
-    const feb = [...el.querySelectorAll<HTMLElement>('[data-dp-day]')].filter(
+    const feb = [...el.querySelectorAll<HTMLElement>('[data-date-picker-day]')].filter(
       (cell) => !cell.hasAttribute('data-outside')
     );
     expect(feb).toHaveLength(29);
@@ -53,7 +53,7 @@ describe('years 0000-0099', () => {
   it('typed entry validates the day against the real year (0000 is a leap year)', async () => {
     const onChange = vi.fn();
     const el = mountPicker({ label: 'Date', locale: 'en-US', onChange, textEntry: true });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     input.value = '0100-02-29'; // 0100 is not a leap year (divisible by 100, not 400)
     input.dispatchEvent(new Event('input', { bubbles: true }));

@@ -126,7 +126,7 @@ describe('a property assigned before the tag is defined', () => {
 
   it('a property assigned before the tag is defined takes effect after upgrade and later assignments still work (`values`)', () => {
     const prefix = freshPrefix();
-    const el = create(prefix, { type: 'multiple', value: 'a' });
+    const el = create(prefix, { multiple: '', value: 'a' });
     document.body.append(el);
     const onChange = vi.fn();
     el.addEventListener('open-change', onChange);

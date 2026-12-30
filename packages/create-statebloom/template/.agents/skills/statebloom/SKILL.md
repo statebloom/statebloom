@@ -30,7 +30,7 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
 
 3. Open these when the work reaches them:
 
-   - [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-hmr`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1214 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 51, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 45, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 346, `@statebloom/view` 459, `@statebloom/vite-hmr` 6)<!-- /generated:exports -->.
+   - [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-plugin`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1215 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 51, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 45, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 348, `@statebloom/view` 458, `@statebloom/vite-plugin` 6)<!-- /generated:exports -->.
    - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
    - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
    - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract and how composition works without `<slot>`.
@@ -353,19 +353,20 @@ form and judges no name. Check the rest yourself, keyboard and focus in a real b
 - **Focus return.** When something opens for the user to work in, move focus into it (in a
   `defineView` component, after `await host.updateComplete`). When it closes, move focus back to the
   control that opened it. When the focused element is removed, move focus to a logical neighbor,
-  so it never falls to `<body>`. `dialog()`, `drawer()` and `sb-menu` handle opening and closing.
+  so it never falls to `<body>`. `openDialog()`, `openDrawer()` and `sb-menu` handle opening and closing.
 - **Announcements.** Report a change away from the focus (saved, result count, load failed) with
   `announce(message)` from `@statebloom/view`; pass `{ politeness: 'assertive' }` only for what
   cannot wait. Do not insert your own `aria-live` element together with its text: it is often not
   read.
 - **Text alternatives.** Every `<img>` has `alt`: what it conveys, or `alt=""` for decoration. `icon()`
-  is hidden from screen readers unless you pass `ariaLabel`; an icon-only button needs a name. A
+  is hidden from screen readers unless you pass `label`; an icon-only button needs a name. A
   chart or canvas has a text equivalent, video has captions and audio a transcript.
 
 ## Before you finish
 
 Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` prints its docs link. In a project made by `create-statebloom`, `npm run lint:fix` rewrites a bare signal read (SB201).
 
+- [ ] `template()` has no side effects (no signal write, DOM change, request or render count), and nothing depends on how often it runs. Today a change runs the whole function again; that is not promised.
 - [ ] Every export used was confirmed with `npx --no statebloom-help <export>` or the package's API reference.
 - [ ] Templates read signals by calling them, lists use `keyedRepeat`, and no template uses `key=`.
 - [ ] Every effect and listener added outside a template is cleaned up when its element disconnects.
@@ -397,7 +398,7 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB308 (Invalid CSS state name): Start the state name with a letter, underscore or dash, and use only letters, digits, underscores and dashes.
 - [ ] No SB401 (Virtual list without a row identity): Pass rowId: (row) => row.id to createVirtualList.
 - [ ] No SB402 (Unregistered icon name): Register the icon with registerIcons({ name: entry }) at boot, or correct the name.
-- [ ] No SB403 (Hand-built overlay): Use dialog(), alertDialog() or drawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.
+- [ ] No SB403 (Hand-built overlay): Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.
 - [ ] No SB404 (Menu nested in a menu popup): Use a submenu: follow an item of the outer menu with its popup as the next sibling, instead of nesting sb-menu.
 - [ ] No SB405 (Control without a name): Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.
 - [ ] No SB414 (Shortcut that cannot work): Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.

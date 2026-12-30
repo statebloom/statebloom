@@ -73,7 +73,7 @@ const fixture = <K extends Tag>(
 });
 
 const store = { acknowledgeReject: () => {} };
-const conflictStore = { resolveConflict: () => {} };
+const conflictStore = { clearConflict: () => {} };
 const crumbs = [
   { href: '#home', label: 'Home' },
   { href: '#reports', label: 'Reports' },
@@ -160,7 +160,7 @@ export const FIXTURES: readonly Fixture[] = [
   fixture(
     'sb-conflict-notice',
     defineConflictNotice,
-    '[data-sb-conflict-notice]',
+    '[data-conflict-notice]',
     [
       { conflicts: [{ fields: [], intentId: 'a' }], keepMine: () => {}, store: conflictStore },
       'data-conflict-id="a"',
@@ -173,7 +173,7 @@ export const FIXTURES: readonly Fixture[] = [
   fixture(
     'sb-reject-notice',
     defineRejectNotice,
-    '[data-sb-reject-notice]',
+    '[data-reject-notice]',
     [{ reapply: () => {}, rejects: [{ intentId: 'a' }], store }, 'data-reject-id="a"'],
     [{ reapply: () => {}, rejects: [{ intentId: 'b' }], store }, 'data-reject-id="b"']
   ),

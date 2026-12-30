@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   applyServerResult,
-  createIntent,
+  appendIntent,
   createLog,
   project,
   submit,
@@ -23,7 +23,7 @@ const A = asEntityId('A');
 function buildLog(): IntentLog<Task> {
   let log = createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i1'),
     entityTable: 'tasks',
     entityId: A,
@@ -31,18 +31,18 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 1,
+    createdAt: 1,
   });
   log = submit(log, asIntentId('i1'));
   // Each write settles before the next is made: a write to an entity with another in flight is
   // held, and a later queued write to the same fields supersedes it, so each step is acked.
   log = applyServerResult(log, asIntentId('i1'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 2,
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i2'),
     entityTable: 'tasks',
     entityId: A,
@@ -50,16 +50,16 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 2,
+    createdAt: 2,
   });
   log = submit(log, asIntentId('i2'));
   log = applyServerResult(log, asIntentId('i2'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 3,
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i3'),
     entityTable: 'tasks',
     entityId: A,
@@ -67,16 +67,16 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 3,
+    createdAt: 3,
   });
   log = submit(log, asIntentId('i3'));
   log = applyServerResult(log, asIntentId('i3'), {
-    type: 'ack',
+    kind: 'ack',
     serverRevision: 4,
     rebaseSiblings: true,
   });
 
-  log = createIntent(log, {
+  log = appendIntent(log, {
     id: asIntentId('i4'),
     entityTable: 'tasks',
     entityId: A,
@@ -84,7 +84,7 @@ function buildLog(): IntentLog<Task> {
     op: 'update',
     expectedRevision: 1,
     auditLabel: 'task.status.set',
-    ts: 4,
+    createdAt: 4,
   });
   log = submit(log, asIntentId('i4'));
 
@@ -147,7 +147,7 @@ describe('project(logAtStep(log, k), entityTable, entityId) — time travel over
       { status: 'done', optimistic: true }, // step 4: i4 applied (full log)
     ]);
 
-    // Stepping is non-destructive and repeatable: re-running an earlier step gives the same answer.
+    // Stepping is non-danger and repeatable: re-running an earlier step gives the same answer.
     expect(project(logAtStep(log, 2), 'tasks', A)?.value.status).toBe('blocked');
   });
 

@@ -594,7 +594,7 @@ export class ComboboxElement
     // new `options` can shrink the list under a stale index; either would point at no element.
     const activeId =
       this.#open && this.#activeIndex >= 0 && this.#activeIndex < visible.length
-        ? `${this.#baseId}-opt-${this.#activeIndex}`
+        ? `${this.#baseId}-option-${this.#activeIndex}`
         : nothing;
     const disabled = this.isDisabled();
     const text = this.text;
@@ -699,7 +699,7 @@ export class ComboboxElement
                         ?data-disabled=${option.disabled}
                         ?data-highlighted=${isActive}
                         ?data-selected=${isSelected}
-                        id=${`${this.#baseId}-opt-${index}`}
+                        id=${`${this.#baseId}-option-${index}`}
                         role="option"
                       >
                         ${option.label}

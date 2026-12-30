@@ -1,4 +1,4 @@
-// Kept apart from `protocol.ts`, which builds its Zod schemas when it loads: the page's `createStore`
+// Kept apart from `protocol.ts`, which builds its Zod schemas when it loads: the page's `createSyncedStore`
 // needs a value of these, and would bundle Zod to get it from there.
 
 /**

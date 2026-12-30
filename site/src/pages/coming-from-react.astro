@@ -128,8 +128,8 @@ declare module 'react' {
         <td>The same arguments as <code>clsx</code>, with no dependency.</td>
       </tr>
       <tr id="styling">
-        <td>cva <code>variant="destructive"</code></td>
-        <td><code>button({'{'} variant: 'primary', tone: 'destructive' {'}'}, 'Delete')</code></td>
+        <td>cva <code>variant="danger"</code></td>
+        <td><code>button({'{'} variant: 'primary', tone: 'danger' {'}'}, 'Delete')</code></td>
         <td>Weight (<code>variant</code>) and intent (<code>tone</code>) are separate options;
           <code>data-state</code> and <code>data-disabled</code> work as in Radix.</td>
       </tr>
@@ -177,7 +177,7 @@ declare module 'react' {
 
   <p>
     The types cover the default <code>sb-</code> tags. If you register the elements under a prefix
-    of your own (<code>configureTagPrefix('acme')</code>), add the tags under that name with this
+    of your own (<code>setTagPrefix('acme')</code>), add the tags under that name with this
     helper. <code>ReactViewElements</code> from <code>@statebloom/view/jsx/react</code> works the
     same way.
   </p>

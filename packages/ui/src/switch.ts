@@ -18,7 +18,7 @@
 //     from `FormData`. `name` is on the tag, not on the inner button.
 //   - Events: `input`, then `change`, from the tag, after `checked`, the form value and the validity
 //     have changed. Writing `checked` fires nothing.
-//   - State: `data-state="on"|"off"`. `disabled` sets native `disabled` plus a `data-disabled`
+//   - State: `data-state="checked"|"unchecked"`. `disabled` sets native `disabled` plus a `data-disabled`
 //     mirror.
 //   - `required`: `aria-required`, a visible ` *` after the label and `valueMissing` reported through
 //     `ElementInternals` while off; `invalid`/`errorMessage` are consumer-owned, as on `input.ts`.
@@ -50,7 +50,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel, separateLabelClass } from './field-label.js';
 import { TARGET_ROW_CLASS, TARGET_SIZE_FIXED_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
@@ -166,7 +166,7 @@ const DENSITY_EXEMPT_CLASS = 'sb:[--spacing:0.25rem]';
 // `HighlightText` thumb, OFF is `Canvas` with a `CanvasText` border and thumb. The thumb position
 // still shows state without colour; the colours make the two states differ in contrast too.
 const trackShape = `sb:relative sb:inline-flex ${DENSITY_EXEMPT_CLASS} sb:h-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:w-11 sb:shrink-0 sb:cursor-pointer sb:items-center sb:rounded-full sb:border sb:p-0 sb:[direction:ltr] sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:disabled:cursor-not-allowed sb:disabled:opacity-50`;
-const trackBase = `group/sb ${trackShape} sb:transition-colors sb:duration-fast sb:ease-standard sb:data-[state=off]:border-border-control sb:data-[state=off]:bg-border-control sb:data-[state=on]:border-transparent sb:data-[state=on]:bg-[color:var(--sb-accent-strong)] sb:forced-colors:data-[state=off]:bg-[Canvas] sb:forced-colors:data-[state=off]:[border-color:CanvasText] sb:forced-colors:data-[state=on]:bg-[Highlight] sb:forced-colors:data-[state=on]:[border-color:Highlight]`;
+const trackBase = `group/sb ${trackShape} sb:transition-colors sb:duration-fast sb:ease-standard sb:data-[state=unchecked]:border-border-control sb:data-[state=unchecked]:bg-border-control sb:data-[state=checked]:border-transparent sb:data-[state=checked]:bg-[color:var(--sb-accent-strong)] sb:forced-colors:data-[state=unchecked]:bg-[Canvas] sb:forced-colors:data-[state=unchecked]:[border-color:CanvasText] sb:forced-colors:data-[state=checked]:bg-[Highlight] sb:forced-colors:data-[state=checked]:[border-color:Highlight]`;
 // The same track on a checkbox the author wrote: `:checked` in place of `data-state`, and the thumb is
 // the `::before` box, which every engine draws on a checkbox without its native appearance.
 const authoredTrack = `sb:appearance-none sb:m-0 ${trackShape} ${TRANSITION_IN_USE_CLASS} sb:border-border-control sb:bg-border-control sb:checked:border-transparent sb:checked:bg-[color:var(--sb-accent-strong)] sb:forced-colors:bg-[Canvas] sb:forced-colors:[border-color:CanvasText] sb:forced-colors:checked:bg-[Highlight] sb:forced-colors:checked:[border-color:Highlight]`;
@@ -176,7 +176,7 @@ const authoredTrack = `sb:appearance-none sb:m-0 ${trackShape} ${TRANSITION_IN_U
 // The mirroring is handled once on the track instead (the RTL `-scale-x-100` above), which flips
 // the whole control's inline axis and carries the thumb's travel with it. That is why nothing here is
 // direction-qualified: a per-utility RTL `translate-x-*` override would contend with
-// `group-data-[state=on]:translate-x-*`, at equal specificity under `rtl:` (a zero-specificity
+// `group-data-[state=checked]:translate-x-*`, at equal specificity under `rtl:` (a zero-specificity
 // `:where(...)`), leaving the result decided by stylesheet order, and still a specificity contest
 // under an attribute-selector variant. One flip on the parent has no such ambiguity.
 //
@@ -193,7 +193,7 @@ const authoredTrack = `sb:appearance-none sb:m-0 ${trackShape} ${TRANSITION_IN_U
 // this: without a CSS reset (the island stylesheet ships none) a `<button>` keeps the browser's own
 // padding, which moves the thumb's static origin.
 const thumbBase =
-  'sb:pointer-events-none sb:inline-block sb:h-5 sb:w-5 sb:translate-x-0.5 sb:rounded-full sb:bg-surface sb:shadow sb:ring-0 sb:transition-transform sb:duration-fast sb:ease-standard sb:motion-reduce:transition-none sb:group-data-[state=on]/sb:translate-x-5 sb:forced-colors:bg-[CanvasText] sb:forced-colors:group-data-[state=on]/sb:bg-[HighlightText]';
+  'sb:pointer-events-none sb:inline-block sb:h-5 sb:w-5 sb:translate-x-0.5 sb:rounded-full sb:bg-surface sb:shadow sb:ring-0 sb:transition-transform sb:duration-fast sb:ease-standard sb:motion-reduce:transition-none sb:group-data-[state=checked]/sb:translate-x-5 sb:forced-colors:bg-[CanvasText] sb:forced-colors:group-data-[state=checked]/sb:bg-[HighlightText]';
 const authoredThumb =
   'sb:before:pointer-events-none sb:before:inline-block sb:before:h-5 sb:before:w-5 sb:before:translate-x-0.5 sb:before:rounded-full sb:before:bg-surface sb:before:shadow sb:before:transition-transform sb:before:duration-fast sb:before:ease-standard sb:motion-reduce:before:transition-none sb:checked:before:translate-x-5 sb:forced-colors:before:bg-[CanvasText] sb:forced-colors:checked:before:bg-[HighlightText]';
 const labelClass = `sb:text-sm sb:font-semibold sb:text-app-fg ${TARGET_ROW_CLASS}`;
@@ -279,7 +279,7 @@ export class SwitchElement
 
   protected override decorateTag(): { readonly class: string } {
     // The error message wraps onto its own line under the control.
-    return { class: 'sb:flex-wrap' };
+    return { class: cn('sb:flex-wrap', this.authoredControl !== null && separateLabelClass) };
   }
 
   protected override decorate(): ControlAdditions {
@@ -323,7 +323,7 @@ export class SwitchElement
         aria-labelledby=${labelledby ?? (label === undefined ? (outside?.ids ?? nothing) : labelId)}
         aria-required=${ifDefined(this.required ? 'true' : undefined)}
         class=${cn(trackBase, 'sb:self-center', (label === undefined || this.hideLabel) && bareTrackClass, this.rootClass)}
-        data-state=${checked ? 'on' : 'off'}
+        data-state=${checked ? 'checked' : 'unchecked'}
         data-testid=${this.testId ?? nothing}
         ?autofocus=${this.autofocus}
         ?data-disabled=${disabled}

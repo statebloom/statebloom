@@ -1,6 +1,6 @@
 // The README of `@statebloom/store` says in one section how mature the package is, and no other text gives
 // it a status of its own (#587). This fails when the section loses one of its facts, when a published text
-// calls the package or its worker store experimental, and when a page that compares or explains the store
+// calls the package or its synced store experimental, and when a page that compares or explains the store
 // stops linking to the section. Each case reads the committed files.
 
 import { execFileSync } from 'node:child_process';
@@ -80,10 +80,10 @@ describe('the maturity of @statebloom/store', () => {
   });
 
   it.each([
-    'The worker store of `@statebloom/store` is experimental: [what may change](x).',
-    'An experimental worker store on PGlite.',
-    '| `/worker` | Curated, for the experimental worker store. |',
-    '<code>createStore</code> is experimental.',
+    'The synced store of `@statebloom/store` is experimental: [what may change](x).',
+    'An experimental synced store on PGlite.',
+    '| `/worker` | Curated, for the experimental synced store. |',
+    '<code>createSyncedStore</code> is experimental.',
   ])('is missed when a text says "%s"', (text) => {
     expect(claims(`A first sentence. ${text} A last one.`)).toHaveLength(1);
   });

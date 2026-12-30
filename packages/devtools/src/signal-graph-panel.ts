@@ -215,14 +215,14 @@ export class SignalGraphPanelElement extends HTMLElementBase {
     return html`
       <div
         aria-label=${this.accessibleName}
-        class="sb-signal-graph"
+        class="sb-signal-graph-panel"
         data-testid="dev.signalGraph"
         role="dialog"
         tabindex="-1"
       >
-        <div class="sb-signal-graph__header">
-          <p class="sb-signal-graph__title">${this.heading}</p>
-          <div class="sb-signal-graph__controls">
+        <div class="sb-signal-graph-panel__header">
+          <p class="sb-signal-graph-panel__title">${this.heading}</p>
+          <div class="sb-signal-graph-panel__controls">
             <label>
               Node
               <select data-testid="dev.signalGraph.picker" @change=${this.onPick}>
@@ -240,7 +240,7 @@ export class SignalGraphPanelElement extends HTMLElementBase {
         </div>
         <div
           aria-label="Signal graph details"
-          class="sb-signal-graph__body"
+          class="sb-signal-graph-panel__body"
           role="region"
           tabindex="0"
         >
@@ -267,7 +267,7 @@ export class SignalGraphPanelElement extends HTMLElementBase {
   }
 
   private emptyBody() {
-    return html`<p class="sb-signal-graph__empty" data-testid="dev.signalGraph.empty">
+    return html`<p class="sb-signal-graph-panel__empty" data-testid="dev.signalGraph.empty">
       Select a signal, computed or effect to see what it reads and what reads it. Only nodes created
       with a <code>name</code> option are listed; reach the others through the lists of a listed
       node.
@@ -276,10 +276,10 @@ export class SignalGraphPanelElement extends HTMLElementBase {
 
   private nodeBody(node: NodeInspection) {
     return html`
-      <p class="sb-signal-graph__node" data-testid="dev.signalGraph.node" tabindex="-1">
-        ${node.label} <span class="sb-signal-graph__kind">${node.kind}</span>
+      <p class="sb-signal-graph-panel__node" data-testid="dev.signalGraph.node" tabindex="-1">
+        ${node.label} <span class="sb-signal-graph-panel__kind">${node.kind}</span>
       </p>
-      <dl class="sb-signal-graph__facts">
+      <dl class="sb-signal-graph-panel__facts">
         ${
           node.kind === 'effect'
             ? nothing
@@ -324,15 +324,15 @@ export class SignalGraphPanelElement extends HTMLElementBase {
   private neighbours(title: string, testid: string, refs: readonly NodeRef[], emptyText: string) {
     const headingId = `${testid}.heading`;
     return html`
-      <p class="sb-signal-graph__section-title" id=${headingId}>${title}</p>
+      <p class="sb-signal-graph-panel__section-title" id=${headingId}>${title}</p>
       ${
         refs.length === 0
-          ? html`<p class="sb-signal-graph__none">${emptyText}</p>`
+          ? html`<p class="sb-signal-graph-panel__none">${emptyText}</p>`
           : html`
               <ul aria-labelledby=${headingId} data-testid=${testid}>
                 ${refs.map(
                   (ref) => html`
-                    <li class="sb-signal-graph__row">
+                    <li class="sb-signal-graph-panel__row">
                       <button
                         aria-label=${`Inspect ${ref.label}, ${ref.kind}`}
                         type="button"
@@ -340,7 +340,7 @@ export class SignalGraphPanelElement extends HTMLElementBase {
                       >
                         ${ref.label}
                       </button>
-                      <span class="sb-signal-graph__kind">${ref.kind}</span>
+                      <span class="sb-signal-graph-panel__kind">${ref.kind}</span>
                     </li>
                   `
                 )}

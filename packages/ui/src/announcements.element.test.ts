@@ -1,7 +1,7 @@
 // What the elements that report a state say to a screen reader: the same as their template functions,
 // once, and nothing when they are only moved.
 import './test-setup.js';
-import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
+import { ANNOUNCE_DEDUPE_WINDOW_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './empty-state.js';
@@ -9,6 +9,9 @@ import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, type RejectNoticeReject } from './reject-notice.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
+import { definePagination, pagination } from './pagination.js';
+import { render } from '@statebloom/view';
+import { de } from './messages.de.test.support.js';
 
 beforeAll(() => {
   defineEmptyState();
@@ -16,14 +19,15 @@ beforeAll(() => {
   defineRejectNotice();
   defineSpinner();
   defineSyncStatus();
+  definePagination();
 });
 beforeEach(() => {
   vi.useFakeTimers();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 
@@ -31,7 +35,7 @@ afterEach(() => {
 async function spoken(): Promise<string> {
   await vi.advanceTimersByTimeAsync(ANNOUNCE_DEDUPE_WINDOW_MS);
   const text = document.querySelector('[data-sb-live-region="polite"]')?.textContent ?? '';
-  teardownAnnouncer();
+  unmountAnnouncer();
   return text;
 }
 
@@ -99,6 +103,62 @@ describe('<sb-empty-state>', () => {
   });
 });
 
+const press = (within: Element, name: string): void =>
+  within.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+
+describe('<sb-pagination>', () => {
+  const mounted = (options: Record<string, unknown> = {}): HTMLElement =>
+    mountElement('sb-pagination', { page: 3, pageCount: 10, ...options });
+
+  it('speaks the page the user chose, not one set from code or the current one', async () => {
+    const element = mounted();
+    await update(element, { page: 2 });
+    expect(await spoken()).toBe('');
+    const next = element.querySelector<HTMLElement>('button[aria-label="Next page"]')!;
+    next.focus();
+    next.click();
+    expect(await spoken()).toBe('Page 3 of 10');
+    expect(document.activeElement).toBe(next);
+    await update(element, { label: 'Results' });
+    move(element);
+    press(element, 'Page 3');
+    expect(await spoken()).toBe('');
+  });
+
+  it('speaks German with German messages', async () => {
+    const element = mounted({ messages: de.pagination });
+    press(element, 'Weiter zur nächsten Seite');
+    expect(await spoken()).toBe('Seite 4 von 10');
+  });
+
+  it('says nothing when silent', async () => {
+    const element = mounted({ silent: true });
+    press(element, 'Next page');
+    expect(await spoken()).toBe('');
+  });
+
+  it('says nothing when the host goes back in the event', async () => {
+    const element = mounted();
+    element.addEventListener('page-change', () => Object.assign(element, { page: 3 }));
+    press(element, 'Next page');
+    expect(await spoken()).toBe('');
+  });
+});
+
+describe('pagination()', () => {
+  it('speaks the page the user chose, unless silent', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const options = { onPageChange: () => {}, page: 3, pageCount: 10 };
+    render(pagination(options), host);
+    press(host, 'Previous page');
+    expect(await spoken()).toBe('Page 2 of 10');
+    render(pagination({ ...options, silent: true }), host);
+    press(host, 'Previous page');
+    expect(await spoken()).toBe('');
+  });
+});
+
 describe('<sb-sync-status>', () => {
   it('speaks when it goes offline and when it recovers, not for routine saves', async () => {
     const element = mountElement('sb-sync-status', { pending: 0 });
@@ -123,7 +183,7 @@ describe('<sb-sync-status>', () => {
 
 describe('<sb-conflict-notice>', () => {
   const conflict = (intentId: string) => ({ fields: [], intentId });
-  const options = { keepMine: () => {}, store: { resolveConflict: () => {} } };
+  const options = { keepMine: () => {}, store: { clearConflict: () => {} } };
 
   it('speaks once per new conflict, not when it moves', async () => {
     const element = mountElement('sb-conflict-notice', { ...options, conflicts: [conflict('a')] });

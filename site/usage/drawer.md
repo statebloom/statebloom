@@ -1,21 +1,21 @@
-`drawer()` slides an `<sb-overlay>` in from an edge and removes it. An element of your own in the page
+`openDrawer()` slides an `<sb-dialog>` in from an edge and removes it. An element of your own in the page
 takes the edge as `placement`.
 
 ```html
-<sb-overlay heading="Filters" placement="inline-end"></sb-overlay>
+<sb-dialog heading="Filters" placement="inline-end"></sb-dialog>
 ```
 
 ```ts
-import { defineOverlay } from '@statebloom/view/overlays';
+import { defineDialog } from '@statebloom/view/overlays';
 
-defineOverlay(); // registers <sb-overlay>
+defineDialog(); // registers <sb-dialog>
 
-const filters = document.querySelector('sb-overlay')!;
+const filters = document.querySelector('sb-dialog')!;
 filters.body = 'No filters yet.';
 filters.open = true;
 ```
 
-As in a dialog, the actions of `drawer()` stay in view under the content, `rootClass` styles the panel,
-and `--sb-overlay-padding` sets its padding.
+As in a dialog, the actions of `openDrawer()` stay in view under the content, `rootClass` styles the panel,
+and `--sb-dialog-padding` sets its padding.
 
 ## Framework

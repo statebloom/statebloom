@@ -15,8 +15,8 @@ const COVERED: Controls = {
   'ui/button.ts button': 1,
   'ui/date-picker.ts button': 6,
   'ui/date-picker.ts input': 2,
-  'ui/forms/declarative-form-element.ts button': 2,
-  'ui/forms/declarative-form-element.ts select': 1,
+  'ui/forms/declarative-form.ts button': 2,
+  'ui/forms/declarative-form.ts select': 1,
   'ui/file-input.ts input': 1,
   'ui/number-input.ts button': 1,
   'ui/number-input.ts input': 1,
@@ -26,26 +26,29 @@ const COVERED: Controls = {
   'ui/textarea.ts textarea': 1,
   'view/forms/field-array.ts button': 2,
   'view/overlays/combobox.ts input': 1,
-  'view/overlays/command-element.ts button': 1,
-  'view/overlays/command-element.ts input': 1,
-  'view/overlays/overlay-element.ts button': 1,
+  'view/overlays/command.ts button': 1,
+  'view/overlays/command.ts input': 1,
+  'view/overlays/dialog.ts button': 1,
   // `toast-font.test.ts` covers these two.
-  'view/overlays/toaster-element.ts button': 2,
+  'view/overlays/toaster.ts button': 2,
 };
 
 /** Controls that need no font family, by file and tag. */
 const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly reason: string }>> = {
   'ui/app-shell.ts button': { count: 1, reason: 'the menu button shows three bars, no text' },
   'ui/checkbox-markup.ts button': { count: 1, reason: 'a checkbox box holds no text' },
-  'ui/forms/declarative-form-element.ts input': { count: 2, reason: 'checkboxes hold no text' },
+  'ui/forms/declarative-form.ts input': { count: 2, reason: 'checkboxes hold no text' },
   'ui/switch.ts button': { count: 1, reason: 'a switch track holds no text' },
   'ui/tabs.ts button': { count: 1, reason: 'unstyled by design: the caller passes the classes' },
   'view/diagnostic-registry.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/overlays/combobox.ts button': { count: 1, reason: 'the toggle shows an arrow, no text' },
   'view/resizable.ts button': { count: 1, reason: 'generated step buttons are unstyled by design' },
   'view/safe-url.ts button': { count: 1, reason: 'text of a message, not markup' },
-  'view/vlist-rows.ts select': { count: 1, reason: 'the grid cell editor is unstyled by design' },
-  'view/vlist-selection-column.ts input': { count: 1, reason: 'checkboxes hold no text' },
+  'view/virtual-list-rows.ts select': {
+    count: 1,
+    reason: 'the grid cell editor is unstyled by design',
+  },
+  'view/virtual-list-selection-column.ts input': { count: 1, reason: 'checkboxes hold no text' },
 };
 
 // The first two alternatives take a whole HTML comment, and the example in a `declareElement()` that

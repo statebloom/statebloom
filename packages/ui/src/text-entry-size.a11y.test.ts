@@ -60,10 +60,12 @@ describe('text-entry classes are 16px below md', () => {
 
   it('the date picker trigger, the entry input and the range entry inputs', () => {
     expectSixteenBelowMd(
-      mount('sb-date-picker', { label: 'Date' }).querySelector('[data-dp-trigger]')
+      mount('sb-date-picker', { label: 'Date' }).querySelector('[data-date-picker-trigger]')
     );
     expectSixteenBelowMd(
-      mount('sb-date-picker', { label: 'Date', textEntry: true }).querySelector('[data-dp-input]')
+      mount('sb-date-picker', { label: 'Date', textEntry: true }).querySelector(
+        '[data-date-picker-input]'
+      )
     );
     const range = mount('sb-date-picker', {
       label: 'Dates',
@@ -71,7 +73,7 @@ describe('text-entry classes are 16px below md', () => {
       textEntry: true,
       value: null,
     });
-    const inputs = range.querySelectorAll('[data-dp-input]');
+    const inputs = range.querySelectorAll('[data-date-picker-input]');
     expect(inputs).toHaveLength(2);
     for (const input of inputs) expectSixteenBelowMd(input);
   });

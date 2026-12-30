@@ -39,14 +39,14 @@ function day(el: DatePickerElement, iso: string): HTMLElement {
 }
 
 function fields(el: DatePickerElement): [string, string] {
-  const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
-  const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
+  const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
+  const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
   if (!start || !end) throw new Error('range inputs not rendered');
   return [start.value, end.value];
 }
 
 async function openCalendar(el: DatePickerElement): Promise<void> {
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
 }
 
@@ -69,7 +69,7 @@ describe('cancelled range re-pick keeps the committed range', () => {
     await taskEnd();
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await taskEnd();
-    const text = (el.querySelector('[data-dp-trigger]')?.textContent ?? '')
+    const text = (el.querySelector('[data-date-picker-trigger]')?.textContent ?? '')
       .replaceAll(/\s+/gu, ' ')
       .trim();
     expect(text).toContain('Jun 10, 2026');

@@ -11,13 +11,15 @@
 // copied or mirrored, so a snapshot is always the current graph.
 //
 // Dev-only and absent from production. `signals.ts` reaches this module only inside the bare
-// `process.env.NODE_ENV !== 'production'` branch that also installs the stringify and strict-read
+// `process.env.NODE_ENV !== 'production'` branch that also installs the bare-read and top-level read
 // guards, so a production bundle folds the call away and `"sideEffects": false` drops the module.
 // Production cost: one `!== undefined` check per node creation, nothing on the read or write path.
 // `signal-graph-inspect.prod-bundle.node.test.ts` asserts the absence against a real bundler.
 //
 // The registry retains the last changed value of each tracked node (development only), so a large
 // value stays reachable as long as its node does.
+
+import type { Dispose } from './signals.js';
 
 /** What kind of node a handle is. An `effect` is a leaf: it has sources and no dependents. */
 export type NodeKind = 'signal' | 'computed' | 'effect';
@@ -108,7 +110,7 @@ export interface NodeRegistry {
   /** Say that the signal `handle` holds the value of the context `key`. */
   setContext(handle: object, key: unknown): void;
   /** `listener` runs after a recorded change. Not per-write: only writes that changed a value. */
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => void): Dispose;
   trackEffect(handle: object, node: GraphNode): void;
   trackSignal(handle: SignalHandle, node: GraphNode): void;
   /**

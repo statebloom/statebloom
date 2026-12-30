@@ -32,8 +32,8 @@ interface Mounted {
 interface MountOptions {
   collapsible?: boolean;
   disabled?: boolean;
+  multiple?: '';
   sections?: ReadonlyArray<{ disabled?: boolean; panel: string; title: string; value: string }>;
-  type?: 'multiple' | 'single';
   value?: string;
 }
 
@@ -51,7 +51,7 @@ const DEFAULT_SECTIONS: ReadonlyArray<{
 function mount(options: MountOptions = {}): Mounted {
   const sections = options.sections ?? DEFAULT_SECTIONS;
   const el = document.createElement('sb-accordion') as AccordionElement;
-  el.setAttribute('type', options.type ?? 'single');
+  if (options.multiple !== undefined) el.setAttribute('multiple', '');
   if (options.collapsible) el.setAttribute('collapsible', '');
   if (options.value !== undefined) el.setAttribute('value', options.value);
   if (options.disabled) el.setAttribute('disabled', '');
@@ -114,7 +114,7 @@ describe('Accordion — `disabled` property of the Root and a trigger', () => {
 
 describe('Accordion — parts + context wiring', () => {
   it('wires role/aria on trigger + panel, paired by id', () => {
-    const { triggers, panels } = mount({ type: 'multiple', value: 'a,b,c' });
+    const { triggers, panels } = mount({ multiple: '', value: 'a,b,c' });
     expect(triggers).toHaveLength(3);
     expect(panels).toHaveLength(3);
     for (const [i, trigger] of triggers.entries()) {
@@ -177,7 +177,7 @@ describe('Accordion — parts + context wiring', () => {
   });
 });
 
-describe('Accordion — type="single"', () => {
+describe('Accordion — one at a time', () => {
   it('opening one item closes the previously open item', () => {
     const { triggers, panels, el } = mount({ value: 'a' });
     expect(panels[0]!.hidden).toBe(false);
@@ -213,9 +213,9 @@ describe('Accordion — type="single"', () => {
   });
 });
 
-describe('Accordion — type="multiple"', () => {
+describe('Accordion — multiple', () => {
   it('items are independent — multiple can be open at once', () => {
-    const { triggers, panels, el } = mount({ type: 'multiple' });
+    const { triggers, panels, el } = mount({ multiple: '' });
     triggers[0]!.click();
     triggers[2]!.click();
     expect(el.values).toEqual(['a', 'c']);
@@ -225,7 +225,7 @@ describe('Accordion — type="multiple"', () => {
   });
 
   it('clicking an open item closes just that one', () => {
-    const { triggers, el } = mount({ type: 'multiple' });
+    const { triggers, el } = mount({ multiple: '' });
     triggers[0]!.click();
     triggers[1]!.click();
     triggers[0]!.click();
@@ -233,7 +233,7 @@ describe('Accordion — type="multiple"', () => {
   });
 
   it('emits change with the full expanded array', () => {
-    const { triggers, changes } = mount({ type: 'multiple' });
+    const { triggers, changes } = mount({ multiple: '' });
     triggers[0]!.click();
     triggers[1]!.click();
     expect(changes).toEqual([
@@ -465,8 +465,8 @@ describe('Accordion — aria-disabled', () => {
     const view = renderSnapshot(el);
     el.removeAttribute('disabled');
     expect(view.diff()).toMatchInlineSnapshot(`
-      "- <sb-accordion data-accordion="" disabled="" type="single">
-      + <sb-accordion data-accordion="" type="single">
+      "- <sb-accordion data-accordion="" disabled="">
+      + <sb-accordion data-accordion="">
         …
       -     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="true" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,true" id="«id2»" role="button" tabindex="-1">
       +     <sb-accordion-trigger aria-controls="«id1»" aria-disabled="false" aria-expanded="false" data-accordion-trigger="" data-aria-defaults="role,button;aria-expanded,false;aria-disabled,false" id="«id2»" role="button" tabindex="0">
@@ -521,7 +521,7 @@ describe('Accordion — held keys', () => {
   });
 
   it('a held key in multiple mode flips the section once', () => {
-    const { changes, el, triggers } = mount({ type: 'multiple' });
+    const { changes, el, triggers } = mount({ multiple: '' });
     key(triggers[1]!, ' ');
     key(triggers[1]!, ' ', { repeat: true });
     expect(el.values).toEqual(['b']);
@@ -561,7 +561,7 @@ describe('Accordion — the open trigger of a non-collapsible single accordion',
   it('does not set it when the accordion is collapsible or multiple', () => {
     const collapsible = mount({ collapsible: true, value: 'a' });
     expect(collapsible.triggers[0]!.getAttribute('aria-disabled')).toBe('false');
-    const multiple = mount({ type: 'multiple' });
+    const multiple = mount({ multiple: '' });
     multiple.triggers[0]!.click();
     expect(multiple.triggers[0]!.getAttribute('aria-expanded')).toBe('true');
     expect(multiple.triggers[0]!.getAttribute('aria-disabled')).toBe('false');
@@ -574,7 +574,7 @@ describe('Accordion — the open trigger of a non-collapsible single accordion',
     expect(triggers[0]!.getAttribute('aria-disabled')).toBe('false');
     el.removeAttribute('collapsible');
     expect(triggers[0]!.getAttribute('aria-disabled')).toBe('true');
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(triggers[0]!.getAttribute('aria-disabled')).toBe('false');
   });
 });
@@ -682,7 +682,7 @@ describe('Accordion — find-in-page (hidden="until-found")', () => {
     expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
   });
 
-  it('type="single": revealing a collapsed panel via beforematch collapses the previously-expanded sibling', () => {
+  it('one at a time: revealing a collapsed panel via beforematch collapses the previously-expanded sibling', () => {
     const { panels } = mount({ value: 'a' });
     expect(panels[2]!.getAttribute('hidden')).toBe('until-found');
 
@@ -721,7 +721,7 @@ describe('Accordion — a reveal inside an open panel', () => {
     reported: ReturnType<typeof vi.fn>;
   } {
     document.body.innerHTML = `
-      <sb-accordion id="outer" type="multiple" value="o1">
+      <sb-accordion id="outer" multiple value="o1">
         <sb-accordion-item value="o1">
           <sb-accordion-trigger>Outer</sb-accordion-trigger>
           <sb-accordion-panel>${content}</sb-accordion-panel>
@@ -1028,8 +1028,8 @@ describe('Accordion — attribute order never changes the authored mode/value pa
     Array.from(root.querySelectorAll<HTMLElement>('sb-accordion-panel')).map((p) => p.hidden);
 
   it.each([
-    ['value before type', 'value="a,b" type="multiple"'],
-    ['type before value', 'type="multiple" value="a,b"'],
+    ['value before multiple', 'value="a,b" multiple'],
+    ['multiple before value', 'multiple value="a,b"'],
   ])(
     'already-registered construction from parsed markup expands both items: %s ',
     (_label, attrs) => {
@@ -1042,8 +1042,8 @@ describe('Accordion — attribute order never changes the authored mode/value pa
   );
 
   it.each([
-    ['value before type', 'value="a,b" type="multiple"'],
-    ['type before value', 'type="multiple" value="a,b"'],
+    ['value before multiple', 'value="a,b" multiple'],
+    ['multiple before value', 'multiple value="a,b"'],
   ])('upgrade of pre-existing (inert) markup expands both items: %s ', (_label, attrs) => {
     // Template content lives in an inert document with no registry: the elements upgrade only when
     // adopted into the live document, with attribute callbacks replayed in authored order.
@@ -1059,7 +1059,7 @@ describe('Accordion — attribute order never changes the authored mode/value pa
     document.body.innerHTML = MARKUP('');
     const el = document.body.querySelector('sb-accordion') as AccordionElement;
     el.setAttribute('value', 'a,b');
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(expandedOf(el)).toEqual(['true', 'true']);
     expect(el.values).toEqual(['a', 'b']);
   });
@@ -1071,7 +1071,7 @@ describe('Accordion — attribute order never changes the authored mode/value pa
     expect(expandedOf(el)).toEqual(['false', 'false']);
     el.setAttribute('value', '');
     expect(el.values).toEqual([]);
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual([]);
   });
 
@@ -1080,14 +1080,14 @@ describe('Accordion — attribute order never changes the authored mode/value pa
     const el = document.body.querySelector('sb-accordion') as AccordionElement;
     const changes: unknown[] = [];
     el.addEventListener('open-change', (event) => changes.push(event));
-    el.setAttribute('type', 'multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual(['a', 'b']);
     expect(changes).toEqual([]);
     (el.querySelectorAll('sb-accordion-trigger')[0] as HTMLElement).click();
     expect(el.values).toEqual(['b']);
     expect(changes).toHaveLength(1);
-    el.removeAttribute('type');
-    el.setAttribute('type', 'multiple');
+    el.removeAttribute('multiple');
+    el.setAttribute('multiple', '');
     expect(el.values).toEqual(['b']);
     expect(changes).toHaveLength(1);
   });
@@ -1192,7 +1192,6 @@ describe('Accordion — keys from panel content and nested accordions are left a
   it("an arrow on a nested accordion trigger does not move the outer root's focus ", () => {
     const { panels, triggers: outerTriggers } = mount({ value: 'a' });
     const inner = document.createElement('sb-accordion') as AccordionElement;
-    inner.setAttribute('type', 'single');
     for (const v of ['x', 'y']) {
       const item = document.createElement('sb-accordion-item');
       item.setAttribute('value', v);

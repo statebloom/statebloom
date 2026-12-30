@@ -28,6 +28,14 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     virtual DOM and no compiler.
   </p>
 
+  <p>
+    A template function must be free of side effects: it reads and returns markup. Do not write a
+    signal, change the DOM, start a request or count renders in it. How often it runs is not
+    promised: today a change runs the whole function again, and a later version may update single
+    slots instead. Put work that follows a change in an <a href="/signals/#effects"><code>effect()</code></a>
+    or an event handler.
+  </p>
+
   <h2 id="bindings">Bindings</h2>
 
   <p>The prefix of a slot in a tag decides what it sets:</p>

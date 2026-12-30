@@ -30,12 +30,12 @@ export interface StoreCoreSamples {
   readonly emit: {
     readonly auditLabel: string;
     readonly change: Readonly<Record<string, unknown>>;
+    readonly createdAt: number;
     readonly entityId: string; // parse-once-exempt: postMessage wire boundary
     readonly entityTable: string;
     readonly expectedRevision: number;
     readonly id: string;
     readonly op: 'create' | 'delete' | 'update';
-    readonly ts: number;
   };
   readonly projection: { readonly name: string; readonly params?: unknown };
   /**
@@ -130,8 +130,8 @@ function drive(
     const { name, params = {} } = samples.projection;
     const req = { kind: 'subscribe', params, projection: name, subscriptionId };
     const { delta } = await expectAnswer(req, 'delta');
-    const { result, type } = (delta ?? {}) as { result?: { rows?: unknown }; type?: string };
-    if (delta !== undefined && type !== 'reset') {
+    const { kind, result } = (delta ?? {}) as { kind?: string; result?: { rows?: unknown } };
+    if (delta !== undefined && kind !== 'reset') {
       broken.push('the first `delta` of a subscription is a `reset`, which holds the whole window');
     }
     return JSON.stringify(result?.rows);
@@ -299,7 +299,7 @@ export async function expectStoreCore(
       submit.answer({
         rebaseSiblings: true,
         serverRevision: emit.expectedRevision + 1,
-        type: 'ack',
+        kind: 'ack',
       });
       const sent = await sending;
       if (sent.rejected) broken.push('`flush` was rejected');
@@ -331,7 +331,7 @@ export async function expectStoreCore(
       broken.push('`setWindow` is answered with the `delta` it causes, or with `answered`');
     }
     for (const kind of [
-      'resolveConflict',
+      'clearConflict',
       'acknowledgeReject',
       'retryUnanswered',
       'discardUnanswered',
@@ -367,7 +367,7 @@ export async function expectStoreCore(
     }
     await expectAnswer({ kind: 'inspect' }, 'inspection'); // and the next one is served
 
-    await expectAnswer({ kind: 'evict', scope: { workspaceId } }, 'answered');
+    await expectAnswer({ kind: 'revokeWorkspace', scope: { workspaceId } }, 'answered');
     if ((await subscribe('revoked')) !== before) {
       broken.push('a revoked workspace leaves none of its rows and writes in a window');
     }

@@ -3,7 +3,7 @@
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
 import { callout } from '@statebloom/ui/callout';
-import { dialog } from '@statebloom/ui/dialog';
+import { openDialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/empty-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
@@ -33,6 +33,7 @@ const CASES: Record<string, () => TemplateResult> = {
               announce: true,
               description: 'No members match the filter.',
               heading: 'No matches',
+              headingLevel: 2,
             })
           : html`<p>Three members (${count})</p>`,
         host
@@ -87,7 +88,7 @@ const CASES: Record<string, () => TemplateResult> = {
   'toast-in-dialog': () => {
     defineToaster();
     const open = (): void => {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Edit member',
         actions: [
           {
@@ -95,7 +96,7 @@ const CASES: Record<string, () => TemplateResult> = {
             onSelect: () => void toast.error('Could not apply the change.', { duration: 60_000 }),
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     };
     return html`${button({ onClick: open }, 'Edit member…')}<sb-toaster></sb-toaster>`;
@@ -140,11 +141,7 @@ const CASES: Record<string, () => TemplateResult> = {
     defineToggleGroup();
     const item = (value: string, label: string): TemplateResult =>
       html`<sb-toggle class=${segmentedItemClass()} value=${value}>${label}</sb-toggle>`;
-    return html`<sb-toggle-group
-      aria-label="Formatting"
-      class=${segmentedControlClass()}
-      type="multiple"
-    >
+    return html`<sb-toggle-group aria-label="Formatting" class=${segmentedControlClass()} multiple>
       <div role="group" aria-label="Weight">${item('bold', 'Bold')} ${item('light', 'Light')}</div>
       <div role="group" aria-label="Slant">${item('italic', 'Italic')}</div>
     </sb-toggle-group>`;
@@ -156,7 +153,7 @@ const CASES: Record<string, () => TemplateResult> = {
       title: `Annual calibration summary for the northern facility, part ${index + 1}`,
     }));
     const container = document.createElement('div');
-    container.className = 'gallery-vlist';
+    container.className = 'gallery-virtual-list';
     container.style.cssText = 'position: relative; overflow: auto; height: 252px; width: 280px;';
     queueMicrotask(() => {
       const table = createTable<(typeof rows)[number]>({
@@ -174,7 +171,7 @@ const CASES: Record<string, () => TemplateResult> = {
         rowId: (row) => row.id,
         viewportHeight: 216,
       });
-      table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
     });
     return html`${container}`;
   },

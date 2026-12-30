@@ -1,5 +1,5 @@
 // Segmented Control: class strings for `@statebloom/view`'s headless `toggle-group.ts`, whose
-// `type="single"` (one pressed toggle, deselectable) already is segmented-control behaviour.
+// A `<sb-toggle-group>` without `multiple` (one pressed toggle, deselectable) already is segmented-control behaviour.
 // `segmentedControlClass()` styles the Root track and `segmentedItemClass()` each `<sb-toggle>`; a
 // consumer applies them through `class`. Same shape as `radio-card.ts`; `toggle-group.ts` does not
 // change. Design reasoning: packages/ui/DESIGN.md, "segmented-control.ts".
@@ -26,7 +26,7 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 /** Options for `segmentedControl()`. */
-export interface SegmentedControlOptions {
+export interface SegmentedControlClassOptions {
   /**
    * Escape-hatch extra classes on the group's track wrapper: the override contract (§2/§9). Merged
    * last through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
@@ -36,7 +36,7 @@ export interface SegmentedControlOptions {
 }
 
 /** Options for one `segmentedItem()`. */
-export interface SegmentedItemOptions {
+export interface SegmentedItemClassOptions {
   /**
    * Escape-hatch extra classes on each segment: the override contract (§2/§9). Merged last through
    * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
@@ -46,11 +46,11 @@ export interface SegmentedItemOptions {
 }
 
 /**
- * Track/layout classes for the `<sb-toggle-group type="single">` Root when its children use
+ * Track/layout classes for the `<sb-toggle-group>` Root when its children use
  * {@link segmentedItemClass}. A muted, padded, rounded strip that wraps rather than overflows or
  * clips at narrow widths (SC 1.4.10); see this file's header on fixed height and reflow.
  */
-export function segmentedControlClass(options: SegmentedControlOptions = {}): string {
+export function segmentedControlClass(options: SegmentedControlClassOptions = {}): string {
   return cn(
     'sb:inline-flex sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface-muted sb:p-1',
     options.class
@@ -64,13 +64,13 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  * no change and for the forced-colors/disabled/reflow decisions.
  *
  * ```ts
- * html`<sb-toggle-group class=${segmentedControlClass()} type="single" value="day">
+ * html`<sb-toggle-group class=${segmentedControlClass()} value="day">
  *   <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
  *   <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
  * </sb-toggle-group>`
  * ```
  */
-export function segmentedItemClass(options: SegmentedItemOptions = {}): string {
+export function segmentedItemClass(options: SegmentedItemClassOptions = {}): string {
   return cn(
     `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     options.class

@@ -7,7 +7,7 @@
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no StateBloom package sources found).
 //
 // Scans the src/ tree of every StateBloom package (a packages/* directory whose package.json names
-// an @statebloom/* package, or statebloom-lint-preset / create-statebloom), tests excluded. A boundary
+// an @statebloom/* package, or create-statebloom), tests excluded. A boundary
 // that deliberately carries an id as a plain string (a postMessage protocol, a display-only DTO)
 // opts out on that line with `// parse-once-exempt: <reason>`.
 // The other half of the principle, no `as any`, is oxlint's typescript/no-explicit-any, configured in
@@ -32,11 +32,7 @@ export function statebloomSourceRoots(root) {
       const manifest = join(packages, dir, 'package.json');
       if (!existsSync(manifest)) return false;
       const { name = '' } = JSON.parse(readFileSync(manifest, 'utf8'));
-      return (
-        name.startsWith('@statebloom/') ||
-        name === 'statebloom-lint-preset' ||
-        name === 'create-statebloom'
-      );
+      return name.startsWith('@statebloom/') || name === 'create-statebloom';
     })
     .sort()
     .map((dir) => `packages/${dir}/src`);

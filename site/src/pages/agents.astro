@@ -27,7 +27,7 @@ const HELP_CLI = publicSourceUrl('packages/view/src/help-cli.ts');
 const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: true });
 const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
-const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
+const LINT_PRESET = publicSourceUrl('packages/lint-preset/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
 const TESTING_README_CONTRACT = publicSourceUrl('packages/testing/README.md', {
@@ -147,7 +147,7 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
       <code>statebloom-template-check</code>, then <code>ast-grep scan src</code>. The oxlint config extends
-      <a href={LINT_PRESET}><code>statebloom-lint-preset</code></a>, and <code>sgconfig.yml</code> points
+      <a href={LINT_PRESET}><code>@statebloom/lint-preset</code></a>, and <code>sgconfig.yml</code> points
       ast-grep at the preset's rules. A rule's finding carries its <code>SBnnn</code> code and a link
       to its section of <a href="/diagnostics/">Diagnostics</a>. An error fails the scan; a warning is
       advice.

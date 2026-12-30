@@ -27,7 +27,7 @@ Each answer of the first four is the JSON document that `statebloom-help --json`
 `http://localhost:5173`. Pass another address of this computer as `url`, and the name of a signal as `signal` to get the
 graph around it. The answer is `page`, the path of the page, and `snapshot`, whose
 [fields](https://docs.statebloom.dev/agent-tools/#snapshot) are those of `devSnapshot()`. It has no value of a signal. The dev
-server needs the plugin of `@statebloom/vite-hmr`, and renders are measured only in a page that calls
+server needs the plugin of `@statebloom/vite-plugin`, and renders are measured only in a page that calls
 `installStatebloomDevtools()` of `@statebloom/devtools`.
 
 The server reads the `@statebloom/view` that is installed in the project, so the lookups match that version. It

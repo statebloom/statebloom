@@ -274,7 +274,7 @@ in a demo (`mt-4`, `grid-cols-3`, `text-red-500`) has no rule and silently does 
 | `sb-grid`                                  | Equal cells, as many per line as fit.                                                                                    |
 | `sb:w-full sb:max-w-sm`                    | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
 | `sb-heading sb:text-sm sb:text-text-muted` | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
-| `gallery-vlist`                            | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
+| `gallery-virtual-list`                     | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
 | `gallery-menu-check`                       | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
 
 They combine: `<div class="sb-stack sb:w-full sb:max-w-sm">`. If a demo needs a layout these do not
@@ -306,7 +306,7 @@ in a section: an unregistered name renders an empty icon and a diagnostic.
 read its size and put a live region next to it. `render()` returns before the shell commits the
 template, so create the widget in the callback of `mountInto(className, create)` from `src/mount.ts`
 (it runs in a microtask, once the container is attached) and put the returned element in the
-template. `src/sections/virtual-list.ts` is the example. Give the grid the class `gallery-vlist`: it
+template. `src/sections/virtual-list.ts` is the example. Give the grid the class `gallery-virtual-list`: it
 sets the size and the focus, cursor and selection styles. It sizes the grid to the header and six
 rows of `calc(1lh + 0.75rem)`, so create it with that `rowHeight`, and with `overscan: 0` to render few
 rows that nobody sees.

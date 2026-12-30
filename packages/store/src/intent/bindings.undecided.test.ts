@@ -67,7 +67,7 @@ const EDIT = {
   op: 'update' as const,
   expectedRevision: 1,
   id: WRITE,
-  ts: 1,
+  createdAt: 1,
 };
 
 beforeEach(() => void vi.useFakeTimers());
@@ -117,7 +117,7 @@ describe('a server that applies the write and does not say so', () => {
         ...EDIT,
         entityId: asEntityId(`other-${n}`),
         id: asIntentId(`other-${n}`),
-        ts: n + 1,
+        createdAt: n + 1,
       });
       await vi.advanceTimersByTimeAsync(2000);
       await c.flush();

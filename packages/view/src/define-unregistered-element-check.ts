@@ -29,13 +29,13 @@
 // never registered warns.
 //
 // Multi-root dedup. The "already warned" and "already observing" state is module-level, not
-// per application root, matching `configureTagPrefix`, which is itself process-/module-wide. Two
+// per application root, matching `setTagPrefix`, which is itself process-/module-wide. Two
 // application roots on one page both call the installer; the second install over an
 // already-observed root is an idempotent no-op (one `MutationObserver` on `document` covers the
 // whole page, both roots included), and the module-level `warnedTags` Set guarantees exactly one
 // warn per distinct unregistered tag globally.
 import { getTagPrefix } from './define-element.js';
-import { UNREGISTERED_ELEMENT } from './diagnostic-registry.js';
+import { UNREGISTERED_CUSTOM_ELEMENT } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 
 /** The module-level dedup ledger: a tag warned about once is never warned about again. */
@@ -52,7 +52,7 @@ export function unregisteredElementMessage(tagName: string): string {
   return (
     `<${tagName}> is in the DOM but no custom element is registered for it — ` +
     `did you forget to call its defineX()/pass a tag? Fix: call defineView({ tag: "${tagName}", ... }) or ` +
-    `defineElement("${tagName}", Class), and import the module that does. See: ${UNREGISTERED_ELEMENT.url}.`
+    `defineElement("${tagName}", Class), and import the module that does. See: ${UNREGISTERED_CUSTOM_ELEMENT.url}.`
   );
 }
 
@@ -83,7 +83,7 @@ export interface UnregisteredElementCheckOptions {
    * deterministic. */
   readonly defer?: Defer;
   /** The tag prefix to match. Default: {@link getTagPrefix}() read at call time, so a consumer that
-   * called `configureTagPrefix` is honored, never a hardcoded literal. */
+   * called `setTagPrefix` is honored, never a hardcoded literal. */
   readonly prefix?: string;
   /** The DOM subtree to scan + observe. Default: `document`. */
   readonly root?: Document | Element;
@@ -162,7 +162,7 @@ export function installUnregisteredElementCheck(
       warnedTags.add(tagName);
       emitDiagnostic(
         {
-          code: UNREGISTERED_ELEMENT.code,
+          code: UNREGISTERED_CUSTOM_ELEMENT.code,
           message: unregisteredElementMessage(tagName),
           nodeName: tagName,
           severity: 'warn',

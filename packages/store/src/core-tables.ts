@@ -3,19 +3,19 @@
 // and revision columns, so they are read from one place, and a contradiction is an error of the boot.
 import { ClientSchemaError } from './client-schema-error.js';
 import type {
-  EvictProjectScopedTables,
-  EvictScopedTables,
+  RevokeProjectScopedTables,
+  RevokeScopedTables,
   ProjectPivot,
   ProjectScopedResolution,
-} from './evict.js';
-import type { EntityOverlayDescriptor } from './projection/entity-overlay.js';
+} from './revoke-delete.js';
+import type { EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
 import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
 import { LIBRARY_TABLES } from './store-tables.js';
 import type { BaseTableSinkEntry } from './sync/base-table-sink.js';
 
 /**
- * How the rows of a table belong to a project, for `evictProject`:
+ * How the rows of a table belong to a project, for `revokeProject`:
  *
  * - `'self'`: the table holds the projects, and its id is the project's.
  * - `{ column }`: the column holds the project's id.
@@ -41,8 +41,8 @@ export interface StoreTable {
    * else `'id'`.
    */
   readonly idColumn?: string;
-  /** The descriptor the table's projections pass to `optimisticEntity`. */
-  readonly overlay?: EntityOverlayDescriptor<string>;
+  /** The definition the table's projections pass to `optimisticEntity`. */
+  readonly overlay?: EntityOverlayDefinition<string>;
   /**
    * How a row belongs to a project, or null when it belongs to none: a project the user lost access to
    * then leaves the table's rows in place.
@@ -64,12 +64,12 @@ export type StoreTables = Readonly<Record<string, StoreTable>>;
 export interface CoreTables {
   /** The tables that take writes, for `createSyncBackSinks`. */
   readonly entities: ReadonlyArray<{
+    readonly baseTable: string;
     readonly idColumn: string;
-    readonly overlayTable: string;
     readonly revisionColumn: string;
   }>;
-  readonly projectTables: EvictProjectScopedTables;
-  readonly scopedTables: EvictScopedTables;
+  readonly projectTables: RevokeProjectScopedTables;
+  readonly scopedTables: RevokeScopedTables;
   readonly sink: ReadonlyArray<BaseTableSinkEntry>;
 }
 
@@ -90,7 +90,7 @@ function agreed(
   return named[0] ?? fallback;
 }
 
-function overlayColumns(overlay: EntityOverlayDescriptor<string>): ReadonlyArray<string> {
+function overlayColumns(overlay: EntityOverlayDefinition<string>): ReadonlyArray<string> {
   return [
     ...overlay.scopeColumns.map((column) => column.name),
     overlay.deletedColumn?.name ?? 'deleted_at',
@@ -138,7 +138,7 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
       'id'
     );
   };
-  // One object per table: an eviction resolves the rows of each pivot once.
+  // One object per table: a revocation resolves the rows of each pivot once.
   const pivots = new Map<string, ProjectPivot>();
   const pivotOf = (table: string, through: string): ProjectPivot => {
     const known = pivots.get(through);
@@ -197,7 +197,7 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
     columns.delete(revision);
     sink.push({ columns: [...columns], idColumn: id, revisionColumn: revision, table });
     if (Object.hasOwn(schema.entities, table)) {
-      entities.push({ idColumn: id, overlayTable: table, revisionColumn: revision });
+      entities.push({ idColumn: id, baseTable: table, revisionColumn: revision });
     }
     scopedTables[table] = workspace;
     if (project !== null) projectTables[table] = resolution(table, project);

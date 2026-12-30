@@ -160,7 +160,7 @@ describe('styles.css (no-build island stylesheet)', () => {
 
   it('has a rule for every class a slice factory can emit', () => {
     const css = readFileSync(stylesPath, 'utf8');
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const sizes = ['sm', 'md', 'lg'] as const;
     const emitted = new Set<string>();
     const add = (cls: string): void =>

@@ -153,7 +153,7 @@ const touchField = async (page) => {
   await input.focus();
 };
 const dialogOpen = (page) =>
-  page.evaluate(() => /** @type {any} */ (document.querySelector('sb-overlay dialog')).open);
+  page.evaluate(() => /** @type {any} */ (document.querySelector('sb-dialog dialog')).open);
 
 const COMPONENT_OPERATIONS = {
   tableScrollByRow: {
@@ -205,7 +205,7 @@ const COMPONENT_OPERATIONS = {
   },
   dialogClose: {
     setup: (page) => press(page, '#open'),
-    act: (page) => press(page, '[data-overlay-close]'),
+    act: (page) => press(page, '[data-dialog-close]'),
     state: dialogOpen,
     expected: false,
   },
@@ -264,7 +264,7 @@ const unkeyed = replaceImport(
 const rebuiltPool = {
   name: 'planted',
   setup(build) {
-    build.onLoad({ filter: /[\\/]view[\\/]dist[\\/]vlist-rows\.js$/ }, ({ path }) => {
+    build.onLoad({ filter: /[\\/]view[\\/]dist[\\/]virtual-list-rows\.js$/ }, ({ path }) => {
       const source = readFileSync(path, 'utf8');
       const anchor = 'const grows = s.pool.length < end - start;';
       if (!source.includes(anchor)) throw new Error(`${path} no longer has "${anchor}"`);
@@ -301,12 +301,12 @@ const dialogRendersPage = {
       COMPONENTS,
       `
         import { effect as run, signal } from '@statebloom/view';
-        import { OverlayElement } from '@statebloom/view/overlays';
+        import { DialogElement } from '@statebloom/view/overlays';
         export * from '@statebloom/view';
         const opened = signal(0);
         const open = new WeakMap();
-        const updated = OverlayElement.prototype.updated;
-        OverlayElement.prototype.updated = function () {
+        const updated = DialogElement.prototype.updated;
+        DialogElement.prototype.updated = function () {
           updated.call(this);
           if ((open.get(this) ?? false) === this.open) return;
           open.set(this, this.open);

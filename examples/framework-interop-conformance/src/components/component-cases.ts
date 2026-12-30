@@ -17,7 +17,7 @@ import {
   defineContextMenu,
   defineMenu,
   defineMenubar,
-  defineOverlay,
+  defineDialog,
   definePopover,
   defineSelect,
   defineToaster,
@@ -371,8 +371,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     overwrites: PREACT_VALUE,
     read: property('value'),
     states: () => [
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: 'a' }, shows: 'a' },
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: '' }, shows: '' },
+      { attributes: { collapsible: true }, properties: { value: 'a' }, shows: 'a' },
+      { attributes: { collapsible: true }, properties: { value: '' }, shows: '' },
     ],
     triggers: { 'open-change': click('[data-item="c"] sb-accordion-trigger') },
   },
@@ -520,12 +520,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   ),
   'sb-date-picker': field(
     defineDatePicker,
-    '[data-dp-trigger]',
+    '[data-date-picker-trigger]',
     valueTriggers(
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-16"]'))
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-15"]')),
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-16"]'))
     ),
-    { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') },
+    {
+      change: click('[data-date-picker-trigger]'),
+      read: attribute('aria-expanded', '[data-date-picker-trigger]'),
+    },
     { value: '2026-01-02' }
   ),
   'sb-declarative-form': {
@@ -559,9 +562,9 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   },
   'sb-empty-state': shown(
     defineEmptyState,
-    text('h3'),
-    [{ heading: 'No members' }, 'No members'],
-    [{ heading: 'No matches' }, 'No matches']
+    text('h2'),
+    [{ heading: 'No members', headingLevel: 2 }, 'No members'],
+    [{ heading: 'No matches', headingLevel: 2 }, 'No matches']
   ),
   'sb-error-state': {
     define: defineErrorState,
@@ -626,15 +629,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: attribute('aria-label'),
     states: labelled,
   },
-  'sb-overlay': {
-    define: () => defineOverlay(),
-    focus: '[data-overlay-close]',
+  'sb-dialog': {
+    define: () => defineDialog(),
+    focus: '[data-dialog-close]',
     read: text('h2'),
     states: () => [
       { properties: { body: 'Text', heading: 'Edit city', open: true }, shows: 'Edit city' },
       { properties: { body: 'Text', heading: 'Edit town', open: true }, shows: 'Edit town' },
     ],
-    triggers: { 'overlay-close': click('[data-overlay-close]') },
+    triggers: { 'dialog-close': click('[data-dialog-close]') },
   },
   'sb-pagination': {
     define: definePagination,
@@ -661,10 +664,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       change: click('[data-popover-trigger]'),
       read: attribute('aria-expanded', '[data-popover-trigger]'),
     },
-    read: property('align'),
+    read: property('placement'),
     states: () => [
-      { properties: { align: 'start' }, shows: 'start' },
-      { properties: { align: 'end' }, shows: 'end' },
+      { properties: { placement: 'bottom-start' }, shows: 'bottom-start' },
+      { properties: { placement: 'bottom-end' }, shows: 'bottom-end' },
     ],
   },
   'sb-progress': shown(
@@ -695,7 +698,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     focus: 'button',
     read: (element) => String(element.querySelectorAll('[data-conflict-id]').length),
     states: (report) => {
-      const store = { resolveConflict: noop };
+      const store = { clearConflict: noop };
       const conflict = (intentId: string) => ({ fields: [], intentId });
       return [
         { properties: { conflicts: [conflict('a')], keepMine: report, store }, shows: '1' },
@@ -872,12 +875,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: property('value'),
     states: () => [
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: 'b' },
         shows: 'b',
       },
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: '' },
         shows: '',
       },

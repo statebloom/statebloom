@@ -38,7 +38,7 @@ import { announce } from '@statebloom/view/announcer';
 import { composeDescribedBy } from './aria.js';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldNotes, ownFieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import {
   acceptedTypes,
   brokenLimit,
@@ -156,19 +156,14 @@ const labelledClass = 'sb:file:w-full';
 
 // As in `input.ts`: a dashed border is what forced colors leave of the red one.
 const invalidClass =
-  'sb:file:border-2 sb:file:border-destructive sb:forced-colors:file:border-dashed sb:forced-colors:file:border-[ButtonBorder]';
+  'sb:file:border-2 sb:file:border-danger sb:forced-colors:file:border-dashed sb:forced-colors:file:border-[ButtonBorder]';
 
 // An outline takes no space, so nothing moves while files are held over the field.
 const dropClass =
   'sb:data-[dragging]:rounded-control sb:data-[dragging]:outline-2 sb:data-[dragging]:outline-offset-4 sb:data-[dragging]:outline-dashed sb:data-[dragging]:outline-focus-ring sb:forced-colors:data-[dragging]:[outline-color:Highlight]';
 
-// The author's `<label for>` beside their input. A wrapping one gets `labelClass`; this one is styled from
-// the tag, at no specificity, so that a class of the author's wins.
-const separateLabelClass =
-  'sb:[:where(&>label)]:text-sm sb:[:where(&>label)]:font-semibold sb:[:where(&>label)]:text-app-fg';
-
 const rowErrorClass =
-  'sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-destructive-soft-text sb:wrap-anywhere';
+  'sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text sb:wrap-anywhere';
 
 let fileInputSeq = 0;
 

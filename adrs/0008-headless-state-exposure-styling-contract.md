@@ -103,7 +103,7 @@ be removed once nothing depends on them.
 
 ### 4. The contract applied to the virtual list
 
-`packages/view/src/vlist-rows.ts` sets both attributes on each pooled `role="row"` element, next to
+`packages/view/src/virtual-list-rows.ts` sets both attributes on each pooled `role="row"` element, next to
 `aria-selected` and the two classes:
 
 ```ts
@@ -136,7 +136,7 @@ consumer declares. Each of the other validity channels has one job:
 **Why `aria-invalid` is never styled.** `ElementInternals.ariaInvalid` changes the accessibility
 tree without writing a DOM attribute, so an `aria-[invalid=true]:` utility stops matching while the
 control still announces correctly. That includes the forced-colors treatment. Under forced colors
-the destructive border color becomes the ordinary border color, and only the dashed border style
+the danger border color becomes the ordinary border color, and only the dashed border style
 still marks the invalid control. Losing it is a correctness bug that nobody sees in a normal theme.
 
 **Where it is written.** Every `@statebloom/ui` control with an `invalid` option (`sb-input`,
@@ -336,7 +336,8 @@ The hooks that stand beside an ARIA attribute the library writes on a plain node
 
 | Node                                                          | Hook                                            | ARIA beside it         |
 | ------------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
-| Menu trigger, popover trigger, menubar item, submenu owner    | `data-state="open"` or `"closed"`               | `aria-expanded`        |
+| Menu and popover triggers, menubar item, submenu owner        | `data-state="open"` or `"closed"`               | `aria-expanded`        |
+| Context menu trigger                                          | `data-context-menu-state="open"` or `"closed"`  | `aria-expanded`        |
 | Menu item that owns a submenu                                 | `data-submenu`                                  | `aria-haspopup="menu"` |
 | Resizable handle                                              | `data-orientation="vertical"` or `"horizontal"` | `aria-orientation`     |
 | Resizable step button at its bound                            | `data-disabled`                                 | `aria-disabled`        |

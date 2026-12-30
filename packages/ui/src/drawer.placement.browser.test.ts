@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Each `drawer()` placement rests on its own viewport edge, in both writing directions, observed in
+// Each `openDrawer()` placement rests on its own viewport edge, in both writing directions, observed in
 // real browser engines with the checked-in ui stylesheet. The UA stylesheet gives a modal `<dialog>`
 // `margin: auto`, `inset: 0` and a `max-width` short of the viewport, so a drawer that sets only its
 // own edge lands centred or on the opposite edge; jsdom has no UA layout, so only a real engine
@@ -29,12 +29,12 @@ const drawerPath = resolve(here, 'drawer.ts');
 const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
 
 const entry = `
-import { drawer } from ${JSON.stringify(drawerPath)};
+import { openDrawer } from ${JSON.stringify(drawerPath)};
 window.openDrawer = (placement, direction) => {
   document.documentElement.dir = direction;
   const body = document.createElement('p');
   body.textContent = 'Filters';
-  window.handle = drawer({ placement, heading: 'Panel', body, onClose: () => window.handle.destroy() });
+  window.handle = openDrawer({ placement, heading: 'Panel', body, onClose: () => window.handle.dispose() });
   const box = document.querySelector('dialog').getBoundingClientRect();
   return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 };
@@ -85,7 +85,7 @@ interface Box {
 }
 
 interface PlacementPage {
-  handle?: { destroy: () => void };
+  handle?: { dispose: () => void };
   openDrawer: (placement: Placement, direction: Direction) => Box;
 }
 
@@ -131,8 +131,8 @@ describe.each(engines)('drawer() placement in %s', (_name, type) => {
 
   afterEach(async () => {
     await page.evaluate(() => {
-      (globalThis as unknown as PlacementPage).handle?.destroy();
-      document.querySelectorAll('sb-overlay').forEach((element) => element.remove());
+      (globalThis as unknown as PlacementPage).handle?.dispose();
+      document.querySelectorAll('sb-dialog').forEach((element) => element.remove());
     });
   });
 

@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { enableGrowingRows } from './growing-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import {
-  type Column,
+  type VirtualListColumn,
   createVirtualList,
   type VirtualList,
   type VirtualListOptions,
@@ -26,8 +26,8 @@ const ROW_HEIGHT = 24;
 const cell = vi.fn((row: Row, column: number): unknown => `${row.id}:${column}`);
 const columnsOf = (
   count: number,
-  extra: Readonly<Record<number, Partial<Column<Row>>>> = {}
-): Column<Row>[] =>
+  extra: Readonly<Record<number, Partial<VirtualListColumn<Row>>>> = {}
+): VirtualListColumn<Row>[] =>
   Array.from({ length: count }, (_, i) => ({
     cell: (row: Row) => cell(row, i),
     header: `H${i}`,
@@ -45,7 +45,7 @@ function mount(
   options: Partial<VirtualListOptions<Row>> = {},
   tracks = `repeat(${count}, 120px)`
 ): VirtualList<Row> {
-  container.style.setProperty('--vlist-cols', tracks);
+  container.style.setProperty('--sb-virtual-list-columns', tracks);
   const list = createVirtualList<Row>({
     columns: columnsOf(count),
     container,
@@ -57,7 +57,7 @@ function mount(
   lists.push(list);
   list.apply({
     result: { count: ROWS.length, rows: ROWS as Row[], start: 0 },
-    type: 'reset',
+    kind: 'reset',
   });
   return list;
 }
@@ -116,7 +116,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const list of lists.splice(0)) list.destroy();
+  for (const list of lists.splice(0)) list.dispose();
   document.body.replaceChildren();
   style.remove();
   cell.mockReset();

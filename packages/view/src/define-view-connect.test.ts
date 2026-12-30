@@ -6,7 +6,7 @@ import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@stateblo
 import { html, nothing } from 'lit-html';
 import { Directive, directive } from 'lit-html/directive.js';
 import { defineView, type DefineViewOptions } from './define-view.js';
-import { installDefineViewHotReload, uninstallDefineViewHotReload } from './define-view-hmr.js';
+import { installDefineViewHmr, uninstallDefineViewHmr } from './define-view-hmr.js';
 import { inspectNode, signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-connect');
@@ -186,7 +186,7 @@ describe('defineView — an element removed while it is connecting', () => {
 
 describe('defineView — an element removed by a hot update', () => {
   it.each(['state', 'render'] as const)('holds nothing (%s)', async (phase) => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tick = signal(0);
       const tag = freshTag();
@@ -205,7 +205,7 @@ describe('defineView — an element removed by a hot update', () => {
       expect(next).toMatchObject({ connected: 0, disposed: 1, states: 1 });
       expect(next.templates).toBe(phase === 'render' ? 1 : 0);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 });

@@ -57,7 +57,7 @@ describe('ProjectionSource contract', () => {
 describe('ProjectionDelta', () => {
   // The renderer depends only on this union, so narrowing must be exhaustive.
   function rowCount(delta: ProjectionDelta<Row>): number {
-    switch (delta.type) {
+    switch (delta.kind) {
       case 'reset':
         return delta.result.rows.length;
       case 'window':
@@ -75,11 +75,11 @@ describe('ProjectionDelta', () => {
 
   it('narrows every variant', () => {
     expect(
-      rowCount({ type: 'reset', result: { rows: [{ id: 'a', urgency: 1 }], start: 0, count: 1 } })
+      rowCount({ kind: 'reset', result: { rows: [{ id: 'a', urgency: 1 }], start: 0, count: 1 } })
     ).toBe(1);
-    expect(rowCount({ type: 'window', start: 0, rows: [] })).toBe(0);
-    expect(rowCount({ type: 'patch', changes: [{ pos: 0, row: null }], count: 3 })).toBe(1);
-    expect(rowCount({ type: 'count', count: 7 })).toBe(7);
+    expect(rowCount({ kind: 'window', start: 0, rows: [] })).toBe(0);
+    expect(rowCount({ kind: 'patch', changes: [{ pos: 0, row: null }], count: 3 })).toBe(1);
+    expect(rowCount({ kind: 'count', count: 7 })).toBe(7);
   });
 });
 
@@ -94,7 +94,7 @@ describe('Intent', () => {
       expectedRevision: 3,
       auditLabel: 'task.status.blocked',
       status: 'queued',
-      ts: 0,
+      createdAt: 0,
     };
     expect(intent.status).toBe('queued');
   });

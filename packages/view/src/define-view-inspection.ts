@@ -1,6 +1,6 @@
 // Read-only views of a `defineView` instance for the two dev-only seams: the instrumentation
 // target, and the HMR state snapshot/restore helpers. `define-view-element.ts` reaches them only
-// through `viewInstrumentation` and `viewHotReload`, which a production build leaves `undefined`,
+// through `viewInstrumentation` and `viewHmr`, which a production build leaves `undefined`,
 // so a production bundle holds none of this module (`define-view-hmr.prod-bundle.node.test.ts`).
 import type { ViewInputDefinition } from './define-view-definition.js';
 import type { DefineViewInstrumentationTarget, ViewProps } from './define-view-types.js';

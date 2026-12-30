@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { bindProjection } from '@statebloom/view/virtual-list';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
@@ -33,7 +33,7 @@ async function boundGrid() {
   };
   let frameCallbacks: Array<() => void> = [];
   const raf = (fn: () => void): void => void frameCallbacks.push(fn);
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     worker,
     workspaceId: WS,
@@ -71,21 +71,21 @@ async function boundGrid() {
 describe('frames between a worker delta and a bound sink', () => {
   it('a delta reaches the sink in the first animation frame after it arrives', async () => {
     const grid = await boundGrid();
-    grid.deliver({ type: 'reset', result: { rows: [], count: 0, start: 0 } });
+    grid.deliver({ kind: 'reset', result: { rows: [], count: 0, start: 0 } });
     expect(grid.framesUntilApplied()).toBe(1);
   });
 
   it('a burst of deltas within one frame still reaches the sink as one apply', async () => {
     const grid = await boundGrid();
     grid.deliver({
-      type: 'reset',
+      kind: 'reset',
       result: { rows: [{ id: 'a' }, { id: 'b' }], count: 2, start: 0 },
     });
-    grid.deliver({ type: 'patch', changes: [{ pos: 1, row: { id: 'B' } }], count: 2 });
-    grid.deliver({ type: 'count', count: 3 });
+    grid.deliver({ kind: 'patch', changes: [{ pos: 1, row: { id: 'B' } }], count: 2 });
+    grid.deliver({ kind: 'count', count: 3 });
     expect(grid.framesUntilApplied()).toBe(1);
     expect(grid.applied).toEqual([
-      { type: 'reset', result: { rows: [{ id: 'a' }, { id: 'B' }], count: 3, start: 0 } },
+      { kind: 'reset', result: { rows: [{ id: 'a' }, { id: 'B' }], count: 3, start: 0 } },
     ]);
   });
 });

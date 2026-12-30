@@ -11,7 +11,7 @@ import {
   type TraceBuffer,
   type TraceEvent,
 } from '@statebloom/observe';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
 import { createPgliteIntentPersistence } from './intent/store.js';
 import type { PgliteEngine } from './engine.js';
@@ -22,7 +22,7 @@ import {
   traceParent,
   withTracing,
   type BeginRequest,
-  type TraceSettings,
+  type TraceOptions,
 } from './trace.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -46,7 +46,7 @@ function makeCore(
         emit({
           kind: 'delta',
           subscriptionId: req.subscriptionId,
-          delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+          delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
       if (req.kind === 'sync' && req.requestId !== undefined) {
@@ -63,7 +63,7 @@ function rig(): {
   /** The page's `trace` option. */
   page: { buffer: TraceBuffer; clock: () => number; now: () => number };
   /** The worker's settings. */
-  worker: TraceSettings;
+  worker: TraceOptions;
 } {
   const buffer = createTraceBuffer();
   let tick = 0;
@@ -110,7 +110,7 @@ async function boot(
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     schedule: (fn) => fn(),
     worker,
@@ -120,7 +120,7 @@ async function boot(
   return { store, worker, received };
 }
 
-const tracedCore = (settings: TraceSettings) => withTracing(makeCore, settings);
+const tracedCore = (settings: TraceOptions) => withTracing(makeCore, settings);
 
 const label = (e: TraceEvent): string => `${e.boundary}/${e.op}`;
 const isGauge = (e: TraceEvent): boolean => e.ok && e.gauge !== undefined;
@@ -143,9 +143,9 @@ describe('a trace across the worker boundary', () => {
     const events = buffer.trace(send.traceId);
     expect(events.map(label).sort()).toEqual(['sync/ack', 'sync/send', 'worker/sync']);
     const handled = find(events, 'worker/sync');
-    expect(handled.parentId).toBe(send.spanId);
+    expect(handled.parentSpanId).toBe(send.spanId);
     expect([send.params, handled.params]).toEqual([{ changes: 1 }, { changes: 1 }]);
-    expect(find(events, 'sync/ack').parentId).toBe(handled.spanId);
+    expect(find(events, 'sync/ack').parentSpanId).toBe(handled.spanId);
 
     const path = buffer.criticalPath(send.traceId);
     expect(path?.steps.map((step) => label(step.event))).toContain('worker/sync');
@@ -166,8 +166,8 @@ describe('a trace across the worker boundary', () => {
       'worker/subscribe',
     ]);
     const handled = find(events, 'worker/subscribe');
-    expect(handled.parentId).toBe(query.spanId);
-    expect(find(events, 'projection/frame').parentId).toBe(handled.spanId);
+    expect(handled.parentSpanId).toBe(query.spanId);
+    expect(find(events, 'projection/frame').parentSpanId).toBe(handled.spanId);
     expect(find(events, 'projection/frame').params).toEqual({ deltas: 1 });
   });
 
@@ -205,7 +205,7 @@ describe('a trace across the worker boundary', () => {
     ]);
     const engine = find(events, 'boot/engine-ready');
     const schema = find(events, 'boot/schema-loaded');
-    expect(engine.parentId).toBe(bootSpan.spanId);
+    expect(engine.parentSpanId).toBe(bootSpan.spanId);
     expect([engine.durationMs, schema.durationMs]).toEqual([50, 30]);
     expect(schema.t - engine.t).toBe(50);
     expect(schema.t + schema.durationMs - (engine.t + engine.durationMs)).toBe(30);
@@ -268,7 +268,7 @@ describe('a message without a usable trace context', () => {
     const [only, ...rest] = buffer.all();
     expect(rest).toEqual([]);
     expect(only).toMatchObject({ boundary: 'worker', op: 'flush', ok: true });
-    expect(only?.parentId).toBeUndefined();
+    expect(only?.parentSpanId).toBeUndefined();
   });
 
   it('the page settles a sync whose ack carries a malformed context', async () => {
@@ -287,7 +287,7 @@ describe('a message without a usable trace context', () => {
             emit({
               kind: 'delta',
               subscriptionId: req.subscriptionId,
-              delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+              delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
               trace: '???',
             });
           }
@@ -303,7 +303,7 @@ describe('a message without a usable trace context', () => {
     expect(labels).not.toContain('sync/ack');
     expect(labels).toContain('sync/send');
     // The frame still arrives, as its own trace.
-    expect(find(buffer.all(), 'projection/frame').parentId).toBeUndefined();
+    expect(find(buffer.all(), 'projection/frame').parentSpanId).toBeUndefined();
   });
 
   it('a peer that never sends the field still works against a traced page', async () => {
@@ -355,7 +355,7 @@ describe('tracing off', () => {
 
   it('does not stamp events when the worker is not tracing', async () => {
     const events: StoreEvent[] = [];
-    const settings: TraceSettings = { sink: () => {}, enabled: false };
+    const settings: TraceOptions = { sink: () => {}, enabled: false };
     const core = withTracing(makeCore, settings)((event) => events.push(event));
     await core.handle({ kind: 'subscribe', subscriptionId: 's', projection: 'p', params: {} });
     expect(events.map((e) => 'trace' in e)).toEqual([false]);
@@ -516,10 +516,10 @@ describe('the write path', () => {
   const ENTITY = asEntityId('A');
   const intentId = asIntentId('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
-  function coordinatorOver(trace: TraceSettings) {
+  function coordinatorOver(trace: TraceOptions) {
     const inserted: Array<Intent<Partial<{ title: string }>>> = [];
     const submit: IntentSubmitPort<{ title: string }> = {
-      submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
+      submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }),
     };
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
@@ -548,7 +548,7 @@ describe('the write path', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
       trace: encodeTraceContext(root),
     });
     // Flushed later, in a call that carries no context of its own.
@@ -556,13 +556,13 @@ describe('the write path', () => {
 
     const events = buffer.trace('tr1');
     expect(events.map(label).sort()).toEqual(['intent/persist', 'sync/submit']);
-    expect(events.every((e) => e.parentId === 'sp1')).toBe(true);
+    expect(events.every((e) => e.parentSpanId === 'sp1')).toBe(true);
   });
 
   it('reports an intent\u2019s wait in the queue as the submit\u2019s queuedMs, from emit or from its requeue (injected clock)', async () => {
     let now = 0;
     const buffer = createTraceBuffer();
-    const settings: TraceSettings = { sink: buffer.sink, clock: () => now, now: () => now };
+    const settings: TraceOptions = { sink: buffer.sink, clock: () => now, now: () => now };
     let offline = true;
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
@@ -573,7 +573,7 @@ describe('the write path', () => {
         submit: async () => {
           now += 5;
           if (offline) throw new Error('offline');
-          return { type: 'ack', serverRevision: 1, rebaseSiblings: true };
+          return { kind: 'ack', serverRevision: 1, rebaseSiblings: true };
         },
       },
       trace: settings,
@@ -589,7 +589,7 @@ describe('the write path', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.create',
-      ts: 1,
+      createdAt: 1,
     });
     // Enqueued at 100, first sent at 130: 30 in the queue. The send fails at 135 and requeues it.
     now = 130;
@@ -646,7 +646,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
       });
     const resources = { 'intent-queue': ['intent', 'sync:submit'] };
 
@@ -707,7 +707,7 @@ describe('the write path', () => {
           if (inserts === 1) await firstInsert.promise;
         },
       },
-      submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       trace: { sink: buffer.sink, clock: () => now, now: () => now },
       workspaceId: WS,
     });
@@ -720,7 +720,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
       });
 
     now = 10;
@@ -750,7 +750,7 @@ describe('the write path', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'task.create',
-        ts: 1,
+        createdAt: 1,
         ...(trace === undefined ? {} : { trace }),
       });
 
@@ -762,7 +762,7 @@ describe('the write path', () => {
       'confirmed',
       'confirmed',
     ]);
-    expect(buffer.all().every((e) => e.parentId === undefined)).toBe(true);
+    expect(buffer.all().every((e) => e.parentSpanId === undefined)).toBe(true);
   });
 
   it('writes the same row for a traced intent as for an untraced one', async () => {
@@ -785,7 +785,7 @@ describe('the write path', () => {
       expectedRevision: 0,
       auditLabel: 'task.create',
       status: 'queued',
-      ts: 1,
+      createdAt: 1,
     };
 
     await persistence.write([{ op: 'insert', intent }]);

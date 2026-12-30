@@ -1,12 +1,7 @@
 [
   {
-    "section": "dialog",
-    "element": "sb-overlay",
-    "reason": "The functions of the dialog module drive this element."
-  },
-  {
     "section": "drawer",
-    "element": "sb-overlay",
+    "element": "sb-dialog",
     "reason": "The function of the drawer module drives this element."
   },
   {

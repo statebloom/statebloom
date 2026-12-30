@@ -69,7 +69,7 @@ describe('checkDocExamples', () => {
   it('passes the spellings the tokens bridge, variants.css states included', async () => {
     const { missing, stale } = await checkDocExamples({
       docs: docs(
-        'Use `bg-success-strong`, `text-app-fg`, `bg-destructive` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
+        'Use `bg-success-strong`, `text-app-fg`, `bg-danger` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
       ),
       stylesheets,
     });
@@ -78,7 +78,7 @@ describe('checkDocExamples', () => {
 
   it('fails a layout class that layout.css does not have, in a class value only', async () => {
     const { missing } = await checkDocExamples({
-      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-vlist">.'),
+      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-virtual-list">.'),
       stylesheets,
     });
     expect(missing.map((m: { cls: string }) => m.cls)).toEqual(['sb-colum']);

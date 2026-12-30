@@ -41,7 +41,7 @@ describe('activeTrace', () => {
       boundary: 'view',
       op: 'flush',
       traceId: outer?.traceId,
-      parentId: outer?.spanId,
+      parentSpanId: outer?.spanId,
       ok: true,
     });
     // `enqueuedAt` was read inside the op, so the span that starts afterwards reports a wait.

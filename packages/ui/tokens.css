@@ -55,7 +55,7 @@
   --sb-warning-strong: oklch(0.625 0.1 78);
   --sb-warning-strong-hover: oklch(0.59 0.1 78);
   --sb-warning-contrast: oklch(0.178 0.006 264);
-  /* Danger (aliased to `destructive` below for destructive ACTIONS). */
+  /* Danger (the `danger` group below adds the button fill). */
   --sb-danger-soft: oklch(0.9544 0.0166 26.65);
   --sb-danger-soft-border: oklch(0.8834 0.0416 29.08);
   --sb-danger-soft-text: oklch(0.4412 0.1363 28.46);
@@ -114,7 +114,7 @@
   --sb-control-lg: calc(var(--spacing, 0.25rem) * 12);
   /* The panel of a dialog or drawer. */
   /* Six steps of --spacing, so it follows the density. */
-  --sb-overlay-padding: calc(var(--spacing, 0.25rem) * 6);
+  --sb-dialog-padding: calc(var(--spacing, 0.25rem) * 6);
 }
 
 :where([data-theme='dark']) {
@@ -482,12 +482,8 @@
   --stroke-width-icon: var(--sb-icon-stroke);
   --radius-control: var(--sb-radius-md);
   --radius-surface: var(--sb-radius-lg);
-  --color-destructive: var(--sb-danger-strong);
-  --color-destructive-hover: var(--sb-danger-strong-hover);
-  --color-destructive-contrast: var(--sb-danger-contrast);
-  --color-destructive-soft: var(--sb-danger-soft);
-  --color-destructive-soft-border: var(--sb-danger-soft-border);
-  --color-destructive-soft-text: var(--sb-danger-soft-text);
+  --color-danger: var(--sb-danger-strong);
+  --color-danger-hover: var(--sb-danger-strong-hover);
 }
 
 @theme {

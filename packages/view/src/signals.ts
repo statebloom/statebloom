@@ -17,8 +17,8 @@
 // one of those versions changed; an observer reading it again links it back.
 
 import { REACTIVE_CYCLE } from './diagnostic-registry.js';
-import { createStringifyGuard } from './signal-stringify-check.js';
-import { createStrictReadGuard } from './strict-read-check.js';
+import { createBareSignalReadGuard } from './bare-signal-read-check.js';
+import { createTopLevelReadGuard } from './top-level-signal-read-check.js';
 import {
   createNodeRegistry,
   type NodeInspection,
@@ -327,9 +327,9 @@ function refreshNothing(): void {}
 
 // Dev-only: give each signal accessor a `toString` that throws, so a signal converted to a string
 // (`${count}` in a template, `String(count)`) is a named error instead of function source text (see
-// `signal-stringify-check.ts`). The branch is a bare `process.env.NODE_ENV` read: only the bare
+// `bare-signal-read-check.ts`). The branch is a bare `process.env.NODE_ENV` read: only the bare
 // expression is what bundlers statically replace, so only it lets a production build fold the
-// branch and drop the module (`signal-stringify-check.prod-bundle.node.test.ts` verifies this). It is
+// branch and drop the module (`bare-signal-read-check.prod-bundle.node.test.ts` verifies this). It is
 // `try`-wrapped rather than `typeof process`-guarded because Vite's dev server replaces the
 // expression without defining a `process` global, so a `typeof` guard would switch the diagnostic
 // off in exactly the browser dev loop it exists for. The one environment that reaches the `catch` is
@@ -337,7 +337,7 @@ function refreshNothing(): void {}
 // signal, so it gets no diagnostic. Any other error is rethrown.
 //
 // The same dev branch also wraps each accessor so a read at the top level of a `defineView`
-// `state()` is reported (`strict-read-check.ts`). The wrapper replaces the accessor, so the
+// `state()` is reported (`top-level-signal-read-check.ts`). The wrapper replaces the accessor, so the
 // production read path has no extra branch.
 let guardAccessor: (<A extends object>(accessor: A, nameHandle?: object) => A) | undefined;
 // Dev-only registry behind `inspectNode`/`getNamedNodes`/`subscribeNodeChanges`; assigned in the
@@ -347,8 +347,8 @@ let devNodes: NodeRegistry | undefined;
 let devPropagation: PropagationMeter | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') {
-    const guardStringify = createStringifyGuard(getNodeName);
-    const guardStrictRead = createStrictReadGuard(getNodeName, {
+    const guardBareRead = createBareSignalReadGuard(getNodeName);
+    const guardTopLevelRead = createTopLevelReadGuard(getNodeName, {
       get: () => currentObserver,
       // A disposed reaction: `subscribe()` ignores it exactly as it ignores `null`.
       sentinel: { disposed: true },
@@ -357,8 +357,8 @@ try {
       },
     });
     guardAccessor = (accessor, nameHandle) => {
-      const guarded = guardStrictRead(accessor, nameHandle);
-      guardStringify(guarded, nameHandle ?? guarded);
+      const guarded = guardTopLevelRead(accessor, nameHandle);
+      guardBareRead(guarded, nameHandle ?? guarded);
       return guarded;
     };
     const nodes = createNodeRegistry();

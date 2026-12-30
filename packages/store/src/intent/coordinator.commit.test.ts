@@ -1,10 +1,10 @@
 // The one function that stores what the coordinator does: what a step costs, whom it tells, and that
-// nothing else writes `intents`.
+// nothing else writes `statebloom_intents`.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject, revokeWorkspace } from '../revoke.js';
+import { revokeProject, revokeWorkspace } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange } from '../sync/sync-source.js';
 import { bootCoordinator, createSyncBackSink } from './bindings.js';
@@ -34,7 +34,7 @@ const row = (id: string, revision: number): RowChange => ({
   op: 'upsert',
   row: { id, project_id: 'project-1', revision, title: 'synced', workspace_id: WS },
 });
-let ts = 0;
+let createdAt = 0;
 const write = (
   id: string,
   entityId: string,
@@ -47,10 +47,10 @@ const write = (
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: (ts += 1),
+  createdAt: (createdAt += 1),
   ...more,
 });
-const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
+const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, kind: 'ack' };
 
 /** A store whose statements and transactions are counted, and whose answers the test gives. */
 async function setup() {
@@ -97,7 +97,7 @@ async function setup() {
       { columns: ['workspace_id', 'project_id', 'title'], table: 'tasks' },
     ]),
     c,
-    { overlayTable: 'tasks' }
+    { baseTable: 'tasks' }
   );
   const told: Committed[] = [];
   internalsOf(c).onCommit((committed) => told.push(committed));
@@ -137,7 +137,7 @@ describe('the cost of a step', () => {
     );
     costs['an emit'] = await cost(() => c.emit(write('i1', 'a')));
     costs['an emit that replaces an unsent write'] = await cost(() => c.emit(write('i2', 'a')));
-    costs['a collection'] = await cost(() => c.gc());
+    costs['a collection'] = await cost(() => c.collectGarbage());
     costs['a claim'] = await cost(send);
     await c.emit(write('i3', 'a', { change: { project_id: 'project-1' } }));
     costs['an ack that rebases a later write'] = await cost(() => settle(ACK));
@@ -145,7 +145,7 @@ describe('the cost of a step', () => {
       sink.applyChanges('tasks', [row('a', 2)])
     );
     await send();
-    costs['a refusal'] = await cost(() => settle({ type: 'reject' }));
+    costs['a refusal'] = await cost(() => settle({ kind: 'reject' }));
     costs['a dismissal'] = await cost(() => c.acknowledgeReject(asIntentId('i3')));
 
     expect(costs).toEqual({
@@ -179,7 +179,7 @@ describe('the listener of the coordinator', () => {
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'emit', write: 'i1' }]);
     await send();
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'claim' }]);
-    await settle({ type: 'reject' });
+    await settle({ kind: 'reject' });
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'answer' }]);
     await c.acknowledgeReject(asIntentId('i1'));
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'dismiss' }]);
@@ -188,14 +188,14 @@ describe('the listener of the coordinator', () => {
     expect(next()).toEqual([
       { entities: [{ id: 'c', table: 'tasks' }], tables: ['tasks'], transition: 'sync' },
     ]);
-    await evictProject({
+    await revokeProject({
       coordinator: c,
       engine,
       projectId: asProjectId('project-1'),
       scopedTables: PROJECTS,
     });
     expect(next()).toEqual([
-      { entities: [{ id: 'c', table: 'tasks' }], tables: 'all', transition: 'evict' },
+      { entities: [{ id: 'c', table: 'tasks' }], tables: 'all', transition: 'revoke' },
     ]);
     await revokeWorkspace({
       coordinator: c,
@@ -210,14 +210,16 @@ describe('the listener of the coordinator', () => {
 
   it('is told nothing of a step that was not stored', async () => {
     const { c, engine, told } = await setup();
-    await engine.exec("ALTER TABLE intents ADD CONSTRAINT full_store CHECK (id <> 'i1');");
+    await engine.exec(
+      "ALTER TABLE statebloom_intents ADD CONSTRAINT full_store CHECK (id <> 'i1');"
+    );
     await expect(c.emit(write('i1', 'a'))).rejects.toThrow('full_store');
     expect(told).toEqual([]);
     await engine.close();
   });
 });
 
-describe('the places that write `intents`', () => {
+describe('the places that write `statebloom_intents`', () => {
   const src = new URL('../', import.meta.url);
   const sources = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|^(?:__fixtures__|test)\//.test(file))
@@ -230,13 +232,13 @@ describe('the places that write `intents`', () => {
 
   it('are the persistence, the revocations and the schema', () => {
     const sql =
-      /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?intents\b/;
+      /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?statebloom_intents\b/;
     expect(filesWith(sql)).toEqual([
-      'evict.ts', // a project's revocation, in one transaction with the rows
       'intent/store.ts', // the persistence
+      'revoke-delete.ts', // a project's revocation, in one transaction with the rows
     ]);
     // Named through a variable: the workspace revocation, and the library's own DDL.
-    expect(filesWith(/\bintents: 'workspace_id'/)).toEqual(['evict.ts']);
+    expect(filesWith(/\[INTENTS_TABLE\]: 'workspace_id'/)).toEqual(['revoke-delete.ts']);
     expect(filesWith(/\$\{INTENTS_TABLE\} \(/)).toEqual(['intent/table.ts']);
   });
 

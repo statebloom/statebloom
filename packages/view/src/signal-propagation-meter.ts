@@ -21,6 +21,8 @@
 // check per computed creation and per flush, nothing on a read or a write.
 // `signal-propagation-meter.prod-bundle.node.test.ts` asserts the absence against a real bundler.
 
+import type { Dispose } from './signals.js';
+
 /** What one turn spent in the signal runtime. */
 export interface PropagationTurn {
   /** Computed evaluations in the turn. */
@@ -58,7 +60,7 @@ export interface PropagationMeter {
   reset(): void;
   stats(): PropagationStats;
   /** `listener` runs with the new stats each time a turn closes. */
-  subscribe(listener: (stats: PropagationStats) => void): () => void;
+  subscribe(listener: (stats: PropagationStats) => void): Dispose;
 }
 
 interface OpenTurn {

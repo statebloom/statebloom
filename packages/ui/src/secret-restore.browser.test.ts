@@ -128,7 +128,7 @@ const page = (title: string, attributes: string): string => `<!doctype html><met
 const entry = `
 import { html, registerIcons } from ${JSON.stringify(resolvePackage('@statebloom/view'))};
 import { defineDatePicker } from ${local('date-picker.ts')};
-import { defineDeclarativeForm } from ${local('forms/declarative-form-element.ts')};
+import { defineDeclarativeForm } from ${local('forms/declarative-form.ts')};
 import { defineInput } from ${local('input.ts')};
 import { defineOtpInput } from ${local('otp-input.ts')};
 import { defineNumberInput } from ${local('number-input.ts')};

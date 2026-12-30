@@ -281,7 +281,7 @@ describe('spawnPlan', () => {
         expect.arrayContaining([
           '  - typecheck: TypeScript is not installed (npm install -D typescript)',
           '  - template: @statebloom/template-check is not installed, so html`...` templates were not type-checked (npm install -D @statebloom/template-check @ast-grep/cli typescript)',
-          '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)',
+          '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint @statebloom/lint-preset @ast-grep/cli)',
           '  - boot: the app was not started in a DOM: it needs vitest and happy-dom (npm install -D vitest happy-dom)',
         ])
       );
@@ -520,7 +520,7 @@ describe('the lint rung over ast-grep', () => {
   };
 
   it('fails when ast-grep cannot read its rule directory', async () => {
-    const app = lintApp('ruleDirs:\n  - node_modules/statebloom-lint-preset/rules\n');
+    const app = lintApp('ruleDirs:\n  - node_modules/@statebloom/lint-preset/rules\n');
     mkdirSync(join(app, 'src'));
     writeFileSync(join(app, 'src', 'a.ts'), 'export const a = 1;\n');
     const out: string[] = [];

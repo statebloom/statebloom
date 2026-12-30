@@ -36,10 +36,10 @@ export interface BaseRow<V> {
  * after this write advanced the row comes back as a conflict.
  */
 export type ServerResult<V> =
-  | { readonly rebaseSiblings: boolean; readonly serverRevision: number; readonly type: 'ack' }
-  | { readonly type: 'reject' }
-  | { readonly currentRevision: number; readonly currentValue: V; readonly type: 'conflict' }
-  | { readonly rateLimited?: true; readonly retryAfterMs: number; readonly type: 'retry' };
+  | { readonly kind: 'ack'; readonly rebaseSiblings: boolean; readonly serverRevision: number }
+  | { readonly kind: 'reject' }
+  | { readonly kind: 'conflict'; readonly serverRevision: number; readonly serverValue: V }
+  | { readonly kind: 'retry'; readonly rateLimited?: true; readonly retryAfterMs: number };
 
 /**
  * A surfaced conflict (invariant I4): a pending intent's `expectedRevision` no longer matched the
@@ -101,13 +101,14 @@ export interface ProjectedEntity<V> {
 }
 
 /**
- * Fields needed to append a new intent. `id`/`ts` are caller-assigned; `createIntent` keeps `ts`
- * strictly increasing per log, so a `ts` at or before the newest one is stored bumped.
+ * Fields needed to append a new intent. `id`/`createdAt` are caller-assigned; `appendIntent` keeps `createdAt`
+ * strictly increasing per log, so a `createdAt` at or before the newest one is stored bumped.
  */
 export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
   /** The fields the write sets. `{}` for a `delete`. */
   readonly change: Partial<V>;
+  readonly createdAt: number;
   readonly entityId: EntityId;
   /** The table the entity's row belongs to, by the name Postgres stores. */
   readonly entityTable: Table;
@@ -121,7 +122,7 @@ export interface NewIntent<V extends object, Table extends string = string> {
    * Whether the write makes the entity's row, changes it or deletes it. The overlay shows a `create` as a
    * row of its own until the server's row arrives, the writes made after it wait for its answer, and
    * `createHttpIntentSubmitPort` sends it as a POST. A `delete` hides the row at once, until the server
-   * refuses it, and is the last write to its entity: `createIntent` refuses another one while it hides the
+   * refuses it, and is the last write to its entity: `appendIntent` refuses another one while it hides the
    * row.
    */
   readonly op: IntentOp;
@@ -131,7 +132,6 @@ export interface NewIntent<V extends object, Table extends string = string> {
    * Not part of the persisted record.
    */
   readonly trace?: string;
-  readonly ts: number;
 }
 
 /** Base rows to seed a log with: by table, then by raw entity id. */
@@ -168,7 +168,7 @@ function assertStoredRevision(entityId: EntityId, revision: number): void {
 
 /**
  * The `expectedRevision` of a create: "no row exists yet". No stored row carries it (revisions start at
- * {@link FIRST_STORED_REVISION}). What makes an intent a create is its `op`; `createIntent` refuses one
+ * {@link FIRST_STORED_REVISION}). What makes an intent a create is its `op`; `appendIntent` refuses one
  * whose revision contradicts it.
  */
 const BASELESS_REVISION = 0;
@@ -220,7 +220,7 @@ export function isUnackedInsert<V extends object>(
  * new insert does not stays, and is sent after it (`awaitsInsert`). Among updates to the same
  * keys, the last writer wins. A delete, whose `change` is empty, writes no key, so the edits made before
  * it are sent before it: if the server refuses the delete, the row returns with them. Shared by
- * `createIntent` (which marks these `superseded` in the returned log) and the coordinator's `emit`
+ * `appendIntent` (which marks these `superseded` in the returned log) and the coordinator's `emit`
  * (which persists these as `superseded` with the new intent) so the supersede rule has exactly one
  * definition and the in-memory transition and the stored log cannot drift apart.
  */
@@ -300,14 +300,14 @@ export function awaitsInFlight<V extends object>(log: IntentLog<V>, intentId: In
  * row, and a write queued behind the delete could only be refused. Once the server refuses the delete the
  * row takes writes again.
  *
- * The stored `ts` is strictly increasing across the log: a `ts` at or before the newest
+ * The stored `createdAt` is strictly increasing across the log: a `createdAt` at or before the newest
  * intent's is bumped to one millisecond past it. Two writes in the same millisecond otherwise tie,
  * and neither the SQL overlay (`entity-overlay.ts`) nor the stored log
  * has a sequence column to recover append order from, so the overlay folds a tie by id. With
- * `ts` strictly increasing, log order, `ts` order and the overlay's order are one order. The
+ * `createdAt` strictly increasing, log order, `createdAt` order and the overlay's order are one order. The
  * bump moves a time by at most the number of same-millisecond writes, in milliseconds.
  */
-export function createIntent<V extends object>(
+export function appendIntent<V extends object>(
   log: IntentLog<V>,
   spec: NewIntent<V>
 ): IntentLog<V> {
@@ -326,7 +326,10 @@ export function createIntent<V extends object>(
     supersededIds.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
   );
   const expectedRevision = rebaseOnOwnConfirmed(log, key, spec.expectedRevision);
-  const newestTs = log.intents.reduce((max, it) => Math.max(max, it.ts), Number.NEGATIVE_INFINITY);
+  const newestAt = log.intents.reduce(
+    (max, it) => Math.max(max, it.createdAt),
+    Number.NEGATIVE_INFINITY
+  );
   const created: Intent<Partial<V>> = Object.freeze({
     id: spec.id,
     entityTable: spec.entityTable,
@@ -336,7 +339,7 @@ export function createIntent<V extends object>(
     expectedRevision,
     auditLabel: spec.auditLabel,
     status: 'queued',
-    ts: Math.max(spec.ts, newestTs + 1),
+    createdAt: Math.max(spec.createdAt, newestAt + 1),
   });
   return {
     base: log.base,
@@ -451,8 +454,11 @@ export function insertDependents<V extends object>(
   return log.intents.filter((it) => dependents.has(it));
 }
 
-/** Cancel an in-flight intent (queued | pending → abandoned). No-op once terminal. */
-export function cancel<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
+/** Give up an intent (queued | pending → abandoned). No-op once terminal. */
+export function abandonIntent<V extends object>(
+  log: IntentLog<V>,
+  intentId: IntentId
+): IntentLog<V> {
   return transition(log, intentId, (it) =>
     it.status === 'queued' || it.status === 'pending'
       ? Object.freeze({ ...it, status: 'abandoned' as const })
@@ -501,13 +507,13 @@ export function applyServerResult<V extends object>(
   const target = log.intents.find((it) => it.id === intentId);
   if (!target || target.status !== 'pending') return log;
 
-  if (result.type === 'retry') {
+  if (result.kind === 'retry') {
     const intents = log.intents.map((it) => (it.id === intentId ? sentCopy(it) : it));
     return { base: log.base, intents, conflicts: log.conflicts, rejects: log.rejects };
   }
 
   const conflicts =
-    result.type === 'conflict'
+    result.kind === 'conflict'
       ? [
           ...log.conflicts,
           Object.freeze({
@@ -517,24 +523,24 @@ export function applyServerResult<V extends object>(
             op: target.op,
             change: target.change,
             expectedRevision: target.expectedRevision,
-            serverRevision: result.currentRevision,
-            serverValue: result.currentValue,
+            serverRevision: result.serverRevision,
+            serverValue: result.serverValue,
           }),
         ]
       : log.conflicts;
 
   // Held writes behind an insert that will now never exist (see `awaitsInsert`).
   const stranded = new Set(
-    result.type === 'ack' ? [] : dependentsOf(log, target).filter((it) => it.status === 'queued')
+    result.kind === 'ack' ? [] : dependentsOf(log, target).filter((it) => it.status === 'queued')
   );
 
-  const refused = [...(result.type === 'reject' ? [target] : []), ...stranded];
+  const refused = [...(result.kind === 'reject' ? [target] : []), ...stranded];
   const rejects = refused.length > 0 ? [...log.rejects, ...refused.map(rejectOf)] : log.rejects;
 
   const intents = log.intents.map((it) => {
     if (stranded.has(it)) return Object.freeze({ ...it, status: 'rejected' as const });
     if (it.id !== intentId) return isWaiting(it) ? rebaseOnAck(it, target, result) : it;
-    if (result.type !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
+    if (result.kind !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
     const confirmed = Object.freeze({
       ...it,
       status: 'confirmed' as const,
@@ -555,7 +561,7 @@ export function applyServerResult<V extends object>(
  * intent so neither lingers. Pure and idempotent: an unknown intentId is a no-op.
  * The user's *decision* (overwrite vs discard) is a separate act: overwrite emits a fresh intent at
  * the server revision before clearing; discard just clears and lets sync bring the latest row.
- * (Distinct from `conflict.ts:resolveConflict`, which only *renders* a conflict as a diff view.)
+ * (Distinct from `conflict.ts:describeConflict`, which only *renders* a conflict as a diff view.)
  */
 export function clearConflict<V extends object>(
   log: IntentLog<V>,
@@ -713,7 +719,7 @@ function handedOff(confirmed: Intent<unknown>, revision: number | undefined): bo
 
 /**
  * The reconciliation rule. Projected value = base overlaid by every *overlaying* intent, applied in
- * `ts` order so the most recent write to a field wins, where an intent
+ * `createdAt` order so the most recent write to a field wins, where an intent
  * overlays iff
  *   status ∈ {queued, pending}  OR  (status = confirmed AND base.revision < serverRevision).
  * Layering them all (rather than only the newest) keeps an earlier in-flight or confirmed field on
@@ -727,7 +733,7 @@ function handedOff(confirmed: Intent<unknown>, revision: number | undefined): bo
  * insert there is no row to overlay, so it returns `undefined`, as SQL returns no row.
  *
  * An overlaying delete takes the row away, with every write before it. Only a create after it shows a row
- * again, which `createIntent` allows once the delete has settled: the step history of `createLocalStore`
+ * again, which `appendIntent` allows once the delete has settled: the step history of `createLocalStore`
  * holds both.
  */
 export function project<V extends object>(
@@ -786,9 +792,9 @@ export function findIntent<V extends object>(
  * Select intents safe to garbage-collect: rows that are terminal and no longer overlay any
  * projection, so dropping them changes nothing a caller can observe through `project`/`findIntent`.
  * Three kinds would otherwise accumulate without bound:
- *   - `superseded`: a prior not-yet-submitted write to the same entity (`createIntent`'s
+ *   - `superseded`: a prior not-yet-submitted write to the same entity (`appendIntent`'s
  *     last-writer-wins rule marks it terminal, per I2, but never deletes it);
- *   - `abandoned`: a cancelled in-flight write (`cancel`), terminal, never deleted;
+ *   - `abandoned`: a cancelled in-flight write (`abandonIntent`), terminal, never deleted;
  *   - `confirmed` whose `serverRevision` is already at-or-below its entity's current
  *     `base.revision`: the watermark `syncBase` uses to decide an intent no longer overlays (I5
  *     handoff). This covers a confirmed intent whose entity base advanced by some means other than
@@ -878,7 +884,7 @@ function rebaseOnAck<V extends object>(
   target: Intent<Partial<V>>,
   result: ServerResult<V>
 ): Intent<Partial<V>> {
-  if (result.type !== 'ack' || !result.rebaseSiblings) return it;
+  if (result.kind !== 'ack' || !result.rebaseSiblings) return it;
   if (entityKey(it) !== entityKey(target)) return it;
   const expectedRevision = acrossOwnWrite(
     it.expectedRevision,
@@ -942,7 +948,7 @@ export function release<V extends object>(log: IntentLog<V>, intentId: IntentId)
 /**
  * Undo an emit that could not be stored: drop the intent it appended and return the
  * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
- * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists). One in
+ * revoked while the emit was persisting stays gone (`collectGarbage` keeps them while the emit persists). One in
  * `refused` waited for a create the server has refused since: it is restored as refused, with its
  * notice. The dropped intent's own notice goes with it. Internal to the kernel, for the coordinator.
  */
@@ -1026,8 +1032,8 @@ function transition<V extends object>(
 }
 
 /**
- * Every overlaying intent for the entity of `key`, oldest first by `ts` (equal `ts` keep log order, so
- * the later-appended write layers on top; `createIntent` keeps `ts` strictly increasing, so only a log
+ * Every overlaying intent for the entity of `key`, oldest first by `createdAt` (equal `createdAt` keep log order, so
+ * the later-appended write layers on top; `appendIntent` keeps `createdAt` strictly increasing, so only a log
  * built some other way has ties).
  */
 function overlayingIntents<V extends object>(
@@ -1046,5 +1052,5 @@ function overlayingIntents<V extends object>(
             it.serverRevision !== undefined &&
             baseRevision < it.serverRevision))
     )
-    .toSorted((a, b) => a.ts - b.ts);
+    .toSorted((a, b) => a.createdAt - b.createdAt);
 }

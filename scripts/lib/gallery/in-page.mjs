@@ -439,7 +439,9 @@ export const inPage = {
         if (hiddenBox) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
-        const cell = el.closest('[data-vlist] :is([role="gridcell"], [role="columnheader"])');
+        const cell = el.closest(
+          '[data-virtual-list] :is([role="gridcell"], [role="columnheader"])'
+        );
         const laidOut = [...range.getClientRects()]
           .filter((r) => r.width > 0 && r.height > 0)
           .map((r) => (cell && truncates(cell) ? withinInline(r, cell) : r));

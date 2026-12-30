@@ -36,9 +36,11 @@ function mount(options: PickerOptions) {
 }
 
 const field = (el: DatePickerElement, end: 'end' | 'start'): HTMLInputElement =>
-  el.querySelector<HTMLInputElement>(`[data-dp-input-${end}]`)!;
+  el.querySelector<HTMLInputElement>(`[data-date-picker-input-${end}]`)!;
 const errors = (el: DatePickerElement): string[] =>
-  Array.from(el.querySelectorAll('[data-dp-error]'), ({ textContent }) => textContent!.trim());
+  Array.from(el.querySelectorAll('[data-date-picker-error]'), ({ textContent }) =>
+    textContent!.trim()
+  );
 
 async function empty(input: HTMLInputElement): Promise<void> {
   await userEvent.click(input);
@@ -202,7 +204,7 @@ describe('an end of a held range whose text the user has not changed', () => {
 
   it('keeps a day picked in the calendar as the start', async () => {
     const { el, onChange } = mount(held);
-    await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+    await userEvent.click(el.querySelector('[data-date-picker-trigger]')!);
     await userEvent.click(el.querySelector('[data-date="2026-06-15"]')!);
     await userEvent.fill(field(el, 'end'), '18.06.2026');
     await userEvent.keyboard('{Enter}');

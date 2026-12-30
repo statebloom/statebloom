@@ -4,7 +4,7 @@
 // otherwise holds every request until the test answers it.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
 import type { InspectionSnapshot } from './inspect.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
@@ -17,7 +17,7 @@ const spec: WireNewIntent = {
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: 1,
+  createdAt: 1,
 };
 const cloneError = new Error('DataCloneError');
 
@@ -40,7 +40,7 @@ async function boot(traced: boolean) {
     terminate() {},
   };
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
-  const store: StoreHandle<string> = await createStore<string>({
+  const store: StoreHandle<string> = await createSyncedStore<string>({
     schedule: (flush) => flush(),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
@@ -57,7 +57,7 @@ async function boot(traced: boolean) {
 
 const snapshot = (queries: number): InspectionSnapshot =>
   ({ intents: [], marker: queries, traces: [] }) as unknown as InspectionSnapshot;
-const rows = (count: number) => ({ type: 'reset', result: { rows: [], count, start: 0 } }) as const;
+const rows = (count: number) => ({ kind: 'reset', result: { rows: [], count, start: 0 } }) as const;
 const state = { conflicts: [], pending: 0, rejects: [], retrying: [] };
 
 describe.each([
@@ -80,7 +80,7 @@ describe.each([
 
     t.answer({ kind: 'emitted', intentId: 'i1' });
     await Promise.all([again, joined]);
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('inspect rejects, and the calls around it get their own snapshots', async () => {
@@ -95,7 +95,7 @@ describe.each([
 
     expect(await first).toMatchObject({ marker: 1 });
     expect(await third).toMatchObject({ marker: 3 });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('query rejects and subscribe throws, and the live subscription goes on', async () => {
@@ -103,7 +103,7 @@ describe.each([
     const notes = t.store.source<object, object>('notes');
     const counts: number[] = [];
     notes.subscribe({}, (delta) => {
-      if (delta.type === 'reset') counts.push(delta.result.count);
+      if (delta.kind === 'reset') counts.push(delta.result.count);
     });
     t.refuse.next = 'subscribe';
     await expect(notes.query({})).rejects.toBe(cloneError);
@@ -120,7 +120,7 @@ describe.each([
     // The failed subscribe did not take the live one's window slot.
     notes.setWindow?.(10, 20);
     expect(t.posted.at(-1)).toMatchObject({ kind: 'setWindow', subscriptionId: live });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 
   it('syncState rejects and subscribeSyncState throws, and a later listener is served', async () => {
@@ -140,6 +140,6 @@ describe.each([
     expect(lost).toEqual([]);
     stop();
     expect(t.posted.at(-1)).toMatchObject({ kind: 'unsubscribeSyncState', subscriptionId });
-    await t.store.destroy();
+    await t.store.dispose();
   });
 });

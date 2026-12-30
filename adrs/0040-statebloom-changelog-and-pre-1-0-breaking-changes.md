@@ -78,7 +78,7 @@ version B reads the sections between them and searches them for the identifiers 
 
 A codemod is written when the compatibility policy's codemod tier is met (a rename or shape change
 that would otherwise be made by hand at many call sites) and a published version already has the old
-form. Its vehicle is an ast-grep rule with a `fix:` section in `statebloom-lint-preset`, which already
+form. Its vehicle is an ast-grep rule with a `fix:` section in `@statebloom/lint-preset`, which already
 ships ast-grep rules (`rules/`, `sgconfig.yml`); a consumer applies it with
 `ast-grep scan --update-all`. No codemod framework is added.
 
@@ -124,7 +124,7 @@ Alternatives:
   `Migration:` sentence. A deprecation alias is added when the old and new forms cannot be swapped in
   one upgrade, for example when the replacement needs a staged migration in the consumer.
 - **A minor of `@statebloom/view` is a minor of the packages with a peer on it** (`ui`, `router`,
-  `devtools`, `vite-hmr`, `template-check`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
+  `devtools`, `vite-plugin`, `template-check`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
   a consumer who stays on the old `view`, so it must not ship in a patch. The six packages are a
   `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
   bump and version, so a changeset for `view` alone takes all six from `0.1.0` to `0.2.0`
@@ -159,7 +159,7 @@ Alternatives:
 ## Consequences
 
 - The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `mcp`, `store`, `observe`, `router`,
-  `template-check`, `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
+  `template-check`, `testing`, `ui`, `view`, `vite-plugin`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
   convention, and `@changesets/cli` is a development dependency of the workspace. The contributing

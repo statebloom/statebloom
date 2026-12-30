@@ -346,7 +346,7 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-29",
       "result": "pass",
-      "notes": "The destructive action is named in words.",
+      "notes": "The deleting action is named in words.",
       "sourceHash": "sha256-ed38ba3531819c2fb0d22572649164498ddec2eb3ad7627439770af3e5982fe2"
     },
     {

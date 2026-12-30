@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// `drawer()` leaves no `transform` on its `<dialog>`, observed in real browser engines. A transformed
+// `openDrawer()` leaves no `transform` on its `<dialog>`, observed in real browser engines. A transformed
 // element is the containing block of its `position: fixed` descendants, so a transform left behind by
 // the slide animation would anchor fixed content in an open drawer to the drawer instead of the
 // viewport. jsdom runs no animation and has no layout, so only a real engine shows it. The page is
@@ -33,7 +33,7 @@ const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
 // The drawer's content is a `position: fixed; top: 0; left: 0` probe, so where the probe lands says
 // what its containing block is: the viewport origin, or the dialog's padding box.
 const entry = `
-import { drawer } from ${JSON.stringify(drawerPath)};
+import { openDrawer } from ${JSON.stringify(drawerPath)};
 window.openDrawer = (placement, direction) => {
   document.documentElement.dir = direction;
   const probe = document.createElement('div');
@@ -44,7 +44,7 @@ window.openDrawer = (placement, direction) => {
   probe.style.width = '10px';
   probe.style.height = '10px';
   window.drawerClosed = false;
-  window.handle = drawer({
+  window.handle = openDrawer({
     placement,
     heading: 'Panel',
     body: probe,
@@ -81,7 +81,7 @@ window.settleDrawer = () => {
 // whether the close moves it from there.
 window.closeDrawer = async () => {
   const before = corner();
-  document.querySelector('[data-overlay-close]').click();
+  document.querySelector('[data-dialog-close]').click();
   for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
   const first = window.drawerClosed ? before : corner();
   const { half, finish } = holdSlide();
@@ -153,7 +153,7 @@ const direction: Direction = 'rtl';
 interface DrawerPage {
   closeDrawer: () => Promise<CloseRun>;
   drawerClosed: boolean;
-  handle?: { destroy: () => void };
+  handle?: { dispose: () => void };
   openDrawer: (placement: string, direction: string) => void;
   settleDrawer: () => boolean;
   settledSnapshot: () => Promise<Snapshot>;
@@ -258,8 +258,8 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
 
     afterEach(async () => {
       await page.evaluate(() => {
-        (globalThis as unknown as DrawerPage).handle?.destroy();
-        document.querySelectorAll('sb-overlay').forEach((element) => element.remove());
+        (globalThis as unknown as DrawerPage).handle?.dispose();
+        document.querySelectorAll('sb-dialog').forEach((element) => element.remove());
       });
     });
 

@@ -4,13 +4,13 @@ import './test-setup.js';
 // The merge entry: `font-[family-name:inherit]` must not be merged away, nor take a weight with it.
 import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
-import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
+import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
-import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineDeclarativeForm } from './forms/declarative-form.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
 import { defineOtpInput } from './otp-input.js';
@@ -41,7 +41,7 @@ beforeAll(async () => {
   defineDeclarativeForm();
   defineCombobox();
   defineCommand();
-  defineOverlay();
+  defineDialog();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -137,15 +137,15 @@ describe('native controls take the parent font', () => {
       mode: 'range',
       value: ['2026-03-10', '2026-03-12'],
     });
-    host.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
     await taskEnd();
     expectParentFont(
       host,
-      '[data-dp-trigger]',
-      '[data-dp-prev-month]',
-      '[data-dp-next-month]',
-      '[data-dp-clear]',
-      '[data-dp-preset]',
+      '[data-date-picker-trigger]',
+      '[data-date-picker-prev-month]',
+      '[data-date-picker-next-month]',
+      '[data-date-picker-clear]',
+      '[data-date-picker-preset]',
       'button'
     );
   });
@@ -156,7 +156,7 @@ describe('native controls take the parent font', () => {
   ])('the date picker text entry ($label)', (options) => {
     const host = mount(html``);
     configured(host, 'sb-date-picker', options);
-    expectParentFont(host, '[data-dp-input]', '[data-dp-trigger]');
+    expectParentFont(host, '[data-date-picker-input]', '[data-date-picker-trigger]');
   });
 
   it('the declarative form', () => {
@@ -202,8 +202,8 @@ describe('native controls take the parent font', () => {
 
   it('the overlay close button', () => {
     const host = mount(html``);
-    configured(host, 'sb-overlay', { body: 'Text', heading: 'Details', open: true });
-    expectParentFont(host, '[data-overlay-close]');
+    configured(host, 'sb-dialog', { body: 'Text', heading: 'Details', open: true });
+    expectParentFont(host, '[data-dialog-close]');
   });
 });
 

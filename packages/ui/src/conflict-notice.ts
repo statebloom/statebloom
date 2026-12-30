@@ -5,7 +5,7 @@
 //
 // Rules:
 //   - Every conflict is listed, in the order given, keyed by `intentId`.
-//   - The fields are the application's: `resolveConflict()` of the store gives those that differ.
+//   - The fields are the application's: `describeConflict()` of the store gives those that differ.
 //     `fieldLabel` names one and `formatValue` shows a value. Text, numbers and booleans need no
 //     `formatValue`.
 //   - Keep mine calls `keepMine(conflict)`, which writes the change again against the server's revision,
@@ -40,7 +40,7 @@ export interface ConflictNoticeField {
 }
 
 /**
- * One write that lost against a newer version. What `resolveConflict()` of `@statebloom/store` returns
+ * One write that lost against a newer version. What `describeConflict()` of `@statebloom/store` returns
  * fits, for a conflict of a local store's `log.conflicts` or of the synced store's `syncState`.
  */
 export interface ConflictNoticeConflict {
@@ -52,25 +52,17 @@ export interface ConflictNoticeConflict {
 }
 
 /**
- * The store calls behind the buttons. The worker store handle (`createStore`) and the write-path
- * coordinator fit as they are, with `resolveConflict`, and so does a local store (`createLocalStore`),
- * with the other two.
+ * The store calls behind the buttons. The handle of the synced store (`createSyncedStore`), the write-path
+ * coordinator and a local store (`createLocalStore`) fit as they are.
  */
-export type ConflictNoticeStore = {
+export interface ConflictNoticeStore {
+  /** Takes the server's row, then clears the conflict. A local store has it. */
+  adoptConflict?(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
+  /** Clears a conflict from the list and leaves the row as it is. */
+  clearConflict(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
   /** Sends the queued writes; called after Keep mine when present. */
   flush?(): void | Promise<void>;
-} & (
-  | {
-      /** Clears a conflict from the list. */
-      resolveConflict(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
-    }
-  | {
-      /** Takes the server's row, then clears the conflict. */
-      adoptConflict(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
-      /** Clears a conflict from the list and leaves the row as it is. */
-      clearConflict(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
-    }
-);
+}
 
 const conflictNoticeText: MessageSource<ConflictNoticeMessages> = /* @__PURE__ */ messageSource({
   conflictNotice: {
@@ -156,7 +148,7 @@ export const conflictNoticeDeclaration = /* @__PURE__ */ declareElement({
 });
 
 /** What `notice-list.ts` finds the container and its items by. */
-const PARTS = { item: 'data-conflict-id', root: 'data-sb-conflict-notice' } as const;
+const PARTS = { item: 'data-conflict-id', root: 'data-conflict-notice' } as const;
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
 export function conflictNoticeClass(options: { readonly class?: string | undefined } = {}): string {
@@ -182,9 +174,7 @@ async function keep<C extends ConflictNoticeConflict>(
 ): Promise<void> {
   const { intentId } = conflict;
   await keepMine(conflict);
-  await ('clearConflict' in store
-    ? store.clearConflict(intentId)
-    : store.resolveConflict(intentId));
+  await store.clearConflict(intentId);
   await store.flush?.();
 }
 
@@ -192,9 +182,9 @@ async function adopt(
   { intentId }: ConflictNoticeConflict,
   store: ConflictNoticeStore
 ): Promise<void> {
-  await ('adoptConflict' in store
-    ? store.adoptConflict(intentId)
-    : store.resolveConflict(intentId));
+  await (store.adoptConflict === undefined
+    ? store.clearConflict(intentId)
+    : store.adoptConflict(intentId));
 }
 
 function fieldRow<C extends ConflictNoticeConflict>(
@@ -267,20 +257,20 @@ function conflictItem<C extends ConflictNoticeConflict>(
 }
 
 /**
- * The generic ConflictNotice primitive. `resolveConflict` is `@statebloom/store`'s:
+ * The generic ConflictNotice primitive. `describeConflict` is `@statebloom/store`'s:
  *
  * ```ts
  * conflictNotice({
- *   conflicts: localStore.log.conflicts.map(resolveConflict),
+ *   conflicts: localStore.log.conflicts.map(describeConflict),
  *   store: localStore,
  *   keepMine: (c) =>
  *     c.op === 'delete'
- *       ? localStore.dispatch(deletionOf(c.entityId, c.serverRevision))
+ *       ? localStore.emit(deletionOf(c.entityId, c.serverRevision))
  *       : localStore.update(c.entityId, c.change, { expectedRevision: c.serverRevision }),
  *   describe: (c) => `"${titleOf(c.entityId)}" was changed on the server.`,
  * });
  * conflictNotice({
- *   conflicts: syncState.conflicts.map(resolveConflict),
+ *   conflicts: syncState.conflicts.map(describeConflict),
  *   store: storeHandle,
  *   keepMine: (c) => storeHandle.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
  *   formatValue: (value) => (value instanceof Date ? day.format(value) : String(value)),
@@ -296,7 +286,7 @@ export function conflictNotice<C extends ConflictNoticeConflict>(
   return html`<div
     class=${conflictNoticeClass(options)}
     tabindex="-1"
-    data-sb-conflict-notice
+    data-conflict-notice
     data-testid=${testId ?? nothing}
     ${ref(trackNotices(PARTS, ids, messages.announce, options.returnFocus))}
   >

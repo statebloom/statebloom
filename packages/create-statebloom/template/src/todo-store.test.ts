@@ -1,6 +1,6 @@
 // The kernel-lite todo example: create + update through `createLocalStore`, signals-reactive
 // projections with `@statebloom/view`'s real `signal`/`computed`, and time-travel over the intent
-// log. The last two tests answer more writes as a server would: one with `store.resolve`, and one with
+// log. The last two tests answer more writes as a server would: one with `store.applyServerResult`, and one with
 // a scripted submit port from `@statebloom/testing`.
 // The docs site's Data store and Testing guides print the code between the docgen-example markers.
 import { listConflicts } from '@statebloom/store';
@@ -40,10 +40,10 @@ describe('kernel-lite todo example', () => {
     expect(done()).toBe(false);
 
     // Someone else renamed the todo first (revision 3), so the server refuses the stale write.
-    store.resolve(reopen, {
-      type: 'conflict',
-      currentRevision: 3,
-      currentValue: { title: 'Write the guide', done: true },
+    store.applyServerResult(reopen, {
+      kind: 'conflict',
+      serverRevision: 3,
+      serverValue: { title: 'Write the guide', done: true },
     });
 
     // The projection is back to the last acknowledged row: the refused write no longer shows.
@@ -63,9 +63,9 @@ describe('kernel-lite todo example', () => {
   it('shows a write at once, through a retry, until a newer row of the server wins', async () => {
     const { store, todo, title } = createTodoStore();
     const server = scriptedSubmitPort<Todo>(
-      { type: 'retry', retryAfterMs: 10 }, // the server is busy
-      { type: 'ack', serverRevision: 3, rebaseSiblings: true },
-      { type: 'conflict', currentRevision: 5, currentValue: { title: 'Their title', done: true } }
+      { kind: 'retry', retryAfterMs: 10 }, // the server is busy
+      { kind: 'ack', serverRevision: 3, rebaseSiblings: true },
+      { kind: 'conflict', serverRevision: 5, serverValue: { title: 'Their title', done: true } }
     );
     const stop = server.serve(store);
 

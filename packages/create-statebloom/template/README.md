@@ -79,7 +79,7 @@ imports `./hello-counter`, then `<sb-hello-counter></sb-hello-counter>` in `inde
 any other HTML element. A top-level call also keeps the class's type: `HelloCounter` is the real
 generated class, so `ElementOf<typeof HelloCounter>` carries the props and events you declare (see
 "Declaring your elements" below), which a function typed as returning `CustomElementConstructor`
-would lose. And it is what lets `@statebloom/vite-hmr` hot-reload the module on its own (see "Hot
+would lose. And it is what lets `@statebloom/vite-plugin` hot-reload the module on its own (see "Hot
 reloading" below). See `src/hello-counter.ts` for the full file and `src/hello-counter.test.ts` for
 the behavior it's tested against.
 
@@ -106,7 +106,7 @@ const todo = asEntityId('todo-write-docs');
 
 const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
 // There is no server here, so the app answers its own writes, or each one stays in the log for good.
-store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
 
 const title = computed(() => store.project(todo)?.value.title ?? '(none)');
 const done = computed(() => store.project(todo)?.value.done ?? false);
@@ -117,7 +117,7 @@ const done = computed(() => store.project(todo)?.value.done ?? false);
 the same subscribe-on-read behavior as the counter's `count()` above, just sourced from a store
 round-trip instead of a bare signal. See `src/todo-store.test.ts` for the behavior it's tested
 against, including time-travel (`store.projectionAt(todo, step)`) over the same history and a
-conflict: `store.resolve` answers a write as a server would, and the refused write is listed by
+conflict: `store.applyServerResult` answers a write as a server would, and the refused write is listed by
 `listConflicts(store.log)`. Its last test scripts the answers of a server with `scriptedSubmitPort`
 from `@statebloom/testing` and waits for them with `storeSettled`. `src/app.test.ts` checks that `<sb-todo-view>` renders the store. The
 [Data store guide](https://docs.statebloom.dev/data-store/) walks through these files
@@ -229,8 +229,8 @@ with the diagnostics off.
 ## Hot reloading (dev) — what is and isn't state-preserving
 
 `npm run dev` enables **state-preserving hot module replacement** for `defineView` components by
-default (the `statebloomDefineViewHmr()` plugin, wired into `vite.config.ts` from the versioned
-`@statebloom/vite-hmr` package — see that package's own README for the implementation and the install
+default (the `statebloom()` plugin, wired into `vite.config.ts` from the versioned
+`@statebloom/vite-plugin` package — see that package's own README for the implementation and the install
 path for adding it to an existing, non-scaffolded Vite app). Edit a component and save, and it
 updates **in place** — the counter keeps its count, no full page reload, no lost app state. This is
 dev-only: `npm run build` (production) includes none of the HMR machinery.
@@ -246,7 +246,7 @@ the StateBloom repository): with the dev server running in headless Chromium, th
 to 2, `src/hello-counter.ts`'s template text is edited on disk, and the test requires a Vite `update`
 (no `full-reload`, no page load), the edited text on screen with the count still 2, and the next click
 counting on from it. The other bullets below (state derivation, props, the full-reload fallbacks)
-are covered by `@statebloom/view`'s and `@statebloom/vite-hmr`'s own tests; that browser check does
+are covered by `@statebloom/view`'s and `@statebloom/vite-plugin`'s own tests; that browser check does
 not cover them.
 
 Because a defined custom-element constructor can't be replaced, HMR swaps the _implementation behind
@@ -381,7 +381,7 @@ on purpose, put a comment with `statebloom-template-check-ignore` on the line ab
 template.
 
 **The StateBloom lint rules.** The last step runs the [ast-grep](https://ast-grep.github.io/) rules
-from `statebloom-lint-preset` (`sgconfig.yml` points at them; the `@ast-grep/cli` dev dependency
+from `@statebloom/lint-preset` (`sgconfig.yml` points at them; the `@ast-grep/cli` dev dependency
 provides the binary). They catch mistakes that otherwise show only in the browser, or not at all:
 
 - `${count}` instead of `${count()}` in a template (SB201, error),
@@ -498,10 +498,10 @@ you register under another prefix or tag. Declare the tag with the element's cla
 
 ```ts
 // src/acme-elements.ts
-import { configureTagPrefix, html } from '@statebloom/view';
+import { setTagPrefix, html } from '@statebloom/view';
 import { defineCombobox, type ComboboxElement } from '@statebloom/view/overlays';
 
-configureTagPrefix('acme');
+setTagPrefix('acme');
 defineCombobox();
 
 declare global {

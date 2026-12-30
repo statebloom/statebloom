@@ -21,7 +21,7 @@ in "A store worker".
 
 **Breaking,** for a store core of your own and for a worker or a page that speaks the protocol itself:
 
-- `createStore` puts a `requestId` on every request but `ping`, and every event that answers a request
+- `createSyncedStore` puts a `requestId` on every request but `ping`, and every event that answers a request
   has to carry it. Migration: add `requestId: req.requestId`, when the request has one, to the `ready`,
   `inspection`, `emitted` and `closed` you emit, to the first `delta` of a `subscribe` and to the first
   `syncState`, which `createSyncStateFeed` does. Answer every request that has no event of its own with

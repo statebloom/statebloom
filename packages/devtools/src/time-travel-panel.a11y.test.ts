@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import { asEntityId } from '@statebloom/core';
 import { createLocalStore, plainSignalFactory } from '@statebloom/store';
-import { localStoreIntentLogSource, type IntentLogSource } from './intent-log-source.js';
+import { createLocalStoreIntentLogSource, type IntentLogSource } from './intent-log-source.js';
 import { TimeTravelPanelElement } from './time-travel-panel.js';
 
 const TIME_TRAVEL_TAG = tag('time-travel-panel');
@@ -25,7 +25,7 @@ function fourStepSource(): IntentLogSource {
   store.update(TASK_A, { status: 's1' });
   store.update(TASK_A, { status: 's2' });
   store.update(TASK_A, { status: 's3' });
-  return localStoreIntentLogSource(store);
+  return createLocalStoreIntentLogSource(store);
 }
 
 /** `source` is assigned directly, before append. */
@@ -134,7 +134,7 @@ describe('TimeTravelPanelElement a11y (AC3)', () => {
 
   it('makes the scrolling body a named, focusable region', () => {
     const el = mount(fourStepSource());
-    const body = el.querySelector<HTMLElement>('.sb-time-travel__body')!;
+    const body = el.querySelector<HTMLElement>('.sb-time-travel-panel__body')!;
     expect(body).toHaveAttribute('role', 'region');
     expect(body).toHaveAttribute('aria-label', 'Time-travel details');
     expect(body).toHaveAttribute('tabindex', '0');

@@ -4,20 +4,20 @@
 // Vite plugin's install runs only in dev, behind `apply: 'serve'` / `import.meta.env.DEV`) drops
 // this whole file: the registry, the swap algorithm, the compatibility gate, and the Vite glue. The
 // element-side steps the hook drives are a separate matter: they sit behind
-// `define-view-hot-steps.ts`'s `viewHotReload`, which a production build compiles out whether or not
+// `define-view-hot-steps.ts`'s `viewHmr`, which a production build compiles out whether or not
 // this file is bundled.
 //
 // See ADR-0006 §2, "Hot reload does not trip the collision error", for the mechanism and the
 // "compatible edit" contract this implements.
 import { camelToKebab, isViewPropDeclaration } from './define-view-attributes.js';
 import type { ViewPropEntry } from './define-view-types.js';
-import { setDefineViewHotReloadHook } from './define-view.js';
+import { setDefineViewHmrHook } from './define-view.js';
 import type {
-  DefineViewHotReloadDecision,
-  DefineViewHotReloadHook,
-  DefineViewHotReloadRegistration,
+  DefineViewHmrDecision,
+  DefineViewHmrHook,
+  DefineViewHmrRegistration,
   DefineViewOptions,
-  HotReloadInstanceControls,
+  HmrInstanceControls,
   ViewCssStates,
   ViewEventDeclaration,
   ViewEvents,
@@ -42,12 +42,12 @@ interface RegistryEntry {
    * first registration. Normalized once here, rather than diffing raw declarations at compare time,
    * so `{}` and `{ bubbles: true }` (the same emitted event, spelled two ways) are never read as a
    * change, and so the gate's comparison is a flat map-equality check instead of re-deriving
-   * defaults on every `applyDefineViewHotUpdate` call. */
+   * defaults on every `applyDefineViewHmrUpdate` call. */
   readonly eventInits: ReadonlyMap<string, ResolvedEventInit>;
   /** Whether the class is form-associated, which the platform reads once, when the tag is defined. What
    * `formValue()` was given is read from the active options, so an edit to that swaps. */
   readonly formAssociated: boolean;
-  readonly instances: ReadonlySet<HotReloadInstanceControls>;
+  readonly instances: ReadonlySet<HmrInstanceControls>;
   /** Each declared prop's resolved default, attribute name and reflect flag, captured at first
    * registration: the per-definition prop maps are resolved once from the original options, so an edit
    * to any of these on an unchanged key is not applied by a swap. */
@@ -155,8 +155,8 @@ function samePropDeclarations(
 
 const registry = new Map<string, RegistryEntry>();
 
-/** Outcome of a hot update driven through {@link applyDefineViewHotUpdate}. */
-export type DefineViewHotUpdateResult =
+/** Outcome of a hot update driven through {@link applyDefineViewHmrUpdate}. */
+export type DefineViewHmrUpdateResult =
   | {
       /** How many live instances were refreshed. */
       readonly instances: number;
@@ -197,7 +197,7 @@ function sameKeySet(a: readonly string[], b: readonly string[]): boolean {
  * `define-view-hot-steps.ts`). A throw from the first render leaves it rebuilt on the new
  * generation, its render effect alive, as for any first render that throws.
  */
-function hotReplaceInstance(controls: HotReloadInstanceControls): readonly string[] {
+function hotReplaceInstance(controls: HmrInstanceControls): readonly string[] {
   const beforeValues = controls.snapshotState();
   const beforeKeys = controls.stateKeys();
   controls.teardown();
@@ -242,14 +242,14 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * `define-view-hot-steps.ts`). An incompatible update repoints nothing, so a detached instance
  * reconnects as a live one stayed: untouched.
  */
-export function applyDefineViewHotUpdate<
+export function applyDefineViewHmrUpdate<
   S,
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
   C extends ViewCssStates = Record<never, never>,
   T = never,
->(tag: string, newOptions: DefineViewOptions<S, P, R, E, C, T>): DefineViewHotUpdateResult {
+>(tag: string, newOptions: DefineViewOptions<S, P, R, E, C, T>): DefineViewHmrUpdateResult {
   const entry = registry.get(tag);
   if (entry === undefined) return { kind: 'unregistered' };
 
@@ -362,10 +362,10 @@ export function applyDefineViewHotUpdate<
  * reached through the module-re-execution path; a direct seam call does not queue one). */
 let pendingReloadReason: string | null = null;
 
-const hook: DefineViewHotReloadHook = (
-  registration: DefineViewHotReloadRegistration,
+const hook: DefineViewHmrHook = (
+  registration: DefineViewHmrRegistration,
   options: DefineViewOptions<unknown, ViewProps, ViewProperties, ViewEvents, ViewCssStates>
-): DefineViewHotReloadDecision => {
+): DefineViewHmrDecision => {
   const existing = registry.get(registration.tag);
   if (existing === undefined) {
     registry.set(registration.tag, {
@@ -389,7 +389,7 @@ const hook: DefineViewHotReloadHook = (
   // An already-registered tag re-defining itself is a hot update: swap through the existing
   // (stable,
   // registered) definition, never the throwaway new class the re-execution just built.
-  const result = applyDefineViewHotUpdate(registration.tag, options);
+  const result = applyDefineViewHmrUpdate(registration.tag, options);
   if (result.kind === 'reload') {
     pendingReloadReason = result.reason;
     return { kind: 'reload', reason: result.reason, stableClass: existing.stableClass };
@@ -401,16 +401,16 @@ const hook: DefineViewHotReloadHook = (
  * registration-collision error. Idempotent. The create-statebloom Vite plugin injects a call to
  * this (dev only) before a component module's `defineView` calls run. In a production build it
  * changes nothing, since `defineView` and the element never consult the hook there (see
- * `viewHotReload` in `define-view-hot-steps.ts`), but a call still keeps this module in the bundle:
+ * `viewHmr` in `define-view-hot-steps.ts`), but a call still keeps this module in the bundle:
  * call it only in development. */
-export function installDefineViewHotReload(): void {
-  setDefineViewHotReloadHook(hook);
+export function installDefineViewHmr(): void {
+  setDefineViewHmrHook(hook);
 }
 
 /** Remove the dev HMR hook (restoring `defineView`'s registration-collision throw) and clear the
  * registry. Primarily for tests and teardown. */
-export function uninstallDefineViewHotReload(): void {
-  setDefineViewHotReloadHook(null);
+export function uninstallDefineViewHmr(): void {
+  setDefineViewHmrHook(null);
   registry.clear();
   pendingReloadReason = null;
 }
@@ -426,7 +426,7 @@ export interface ViteHotContext {
 
 /** Drain any queued incompatible-edit reload reason (set when a module re-execution produced a
  * `reload` decision). Returns `null` when the last update swapped cleanly. */
-export function drainDefineViewHotReloadReload(): string | null {
+export function drainDefineViewHmrReload(): string | null {
   const reason = pendingReloadReason;
   pendingReloadReason = null;
   return reason;
@@ -438,9 +438,9 @@ export function drainDefineViewHotReloadReload(): string | null {
  * the module on edit (re-running `defineView`, which applies the swap through the hook); this handler
  * then drains any incompatible-edit reason and triggers the documented full-reload fallback.
  */
-export function acceptDefineViewHotReload(hot: ViteHotContext): void {
+export function acceptDefineViewHmr(hot: ViteHotContext): void {
   hot.accept((_updatedModule) => {
-    const reason = drainDefineViewHotReloadReload();
+    const reason = drainDefineViewHmrReload();
     if (reason !== null) hot.invalidate(reason);
   });
 }

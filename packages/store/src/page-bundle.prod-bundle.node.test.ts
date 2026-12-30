@@ -1,6 +1,6 @@
 // Node only: bundles the sources as a production build would and reads esbuild's metafile.
 //
-// A page that uses `createStore`, `createOptimisticStore` or `createLocalStore` ships no Zod.
+// A page that uses `createSyncedStore`, `createOptimisticStore` or `createLocalStore` ships no Zod.
 // `protocol.ts` builds its schemas when it loads, so one value imported from it brings all of Zod along.
 import { fileURLToPath } from 'node:url';
 import { build, type Metafile } from 'esbuild';
@@ -53,7 +53,7 @@ async function bundle(name: string) {
 }
 
 describe('a page bundle of one store', () => {
-  it.each(['createStore', 'createOptimisticStore', 'createLocalStore'])(
+  it.each(['createSyncedStore', 'createOptimisticStore', 'createLocalStore'])(
     '%s brings no Zod',
     async (name) => {
       const { bundled, inputs } = await bundle(name);
@@ -70,6 +70,6 @@ describe('a page bundle of one store', () => {
       return own.filter((path) => bundled.has(path));
     };
     expect(await partOf('createOptimisticStore')).toEqual(own);
-    expect(await partOf('createStore')).toEqual([]);
+    expect(await partOf('createSyncedStore')).toEqual([]);
   });
 });

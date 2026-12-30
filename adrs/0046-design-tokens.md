@@ -48,6 +48,19 @@ The Tailwind keys leave the prefix out, so an application writes `bg-surface` fo
 chooses to import them. The classes of the components themselves have a prefix (§7). A key that would redefine one of Tailwind's own gets another name: `rounded-control`
 is ours, and `rounded-md` stays Tailwind's.
 
+**Beside another library's theme** (tried on 2026-12-29 with shadcn 4.24.1, style `base-nova`, and Tailwind
+4.3.5, #1029). An application that imports `tokens.css` and shadcn's theme has one key defined twice,
+`--color-border`. The import that comes last wins for both: after shadcn's theme, `border-border` paints
+`--sb-border`, also on every element shadcn's base layer styles (`* { @apply border-border }`); before it,
+`border-border` paints shadcn's `--border`. No other key collides (`--color-destructive` did until #837).
+The components of `@statebloom/ui` are not affected: `styles.css` reads `--sb-border` itself.
+
+The sharing is intended (owner, 2026-12-29). Tailwind's color keys work as a shared vocabulary (HeroUI v3
+registers `--color-border`, `--color-surface` and `--color-overlay` too): each library keeps its own variable
+underneath, and the last definition decides the utility. An application that wants one of the two sets
+`--color-border` in its own `@theme inline` after both imports. Rejected: a prefix on every key, which makes
+each utility longer (a `bg-sb-…` in place of each `bg-…`) for one key that collides today.
+
 `pnpm check:design-tokens` fails on a read of an unprefixed or undeclared property.
 
 ### 3. `tokens.json` is the source

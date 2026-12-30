@@ -5,25 +5,25 @@
 //
 //   - A host has no height of its own, so the browser gives it that of its content. It is read once the row
 //     has rendered, for all new rows together: one layout for each time that rows come into view.
-//   - The heights go into the row model (vlist-growing-model.ts), and by `rowId` into a map that outlives a
+//   - The heights go into the row model (virtual-list-growing-model.ts), and by `rowId` into a map that outlives a
 //     change of the rows. A row that was not measured counts with the average of the others.
 //   - A measured row is seldom as high as it counted, so the rows after it lie elsewhere. One row in view
-//     keeps its place on the screen, and the scroll position takes up the difference (vlist-scroll.ts).
+//     keeps its place on the screen, and the scroll position takes up the difference (virtual-list-scroll.ts).
 //   - A `ResizeObserver` on the rendered rows and the header finds what changes later: content that arrives
 //     late, an open editor, the width, the font. The kept heights are dropped when the text is laid out
 //     differently.
 import { effect, signal, unowned, untrack } from './signals.js';
-import { growingRows, type GrowingRows } from './vlist-growing-model.js';
-import { carryOffset, computeScrollAdjustment } from './vlist-layout.js';
+import { growingRows, type GrowingRows } from './virtual-list-growing-model.js';
+import { carryOffset, computeScrollAdjustment } from './virtual-list-layout.js';
 import {
   keepRows,
   provideRowGrowth,
   type RowGrowth,
   setHeaderHeight,
   UNMEASURED_ROW_HEIGHT,
-} from './vlist-row-height.js';
-import { followViewport, placeHosts, renderRows } from './vlist-rows.js';
-import { WHITE_SPACE } from './vlist-scaffold.js';
+} from './virtual-list-row-height.js';
+import { followViewport, placeHosts, renderRows } from './virtual-list-rows.js';
+import { WHITE_SPACE } from './virtual-list-scaffold.js';
 import {
   coveredHeight,
   emitWindow,
@@ -31,8 +31,8 @@ import {
   rowAt,
   viewportHeight,
   type PoolEntry,
-  type VListState,
-} from './vlist-state.js';
+  type VirtualListState,
+} from './virtual-list-state.js';
 
 /** An empty row still has a line, and a row is a target of at least 24 px (WCAG 2.5.8). */
 const LEAST_HEIGHT = 'max(24px, 1lh)';
@@ -66,7 +66,7 @@ function textLayout(header: HTMLElement): string {
 }
 
 /** Let the rows of `s` grow. It has the header and no rows, or rows of one height. */
-function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): RowGrowth {
+function mountRowGrowth<Row>(s: VirtualListState<Row>, rowId: (row: Row) => string): RowGrowth {
   const { container, header } = s;
   const { overflowWrap } = container.style;
   const fonts = container.ownerDocument.fonts as FontFaceSet | undefined;
@@ -234,7 +234,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
     aim(rank) {
       aim = { offset: s.scroll.now(), rank };
     },
-    destroy() {
+    dispose() {
       cancelAnimationFrame(frame);
       stop();
       observer?.disconnect();

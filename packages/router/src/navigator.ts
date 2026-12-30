@@ -1,3 +1,4 @@
+import type { Dispose } from '@statebloom/view/signals';
 import { createPath, parsePath, type Location } from './location.js';
 import { shouldInterceptNavigateEvent } from './intercept.js';
 import { PLACEHOLDER_ORIGIN, resolveSameOrigin } from './same-origin.js';
@@ -68,7 +69,7 @@ export interface RouterNavigator {
    * scroll to a fragment, unless another navigation has started by then. A rejected promise ends the
    * wait too, and is still reported as an unhandled rejection. Any other return value is ignored.
    */
-  subscribe(listener: () => unknown): () => void;
+  subscribe(listener: () => unknown): Dispose;
 }
 
 // ── Scroll restoration across the three navigators ─────────────────────────────────────────────────
@@ -207,7 +208,7 @@ function bothMounted(a: Mounted, b: Mounted): Mounted {
  */
 function createEmitter(): {
   emit(onNotified?: (mounted: Mounted) => void): void;
-  subscribe(listener: () => unknown): () => void;
+  subscribe(listener: () => unknown): Dispose;
 } {
   const listeners = new Set<() => unknown>();
   return {

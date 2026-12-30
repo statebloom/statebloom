@@ -7,7 +7,7 @@
 //   - the projection contracts (ProjectionSource/ProjectionDelta, Intent, Command, re-exported
 //     from @statebloom/boundaries) and the projection registry/source factories;
 //   - the intent machine, write-path coordinator, IntentSubmitPort, and EntityMutationAdapter;
-//   - optimisticEntity + EntityOverlayDescriptor (the parameterized optimism-as-join seam);
+//   - optimisticEntity + EntityOverlayDefinition (the parameterized optimism-as-join seam);
 //   - the schema loader; the store handle; the sync source/sink contracts.
 //
 // It excludes every concrete projection definition (task-window, blocked, comments, attention,
@@ -39,11 +39,11 @@ export type {
 // depends on ProjectionReader alone, a write-path consumer on WritePath, etc. StoreHandle satisfies
 // all of them.
 export {
-  createStore,
+  createSyncedStore,
   EmitError,
   type EmitFailure,
-  EvictError,
-  type EvictFailure,
+  RevokeError,
+  type RevokeFailure,
   type ProjectionReader,
   type StoreAdmin,
   type StoreDiagnostics,
@@ -88,7 +88,7 @@ export {
   OVERLAY_STATUSES,
   optimisticEntity,
   type CastColumn,
-  type EntityOverlayDescriptor,
+  type EntityOverlayDefinition,
   type PgCastType,
 } from './projection/entity-overlay.js';
 
@@ -109,9 +109,9 @@ export type {
 export {
   acknowledgeReject,
   applyServerResult,
-  cancel,
+  abandonIntent,
   collectGarbage,
-  createIntent,
+  appendIntent,
   createLog,
   findIntent,
   project,
@@ -134,8 +134,8 @@ export { rowKey } from './id-key.js';
 export {
   hasConflict,
   listConflicts,
-  resolveConflict,
-  type ConflictResolution,
+  describeConflict,
+  type ConflictView,
   type FieldConflict,
 } from './intent/conflict.js';
 export {
@@ -163,13 +163,13 @@ export {
 // ── Write-path bindings (entity-agnostic; the task/comment adapters are excluded) ──
 export {
   bootCoordinator,
-  createDispatchingSubmitPort,
+  createDispatchingIntentSubmitPort,
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
   type BootCoordinatorOptions,
   type EntityMutationAdapter,
-  type HttpSubmitPortOptions,
+  type HttpIntentSubmitPortOptions,
   type MutationResponse,
   type MutationSender,
   type SyncBackSinkEntry,
@@ -185,9 +185,9 @@ export {
 export {
   buildTableBlocks,
   guardDdl,
-  loadDeferredIndexes,
-  loadSchema,
-  loadSchemaBoot,
+  createDeferredIndexes,
+  applySchema,
+  applyBootSchema,
   parseTableName,
   partitionSchemaDdl,
   splitSchemaBlocks,
@@ -210,7 +210,7 @@ export {
   type NetworkRequest,
   type NetworkTrace,
   type StoreTraceOptions,
-  type TraceSettings,
+  type TraceOptions,
 } from './trace.js';
 
 // ── Time-travel over the intent log ──────────────────────────────────────────
@@ -219,7 +219,7 @@ export {
 export { logAtStep, projectionAtStep, stepCount } from './time-travel.js';
 
 // ── Kernel-lite tier: the in-memory intent-log store ─────────────────────────
-// Packages createLog/createIntent/submit/project + the time-travel utilities into a thin stateful
+// Packages createLog/appendIntent/submit/project + the time-travel utilities into a thin stateful
 // store with no Postgres/worker (and no @statebloom/view) dependency: the middle rung of the
 // data-layer gradient. Entity-agnostic, with no reconciliation logic of its own; see local-store.ts.
 export {

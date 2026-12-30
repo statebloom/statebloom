@@ -86,7 +86,7 @@ describe('name and description', () => {
         const control = page.getByRole(role, { exact: true, name: exact }).element();
         expect(pickers()[index]!.contains(control)).toBe(true);
       }
-      const texts = described(pickers()[0]!.querySelector('[data-dp-input], button')!);
+      const texts = described(pickers()[0]!.querySelector('[data-date-picker-input], button')!);
       expect(texts.slice(0, 2)).toEqual(['A workday.', 'Not a Sunday.']);
       expect(texts.at(-1)).toBe('Too early.');
       const { violations } = await axe.run(document.body, {
@@ -109,14 +109,14 @@ describe('datePicker()', () => {
         defaultValue: '2026-06-10',
         label: 'Due',
         onChange: (value) =>
-          seen.push(value, document.activeElement?.hasAttribute('data-dp-trigger')),
+          seen.push(value, document.activeElement?.hasAttribute('data-date-picker-trigger')),
       })
     );
-    await userEvent.click(host.querySelector('[data-dp-trigger]')!);
+    await userEvent.click(host.querySelector('[data-date-picker-trigger]')!);
     await userEvent.click(host.querySelector('[data-date="2026-06-15"]')!);
     expect(seen).toEqual(['2026-06-15', true]);
     // The same date again changes nothing, so nothing is reported.
-    await userEvent.click(host.querySelector('[data-dp-trigger]')!);
+    await userEvent.click(host.querySelector('[data-date-picker-trigger]')!);
     await userEvent.click(host.querySelector('[data-date="2026-06-15"]')!);
     expect(seen).toHaveLength(2);
     expect(host.querySelector('[role="dialog"]')).toBeNull();

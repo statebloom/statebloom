@@ -49,12 +49,12 @@ coupling boundary, applied to visuals):
 - **Generic layer (StateBloom-bound).** The primitives, their call-form, their state contract, and their
   **semantic vocabulary** must be _market-normal_; an external consumer adopting the headless runtime should
   find exactly the conventions they already know from Radix / shadcn / Ark. This layer carries **industry-norm
-  tones** (`success` / `warning` / `destructive` / `info` / `neutral`) and carries no application's philosophy.
+  tones** (`success` / `warning` / `danger` / `info` / `neutral`) and carries no application's philosophy.
 - **The application's styled layer (policy on top).** An application's own design philosophy (for example
   _signals over verdicts_, where color draws attention without judging) is a **usage policy and a theme**, layered onto
   the generic primitives. It is **not** a renamed API and it does **not** live in the reusable core.
 
-Concretely: the primitive _offers_ `tone: 'destructive'`; an application's product UI can _choose not to_ paint
+Concretely: the primitive _offers_ `tone: 'danger'`; an application's product UI can _choose not to_ paint
 status signals with verdict tones, preferring `neutral` plus its own `attention`/`change` accents (see §6).
 Bake one application's ethics into StateBloom and every consumer inherits an opinion they didn't ask for.
 
@@ -67,28 +67,28 @@ learned in one primitive transfers to every other. This table is **binding on ev
 synonym (`type` for `variant`, a bespoke `.is-open` class instead of `data-state`) is off-grammar and gets
 corrected in review.
 
-| Axis                      | Layer        | Convention                                                                         | Shared vocabulary                                                                                                                                     |
-| ------------------------- | ------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `spinner` · `skeleton` · `emptyState` · `errorState` (`input`, `tooltip`, `menu` and `combobox` are elements)           |
-| **`variant`**             | generic      | visual weight; same words everywhere                                               | `primary` · `outline` · `ghost` · `subtle`                                                                                                            |
-| **`size`**                | generic      | one scale everywhere                                                               | `sm` · `md` · `lg`                                                                                                                                    |
-| **`tone`**                | generic      | semantic intent: **industry norm** (matches Radix/shadcn/Material)                 | `neutral` · `info` · `success` · `warning` · `destructive`; `button` adds `accent`                                                                    |
-| **App accents**           | app-specific | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                                |
-| **Tokens**                | generic      | Tailwind v4 `@theme` custom properties (token name **is** the utility name), OKLCH | `--text-*` / `--space-*` scales; `--color-{tone}-*` (`success`/`warning`/`destructive`/`info`/`neutral`); `--color-accent-*` for the brand affordance |
-| **State**                 | generic      | `data-*`, or `:state()` on a custom element's own state (ADR-0008)                 | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                       |
-| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController`                                                                                                       |
-| **File / test / gallery** | generic      | one shape per primitive                                                            | `packages/ui/src/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                               |
+| Axis                      | Layer        | Convention                                                                         | Shared vocabulary                                                                                                                                |
+| ------------------------- | ------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `spinner` · `skeleton` · `emptyState` · `errorState` (`input`, `tooltip`, `menu` and `combobox` are elements)      |
+| **`variant`**             | generic      | visual weight; same words everywhere                                               | `primary` · `outline` · `ghost` · `subtle`                                                                                                       |
+| **`size`**                | generic      | one scale everywhere                                                               | `sm` · `md` · `lg`                                                                                                                               |
+| **`tone`**                | generic      | semantic intent: **industry norm** (matches Radix/shadcn/Material)                 | `neutral` · `info` · `success` · `warning` · `danger`; `button` adds `accent`                                                                    |
+| **App accents**           | app-specific | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                           |
+| **Tokens**                | generic      | Tailwind v4 `@theme` custom properties (token name **is** the utility name), OKLCH | `--text-*` / `--space-*` scales; `--color-{tone}-*` (`success`/`warning`/`danger`/`info`/`neutral`); `--color-accent-*` for the brand affordance |
+| **State**                 | generic      | `data-*`, or `:state()` on a custom element's own state (ADR-0008)                 | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                  |
+| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController`                                                                                                  |
+| **File / test / gallery** | generic      | one shape per primitive                                                            | `packages/ui/src/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                          |
 
 **Why `variant`/`size`/`tone` are three orthogonal axes (there is no single `kind` prop):** they answer three different
 questions: _how heavy does this look_ (`variant`), _how big_ (`size`), _what does it semantically say_
-(`tone`), and compose independently (a filled destructive button is `variant:'primary', tone:'destructive'`).
+(`tone`), and compose independently (a filled button that deletes is `variant:'primary', tone:'danger'`).
 Collapsing them into one enum is the exact combinatorial mess this system exists to prevent.
 
 **An axis that is not weight, size or intent gets its own name.** `variant` means only the four
 weights above and `size` only the `sm`/`md`/`lg` scale. A choice of markup arrangement is `layout`
 (`checkbox`'s `inline`/`card`, `errorState`'s `page`/`banner`), and a choice of outline is `shape`
 (`skeleton`'s `text`/`block`/`circle`). A primitive may use fewer steps of the size scale
-(`emptyState` has `sm` and `lg`) or extend it outward (`OverlaySize` adds `xl` for `dialog` and
+(`emptyState` has `sm` and `lg`) or extend it outward (`DialogSize` adds `xl` for `dialog` and
 `drawer`, `icon()` adds `xs`), but a step keeps its name and its meaning: `md` is never renamed and
 `sm` is always the smaller one. The form controls share one `size` scale: `input` and
 `selectTriggerClass()` are 32px (`sm`), 40px (`md`) and 48px (`lg`) tall, and `textarea` takes the
@@ -156,7 +156,7 @@ for every one, emitting `@theme`-bridged utilities:
 ```ts
 button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
 badge({ tone: 'info' }, '3 pending');
-button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project');
+button({ variant: 'primary', tone: 'danger', onClick: del }, 'Delete project');
 card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`);
 ```
 
@@ -289,7 +289,7 @@ a layering check keeps app packages out), the same shape as every other primitiv
 **Error summary: the second error channel.** `FormAssociatedElement.applyValidationIssues`
 maps every Zod issue to its field, not just the first (`fieldError(field)`/`isFieldInvalid` read them
 one at a time). `fieldErrorEntries()` (protected) is the flat-array view of that same map, and
-`formErrorSummary({ errors, id?, title? })` (`form-error-summary.ts`) is what turns it into one
+`formErrorSummary({ errors, id?, heading? })` (`form-error-summary.ts`) is what turns it into one
 `role="alert"` list a keyboard/screen-reader user can act on immediately, instead of hunting field by
 field:
 
@@ -305,7 +305,7 @@ protected template() {
           message,
         })),
       })}
-      ${field({ id: 'task-form-title', label: 'Title', error: this.fieldError('title') }, ...)}
+      ${field({ id: 'task-form-title', label: 'Title', errorMessage: this.fieldError('title') }, ...)}
       ...
     </form>
   `;
@@ -357,7 +357,7 @@ fieldArray({
 ```
 
 The row's `id`/`name` must be derived from its current `index` (`checklist-item-${index}` above); that
-is what keeps each row's `field()` (its help/error ids, its `aria-describedby` chain) uniquely
+is what keeps each row's `field()` (its hint/error ids, its `aria-describedby` chain) uniquely
 addressable as rows are added and removed. Keyboard access to Add/Remove needs no extra wiring: they are
 real `<button type="button">` elements, so Tab order and activation come free from the browser. Focus
 follows the list: after Remove, focus moves to the Remove button of the row that took the removed
@@ -376,12 +376,12 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 - **`hint`**: persistent help text, always visible regardless of `invalid`. Renders as its own `<p>`
   directly below the `<input>`, above any `errorMessage` `<p>`: same relative order `field()` already
-  uses for `help`/`error`.
+  uses for `hint`/`errorMessage`.
 - **Composed `aria-describedby`**: `composeDescribedBy(...ids)` (`@statebloom/ui`'s `aria.ts`, exported
   from the package barrel) filters absent candidates and joins the rest with a space, **preserving
   caller order**, returning `undefined` (never `''`) when nothing survives. `input.ts` calls it with
   the hint id first and the error id second, the same ordering convention
-  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (help before error):
+  `packages/view/src/forms/field.ts`'s `fieldA11y()` uses for `field()` (hint before error):
   the hint explains the constraint, the error reports the current violation of it. Neither source ever
   silently replaces the other, both render, and both ids are chained. Reuse this helper for any primitive
   with the same hint+error shape (textarea, input-group) rather than re-deriving it per control.
@@ -494,7 +494,7 @@ Persistence is also explicitly **not** a full substitute for a durable surface: 
 recovery-relevant failure should have an inline/page/dialog representation of its own (an
 `errorState()` banner, a dialog, a field error) with a persistent toast supplementing it and never
 replacing it; see `site/src/pages/announcements.astro`'s "Toasts and errors that stay" section (`#notification-policy`) for the
-consumer-facing version of this guidance, and packages/view/DESIGN.md (`overlays/toast.ts`, `overlays/toaster-element.ts`)
+consumer-facing version of this guidance, and packages/view/DESIGN.md (`overlays/toast.ts`, `overlays/toaster.ts`)
 for the full design rationale, including how the toast's own announcement avoids
 double-speaking a paired durable surface.
 
@@ -583,7 +583,7 @@ without a mouse. The combobox keeps focus in the input and tracks the active opt
 additional content without the additional content disappearing." `TooltipElement` satisfies this by
 listening for `pointerenter`/`pointerleave` on **both** the trigger and the content:
 leaving either one schedules a close after a short, named grace period
-(`HOVER_CLOSE_GRACE_MS` in `tooltip-element.ts`, 200ms) rather than closing immediately, so the
+(`HOVER_CLOSE_GRACE_MS` in `tooltip.ts`, 200ms) rather than closing immediately, so the
 pointer has time to cross the `AnchorController`'s 6px anchor gap onto the content; re-entering either
 element cancels the pending close.
 
@@ -650,31 +650,31 @@ rest of §9: nothing here is drop-in.
 
 ### Animating an overlay's exit: `beforeClose`
 
-Anything built on `OverlayElement` (which is **every modal in the app**; dialog, alertDialog, drawer,
+Anything built on `DialogElement` (which is **every modal in the app**; dialog, openAlertDialog, drawer,
 command palette, conflict overlay, task detail) needs a dedicated hook for an exit animation, and the reason
 is worth knowing before you reach for `AnimatePresenceController` on a modal. `dialog.close()` drops the `open`
 attribute, and the surface's display utilities are deliberately `[open]`-gated to avoid a specificity fight
 with the UA's `dialog { display: none }` rule, so the instant the dialog closes it is `display: none`. Every
-dismissal path (Escape, backdrop, close button) would run that synchronously, before `overlay-close`
+dismissal path (Escape, backdrop, close button) would run that synchronously, before `dialog-close`
 fires, leaving **no paint window** in which an exit animation could be seen.
 
-The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-overlay>`: an optional async
+The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-dialog>`: an optional async
 hook it awaits before a close by the user. Three properties to preserve if you touch it:
 
 - **Opt-in, and the no-hook path stays fully synchronous.** The branch in `#handleClose()` is explicit
   rather than an unconditional `await`, so an overlay that sets no hook closes on the same tick as the
   dismissal. Making the method unconditionally `async` would inject a microtask between the dismissal and
-  `dialog.close()` for every dependent in the app. Both `overlay-element.a11y.test.ts` and
+  `dialog.close()` for every dependent in the app. Both `dialog.a11y.test.ts` and
   `drawer.a11y.test.ts` pin this with a "same synchronous tick" test that queues a microtask before the
   dismissal and asserts it has not run.
 - **The hook is opaque, and that is a layering requirement.** `@statebloom/view`
   sits _below_ `@statebloom/ui`, so a placement-aware exit animation cannot live in the overlay shell. The
-  element awaits a promise and knows nothing about motion; `drawer()` owns its keyframes and its slide
+  element awaits a promise and knows nothing about motion; `openDrawer()` owns its keyframes and its slide
   in its own layer. Do not move an animation import down into `overlays/`.
 - **Under reduced motion the close is immediate.** The hook's promise is already resolved, so the
   node still leaves the DOM with no visible slide.
 
-**The one exception to the one-engine rule: `drawer()` slides with native WAAPI.** Its enter and exit are
+**The one exception to the one-engine rule: `openDrawer()` slides with native WAAPI.** Its enter and exit are
 each a single `transform` tween, run with `Element.animate()` in `packages/ui/src/drawer.ts`'s `slide()`,
 bypassing `AnimationController`. The controller (`@statebloom/view/animation`) imports `motion`, so a
 page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
@@ -685,12 +685,12 @@ once under `prefers-reduced-motion: reduce` or where `Element.animate` is missin
 module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
 or makes the case for loading `motion`.
 
-Note that `drawer()` runs its exit through its own `slide()` rather than
+Note that `openDrawer()` runs its exit through its own `slide()` rather than
 `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half. `exit()` removes
 _the element it animates_; here the animated node is the `<dialog>` **inside** the overlay while the node
 that must leave is the overlay **host**, whose removal the caller's `onClose` already owns. The §5c
 ordering still holds exactly (animation completes, then the dialog closes, then the node leaves) it is
-just orchestrated by `OverlayElement` instead of by that controller.
+just orchestrated by `DialogElement` instead of by that controller.
 
 ### Rejected: `@starting-style` / `transition-behavior: allow-discrete` for overlay exit
 
@@ -826,12 +826,12 @@ another tag declares it on `HTMLElementTagNameMap` in that shim. The package dec
 only.
 
 **A `@statebloom/ui` primitive that composes an already-registered `@statebloom/view` element must take
-an explicit `tag`, never guess one.** `dialog()` (`packages/ui/src/dialog.ts`) is the worked
-case: it composes `@statebloom/view`'s `OverlayElement` rather than reimplementing it, and defaults
-to registering it under `OVERLAY_DEFAULT_TAG` (`sb-overlay`) if the caller passes no
+an explicit `tag`, never guess one.** `openDialog()` (`packages/ui/src/dialog.ts`) is the worked
+case: it composes `@statebloom/view`'s `DialogElement` rather than reimplementing it, and defaults
+to registering it under `DIALOG_DEFAULT_TAG` (`sb-dialog`) if the caller passes no
 `DialogOptions.tag`. The Custom Elements spec forbids binding one constructor to two tag names:
 `customElements.define` throws `NotSupportedError` for it, so a host that already bound
-`OverlayElement` to a non-default tag hits that collision the moment a
+`DialogElement` to a non-default tag hits that collision the moment a
 composing primitive defaults to a _different_ tag for the same underlying constructor. `defineElement`
 (`packages/view/src/define-element.ts`) detects this direction; the same constructor already
 registered under a different tag; via an internal side-table and turns it into the same
@@ -867,7 +867,7 @@ its own call site; it is not a default.
 receives keyboard focus, the component is not entirely hidden due to author-created content." The
 Understanding document names sticky headers/footers and toast notifications as the canonical
 failure shapes; an application built on StateBloom typically has both: the toast stack
-(`packages/view/src/overlays/toaster-element.ts`) and a mobile app-shell header
+(`packages/view/src/overlays/toaster.ts`) and a mobile app-shell header
 (`sticky top-0 z-sticky … md:hidden`). The Minimum level only requires that a focused control not be
 **entirely** hidden: partial overlap is conforming.
 
@@ -937,7 +937,7 @@ toast + one transient) rather than starving behind it. With `duration="off"` on 
 success toast does not expire either, and still shows beside such a toast. A toast equal to a queued
 one joins it, and at most 20 that are not persistent wait.
 
-**What to test, and the vacuity trap.** `toaster-element.obscured.test.ts` tabs through a page of small
+**What to test, and the vacuity trap.** `toaster.obscured.test.ts` tabs through a page of small
 buttons in both directions at 320 by 256 CSS px and samples each focused one. An application needs the
 same sweep for its own fixed or sticky chrome. A sweep must count a sampled point outside the viewport
 as not visible, or fail on a target with no visible point: if such points are skipped, a
@@ -958,7 +958,7 @@ container's own header comment), which could make a **click**-based or
 because a real pointer event at a point inside the container-but-outside-any-bubble reports whatever
 is beneath. `elementFromPoint` is not fooled by this: each element's own `pointer-events` value
 governs whether _it_ is hit-testable, and a descendant can re-declare `auto` to override an inherited
-`none`, which each rendered toast bubble does (`pointer-events-auto` in `toaster-element.ts`'s
+`none`, which each rendered toast bubble does (`pointer-events-auto` in `toaster.ts`'s
 `toastTemplate()`). A point landing on a real toast bubble resolves to that bubble; a point in the
 transparent gap between bubbles resolves to whatever is visible there. This is what makes
 `elementFromPoint` measure what SC 2.4.11 actually means: the component is visually hidden.
@@ -976,8 +976,8 @@ application.
 
 ## 5f. Overlay containment at small viewport heights
 
-The modal overlay (`packages/view/src/overlays/overlay-element.ts`, `<sb-overlay>` /
-`sb-overlay`) caps the `<dialog>`'s own height and moves scrolling into a dedicated internal
+The modal overlay (`packages/view/src/overlays/dialog.ts`, `<sb-dialog>` /
+`sb-dialog`) caps the `<dialog>`'s own height and moves scrolling into a dedicated internal
 region, rather than letting the dialog grow past the viewport or scrolling the whole surface
 (header included) as one block. The full rationale lives in the module's own header comment, beside
 its entry in the docs site's API reference; this section is the pointer other §5\* entries already
@@ -993,10 +993,10 @@ adopts it directly, and a `vh` declaration beside an `env()` value would not act
 anyway, since both are valid at parse time.
 
 **Scrolling is a dedicated region of the dialog.** The dialog is a fixed-max-height column
-(`header` pinned via `shrink-0`, then `[data-overlay-content]` as the one `flex-1 min-h-0
+(`header` pinned via `shrink-0`, then `[data-dialog-content]` as the one `flex-1 min-h-0
 overflow-y-auto` scroll surface); the title and close control never scroll out of reach, only the
 body does. The exception is a header so long, or a viewport so short, that the content region would
-get less than 96px: the dialog then has `data-overlay-stacked` and scrolls as a whole. The content region also carries `tabindex="0"` so it is keyboard-scrollable even when it
+get less than 96px: the dialog then has `data-dialog-stacked` and scrolls as a whole. The content region also carries `tabindex="0"` so it is keyboard-scrollable even when it
 has no focusable descendants of its own (the SCR29 "make the scrolling container itself a tab stop"
 technique); this is picked up automatically by the `FOCUSABLE` selector and the Tab-wrap boundary,
 which both re-derive their focusable set live rather than caching it.
@@ -1096,7 +1096,7 @@ the policy for which utility to use is:
 - **Purely decorative or icon-only fixed dimensions are out of scope, and should say so at the call
   site.** A dimension sized around a single icon glyph or a lone non-whitespace character (no run of
   characters that could ever wrap) has nothing for a text-spacing override to act on: `date-picker.ts`'s
-  month-nav chevrons (`navButtonBase`, icon-only) and `overlay-element.ts`'s dialog close button
+  month-nav chevrons (`navButtonBase`, icon-only) and `dialog.ts`'s dialog close button
   (`h-8 w-8`, a bare "✕" glyph) are both documented this way at their
   definitions rather than converted.
 
@@ -1176,8 +1176,8 @@ mouse-only, the marker is not available to you**: make the control real first, o
 already discouraged by WCAG. Do not reach for it to buy a marker.
 
 **The virtualized grid is the one case where the marker goes on a CONTAINER, and should be derived
-rather than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
-the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--vlist-cols` tracks, and
+rather than authored.** A `[data-virtual-list]` grid clips for a structural reason no CSS change can remove:
+the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--sb-virtual-list-columns` tracks, and
 column alignment requires both, each row is its own grid, so only a content-independent track aligns
 columns across rows, and only `overflow: hidden` keeps a row inside the `rowHeight` box the
 `translateY` positioning assumes. Under the 1.4.12 overrides that clips **horizontally** (wider glyph
@@ -1209,7 +1209,7 @@ Options that do not work, and why. Under the four canonical overrides, a status 
 - **A `title` attribute as the reveal**: not reachable by keyboard or by touch, so it is not a
   reveal mechanism at all.
 
-`--vlist-cols`, `grid-template-columns` and the cells' `overflow: hidden` are therefore load-bearing
+`--sb-virtual-list-columns`, `grid-template-columns` and the cells' `overflow: hidden` are therefore load-bearing
 for column alignment and stay exactly as they are.
 
 **Enforcement in this repository is partial.** `pnpm check:gallery`'s text-spacing pass compares each
@@ -1247,7 +1247,7 @@ and if so, does it need an action.
   inline/page/dialog representation of its own (an `errorState()` banner, a dialog, a field error)
   with a persistent toast supplementing it. A toast can announce the same failure a
   paired `errorState()` already shows (the announcer's de-dupe window prevents double-speaking it;
-  see `overlays/toaster-element.ts`), but the toast itself is not where a retry action belongs: it
+  see `overlays/toaster.ts`), but the toast itself is not where a retry action belongs: it
   expires or is dismissed independently of the underlying condition (a success toast on a timer, an error
   toast or `toast.critical()` by the user),
   so an action button on it would either disappear before it's used or outlive the failure it acted
@@ -1366,8 +1366,8 @@ direction. Every direction-sensitive component in both packages is inverted and 
 | `runtime/accordion.ts`                                                                | No                                                                                    | `ArrowDown`/`ArrowUp`/`Home`/`End` only: block axis. No change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `runtime/virtual-list.ts`, `runtime/table.ts`                                         | Yes; `ArrowLeft`/`ArrowRight` between cells and between sortable headers              | **Inverted, horizontal pair only.** `Home`/`End` (reading order) and the block axis unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `runtime/roving-tabindex-controller.ts`                                               | No                                                                                    | `ArrowDown`/`ArrowUp` only (listbox). No change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `runtime/overlays/menu-element.ts`, `overlays/context-menu-element.ts`                | Yes; submenu open/close                                                               | **Inverted, submenu keys and side.** As in the menubar (the shared `overlays/menu-tree.ts`): `ArrowLeft` opens a submenu and `ArrowRight` steps out, resolved per keystroke, and the submenu opens on the left (`'left-start'`). `ArrowUp`/`ArrowDown`/`Home`/`End` are untouched.                                                                                                                                                                                                                                                                                                          |
-| `runtime/overlays/menubar-element.ts`                                                 | Yes; top-level roving tabindex, lateral traversal while open, AND submenu open/close  | **Inverted, all three.** `ArrowLeft`/`ArrowRight` swap which top item is "next", swap the direction of the open-vs-closed lateral hop between top-level menus, and swap which physical arrow opens vs. closes a submenu, all resolved from `resolveTextDirection(this)` per keystroke, never cached. `ArrowUp`/`ArrowDown`/`Home`/`End` are untouched (block axis / reading order). A submenu's floating placement also swaps physical side (`'right-start'` ltr / `'left-start'` rtl); see the file's own module header for why floating-ui's RTL auto-mirroring does not cover this case. |
+| `runtime/overlays/menu.ts`, `overlays/context-menu.ts`                                | Yes; submenu open/close                                                               | **Inverted, submenu keys and side.** As in the menubar (the shared `overlays/menu-tree.ts`): `ArrowLeft` opens a submenu and `ArrowRight` steps out, resolved per keystroke, and the submenu opens on the left (`'left-start'`). `ArrowUp`/`ArrowDown`/`Home`/`End` are untouched.                                                                                                                                                                                                                                                                                                          |
+| `runtime/overlays/menubar.ts`                                                         | Yes; top-level roving tabindex, lateral traversal while open, AND submenu open/close  | **Inverted, all three.** `ArrowLeft`/`ArrowRight` swap which top item is "next", swap the direction of the open-vs-closed lateral hop between top-level menus, and swap which physical arrow opens vs. closes a submenu, all resolved from `resolveTextDirection(this)` per keystroke, never cached. `ArrowUp`/`ArrowDown`/`Home`/`End` are untouched (block axis / reading order). A submenu's floating placement also swaps physical side (`'right-start'` ltr / `'left-start'` rtl); see the file's own module header for why floating-ui's RTL auto-mirroring does not cover this case. |
 | `runtime/resizable.ts`                                                                | Yes; a VERTICAL separator's `ArrowLeft`/`ArrowRight`, and the pointer→percentage math | **Inverted, both halves.** Under RTL the primary pane renders on the visual right, so `ArrowLeft` GROWS it and `ArrowRight` shrinks it; the drag reads a physical `clientX`, so the pane is measured inward from `rect.right` instead of outward from `rect.left`: the same CSS-can't-fix-this half `ui/slider.ts` documents above. A HORIZONTAL separator's `ArrowUp`/`ArrowDown` and both orientations' `Home`/`End` never invert. Direction is resolved from `resolveTextDirection(this)` per keystroke and per pointer event, never cached.                                             |
 | `runtime/overlays/select.ts`, `overlays/combobox.ts`, `overlays/list-active-index.ts` | No                                                                                    | `ArrowDown`/`ArrowUp`/`Home`/`End` only: vertical listboxes. No change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `ui/pagination.ts`, `ui/button.ts`                                                    | No                                                                                    | No arrow-key handling (`ArrowRight` appears only as an icon name / a doc example). No change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1376,7 +1376,7 @@ direction. Every direction-sensitive component in both packages is inverted and 
 
 | Site                                                      | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `runtime/overlays/toaster-element.ts`: `right-4`          | **→ `end-4`.** Notifications sit at the inline end, mirroring to visually-left under RTL. Exactly one inline inset (rule 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `runtime/overlays/toaster.ts`: `right-4`                  | **→ `end-4`.** Notifications sit at the inline end, mirroring to visually-left under RTL. Exactly one inline inset (rule 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `runtime/skip-link.ts`: `focus:left-2`                    | **→ `focus:start-2`.** A skip link is the first thing in reading order, so it belongs at the inline start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `ui/switch.ts`: track                                     | **An RTL `-scale-x-100`, paired with `[direction:ltr]` (rule 7).** One inline-axis flip on the track mirrors the whole control and carries the thumb's travel with it, but only if the track does not also mirror on its own. The track is an `inline-flex`, and per rule 1 above flexbox already follows the writing mode, so under `dir=rtl` it places its single child at the inline end; combined with the scale flip, the two mirrors compose and throw the thumb outside the track (the "on" thumb's right edge lands 22px LEFT of the track's left edge). `[direction:ltr]` pins the thumb's static origin to the physical left in both directions, so the scale flip is the only mirror. **This is the trap rule 1 sets for anyone reaching for a `scaleX(-1)` mirror: "flexbox is direction-correct as written" and "I will mirror this box myself" are each true alone and wrong together**, and rule 7 is the same trap one level up: the two halves must also agree on WHICH direction they read. |
 | `ui/switch.ts`; thumb `translate-x-*`                     | **Kept physical.** CSS has no logical `translate`, and an `inset-inline-start` animation would give up `transition-transform`'s compositor-only path. Mirrored once on the parent instead; a per-utility RTL `translate-x-*` would contend with `group-data-[state=on]:translate-x-*` (at equal specificity under `rtl:`, whose `:where()` has none, leaving stylesheet order to decide). Physical, but not LITERAL: the travel is `translate-x-5`, not `translate-x-[20px]`. A physical utility still has to be denominated in whatever its container is denominated in, or the density rescale moves one and not the other; the spacing-derived `w-11` track shrinks 20% under `compact` while a px travel does not, which leaves the thumb 3.81px outside it.                                                                                                                                                                                                                                              |
@@ -1429,7 +1429,7 @@ host whose catalog registers a glyph as a bare fragment gets it unmirrored, and 
 - **Unit**: `view/src/text-direction.test.ts` (the resolver, including the inherited-`dir` case and
   an LTR island inside an RTL document), `ui/src/tabs.rtl.test.ts`,
   `view/src/compound-rtl.a11y.test.ts`, `ui/src/slider.rtl.test.ts`,
-  `ui/src/date-picker.rtl.test.ts`, `view/src/overlays/menubar-element.rtl.test.ts` (the
+  `ui/src/date-picker.rtl.test.ts`, `view/src/overlays/menubar.rtl.test.ts` (the
   three-way inversion the table row above describes, each paired with an explicit "the block axis did
   NOT invert" assertion; a suite that only asserted the inversion would pass even if every key had
   been inverted), and `view/src/resizable.rtl.test.ts` (the same discipline applied to a
@@ -1464,20 +1464,20 @@ map as well. Left unspecified, they fight. This section is the nesting contract.
 (`packages/view/src/visually-hidden.ts`, `packages/view/src/text-direction.ts`). §5d's explicit-`tag`
 contract fixes the direction for elements: **a `@statebloom/ui` primitive composes an
 already-registered `@statebloom/view` element, taking an explicit `tag`**: `packages/ui/src/dialog.ts`
-composing `OverlayElement` is the worked case.
+composing `DialogElement` is the worked case.
 
-A schema-driven form is a _composer of primitives_, the same category as `dialog()`. So:
+A schema-driven form is a _composer of primitives_, the same category as `openDialog()`. So:
 
 - **`FormAssociatedElement` stays in `@statebloom/view/forms`.** It is infrastructure; draft→commit
   semantics, `ElementInternals`, per-field issue reconciliation, with no primitive of its own.
 - **A composer that renders `@statebloom/ui` primitives lives in `@statebloom/ui`.**
-  `DeclarativeFormElement` is in `packages/ui/src/forms/declarative-form-element.ts`, exported from
+  `DeclarativeFormElement` is in `packages/ui/src/forms/declarative-form.ts`, exported from
   `@statebloom/ui/forms`, and its `kind: 'input'` / `kind: 'textarea'` branches render `InputElement` /
   `TextareaElement` under Rules 2–4.
 - **Do NOT resolve this with an injected renderer.** Every `configure*`/`set*` seam in
-  `@statebloom/view` injects application **policy** (`provideMessages`, `configureTagPrefix`) or
+  `@statebloom/view` injects application **policy** (`provideMessages`, `setTagPrefix`) or
   **observability** (`setMountHostProfilerHook`, `setDefineViewInstrumentationHook`,
-  `setDefineViewHotReloadHook`, `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
+  `setDefineViewHmrHook`, `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
   category that routes a `@statebloom/ui` element into `@statebloom/view` at runtime; the dependency
   edge the layering rule forbids, merely deferred to call time, and invisible to the module graph that
   is supposed to enforce it.
@@ -1510,7 +1510,7 @@ The composer's per-field error slot wins; the primitive's does not render.
 
 - `InputElement` renders its `errorMessage` into a `<p role="alert">` (`packages/ui/src/input.ts`).
   `DeclarativeFormElement.fieldErrorTemplate` deliberately renders a **plain** `<p>` with no role and
-  no `aria-live` (`declarative-form-element.ts`), because the form-level `validationSummary()` is
+  no `aria-live` (`declarative-form.ts`), because the form-level `validationSummary()` is
   already the single live region (the one-announcer rule). **Passing `errorMessage` into a nested
   primitive therefore introduces a second announcer and is prohibited.** Pass `invalid` only: it
   drives `aria-invalid`, the `data-invalid` styling seam, and the border treatment, which is the whole
@@ -1527,7 +1527,7 @@ The id of the field inside `InputElement` is generated (`packages/ui/src/input.t
 chose would be a duplicate as soon as the same form is on the page twice.
 A composer must therefore not depend on the control's id. `DeclarativeFormElement`'s
 `declarative-form-control-{seq}-{name}` control id of a select or number field
-(`declarative-form-element.ts`) is _not_ part of any external contract and may change; its
+(`declarative-form.ts`) is _not_ part of any external contract and may change; its
 **error-slot** id (`fieldErrorId`, `declarative-form-{seq}-{field}-error`) is, because the base's
 describedby merge policy names it. `{seq}` is a number allocated once per form instance, so two forms
 with the same field names never share an id, and the `control` word before the number keeps a control
@@ -1699,13 +1699,13 @@ Every overlay is `position: fixed` (a modal `<dialog>` and its `::backdrop` live
 surfaces are positioned fixed by `AnchorController`; the toast stack is a fixed region). A page printed while
 one is open would repeat it on every printed page, over the content. No overlay kind is printed.
 
-| Overlay kind                                   | In print | Mechanism                                                                         |
-| ---------------------------------------------- | -------- | --------------------------------------------------------------------------------- |
-| Modal dialog / alert dialog (`OverlayElement`) | hidden   | `print:open:hidden` in the `<dialog>` surface class (also drops its `::backdrop`) |
-| Sheet / drawer (`placement` ≠ `center`)        | hidden   | `print:open:hidden` in `DRAWER_SURFACE_BASE`                                      |
-| Popover, menu, context menu, menubar, tooltip  | hidden   | `print:hidden` added by `AnchorController` to each surface it positions           |
-| Select and combobox listboxes                  | hidden   | same, through `AnchorController`                                                  |
-| Toast stack (`ToasterElement`)                 | hidden   | `print:hidden` in the region class                                                |
+| Overlay kind                                  | In print | Mechanism                                                                         |
+| --------------------------------------------- | -------- | --------------------------------------------------------------------------------- |
+| Modal dialog / alert dialog (`DialogElement`) | hidden   | `print:open:hidden` in the `<dialog>` surface class (also drops its `::backdrop`) |
+| Sheet / drawer (`placement` ≠ `center`)       | hidden   | `print:open:hidden` in `DRAWER_SURFACE_BASE`                                      |
+| Popover, menu, context menu, menubar, tooltip | hidden   | `print:hidden` added by `AnchorController` to each surface it positions           |
+| Select and combobox listboxes                 | hidden   | same, through `AnchorController`                                                  |
+| Toast stack (`ToasterElement`)                | hidden   | `print:hidden` in the region class                                                |
 
 **Why a dialog is hidden rather than "printed once in flow".** A modal is the one kind a user might want on
 paper, but it cannot be printed faithfully: its body is a height-capped scroll region (§5f), so a print would
@@ -1738,15 +1738,15 @@ and no test of the pattern.
 
 ## 6. Language & tone: the application policy layer
 
-The generic primitives ship the **full industry tone set** (`neutral`/`info`/`success`/`warning`/`destructive`).
+The generic primitives ship the **full industry tone set** (`neutral`/`info`/`success`/`warning`/`danger`).
 An application's own tone philosophy is applied **as a usage policy over that set**, in the application's
 layer only. For example, an application that treats color as attention rather than judgment:
 
 - **Prefers `neutral` for status signals** and uses its own `attention`/`change` accents (theme
   additions outside the generic-core tone set) to draw attention to signals without grading them. The
-  primitive still _offers_ `success`/`destructive`; the application simply doesn't use them to grade a
+  primitive still _offers_ `success`/`danger`; the application simply doesn't use them to grade a
   signal.
-- **Keeps `destructive` reserved for genuinely destructive _actions_** (delete, revoke). It identifies
+- **Keeps `danger` reserved for _actions_ that delete or revoke**, and for validation. It identifies
   what an action does without grading a status. That is the industry meaning.
 - **`emptyState`/`errorState` copy states a fact and an action, never assigns fault**:
   `errorState({ message: "Couldn't load members", actionLabel: 'Retry' })` gives the context and next step
@@ -1755,7 +1755,7 @@ layer only. For example, an application that treats color as attention rather th
   in the application; the generic core carries none of this.
 
 The generic token layer keeps standard status roles
-(`--color-success/-warning/-destructive/-info/-neutral`); `attention`/`change` are **an application's
+(`--color-success/-warning/-danger/-info/-neutral`); `attention`/`change` are **an application's
 styled-layer additions**. They leave `danger-*`/`warning-*` names available for their standard roles. The exact token set is in
 [`design_system_tokens.md`](./design_system_tokens.md).
 
@@ -1822,6 +1822,7 @@ card(
           : members().length === 0
             ? emptyState({
                 heading: 'No members yet',
+                headingLevel: 4,
                 action: button({ onClick: invite }, 'Invite'),
               })
             : html`<ul class="@container">
@@ -1832,7 +1833,7 @@ card(
                       class="px-2 py-1 data-[selected]:bg-accent-soft"
                     >
                       ${m.name}
-                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', onClick: () => remove(m) }, 'Remove')}
+                      ${button({ variant: 'ghost', size: 'sm', tone: 'danger', onClick: () => remove(m) }, 'Remove')}
                     </li>`
                 )}
               </ul>`
@@ -1842,7 +1843,7 @@ card(
 ```
 
 Seven distinct primitives, the three async states, the `data-*` selection idiom, `@theme` utilities
-(`text-lg`/`px-2`/`bg-accent-soft`), a container query on the list, and `destructive` used only for the destructive
+(`text-lg`/`px-2`/`bg-accent-soft`), a container query on the list, and `danger` used only for the deleting
 _action_: reading like one author wrote all of it. A screenshot of it belongs in the component gallery.
 
 ---

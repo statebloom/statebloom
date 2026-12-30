@@ -500,7 +500,7 @@ async function runBrowserCheck(baseUrl) {
     if (invalidBorderColor === validBorderColor) {
       throw new Error(
         `expected the invalid field's border-color to differ from the valid field's ` +
-          `(${JSON.stringify(validBorderColor)}), but both were the same — the border-destructive ` +
+          `(${JSON.stringify(validBorderColor)}), but both were the same — the border-danger ` +
           `utility likely never resolved`
       );
     }

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
-import { createIntent, createLog } from './intent/machine.js';
+import { appendIntent, createLog } from './intent/machine.js';
 import { buildInspectionSnapshot, createIdTags, type SubscriptionInfo } from './inspect.js';
 
 const E = asEntityId('11111111-1111-1111-1111-111111111111');
 
 describe('buildInspectionSnapshot', () => {
   it('maps intents, redacting the change payload and tagging identifiers', () => {
-    const log = createIntent(createLog<Record<string, unknown>>(), {
+    const log = appendIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-1'),
       entityTable: 'tasks',
       entityId: E,
@@ -15,7 +15,7 @@ describe('buildInspectionSnapshot', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'task.title.update',
-      ts: 5,
+      createdAt: 5,
     });
     const snap = buildInspectionSnapshot(log, [], [], createIdTags());
     const [intent] = snap.intents;
@@ -27,7 +27,7 @@ describe('buildInspectionSnapshot', () => {
   });
 
   it('keeps no number or string from an intent change, but keeps numeric params', () => {
-    const log = createIntent(createLog<Record<string, unknown>>(), {
+    const log = appendIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-2'),
       entityTable: 'tasks',
       entityId: E,
@@ -35,7 +35,7 @@ describe('buildInspectionSnapshot', () => {
       op: 'create',
       expectedRevision: 0,
       auditLabel: 'person.update',
-      ts: 6,
+      createdAt: 6,
     });
     const subs: SubscriptionInfo[] = [
       {
@@ -55,7 +55,7 @@ describe('buildInspectionSnapshot', () => {
   it('shows the same change whichever way its booleans are set, but keeps boolean params', () => {
     const inspect = (flag: boolean) => {
       const change = { consent: flag, nested: { flags: [flag, { deep: flag }] }, note: null };
-      const log = createIntent(createLog<Record<string, unknown>>(), {
+      const log = appendIntent(createLog<Record<string, unknown>>(), {
         id: asIntentId('intent-3'),
         entityTable: 'tasks',
         entityId: E,
@@ -63,7 +63,7 @@ describe('buildInspectionSnapshot', () => {
         op: 'create',
         expectedRevision: 0,
         auditLabel: 'person.update',
-        ts: 7,
+        createdAt: 7,
       });
       const subscription: SubscriptionInfo = {
         subscriptionId: 's3',
@@ -144,7 +144,7 @@ describe('buildInspectionSnapshot', () => {
 });
 
 describe('the tags of a session', () => {
-  const write = (id: string, entityTable: string, entityId: string, ts: number) => ({
+  const write = (id: string, entityTable: string, entityId: string, createdAt: number) => ({
     id: asIntentId(id),
     entityTable,
     entityId: asEntityId(entityId),
@@ -152,10 +152,10 @@ describe('the tags of a session', () => {
     op: 'update' as const,
     expectedRevision: 1,
     auditLabel: 'task.edit',
-    ts,
+    createdAt,
   });
   const logOf = (...writes: ReturnType<typeof write>[]) =>
-    writes.reduce(createIntent<Record<string, unknown>>, createLog<Record<string, unknown>>());
+    writes.reduce(appendIntent<Record<string, unknown>>, createLog<Record<string, unknown>>());
   const upper = E.toUpperCase().replace('1111', 'ABCD');
 
   it('tell one entity from another, in every snapshot', () => {

@@ -47,7 +47,7 @@ describe('HTMLElementTagNameMap', () => {
       true;
     const select: Equals<HTMLElementTagNameMap['sb-select-item'], overlays.SelectItemElement> =
       true;
-    const overlay: Equals<HTMLElementTagNameMap['sb-overlay'], overlays.OverlayElement> = true;
+    const overlay: Equals<HTMLElementTagNameMap['sb-dialog'], overlays.DialogElement> = true;
     const tooltip: Equals<HTMLElementTagNameMap['sb-tooltip'], overlays.TooltipElement> = true;
     expect([accordion, radio, toggle, resizable, select, overlay, tooltip]).not.toContain(false);
   });

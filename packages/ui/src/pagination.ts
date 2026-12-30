@@ -14,12 +14,15 @@
 //     instead of dropping it to `<body>`, as `button({ loading })` does.
 //   - The page buttons are keyed by page number, so when the window shifts (1 … 5 6 7 … 12 after
 //     choosing 7 becomes 1 … 6 7 8 … 12) focus stays on the button for the page that was chosen.
+//   - A page the user chooses is announced politely with the compact label, "Page N of M", since focus
+//     stays on the control (WCAG 4.1.3). `silent` leaves that to the application.
 //   - Previous/Next are text labels, not icons. The text comes from the message catalog; its English is
 //     neutral and never contains "!".
 //   - Reflow: the `<nav>` is a full-width `@container`. The numbered range and the compact
 //     "Page N of M" `<li>` are both always rendered; container-query variants hide one with
 //     `display: none`, never `visibility: hidden`. Previous/Next stay visible at every width. The
 //     compact label is text, not a button.
+import { announce } from '@statebloom/view/announcer';
 import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
@@ -176,6 +179,12 @@ export const paginationDeclaration = /* @__PURE__ */ declareElement({
     siblingCount: 1,
     /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
     label: { type: 'string' },
+    /**
+     * Do not announce the page the user chose, for an application that announces the change itself.
+     * By default it is announced politely, with `compactPageLabel`. A page set from code is never
+     * announced.
+     */
+    silent: false,
   },
   properties: {
     /**
@@ -268,6 +277,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
     onPageChange,
     pageLabel = text.page,
     siblingCount = 1,
+    silent = false,
   } = options;
   const label = options.label ?? text.label;
 
@@ -278,6 +288,12 @@ export function pagination(options: PaginationOptions): TemplateResult {
   const clampedPage = Math.min(Math.max(page, 1), Math.max(pageCount, 1));
   const isFirst = clampedPage <= 1;
   const isLast = clampedPage >= pageCount;
+  const choose = (next: number, event: MouseEvent): void => {
+    // Without a handler the page cannot change, and the current page is no change.
+    if (onPageChange === undefined) return;
+    onPageChange({ page: next }, event);
+    if (!silent && next !== clampedPage) announce(compactPageLabel(next, pageCount));
+  };
   // Keyed by page number, so a page's button is the same element before and after the window shifts
   // and keyboard focus stays on the page the user chose. The ellipses are keyed by the page they
   // follow.
@@ -294,11 +310,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isFirst}
           type="button"
-          @click=${
-            isFirst
-              ? nothing
-              : (event: MouseEvent) => onPageChange?.({ page: clampedPage - 1 }, event)
-          }
+          @click=${isFirst ? nothing : (event: MouseEvent) => choose(clampedPage - 1, event)}
         >
           ${prevText}
         </button>
@@ -322,7 +334,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
                   })}
                   ?data-current=${item === clampedPage}
                   type="button"
-                  @click=${(event: MouseEvent) => onPageChange?.({ page: item }, event)}
+                  @click=${(event: MouseEvent) => choose(item, event)}
                 >
                   ${item}
                 </button>
@@ -342,11 +354,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isLast}
           type="button"
-          @click=${
-            isLast
-              ? nothing
-              : (event: MouseEvent) => onPageChange?.({ page: clampedPage + 1 }, event)
-          }
+          @click=${isLast ? nothing : (event: MouseEvent) => choose(clampedPage + 1, event)}
         >
           ${nextText}
         </button>
@@ -370,14 +378,21 @@ export class PaginationElement extends /* @__PURE__ */ declaredElement(paginatio
       page: this.page!,
       pageCount: this.pageCount!,
       pageLabel: this.pageLabel,
+      // Announced below, once the host has had its say on the page.
+      silent: true,
       siblingCount: this.siblingCount,
       testId: this.testId,
     });
   }
 
   readonly #choose = (detail: PaginationPageChangeDetail): void => {
+    const before = this.page;
     this.page = detail.page;
     this.emit('page-change', detail);
+    // A host can go back, or to another page, in the event: what the element then shows is said.
+    if (this.silent || this.page === before) return;
+    const label = this.compactPageLabel ?? paginationText.read(this.messages).compactPage;
+    announce(label(this.page!, this.pageCount!));
   };
 }
 

@@ -2,14 +2,14 @@
 // Select/RadioGroup/ToggleGroup/Accordion (native compound parts, ADR-0010), Table is a
 // data/config-driven primitive that composes `createVirtualList` (ADR-0010 §5: simple/config
 // primitives stay config-object). What it adds over virtual-list is narrow: sortable column headers
-// (`aria-sort` + an operable affordance + an `onSort` hook), an accessible name (caption), and
+// (`aria-sort` + an operable affordance + an `onSortChange` hook), an accessible name (caption), and
 // pass-through of virtual-list's selection/activate hooks.
 //
 // These tests assert exactly that seam:
 //  1. the grid has an accessible name from the caption;
 //  2. sortable columnheaders expose `aria-sort` and cycle it (none→ascending→descending→none) on
 //     click, and on Enter/Space once the header row has the grid's focus (ArrowUp from the first
-//     row, Left/Right between headers, ArrowDown back), firing `onSort(columnKey, direction)`;
+//     row, Left/Right between headers, ArrowDown back), firing `onSortChange(columnKey, direction)`;
 //     the grid stays one Tab stop;
 //  3. non-sortable columnheaders have no `aria-sort` and are not reachable;
 //  4. single-sort: sorting a second column resets the first back to `none`;
@@ -67,7 +67,7 @@ function mkRows(start: number, n: number): Row[] {
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
   result: { count, rows, start },
-  type: 'reset',
+  kind: 'reset',
 });
 
 /** The header row virtual-list renders is `role="row"` + `aria-rowindex="1"`. */
@@ -92,7 +92,7 @@ const focusedHeader = (): HTMLElement | null => {
 };
 
 afterEach(() => {
-  current?.destroy();
+  current?.dispose();
   current = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -129,7 +129,7 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
   it('takes the sort description from its messages and removes it on destroy', async () => {
     const table = mount({ messages: { sort: 'Sortieren' } });
     await expect.element(headerCell(1)).toHaveAccessibleDescription('Sortieren');
-    table.destroy();
+    table.dispose();
     current = undefined;
     expect(container.textContent).not.toContain('Sortieren');
   });
@@ -142,9 +142,9 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     expect(focusedHeader()).toBe(headerCell(2));
   });
 
-  it('a click cycles none→ascending→descending→none and fires onSort each step', () => {
+  it('a click cycles none→ascending→descending→none and fires onSortChange each step', () => {
     const calls: Array<[string, string]> = [];
-    mount({ onSort: (columnKey, direction) => calls.push([columnKey, direction]) });
+    mount({ onSortChange: (columnKey, direction) => calls.push([columnKey, direction]) });
     const cell = headerCell(1);
 
     cell.click();
@@ -224,9 +224,11 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     expect(focusedHeader()).toBe(headerCell(1));
   });
 
-  it('Enter and Space sort the focused header, advancing aria-sort and firing onSort', () => {
+  it('Enter and Space sort the focused header, advancing aria-sort and firing onSortChange', () => {
     const calls: Array<[string, string]> = [];
-    const table = mount({ onSort: (columnKey, direction) => calls.push([columnKey, direction]) });
+    const table = mount({
+      onSortChange: (columnKey, direction) => calls.push([columnKey, direction]),
+    });
     table.apply(reset(0, mkRows(0, 3), 3));
     press('ArrowUp');
     press('ArrowRight');
@@ -246,9 +248,9 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
 
   it('every sortable header can be reached and sorted from the keyboard', () => {
     const calls: string[] = [];
-    mount({ onSort: (columnKey, direction) => calls.push(`${columnKey}:${direction}`) }).apply(
-      reset(0, mkRows(0, 3), 3)
-    );
+    mount({
+      onSortChange: (columnKey, direction) => calls.push(`${columnKey}:${direction}`),
+    }).apply(reset(0, mkRows(0, 3), 3));
     press('ArrowUp');
     press('Enter');
     press('ArrowRight');
@@ -264,9 +266,9 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     const activations: unknown[] = [];
     const selections: unknown[] = [];
     const list = mount({
-      onActivate: (rank) => activations.push(rank),
+      onRowActivate: (rank) => activations.push(rank),
       onSelectionChange: (ranks) => selections.push(ranks),
-      onSort: (columnKey, direction) => sorts.push(`${columnKey}:${direction}`),
+      onSortChange: (columnKey, direction) => sorts.push(`${columnKey}:${direction}`),
       rowId: (r: Row) => r.id,
     });
     list.apply(reset(0, mkRows(0, 5), 5));
@@ -316,7 +318,7 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
   it('keeps the header focused when a sort reorders rows and moves the cursor', () => {
     const rows = mkRows(0, 4);
     const table = mount({
-      onSort: () => table.apply(reset(0, [...rows].reverse(), rows.length)),
+      onSortChange: () => table.apply(reset(0, [...rows].reverse(), rows.length)),
       rowId: (r: Row) => r.id,
     });
     table.apply(reset(0, rows, rows.length));
@@ -366,7 +368,7 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
 
   it('is single-sort: sorting a second column resets the first back to none', () => {
     const calls: Array<[string, string]> = [];
-    mount({ onSort: (columnKey, direction) => calls.push([columnKey, direction]) });
+    mount({ onSortChange: (columnKey, direction) => calls.push([columnKey, direction]) });
 
     headerCell(1).click(); // id → ascending
     headerCell(2).click(); // title → ascending, id resets
@@ -378,10 +380,10 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     ]);
   });
 
-  it('honors a controlled initial sort, and setSort updates aria-sort WITHOUT firing onSort', () => {
+  it('honors a controlled initial sort, and setSort updates aria-sort WITHOUT firing onSortChange', () => {
     const calls: Array<[string, string]> = [];
     const table = mount({
-      onSort: (columnKey, direction) => calls.push([columnKey, direction]),
+      onSortChange: (columnKey, direction) => calls.push([columnKey, direction]),
       sort: { columnKey: 'title', direction: 'descending' },
     });
     expect(headerCell(2).getAttribute('aria-sort')).toBe('descending');
@@ -389,7 +391,7 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     table.setSort({ columnKey: 'id', direction: 'ascending' });
     expect(headerCell(1).getAttribute('aria-sort')).toBe('ascending');
     expect(headerCell(2).getAttribute('aria-sort')).toBe('none');
-    expect(calls).toEqual([]); // programmatic control is silent — no onSort echo
+    expect(calls).toEqual([]); // programmatic control is silent — no onSortChange echo
     expect(table.sort).toEqual({ columnKey: 'id', direction: 'ascending' });
   });
 });
@@ -417,12 +419,12 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
     expect(bodyCells.length).toBe(headerCells.length);
   });
 
-  it('sets --vlist-cols on the container so header + body columns align', () => {
+  it('sets --sb-virtual-list-columns on the container so header + body columns align', () => {
     mount({ gridTemplateColumns: '2fr 1fr 1fr' });
-    expect(container.style.getPropertyValue('--vlist-cols')).toBe('2fr 1fr 1fr');
+    expect(container.style.getPropertyValue('--sb-virtual-list-columns')).toBe('2fr 1fr 1fr');
   });
 
-  it('lays out header and body rows as grids on --vlist-cols with no stylesheet loaded', () => {
+  it('lays out header and body rows as grids on --sb-virtual-list-columns with no stylesheet loaded', () => {
     const sheets = (): number => document.querySelectorAll('style, link[rel="stylesheet"]').length;
     // Browser mode's own page carries a `<style>`; the grid must add none.
     const harnessSheets = sheets();
@@ -434,7 +436,7 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
       const style = getComputedStyle(row);
       expect(style.display).toBe('grid');
       // The declaration as written; a computed value would be the resolved track widths.
-      expect(row.style.gridTemplateColumns).toBe('var(--vlist-cols, none)');
+      expect(row.style.gridTemplateColumns).toBe('var(--sb-virtual-list-columns, none)');
       expect(style.overflow).toBe('clip'); // a cell's long text never spills onto the next row
       for (const cell of row.querySelectorAll<HTMLElement>('.cell')) {
         expect(getComputedStyle(cell).maxHeight).toBe('100%');
@@ -449,7 +451,7 @@ describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinve
   it('passes `multiselectable` to the virtual list', () => {
     mount({ multiselectable: false });
     expect(container.hasAttribute('aria-multiselectable')).toBe(false);
-    current?.destroy();
+    current?.dispose();
     mount();
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });
@@ -470,7 +472,7 @@ describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinve
 describe('Table — a mouse press opens its row only on release over it', () => {
   it('opens nothing when the mouse is released off the row', async () => {
     const activates: number[] = [];
-    const table = mount({ onActivate: (rank) => activates.push(rank) });
+    const table = mount({ onRowActivate: (rank) => activates.push(rank) });
     table.apply(reset(0, mkRows(0, 3), 3));
     const row = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
 
@@ -487,7 +489,7 @@ describe('Table — a mouse press opens its row only on release over it', () => 
 
   it('opens the row of the first click after selected text was dragged', async () => {
     const activates: number[] = [];
-    const table = mount({ onActivate: (rank) => activates.push(rank) });
+    const table = mount({ onRowActivate: (rank) => activates.push(rank) });
     table.apply(reset(0, mkRows(0, 3), 3));
     const row = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
 

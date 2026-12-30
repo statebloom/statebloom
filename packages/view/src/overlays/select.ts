@@ -169,7 +169,7 @@ let selectSeq = 0;
 
 /** An id this module generated. A clone of a select, or a part moved to another one, carries such an
  * id; it is replaced, and any other id is the author's and is kept. */
-const GENERATED_ID = /^sb-select-\d+-(?:content|opt-\d+|trigger)$/;
+const GENERATED_ID = /^sb-select-\d+-(?:content|option-\d+|trigger)$/;
 
 const isDisabled = (option: HTMLElement): boolean => option.hasAttribute('disabled');
 
@@ -494,7 +494,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     if (current !== '' && !GENERATED_ID.test(current)) return current;
     let id = this.#optionIds.get(value);
     if (id === undefined) {
-      id = `${this.#baseId}-opt-${this.#optionIds.size}`;
+      id = `${this.#baseId}-option-${this.#optionIds.size}`;
       this.#optionIds.set(value, id);
     }
     return id;
@@ -1195,7 +1195,7 @@ export const SELECT_DEFAULT_TAG = 'sb-select';
  * `<prefix>-select-content`, `<prefix>-select-item` (default prefix `sb`). The compound analog of
  * `defineCombobox`: a compound primitive registers a family of tags, so it takes a prefix rather than
  * a single tag string. Prefix-neutral by construction; equivalent to registering each `tag('select…')`
- * when the global prefix (`configureTagPrefix`) matches. Guarded + idempotent via `defineElement`.
+ * when the global prefix (`setTagPrefix`) matches. Guarded + idempotent via `defineElement`.
  */
 export function defineSelect(prefix: string = getTagPrefix()): void {
   defineElement(`${prefix}-select`, SelectElement);

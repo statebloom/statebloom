@@ -1,13 +1,13 @@
-// `StoreHandle.subscribeSyncState` and `syncState()`: a worker-tier page reads the writes that did
+// `StoreHandle.subscribeSyncState` and `syncState()`: a page with the synced store reads the writes that did
 // not go through and the ones being retried from the handle, in the shapes the coordinator lists
 // them, so a reject notice and a sync status line need nothing else. The tests drive a store core
 // over a real coordinator and PGlite engine.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator } from './intent/bindings.js';
-import { resolveConflict } from './intent/conflict.js';
+import { describeConflict } from './intent/conflict.js';
 import type { SyncState, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
 import { runStoreCore } from './run-store-core.js';
@@ -32,9 +32,9 @@ const W1 = 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91';
 const W2 = 'd1b9123f-8a4e-4c32-8f66-1e7a3b5c9d02';
 const W3 = 'e2c0234a-9b5f-4d43-9a77-2f8b4c6d0e13';
 const W4 = 'f3d1345b-0c6a-4e54-8b88-3a9c5d7e1f24';
-const ACK: ServerResult<Note> = { type: 'ack', serverRevision: 2, rebaseSiblings: false };
-const REFUSE: ServerResult<Note> = { type: 'reject' };
-const RETRY: ServerResult<Note> = { type: 'retry', retryAfterMs: 1000 };
+const ACK: ServerResult<Note> = { kind: 'ack', serverRevision: 2, rebaseSiblings: false };
+const REFUSE: ServerResult<Note> = { kind: 'reject' };
+const RETRY: ServerResult<Note> = { kind: 'retry', retryAfterMs: 1000 };
 
 const note = (id: string) => ({
   id,
@@ -44,7 +44,7 @@ const note = (id: string) => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: 1,
+  createdAt: 1,
 });
 
 /** What a state lists, by intent id: enough to tell one state from another. */
@@ -112,8 +112,8 @@ function harness() {
           } else if (req.kind === 'flush') await coordinator.flush();
           else if (req.kind === 'acknowledgeReject') {
             await coordinator.acknowledgeReject(asIntentId(req.intentId));
-          } else if (req.kind === 'resolveConflict') {
-            await coordinator.resolveConflict(asIntentId(req.intentId));
+          } else if (req.kind === 'clearConflict') {
+            await coordinator.clearConflict(asIntentId(req.intentId));
           } else if (req.kind === 'retryUnanswered') {
             coordinator.retryUnanswered(asIntentId(req.intentId));
           } else if (req.kind === 'discardUnanswered') {
@@ -153,7 +153,7 @@ async function open() {
     terminate: () => {},
   };
   const handle = runStoreCore(h.storeCore(engine), (e) => worker.onmessage?.({ data: e }));
-  const store = await createStore<string>({
+  const store = await createSyncedStore<string>({
     schedule: (fn) => fn(),
     userId: 'user-a',
     watchdog: { startTimer: () => () => {} },
@@ -258,10 +258,10 @@ describe('StoreHandle sync state', () => {
   it('lists a conflict until it is settled, and a second one of the change written again', async () => {
     const { store, verdicts } = await open();
     const seen = watch(store);
-    const conflict = (title: string, currentRevision: number): ServerResult<Note> => ({
-      currentRevision,
-      currentValue: { title },
-      type: 'conflict',
+    const conflict = (title: string, serverRevision: number): ServerResult<Note> => ({
+      serverRevision,
+      serverValue: { title },
+      kind: 'conflict',
     });
     await store.emit(note(W1));
     verdicts.push(conflict('theirs', 5));
@@ -270,16 +270,16 @@ describe('StoreHandle sync state', () => {
     const [lost] = seen.states.at(-1)?.conflicts ?? [];
     if (lost === undefined) throw new Error('no conflict was listed');
     // All that keeping the change over the server's row takes.
-    const { change, fields, serverRevision } = resolveConflict(lost);
+    const { change, fields, serverRevision } = describeConflict(lost);
     expect(fields).toEqual([{ attempted: 'typed', current: 'theirs', field: 'title' }]);
     await store.emit({ ...note(W2), change, expectedRevision: serverRevision });
-    store.resolveConflict(W1);
+    store.clearConflict(W1);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1)));
 
     verdicts.push(conflict('theirs again', 6));
     store.flush();
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0, [], [], [`${W2}:6`])));
-    store.resolveConflict(W2);
+    store.clearConflict(W2);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(0)));
   });
 
@@ -314,10 +314,10 @@ describe('StoreHandle sync state', () => {
 
     const read = store.syncState();
     await Promise.all([
-      expect(read).rejects.toThrow('destroyed before the read was answered'),
-      store.destroy(),
+      expect(read).rejects.toThrow('disposed before the read was answered'),
+      store.dispose(),
     ]);
-    await expect(store.syncState()).rejects.toThrow('called after destroy');
+    await expect(store.syncState()).rejects.toThrow('called after dispose');
     expect(watch(store).states).toEqual([]);
     expect(seen.states.map(summary)).toEqual([listed(0)]);
   });

@@ -39,8 +39,8 @@ a property of your page. Tailwind's keys and the utility classes leave the prefi
 > **Contributors only.** How `gen-ui-tokens.mjs` names and writes the tokens.
 
 Two modifiers are recorded as `$extensions` in `tokens.json`: a group with `prefix: false` contributes no
-segment, and a group's `$root` token (DTCG's name for it) adds no segment (`destructive.$root` →
-`--color-destructive`). The generator fails on two tokens that would get the same name and on a `:root`
+segment, and a group's `$root` token (DTCG's name for it) adds no segment (`danger.$root` →
+`--color-danger`). The generator fails on two tokens that would get the same name and on a `:root`
 token without the prefix.
 
 **Emission.** `tokens.css` has these blocks: the light block (every color token with `rootVar !== false`
@@ -72,8 +72,8 @@ accent wants the ring re-pointed with it, and a ring left on the shipped accent 
 buttons and checkboxes reads as a different control. The ring stays legible because the accent's
 `-strong` fill already has to reach 3:1 against the surfaces (it is the primary button's boundary);
 the second table below gives the ring's contrast against `app-bg`, `surface` and `surface-muted` in
-every theme. `--color-destructive: var(--sb-danger-strong)` points at `--sb-danger-strong`, because
-`destructive` has no custom property of its own.
+every theme. `--color-danger: var(--sb-danger-strong)` points at `--sb-danger-strong`, because
+`danger` has no custom property of its own.
 
 **Brand accent: which tokens per mode.** A brand re-points the six `--sb-accent-*` properties
 (`-soft`, `-soft-border`, `-soft-text`, `-strong`, `-strong-hover`, `-contrast`) once per mode, in
@@ -118,38 +118,38 @@ of a toned `progress()` bar), in the four themes and in each Catppuccin flavor;
 
 **Contrast of the pairs `button()` and `badge()` use.** WCAG 2 contrast ratios of the shipped themes. Text
 needs 4.5:1. The primary fill against `surface` is the button's own boundary, which needs 3:1
-(SC 1.4.11). `accent` is a `button()` tone only. `destructive` reads the `danger-*` family. A primary button is `-contrast` text on
+(SC 1.4.11). `accent` is a `button()` tone only. `danger` reads the `danger-*` family. A primary button is `-contrast` text on
 `-strong`, hovered on `-strong-hover`; a badge and a subtle button are `-soft-text` on `-soft`; an
 outline or ghost button is `-soft-text` on `surface`, except `neutral`, which uses `app-fg`.
 
 <!-- generated:ui-token-contrast -->
 
-| Theme                | Tone          | Primary button text | Primary button text, hovered | Primary button fill on `surface` | Badge and subtle button text | Outline and ghost button text on `surface` |
-| -------------------- | ------------- | ------------------- | ---------------------------- | -------------------------------- | ---------------------------- | ------------------------------------------ |
-| `light`              | `accent`      | 7.25:1              | 9.18:1                       | 7.55:1                           | 9.27:1                       | 10.91:1                                    |
-| `light`              | `neutral`     | 7.14:1              | 8.90:1                       | 7.46:1                           | 6.55:1                       | 17.78:1                                    |
-| `light`              | `info`        | 5.28:1              | 6.70:1                       | 5.53:1                           | 6.54:1                       | 7.67:1                                     |
-| `light`              | `success`     | 5.00:1              | 5.45:1                       | 5.00:1                           | 6.54:1                       | 7.61:1                                     |
-| `light`              | `warning`     | 5.25:1              | 4.53:1                       | 3.60:1                           | 6.40:1                       | 7.31:1                                     |
-| `light`              | `destructive` | 6.14:1              | 8.34:1                       | 6.57:1                           | 7.21:1                       | 8.28:1                                     |
-| `dark`               | `accent`      | 7.15:1              | 8.52:1                       | 7.70:1                           | 7.78:1                       | 8.81:1                                     |
-| `dark`               | `neutral`     | 9.17:1              | 10.80:1                      | 8.68:1                           | 7.64:1                       | 13.69:1                                    |
-| `dark`               | `info`        | 7.56:1              | 9.00:1                       | 8.10:1                           | 7.67:1                       | 8.71:1                                     |
-| `dark`               | `success`     | 7.94:1              | 9.49:1                       | 7.52:1                           | 7.85:1                       | 8.95:1                                     |
-| `dark`               | `warning`     | 9.34:1              | 11.10:1                      | 8.84:1                           | 7.62:1                       | 8.61:1                                     |
-| `dark`               | `destructive` | 5.44:1              | 6.61:1                       | 5.86:1                           | 7.43:1                       | 8.34:1                                     |
-| `high-contrast`      | `accent`      | 8.63:1              | 11.00:1                      | 8.87:1                           | 13.27:1                      | 15.04:1                                    |
-| `high-contrast`      | `neutral`     | 8.93:1              | 11.41:1                      | 9.17:1                           | 13.62:1                      | 19.17:1                                    |
-| `high-contrast`      | `info`        | 8.93:1              | 11.38:1                      | 9.17:1                           | 13.57:1                      | 15.46:1                                    |
-| `high-contrast`      | `success`     | 8.64:1              | 11.06:1                      | 8.87:1                           | 13.41:1                      | 15.16:1                                    |
-| `high-contrast`      | `warning`     | 9.07:1              | 11.59:1                      | 9.32:1                           | 13.68:1                      | 15.64:1                                    |
-| `high-contrast`      | `destructive` | 9.39:1              | 11.90:1                      | 9.65:1                           | 13.95:1                      | 16.13:1                                    |
-| `dark-high-contrast` | `accent`      | 13.33:1             | 15.59:1                      | 13.15:1                          | 13.04:1                      | 15.84:1                                    |
-| `dark-high-contrast` | `neutral`     | 13.26:1             | 15.58:1                      | 13.09:1                          | 12.98:1                      | 18.29:1                                    |
-| `dark-high-contrast` | `info`        | 13.42:1             | 15.59:1                      | 13.25:1                          | 13.05:1                      | 15.86:1                                    |
-| `dark-high-contrast` | `success`     | 13.77:1             | 15.94:1                      | 13.59:1                          | 13.15:1                      | 16.06:1                                    |
-| `dark-high-contrast` | `warning`     | 13.38:1             | 15.58:1                      | 13.20:1                          | 12.96:1                      | 15.80:1                                    |
-| `dark-high-contrast` | `destructive` | 12.94:1             | 15.29:1                      | 12.77:1                          | 12.94:1                      | 15.60:1                                    |
+| Theme                | Tone      | Primary button text | Primary button text, hovered | Primary button fill on `surface` | Badge and subtle button text | Outline and ghost button text on `surface` |
+| -------------------- | --------- | ------------------- | ---------------------------- | -------------------------------- | ---------------------------- | ------------------------------------------ |
+| `light`              | `accent`  | 7.25:1              | 9.18:1                       | 7.55:1                           | 9.27:1                       | 10.91:1                                    |
+| `light`              | `neutral` | 7.14:1              | 8.90:1                       | 7.46:1                           | 6.55:1                       | 17.78:1                                    |
+| `light`              | `info`    | 5.28:1              | 6.70:1                       | 5.53:1                           | 6.54:1                       | 7.67:1                                     |
+| `light`              | `success` | 5.00:1              | 5.45:1                       | 5.00:1                           | 6.54:1                       | 7.61:1                                     |
+| `light`              | `warning` | 5.25:1              | 4.53:1                       | 3.60:1                           | 6.40:1                       | 7.31:1                                     |
+| `light`              | `danger`  | 6.14:1              | 8.34:1                       | 6.57:1                           | 7.21:1                       | 8.28:1                                     |
+| `dark`               | `accent`  | 7.15:1              | 8.52:1                       | 7.70:1                           | 7.78:1                       | 8.81:1                                     |
+| `dark`               | `neutral` | 9.17:1              | 10.80:1                      | 8.68:1                           | 7.64:1                       | 13.69:1                                    |
+| `dark`               | `info`    | 7.56:1              | 9.00:1                       | 8.10:1                           | 7.67:1                       | 8.71:1                                     |
+| `dark`               | `success` | 7.94:1              | 9.49:1                       | 7.52:1                           | 7.85:1                       | 8.95:1                                     |
+| `dark`               | `warning` | 9.34:1              | 11.10:1                      | 8.84:1                           | 7.62:1                       | 8.61:1                                     |
+| `dark`               | `danger`  | 5.44:1              | 6.61:1                       | 5.86:1                           | 7.43:1                       | 8.34:1                                     |
+| `high-contrast`      | `accent`  | 8.63:1              | 11.00:1                      | 8.87:1                           | 13.27:1                      | 15.04:1                                    |
+| `high-contrast`      | `neutral` | 8.93:1              | 11.41:1                      | 9.17:1                           | 13.62:1                      | 19.17:1                                    |
+| `high-contrast`      | `info`    | 8.93:1              | 11.38:1                      | 9.17:1                           | 13.57:1                      | 15.46:1                                    |
+| `high-contrast`      | `success` | 8.64:1              | 11.06:1                      | 8.87:1                           | 13.41:1                      | 15.16:1                                    |
+| `high-contrast`      | `warning` | 9.07:1              | 11.59:1                      | 9.32:1                           | 13.68:1                      | 15.64:1                                    |
+| `high-contrast`      | `danger`  | 9.39:1              | 11.90:1                      | 9.65:1                           | 13.95:1                      | 16.13:1                                    |
+| `dark-high-contrast` | `accent`  | 13.33:1             | 15.59:1                      | 13.15:1                          | 13.04:1                      | 15.84:1                                    |
+| `dark-high-contrast` | `neutral` | 13.26:1             | 15.58:1                      | 13.09:1                          | 12.98:1                      | 18.29:1                                    |
+| `dark-high-contrast` | `info`    | 13.42:1             | 15.59:1                      | 13.25:1                          | 13.05:1                      | 15.86:1                                    |
+| `dark-high-contrast` | `success` | 13.77:1             | 15.94:1                      | 13.59:1                          | 13.15:1                      | 16.06:1                                    |
+| `dark-high-contrast` | `warning` | 13.38:1             | 15.58:1                      | 13.20:1                          | 12.96:1                      | 15.80:1                                    |
+| `dark-high-contrast` | `danger`  | 12.94:1             | 15.29:1                      | 12.77:1                          | 12.94:1                      | 15.60:1                                    |
 
 The focus ring (`--sb-focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).
 
@@ -217,7 +217,7 @@ Colors show the light value; the Token swatches page of the docs site has every 
 | `--sb-warning-strong`       | `oklch(0.625 0.1 78)`         | A filled button, or a mark in this color.                                                      | StateBloom |
 | `--sb-warning-strong-hover` | `oklch(0.59 0.1 78)`          | The fill under the pointer and while pressed.                                                  | StateBloom |
 | `--sb-warning-contrast`     | `oklch(0.178 0.006 264)`      | Text on the fill.                                                                              | StateBloom |
-| `--sb-danger-soft`          | `oklch(0.9544 0.0166 26.65)`  | A tinted background, in the destructive tone and invalid fields.                               | StateBloom |
+| `--sb-danger-soft`          | `oklch(0.9544 0.0166 26.65)`  | A tinted background, in the danger tone and invalid fields.                                    | StateBloom |
 | `--sb-danger-soft-border`   | `oklch(0.8834 0.0416 29.08)`  | The edge of the tinted background.                                                             | StateBloom |
 | `--sb-danger-soft-text`     | `oklch(0.4412 0.1363 28.46)`  | Text on the tinted background, on a surface and on the page.                                   | StateBloom |
 | `--sb-danger-strong`        | `oklch(0.5003 0.1821 29.51)`  | A filled button, or a mark in this color.                                                      | StateBloom |
@@ -237,7 +237,7 @@ Colors show the light value; the Token swatches page of the docs site has every 
 | `--sb-neutral-contrast`     | `oklch(0.985 0.002 264)`      | Text on the fill.                                                                              | StateBloom |
 
 Each color also has a Tailwind key without `sb-` (`--color-surface` for `bg-surface`), and
-`--color-destructive`, `--color-destructive-soft` and the rest point at the `danger` family.
+`--color-danger`, `--color-danger-soft` and the rest point at the `danger` family.
 
 ### Type
 
@@ -305,9 +305,9 @@ area around its track grows. A day in the date picker grows in height only. A co
 
 ### Dialog and drawer padding
 
-| Name                   | Default                             | What it changes                                                       | Name from  |
-| ---------------------- | ----------------------------------- | --------------------------------------------------------------------- | ---------- |
-| `--sb-overlay-padding` | `calc(var(--spacing, 0.25rem) * 6)` | The padding of the panel of every dialog and drawer: 24px by default. | StateBloom |
+| Name                  | Default                             | What it changes                                                       | Name from  |
+| --------------------- | ----------------------------------- | --------------------------------------------------------------------- | ---------- |
+| `--sb-dialog-padding` | `calc(var(--spacing, 0.25rem) * 6)` | The padding of the panel of every dialog and drawer: 24px by default. | StateBloom |
 
 ### Radius
 
@@ -389,7 +389,7 @@ default theme, and are part of the interface (see the tables above). Utilities a
 **Only the names `tokens.css` bridges exist as utilities.** Each tone is bridged by its suffixed names
 (`--color-success-soft`, `--color-success-strong`, …), and there is no bare `--color-success`,
 `--color-warning`, `--color-info`, `--color-neutral` or `--color-accent`, so `bg-success` and `bg-accent`
-compile to nothing. The bare names that do exist are `--color-destructive`, `--color-overlay` and the
+compile to nothing. The bare names that do exist are `--color-danger`, `--color-overlay` and the
 structural ones (`bg-surface`, `text-app-fg`, `border-border`).
 
 Every color key is bridged **verbatim**, with no key renamed, so the arbitrary-value form
@@ -429,16 +429,16 @@ utilities do.
 The form components and the card examples share these roles. Use them for your own text beside them.
 They are names for classes that exist, with no tokens of their own.
 
-| Role    | Classes                                              | Use                         |
-| ------- | ---------------------------------------------------- | --------------------------- |
-| `label` | `text-sm font-semibold`                              | Form field labels           |
-| `help`  | `text-xs` + `text-text-muted`                        | Field help/description text |
-| `error` | `text-xs font-medium` + `text-destructive-soft-text` | Field validation error text |
-| `title` | `text-base font-semibold`                            | Card title                  |
-| `body`  | `text-sm` + `text-text-muted`                        | Card body text              |
+| Role    | Classes                                         | Use                         |
+| ------- | ----------------------------------------------- | --------------------------- |
+| `label` | `text-sm font-semibold`                         | Form field labels           |
+| `hint`  | `text-xs` + `text-text-muted`                   | Field hint text             |
+| `error` | `text-xs font-medium` + `text-danger-soft-text` | Field validation error text |
+| `title` | `text-base font-semibold`                       | Card title                  |
+| `body`  | `text-sm` + `text-text-muted`                   | Card body text              |
 
 `text-text-muted` is the muted-text utility (`--color-text-muted` → `--sb-text-muted`, `tokens.css`);
-`text-destructive-soft-text` is the danger/destructive soft-text utility (`--color-destructive-soft-text`,
+`text-danger-soft-text` is the danger soft-text utility (`--color-danger-soft-text`,
 the same value as `danger-soft-text`).
 
 A card sets no typography on what you put in it: the `title` and `body` roles are a convention you apply.
@@ -455,12 +455,11 @@ The `@statebloom/ui` README § "No-build / island styling" has the details.
 
 ## Semantic tone roles
 
-The tones are `neutral` / `info` / `success` / `warning` / `destructive`.
+The tones are `neutral` / `info` / `success` / `warning` / `danger`.
 
-- **`destructive`** is an **alias** over the `danger-*` family
-  (`--color-destructive: var(--sb-danger-strong)`, etc.), with no color values of its own. `destructive` and
-  `danger` are reserved for destructive **actions** (delete, revoke) and form validation, **never** for a
-  status-of-work verdict.
+- **`danger`** is for an action that deletes or revokes, and for validation, **never** for a status-of-work
+  verdict. `--color-danger` and `--color-danger-hover` are the fill of its button, aliases of
+  `--sb-danger-strong` and `--sb-danger-strong-hover`.
 - **`success`/`warning`** are bridged as-is.
 - **`info` and `neutral`** are first-class OKLCH families (`--sb-info-*`/`--sb-neutral-*`) in every theme; neither
   is an alias. Their values are on the [Token swatches](https://docs.statebloom.dev/token-swatches/) page.
@@ -478,7 +477,7 @@ The policy is two-tier:
 
 1. **Hard-ban raw palette-color utilities in changed files.** `bg-red-50`, `text-blue-600`, `border-green-500`, and
    any other literal Tailwind palette color are disallowed for files a change touches. Color must come through a
-   semantic token utility (`bg-success-soft`, `text-destructive-soft-text`) or, transitionally, the arbitrary
+   semantic token utility (`bg-success-soft`, `text-danger-soft-text`) or, transitionally, the arbitrary
    `bg-[color:var(--token)]` form. This keeps color themeable and on-taxonomy.
 2. **Tailwind's default spacing/type utilities stay legal.** `p-2`, `gap-4`, `text-sm`, `font-medium` remain fine
    everywhere (they resolve through the `@theme` scale). No magic-number spacing/font-size may be
@@ -557,7 +556,7 @@ largest 32-bit z-index, because a debugging aid has to stay above host code that
 devtools panels are plain CSS injected at runtime (they use no Tailwind classes), so they read
 `var(--z-index-dev, 2147483000)` rather than the `z-dev` utility.
 
-**Native `<dialog>` and the top layer.** `OverlayElement` (the modal element `dialog()` and `drawer()` build on) calls `.showModal()`, which renders the dialog in the browser's **top
+**Native `<dialog>` and the top layer.** `DialogElement` (the modal element `openDialog()` and `openDrawer()` build on) calls `.showModal()`, which renders the dialog in the browser's **top
 layer**, a distinct stacking structure defined by the HTML/CSS spec, entirely separate from the normal z-index
 stacking context tree. A top-layer element always paints above every element in ordinary stacking contexts,
 **regardless of z-index value**, and this cannot be overridden by giving something a bigger number. There is
@@ -726,7 +725,7 @@ indistinguishable system colors unless it also carries a channel the UA does not
 | `outline-style` + an explicit `SystemColor` keyword on `outline-color` | `outline` is a distinct CSS property from `box-shadow` (which forced-colors suppresses to `none`), and an author-specified `SystemColor` value (`Highlight`, `GrayText`, …) is a REQUEST for a system color and so never overridden | Selection (`data-selected`), roving cursor, drag (`data-dragging`), focus (see below)        |
 | `border-style` (`solid`/`dashed`/`dotted`/`double`)                    | Not color-adjusted                                                                                                                                                                                                                  | Validity (`data-invalid`), tone distinction (badge/card/toast)                               |
 | `text-decoration-line`                                                 | Not color-adjusted                                                                                                                                                                                                                  | Selection reinforcement, tone distinction                                                    |
-| `font-weight`                                                          | Not color-adjusted                                                                                                                                                                                                                  | Severity reinforcement (destructive tone)                                                    |
+| `font-weight`                                                          | Not color-adjusted                                                                                                                                                                                                                  | Severity reinforcement (danger tone)                                                         |
 | `color: GrayText` (explicit)                                           | `GrayText` is the canonical forced-colors disabled `SystemColor` keyword                                                                                                                                                            | Disabled state that a themed text color alone would otherwise carry (e.g. `text-text-muted`) |
 
 `SystemColor` keywords (CSS Color 4 §8.1) are the _one_ class of color value forced-colors leaves
@@ -770,7 +769,7 @@ StateBloom has two component shapes, and each carries its forced-colors rules di
 
 - **`@statebloom/ui` primitives that bake in their own default look** (`input.ts`, `slider.ts`,
   `date-picker.ts`, `badge.ts`, `card.ts`, `error-state.ts`, and `@statebloom/view`'s
-  `toaster-element.ts`) carry their `forced-colors:` Tailwind classes **inline, in the same class
+  `toaster.ts`) carry their `forced-colors:` Tailwind classes **inline, in the same class
   string as the state they extend** — co-located with the normal-mode styling, and shipped in the
   package's own `dist/*.js` output. An adopter therefore gets forced-colors support without writing a
   rule, the focus outline included (`outline-hidden`, above): it travels with the component and needs no

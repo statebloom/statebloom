@@ -1,4 +1,3 @@
 SB201  Bare signal read in a template interpolation
   Rewrite: Write ${count()} instead of ${count}: call the signal to read its value.
   Docs:    https://docs.statebloom.dev/diagnostics/#bare-signal-read
-  Was:     SIGNAL_STRINGIFIED

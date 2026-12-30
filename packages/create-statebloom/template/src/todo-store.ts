@@ -40,11 +40,11 @@ export function createTodoStore(): TodoStore {
   // Each `update` is an optimistic write: `project` shows it at once, over the earlier writes. The
   // first write to an id the store has no row for is the create.
   const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
-  // There is no server here, so the app answers its own writes with `resolve`, as a server would.
+  // There is no server here, so the app answers its own writes with `applyServerResult`, as a server would.
   // A write that nothing answers stays in `store.log` for good, and the log grows with the session.
-  store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+  store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
   const markDone = store.update(todo, { title: 'Write the docs', done: true });
-  store.resolve(markDone, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+  store.applyServerResult(markDone, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
 
   const title = computed(() => store.project(todo)?.value.title ?? '(none)');
   const done = computed(() => store.project(todo)?.value.done ?? false);

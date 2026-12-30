@@ -1,4 +1,4 @@
-// a11y coverage for ResizableElement. Modeled on `overlays/menubar-element.a11y.test.ts`'s
+// a11y coverage for ResizableElement. Modeled on `overlays/menubar.a11y.test.ts`'s
 // structure (mount helper + plain DOM assertions), extended for the three things a menubar has no
 // analog of: a numeric `aria-value*` contract on a focusable `role="separator"`, a pointer-drag
 // interaction (pointer capture + `pointercancel`), and the WCAG 2.2 SC 2.5.7

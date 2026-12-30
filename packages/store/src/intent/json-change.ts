@@ -1,4 +1,4 @@
-// What a write's `change` may hold. The log in memory keeps the change and `intents` stores it as
+// What a write's `change` may hold. The log in memory keeps the change and `statebloom_intents` stores it as
 // JSON, so it must read back from JSON as the value the log holds.
 
 import type { EntityId } from '@statebloom/core';

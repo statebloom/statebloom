@@ -20,9 +20,9 @@ export type Write = { id: string; intentId: string; workspaceId: string } & (
 
 export type Answer =
   /** `revision` is the one the write produced, also when it is sent again; none for a delete. */
-  | { revision: number | undefined; type: 'accepted' }
-  | { current: Bookmark; revision: number; type: 'conflict' }
-  | { reason: 'exists' | 'not_found'; type: 'refused' };
+  | { kind: 'accepted'; revision: number | undefined }
+  | { current: Bookmark; kind: 'conflict'; revision: number }
+  | { kind: 'refused'; reason: 'exists' | 'not_found' };
 
 /** A change as `RowChange` of `@statebloom/store` has it. */
 export type Change =
@@ -94,35 +94,35 @@ export function openBookmarks(file: string): Bookmarks {
     const { id, workspaceId } = write;
     const held = sql.held.get(id) as Row | undefined;
     if (write.op === 'create') {
-      if (held !== undefined) return { answer: { reason: 'exists', type: 'refused' } };
+      if (held !== undefined) return { answer: { reason: 'exists', kind: 'refused' } };
       const { folder_id, sort_order, title, url } = write.row;
       const row = sql.insert.get(id, workspaceId, folder_id, title, url, sort_order) as unknown;
       return {
-        answer: { revision: 1, type: 'accepted' },
+        answer: { revision: 1, kind: 'accepted' },
         change: { op: 'upsert', row: row as Row },
       };
     }
     // A bookmark of another workspace is none that this user may hear of.
     if (held === undefined || held.workspace_id !== workspaceId) {
       return write.op === 'delete'
-        ? { answer: { revision: undefined, type: 'accepted' } }
-        : { answer: { reason: 'not_found', type: 'refused' } };
+        ? { answer: { revision: undefined, kind: 'accepted' } }
+        : { answer: { reason: 'not_found', kind: 'refused' } };
     }
     if (write.expectedRevision !== held.revision) {
       const { revision, ...current } = held;
-      return { answer: { current, revision, type: 'conflict' } };
+      return { answer: { current, revision, kind: 'conflict' } };
     }
     if (write.op === 'delete') {
       sql.remove.run(id);
       return {
-        answer: { revision: undefined, type: 'accepted' },
+        answer: { revision: undefined, kind: 'accepted' },
         change: { key: { id }, op: 'delete' },
       };
     }
     const { title = null, url = null } = write.change;
     const row = sql.update.get(title, url, id) as unknown as Row;
     return {
-      answer: { revision: row.revision, type: 'accepted' },
+      answer: { revision: row.revision, kind: 'accepted' },
       change: { op: 'upsert', row },
     };
   }
@@ -138,8 +138,8 @@ export function openBookmarks(file: string): Bookmarks {
       const judged: { answer: Answer; change?: Change } =
         applied === undefined
           ? judge(write)
-          : { answer: { revision: applied.revision ?? undefined, type: 'accepted' } };
-      if (applied === undefined && judged.answer.type === 'accepted') {
+          : { answer: { revision: applied.revision ?? undefined, kind: 'accepted' } };
+      if (applied === undefined && judged.answer.kind === 'accepted') {
         sql.remember.run(workspaceId, intentId, judged.answer.revision ?? null);
       }
       db.exec('COMMIT');

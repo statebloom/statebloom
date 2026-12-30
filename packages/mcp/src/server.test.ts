@@ -160,7 +160,7 @@ describe('statebloom-mcp', () => {
       const noPlugin = await snapshotFrom(
         (_, response) => void response.writeHead(200, { 'content-type': 'text/html' }).end('<p>')
       );
-      expect(noPlugin.text).toContain('statebloomDefineViewHmr()');
+      expect(noPlugin.text).toContain('statebloom()');
       const noServer = await call('dev_snapshot', { url: 'http://127.0.0.1:9' });
       expect(noServer.text).toContain('npm run dev');
     });

@@ -39,7 +39,6 @@ export const section: GallerySection = {
         <sb-toggle-group
           aria-label="Time range"
           class=${segmentedControlClass()}
-          type="single"
           value="week"
           @change=${(event: Event) => range.set((event.currentTarget as ToggleGroupElement).value)}
         >
@@ -55,7 +54,7 @@ export const section: GallerySection = {
         <sb-toggle-group
           aria-label="Text style"
           class=${segmentedControlClass()}
-          type="multiple"
+          multiple
           value="bold"
           @change=${(event: Event) => layout.set((event.currentTarget as ToggleGroupElement).values)}
         >
@@ -67,13 +66,7 @@ export const section: GallerySection = {
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled group</h3>
-        <sb-toggle-group
-          aria-label="View"
-          class=${segmentedControlClass()}
-          disabled
-          type="single"
-          value="list"
-        >
+        <sb-toggle-group aria-label="View" class=${segmentedControlClass()} disabled value="list">
           <sb-toggle class=${segmentedItemClass()} value="list">List</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="grid">Grid</sb-toggle>
         </sb-toggle-group>

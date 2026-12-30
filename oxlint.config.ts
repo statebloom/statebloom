@@ -1,6 +1,6 @@
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'oxlint';
-import statebloom from './packages/statebloom-lint-preset/oxlint/preset.ts';
+import statebloom from './packages/lint-preset/oxlint/preset.ts';
 
 export default defineConfig({
   // statebloom is listed after nkzw so its rule choices win over nkzw's defaults; the `rules`

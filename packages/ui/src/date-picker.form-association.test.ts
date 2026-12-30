@@ -110,14 +110,14 @@ describe('DatePicker form association', () => {
 
   it('picking a day updates the submitted value; clearing submits the empty string', async () => {
     const el = mountDate({ label: 'Due', locale: 'en-US', name: 'due', value: '2026-06-10' });
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
     await taskEnd();
     el.querySelector<HTMLElement>('[data-date="2026-06-15"]')?.click();
     await taskEnd();
     expect(state(el).value).toBe('2026-06-15');
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
     await taskEnd();
-    el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
     expect(state(el).value).toBe('');
   });
@@ -154,7 +154,7 @@ describe('DatePicker form association', () => {
       const shared = { label: 'Due', locale: 'en-US', name: 'due', textEntry: true } as const;
       const single = mountDate({ ...shared, value: impossible });
       expect(state(single).value).toBe('');
-      expect(single.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('');
+      expect(single.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe('');
 
       for (const value of [
         ['2024-01-10', impossible],
@@ -182,7 +182,7 @@ describe('DatePicker form association', () => {
       textEntry: true,
       value: '2026-06-10',
     });
-    expect(single.querySelector('[data-dp-input]')?.hasAttribute('name')).toBe(false);
+    expect(single.querySelector('[data-date-picker-input]')?.hasAttribute('name')).toBe(false);
     const range = mountDate({
       label: 'Window',
       locale: 'en-US',
@@ -190,7 +190,7 @@ describe('DatePicker form association', () => {
       name: 'window',
       textEntry: true,
     });
-    for (const input of range.querySelectorAll('[data-dp-input]')) {
+    for (const input of range.querySelectorAll('[data-date-picker-input]')) {
       expect(input.hasAttribute('name')).toBe(false);
     }
   });
@@ -203,7 +203,7 @@ describe('DatePicker form association', () => {
       textEntry: true,
       value: '2026-06-10',
     });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, '2026-02-30');
     await keydown(input, 'Enter');
@@ -225,7 +225,7 @@ describe('DatePicker form association', () => {
       textEntry: true,
       value: ['2026-06-10', '2026-06-20'],
     });
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
     if (!start) throw new Error('input not rendered');
     await typeInto(start, '2026-07-30'); // after the committed end → reversed pair
     await keydown(start, 'Enter');
@@ -246,7 +246,7 @@ describe('DatePicker form association', () => {
       textEntry: true,
       defaultValue: '2026-06-10',
     });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, '2026-07-01');
     await keydown(input, 'Enter');
@@ -273,7 +273,7 @@ describe('DatePicker form association', () => {
       onChange,
       defaultValue: ['2026-06-10', '2026-06-20'],
     });
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
     await taskEnd();
     el.querySelector<HTMLElement>('[data-date="2026-06-15"]')?.click();
     await taskEnd();
@@ -291,14 +291,14 @@ describe('DatePicker form association', () => {
 
   it('formDisabledCallback disables the controls and closes an open calendar', async () => {
     const el = mountDate({ label: 'Due', locale: 'en-US', name: 'due', value: '2026-06-10' });
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
     await taskEnd();
-    expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-dialog]')).not.toBeNull();
     await setFieldsetDisabled(el, true);
-    expect(el.querySelector('[data-dp-dialog]')).toBeNull();
-    expect(el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.disabled).toBe(true);
+    expect(el.querySelector('[data-date-picker-dialog]')).toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.disabled).toBe(true);
     await setFieldsetDisabled(el, false);
-    expect(el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.disabled).toBe(false);
+    expect(el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.disabled).toBe(false);
   });
 });
 
@@ -327,7 +327,7 @@ describe('DatePicker form state restore', () => {
       value: undefined,
       textEntry: true,
     });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, 'junk');
     el.formStateRestoreCallback('2026-07-01', 'restore');
@@ -345,7 +345,7 @@ describe('DatePicker form state restore', () => {
 
   it('typed fields take the configured autocomplete, and `off` without one', () => {
     const tokens = (el: DatePickerElement): (string | null)[] =>
-      [...el.querySelectorAll('[data-dp-input]')].map((input) =>
+      [...el.querySelectorAll('[data-date-picker-input]')].map((input) =>
         input.getAttribute('autocomplete')
       );
     expect(tokens(mountDate({ ...single, textEntry: true }))).toEqual(['off']);
@@ -501,13 +501,13 @@ describe('DatePicker form state inside a change listener', () => {
   });
 
   const singleActions: ReadonlyArray<[string, string, (el: DatePickerElement) => Promise<void>]> = [
-    ['typed date', '2026-06-20', (el) => enter(el, '[data-dp-input]', '2026-06-20')],
-    ['typed empty field', '', (el) => enter(el, '[data-dp-input]', '')],
+    ['typed date', '2026-06-20', (el) => enter(el, '[data-date-picker-input]', '2026-06-20')],
+    ['typed empty field', '', (el) => enter(el, '[data-date-picker-input]', '')],
     [
       'calendar day',
       '2026-06-15',
       async (el) => {
-        await press(el, '[data-dp-trigger]');
+        await press(el, '[data-date-picker-trigger]');
         await press(el, '[data-date="2026-06-15"]');
       },
     ],
@@ -515,8 +515,8 @@ describe('DatePicker form state inside a change listener', () => {
       'Clear button',
       '',
       async (el) => {
-        await press(el, '[data-dp-trigger]');
-        await press(el, '[data-dp-clear]');
+        await press(el, '[data-date-picker-trigger]');
+        await press(el, '[data-date-picker-clear]');
       },
     ],
   ];
@@ -525,7 +525,7 @@ describe('DatePicker form state inside a change listener', () => {
     const seen: Seen[] = [];
     const el = mountSingle(seen);
     // A refused entry first, so the commit also has a validity verdict to retract.
-    await enter(el, '[data-dp-input]', '2026-02-31');
+    await enter(el, '[data-date-picker-input]', '2026-02-31');
     await act(el);
     expect(seen).toEqual([single(value)]);
   });
@@ -538,10 +538,10 @@ describe('DatePicker form state inside a change listener', () => {
       '2026-07-01',
       '2026-07-05',
       async (el) => {
-        const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+        const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
         if (!start) throw new Error('input not rendered');
         await typeInto(start, '2026-07-01');
-        await enter(el, '[data-dp-input-end]', '2026-07-05');
+        await enter(el, '[data-date-picker-input-end]', '2026-07-05');
       },
     ],
     [
@@ -549,10 +549,10 @@ describe('DatePicker form state inside a change listener', () => {
       '',
       '',
       async (el) => {
-        const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+        const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
         if (!start) throw new Error('input not rendered');
         await typeInto(start, '');
-        await enter(el, '[data-dp-input-end]', '');
+        await enter(el, '[data-date-picker-input-end]', '');
       },
     ],
     [
@@ -560,7 +560,7 @@ describe('DatePicker form state inside a change listener', () => {
       '2026-06-15',
       '2026-06-18',
       async (el) => {
-        await press(el, '[data-dp-trigger]');
+        await press(el, '[data-date-picker-trigger]');
         await press(el, '[data-date="2026-06-15"]');
         await press(el, '[data-date="2026-06-18"]');
       },
@@ -570,8 +570,8 @@ describe('DatePicker form state inside a change listener', () => {
       '2026-06-01',
       '2026-06-07',
       async (el) => {
-        await press(el, '[data-dp-trigger]');
-        await press(el, '[data-dp-preset]');
+        await press(el, '[data-date-picker-trigger]');
+        await press(el, '[data-date-picker-preset]');
       },
     ],
     [
@@ -579,8 +579,8 @@ describe('DatePicker form state inside a change listener', () => {
       '',
       '',
       async (el) => {
-        await press(el, '[data-dp-trigger]');
-        await press(el, '[data-dp-clear]');
+        await press(el, '[data-date-picker-trigger]');
+        await press(el, '[data-date-picker-clear]');
       },
     ],
   ];
@@ -588,7 +588,7 @@ describe('DatePicker form state inside a change listener', () => {
   it.each(rangeActions)('range: %s', async (_route, start, end, act) => {
     const seen: Seen[] = [];
     const el = mountRange(seen);
-    await enter(el, '[data-dp-input-start]', '2026-02-31');
+    await enter(el, '[data-date-picker-input-start]', '2026-02-31');
     await act(el);
     expect(seen).toEqual([range(start, end)]);
   });
@@ -596,14 +596,14 @@ describe('DatePicker form state inside a change listener', () => {
   it('an incomplete range, invalid text or a disabled picker commits nothing', async () => {
     const seen: Seen[] = [];
     const el = mountRange(seen);
-    await enter(el, '[data-dp-input-start]', '');
-    await enter(el, '[data-dp-input-start]', 'soon');
+    await enter(el, '[data-date-picker-input-start]', '');
+    await enter(el, '[data-date-picker-input-start]', 'soon');
     expect(entries(el)).toEqual([
       ['window-start', '2026-06-10'],
       ['window-end', '2026-06-20'],
     ]);
-    await press(el, '[data-dp-trigger]');
-    const preset = el.querySelector<HTMLElement>('[data-dp-preset]');
+    await press(el, '[data-date-picker-trigger]');
+    const preset = el.querySelector<HTMLElement>('[data-date-picker-preset]');
     await setFieldsetDisabled(el, true);
     preset?.click();
     await taskEnd();
@@ -629,9 +629,11 @@ describe('DatePicker form state inside a change listener', () => {
         value: '2026-06-10',
       };
       const el: DatePickerElement = mountDate(config);
-      await enter(el, '[data-dp-input]', typed);
+      await enter(el, '[data-date-picker-input]', typed);
       expect(state(el).value).toBe('2026-06-10');
-      expect(el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('2026-06-10');
+      expect(el.querySelector<HTMLInputElement>('[data-date-picker-input]')?.value).toBe(
+        '2026-06-10'
+      );
     }
   );
 
@@ -657,10 +659,10 @@ describe('DatePicker form state inside a change listener', () => {
       },
     };
     spoken.length = 0;
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
     if (!start) throw new Error('input not rendered');
     await typeInto(start, '2026-07-01');
-    await enter(el, '[data-dp-input-end]', '2026-07-05');
+    await enter(el, '[data-date-picker-input-end]', '2026-07-05');
     expect(entries(el)).toEqual([
       ['window-start', '2026-06-10'],
       ['window-end', '2026-06-20'],

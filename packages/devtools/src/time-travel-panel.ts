@@ -17,7 +17,7 @@
 //                  over `source.stepCount()`, and each entity's actual value is reconstructed at the
 //                  current step via `project(logAtStep(log, step), table, id)`, with a diff vs the
 //                  previous step. True projection-at-step.
-//   • 'redacted' — the synced worker store: only the redacted `InspectedIntent` metadata list crosses
+//   • 'redacted' — the synced store: only the redacted `InspectedIntent` metadata list crosses
 //                  the boundary (no base, no values), so the slider ranges over the intent list and
 //                  the panel serves step-navigation, with an explicit notice
 //                  that projection-at-step is unavailable across the redaction boundary. It never
@@ -243,9 +243,9 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     const step = Math.min(this.currentStep, total);
     const pct = total === 0 ? 0 : (step / total) * 100;
     return html`
-      <section aria-label=${this.accessibleName} class="sb-time-travel">
-        <div class="sb-time-travel__header">
-          <p class="sb-time-travel__title">${this.heading}</p>
+      <section aria-label=${this.accessibleName} class="sb-time-travel-panel">
+        <div class="sb-time-travel-panel__header">
+          <p class="sb-time-travel-panel__title">${this.heading}</p>
           <p data-testid="dev.timeTravel.step">Step ${step} / ${total}</p>
           <div
             aria-label="Intent-log step"
@@ -253,18 +253,18 @@ export class TimeTravelPanelElement extends HTMLElementBase {
             aria-valuemin="0"
             aria-valuenow=${step}
             aria-valuetext=${`Step ${step} of ${total}`}
-            class="sb-time-travel__slider"
+            class="sb-time-travel-panel__slider"
             data-testid="dev.timeTravel.slider"
             role="slider"
             tabindex="0"
             @keydown=${this.onSliderKeyDown}
           >
-            <div class="sb-time-travel__thumb" ${styleProperties({ left: `${pct}%` })}></div>
+            <div class="sb-time-travel-panel__thumb" ${styleProperties({ left: `${pct}%` })}></div>
           </div>
         </div>
         <div
           aria-label="Time-travel details"
-          class="sb-time-travel__body"
+          class="sb-time-travel-panel__body"
           role="region"
           tabindex="0"
         >
@@ -295,14 +295,14 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     }));
 
     return html`
-      <p class="sb-time-travel__section-title">Projection at step</p>
+      <p class="sb-time-travel-panel__section-title">Projection at step</p>
       <ul aria-label="Projected entities at this step" data-testid="dev.timeTravel.projection">
         ${rows.map(({ label, now }) => this.projectionRow(label, now))}
       </ul>
       ${
         slicedPrev
           ? html`
-              <p class="sb-time-travel__section-title">Changed from previous step</p>
+              <p class="sb-time-travel-panel__section-title">Changed from previous step</p>
               <ul aria-label="Diff from previous step" data-testid="dev.timeTravel.diff">
                 ${rows.map(({ label, now, prev }) => this.diffRow(label, prev?.value, now?.value))}
               </ul>
@@ -315,12 +315,12 @@ export class TimeTravelPanelElement extends HTMLElementBase {
 
   private projectionRow(label: string, projected: ProjectedEntity<object> | undefined) {
     return html`
-      <li class="sb-time-travel__row">
+      <li class="sb-time-travel-panel__row">
         <span>${label}</span>
-        <span class="sb-time-travel__value"
+        <span class="sb-time-travel-panel__value"
           >${projected ? safeJson(projected.value) : '(unknown)'}</span
         >
-        <span class="sb-time-travel__status"
+        <span class="sb-time-travel-panel__status"
           >${projected?.optimistic ? 'optimistic' : 'synced'}</span
         >
       </li>
@@ -331,9 +331,9 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     const lines = diffValues(prev, next);
     if (lines.length === 0) return nothing;
     return html`
-      <li class="sb-time-travel__row">
+      <li class="sb-time-travel-panel__row">
         <span>${label}</span>
-        <span class="sb-time-travel__diff">${lines.join(', ')}</span>
+        <span class="sb-time-travel-panel__diff">${lines.join(', ')}</span>
       </li>
     `;
   }
@@ -342,12 +342,12 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     const intents = log.intents.slice(0, step);
     if (intents.length === 0) return html`<p>No intents up to this step.</p>`;
     return html`
-      <p class="sb-time-travel__section-title">Intents up to this step</p>
+      <p class="sb-time-travel-panel__section-title">Intents up to this step</p>
       <ul aria-label="Intents up to this step">
         ${intents.map(
           (intent) => html`
-            <li class="sb-time-travel__row">
-              <span class="sb-time-travel__status">${intent.status}</span>
+            <li class="sb-time-travel-panel__row">
+              <span class="sb-time-travel-panel__status">${intent.status}</span>
               <span>${intent.auditLabel}</span>
               <span>${intent.entityId}</span>
             </li>
@@ -361,7 +361,11 @@ export class TimeTravelPanelElement extends HTMLElementBase {
   private redactedBody(source: RedactedIntentLogSource, step: number) {
     const intents = source.getIntents().slice(0, step);
     return html`
-      <p class="sb-time-travel__notice" data-testid="dev.timeTravel.redactedNotice" role="note">
+      <p
+        class="sb-time-travel-panel__notice"
+        data-testid="dev.timeTravel.redactedNotice"
+        role="note"
+      >
         Projection state is unavailable for the synced store: intents cross the worker redaction
         boundary as metadata only (no base, no values). Step-navigation works here; value-at-step
         reconstruction requires a full local IntentLog (createLocalStore).
@@ -376,8 +380,8 @@ export class TimeTravelPanelElement extends HTMLElementBase {
               >
                 ${intents.map(
                   (intent) => html`
-                    <li class="sb-time-travel__row">
-                      <span class="sb-time-travel__status">${intent.status}</span>
+                    <li class="sb-time-travel-panel__row">
+                      <span class="sb-time-travel-panel__status">${intent.status}</span>
                       <span>${intent.auditLabel}</span>
                       <span>${intent.entityId}</span>
                     </li>

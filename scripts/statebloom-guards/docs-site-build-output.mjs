@@ -133,7 +133,7 @@ const MIRROR_SLUGS = [
   'api/ui',
   'api/testing',
   'api/devtools',
-  'api/vite-hmr',
+  'api/vite-plugin',
   'api/view/anchor',
   'api/view/animation',
   'api/view/announcer',

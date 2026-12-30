@@ -6,14 +6,14 @@
 //
 // A `pglite.wasm` or `initdb.wasm` that cannot be loaded: PGlite drops that rejection too, so `openEngine`
 // loads both files. The `context.failure` is then `WASM_DOWNLOAD_FAILURE`, and `context.file` the file.
-// Kept apart from `engine.ts`, which imports PGlite: the page's `createStore` needs these values.
+// Kept apart from `engine.ts`, which imports PGlite: the page's `createSyncedStore` needs these values.
 
 /** `context.failure` of an `error` event: the store worker's policy blocks WebAssembly. */
 export const WASM_BLOCKED_FAILURE = 'wasm-blocked';
 
 /**
  * The Content-Security-Policy the store's engine runs under does not allow WebAssembly. Thrown by
- * `openEngine` before it opens anything, and the rejection of `createStore` when the worker reports
+ * `openEngine` before it opens anything, and the rejection of `createSyncedStore` when the worker reports
  * it. The message is fixed.
  */
 export class WasmBlockedError extends Error {
@@ -35,7 +35,7 @@ export const WASM_DOWNLOAD_FAILURE = 'wasm-download';
  * One of PGlite's WebAssembly files could not be downloaded or compiled: the server answered with an error,
  * with another content type than `application/wasm` or with a part of the file, or the device is offline.
  * Thrown by `openEngine` before it opens anything, with the browser's error as its `cause`, and the
- * rejection of `createStore` when the worker reports it, without one. The message is fixed but for the name
+ * rejection of `createSyncedStore` when the worker reports it, without one. The message is fixed but for the name
  * of the file.
  */
 export class WasmDownloadError extends Error {

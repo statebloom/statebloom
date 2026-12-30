@@ -5,7 +5,7 @@
 // `flushAsync` (one zero-delay macrotask) only lets already-queued promise reactions run.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import type { RowChange } from './sync/sync-source.js';
@@ -54,7 +54,7 @@ function makeWorker(opts: { onDispose?: (fake: FakeWorker) => void } = {}): Fake
 }
 
 function boot(fake: FakeWorker): Promise<StoreHandle> {
-  return createStore({
+  return createSyncedStore({
     userId: 'user-1',
     schedule: (fn) => fn(),
     worker: fake.worker,
@@ -98,7 +98,7 @@ describe('store handle applyChanges acknowledgement', () => {
     fake.emit({ kind: 'synced', requestId: requestIdOf(fake, 0) });
     await flushAsync();
     expect(tasks.state).toBe('resolved');
-    await store.destroy();
+    await store.dispose();
   });
 
   it('rejects with the worker-reported message when applying the batch failed', async () => {
@@ -114,7 +114,7 @@ describe('store handle applyChanges acknowledgement', () => {
     });
 
     await expect(applying).rejects.toThrow('unknown sync table: tasks');
-    await store.destroy();
+    await store.dispose();
   });
 
   it('on destroy, resolves a batch acked during the teardown handshake and rejects the rest', async () => {
@@ -130,7 +130,7 @@ describe('store handle applyChanges acknowledgement', () => {
 
     const acked = track(store.applyChanges('tasks', ROWS));
     const unacked = track(store.applyChanges('projects', ROWS));
-    await store.destroy();
+    await store.dispose();
     await flushAsync();
 
     expect([acked.state, unacked.state]).toEqual(['resolved', 'rejected']);

@@ -4,7 +4,7 @@
 // reorder notifies only the collection. Built entirely on the public `./signals.js` surface, so it
 // lives in its own sibling module, like `from-object.ts`.
 //
-// Do not merge it with `fromObject` (a fixed key set with nothing to dispose) or `vlist-identity.ts`
+// Do not merge it with `fromObject` (a fixed key set with nothing to dispose) or `virtual-list-identity.ts`
 // (rank<->id remapping that holds no signals). `virtual-list.ts` does not use it.
 //
 // TWO NOTIFICATION CHANNELS. One internal signal holds the key array and is written only when the

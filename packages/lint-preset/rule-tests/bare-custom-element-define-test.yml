@@ -1,0 +1,28 @@
+id: bare-custom-element-define
+valid:
+  # No registration call at all.
+  - |
+    export class FooElement extends HTMLElement {}
+  # The registration authority's own shape: a non-literal (identifier) tag/ctor pair, e.g.
+  # `defineElement`'s own internal `customElements.define(name, ctor)` — the `constraints.TAG.kind:
+  # string` gate means this never fires regardless of which file it's in, which is why the rule needs
+  # no path-based `ignores`.
+  - |
+    function defineElement(name, ctor) {
+      customElements.define(name, ctor);
+    }
+  # The routed-through-the-authority shape this rule wants call sites to use instead.
+  - |
+    defineElement('app-foo', FooElement);
+  # 3-arg form with a non-literal tag — the authority's own shape, must not fire.
+  - |
+    function defineElement(name, ctor, options) {
+      customElements.define(name, ctor, options);
+    }
+invalid:
+  # The violation this rule exists to catch: a literal-tag bare registration call site.
+  - |
+    customElements.define('app-foo', FooElement);
+  # 3-arg customized-built-in form — must also be caught.
+  - |
+    customElements.define('app-foo', FooElement, { extends: 'button' });

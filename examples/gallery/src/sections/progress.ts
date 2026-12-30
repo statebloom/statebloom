@@ -18,7 +18,7 @@ const TONES: ReadonlyArray<[ProgressTone, string]> = [
   ['info', 'Processing'],
   ['success', 'Upload complete'],
   ['warning', 'Storage nearly full'],
-  ['destructive', 'Upload failed'],
+  ['danger', 'Upload failed'],
 ];
 
 export const section: GallerySection = {
@@ -60,7 +60,7 @@ export const section: GallerySection = {
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-progress label="Upload, 40 percent" value="40"></sb-progress>
-        <sb-progress label="Upload failed, 60 percent" tone="destructive" value="60"></sb-progress>
+        <sb-progress label="Upload failed, 60 percent" tone="danger" value="60"></sb-progress>
       </div>
     </div>`;
   },

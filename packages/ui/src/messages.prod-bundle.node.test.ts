@@ -17,7 +17,7 @@ const TEXT = {
   datePicker: 'Choose date',
   declarativeForm: 'Choose an option.',
   form: 'Review the highlighted fields.',
-  overlay: 'Close dialog',
+  dialog: 'Close dialog',
   pagination: 'Previous page',
   rejectNotice: 'Changes not saved',
   resizable: 'Decrease size',

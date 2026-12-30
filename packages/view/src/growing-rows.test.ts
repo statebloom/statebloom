@@ -6,7 +6,7 @@ import { capture } from './diagnostics.js';
 import { enableGrowingRows } from './growing-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import { createVirtualList, type VirtualList, type VirtualListOptions } from './virtual-list.js';
-import { MAX_GROWING_ROWS } from './vlist-row-height.js';
+import { MAX_GROWING_ROWS } from './virtual-list-row-height.js';
 
 interface Task {
   readonly id: string;
@@ -107,7 +107,7 @@ function mount(
     rowId: (row) => row.id,
     ...options,
   });
-  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, type: 'reset' });
+  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, kind: 'reset' });
   lists.push(list);
   return { container, list };
 }
@@ -126,7 +126,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   events.stop();
-  for (const list of lists.splice(0)) list.destroy();
+  for (const list of lists.splice(0)) list.dispose();
   document.body.replaceChildren();
 });
 
@@ -270,7 +270,7 @@ describe('the place in rows that grow', () => {
       [tasks(400), 0],
       [tasks(400).slice(9), -9],
     ] as const) {
-      list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, type: 'reset' });
+      list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, kind: 'reset' });
       const now = inView(container).find(({ rank }) => rank === before.rank + by)!;
       expect(now.text).toBe(before.text);
       expect(now.top).toBeCloseTo(before.top, 0);
@@ -282,14 +282,14 @@ describe('the place in rows that grow', () => {
     const { container, list } = mount();
     list.apply({
       result: { count: 401, rows: [task(1000, 5), ...tasks(400)], start: 0 },
-      type: 'reset',
+      kind: 'reset',
     });
     expect(inView(container)[0]).toMatchObject({ bottom: 100, rank: 0, top: 0 });
   });
 
   /** Show the first `count` of the 400 rows, as a filter does. */
   async function filter(list: VirtualList<Task>, count: number): Promise<void> {
-    list.apply({ result: { count, rows: tasks(count), start: 0 }, type: 'reset' });
+    list.apply({ result: { count, rows: tasks(count), start: 0 }, kind: 'reset' });
     await frames();
   }
   const ranksInView = (root: Element): number[] => inView(root).map(({ rank }) => rank);
@@ -323,7 +323,7 @@ describe('the place in rows that grow', () => {
     list.selectIndex(20);
     await frames();
     const before = inView(container)[0]!.rank;
-    list.apply({ result: { count: 400, rows: tasks(400).toReversed(), start: 0 }, type: 'reset' });
+    list.apply({ result: { count: 400, rows: tasks(400).toReversed(), start: 0 }, kind: 'reset' });
     await frames();
     expect(list.selectedRank).toBe(379);
     expect(Math.abs(inView(container)[0]!.rank - before)).toBeLessThanOrEqual(1);
@@ -333,7 +333,7 @@ describe('the place in rows that grow', () => {
     const { container, list } = mount();
     const before = await scrolled(container, list);
     const rows = tasks(400).toReversed();
-    list.apply({ result: { count: 400, rows, start: 0 }, type: 'reset' });
+    list.apply({ result: { count: 400, rows, start: 0 }, kind: 'reset' });
     await frames();
     expect(inView(container).map(({ rank }) => rank)).toContain(before.rank);
     for (const { bottom, rank, top } of inView(container)) {
@@ -406,7 +406,7 @@ describe('the place in rows that grow', () => {
     const { container, list } = mount();
     const before = await scrolled(container, list);
     const restore = list.snapshot();
-    list.destroy();
+    list.dispose();
     lists.length = 0;
     const next = createVirtualList<Task>({
       columns: columns.slice(0, 1),
@@ -416,7 +416,7 @@ describe('the place in rows that grow', () => {
       rowId: (row) => row.id,
     });
     lists.push(next);
-    next.apply({ result: { count: 400, rows: tasks(400), start: 0 }, type: 'reset' });
+    next.apply({ result: { count: 400, rows: tasks(400), start: 0 }, kind: 'reset' });
     expect(Math.abs(inView(container)[0]!.rank - before.rank)).toBeLessThanOrEqual(1);
     expectFilled(container);
   });
@@ -527,7 +527,7 @@ describe('rows that grow and the rest of the grid', () => {
       list.apply({
         changes: moved.map((row, pos) => ({ pos, row })),
         count: 400,
-        type: 'patch',
+        kind: 'patch',
       });
       const now = places();
       expect(slides.map(({ from, to }) => [from, to])).toEqual([
@@ -553,7 +553,7 @@ describe('rows that grow and the rest of the grid', () => {
       rowId: (row) => row.id,
     });
     expect(container.getAttribute('style')).not.toBe(style);
-    list.destroy();
+    list.dispose();
     expect(container.style.cssText).toBe('overflow-wrap: break-word;');
   });
 
@@ -563,7 +563,7 @@ describe('rows that grow and the rest of the grid', () => {
     await frames();
     list.apply({
       result: { count: 200, rows: tasks(400).slice(200), start: 0 },
-      type: 'reset',
+      kind: 'reset',
     });
     await frames();
     container.style.display = '';
@@ -582,9 +582,9 @@ describe('a grid whose rows cannot grow', () => {
     document.body.append(container);
     for (let i = 0; i < 2; i++) {
       const list = createVirtualList<Task>({ columns, container, rowHeight: 'auto' });
-      list.apply({ result: { count: 400, rows: tasks(400), start: 0 }, type: 'reset' });
+      list.apply({ result: { count: 400, rows: tasks(400), start: 0 }, kind: 'reset' });
       expect(rowOf(container, 3)!.offsetHeight).toBe(FIXED);
-      list.destroy();
+      list.dispose();
     }
     expect(reports()).toEqual([expect.stringContaining('has no rowId')]);
   });
@@ -592,10 +592,10 @@ describe('a grid whose rows cannot grow', () => {
   it('with more than 1,000,000 rows says so once and has rows of one height', async () => {
     const { container, list } = mount({}, tasks(40));
     expect(rowOf(container, 3)!.offsetHeight).toBe(80);
-    list.apply({ count: MAX_GROWING_ROWS, type: 'count' });
+    list.apply({ count: MAX_GROWING_ROWS, kind: 'count' });
     expect(rowOf(container, 3)!.offsetHeight).toBe(80);
     expect(reports()).toEqual([]);
-    list.apply({ count: MAX_GROWING_ROWS + 1, type: 'count' });
+    list.apply({ count: MAX_GROWING_ROWS + 1, kind: 'count' });
     expect(rowOf(container, 3)!.offsetHeight).toBe(FIXED);
     expect(container.getAttribute('aria-rowcount')).toBe(String(MAX_GROWING_ROWS + 2));
     expect(reports()).toEqual([expect.stringContaining('more than 1,000,000 rows')]);

@@ -2,10 +2,10 @@
 // first item for the press that opened it, and an item does not run again for the press that ran it.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineCommand } from './command-element.js';
-import { defineContextMenu } from './context-menu-element.js';
-import { defineMenu } from './menu-element.js';
-import { defineMenubar } from './menubar-element.js';
+import { defineCommand } from './command.js';
+import { defineContextMenu } from './context-menu.js';
+import { defineMenu } from './menu.js';
+import { defineMenubar } from './menubar.js';
 
 beforeAll(() => {
   defineCommand();

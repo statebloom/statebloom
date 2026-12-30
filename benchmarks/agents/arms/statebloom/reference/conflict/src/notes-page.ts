@@ -47,14 +47,14 @@ export const NotesPage = defineView({
         method: 'PUT',
       });
       const answer = (await response.json()) as ServerNote;
-      notesStore.resolve(
+      notesStore.applyServerResult(
         intent,
         response.ok
-          ? { rebaseSiblings: true, serverRevision: answer.revision, type: 'ack' }
+          ? { rebaseSiblings: true, serverRevision: answer.revision, kind: 'ack' }
           : {
-              currentRevision: answer.revision,
-              currentValue: { title: answer.title },
-              type: 'conflict',
+              serverRevision: answer.revision,
+              serverValue: { title: answer.title },
+              kind: 'conflict',
             }
       );
     };

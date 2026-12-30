@@ -3,11 +3,11 @@
 // so the tones differ without colour.
 import { html, svg, type TemplateResult } from '@statebloom/view';
 
-export type CalloutGlyph = 'close' | 'destructive' | 'info' | 'neutral' | 'success' | 'warning';
+export type CalloutGlyph = 'close' | 'danger' | 'info' | 'neutral' | 'success' | 'warning';
 
 const glyphs: Record<CalloutGlyph, TemplateResult> = {
   close: svg`<path d="M18 6 6 18M6 6l12 12" />`,
-  destructive: svg`<path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9ZM12 8v4M12 16h.01" />`,
+  danger: svg`<path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9ZM12 8v4M12 16h.01" />`,
   info: svg`<circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />`,
   neutral: svg`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />`,
   success: svg`<circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />`,

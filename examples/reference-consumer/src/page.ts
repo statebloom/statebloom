@@ -6,7 +6,7 @@
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
-  resolveConflict,
+  describeConflict,
   type IntentConflict,
   type ProjectionDelta,
   type ProjectionSource,
@@ -49,8 +49,8 @@ function opened(): StoreHandle<ReferenceTable> {
 
 /** The rows of a window after `delta`. */
 function applied<Row>(rows: ReadonlyArray<Row>, delta: ProjectionDelta<Row>): ReadonlyArray<Row> {
-  if (delta.type === 'reset') return delta.result.rows;
-  if (delta.type !== 'patch') return rows;
+  if (delta.kind === 'reset') return delta.result.rows;
+  if (delta.kind !== 'patch') return rows;
   const next = [...rows];
   for (const { pos, row } of delta.changes) if (row !== null) next[pos] = row;
   return next;
@@ -69,7 +69,7 @@ function showBookmarks(source: ProjectionSource<BookmarksParams, BookmarkRow>): 
 function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): void {
   render(
     conflictNotice({
-      conflicts: listed.map((it) => resolveConflict(it)),
+      conflicts: listed.map((it) => describeConflict(it)),
       describe: ({ fields }) =>
         `The ${fields.map(({ field }) => field).join(' and ')} of a bookmark was changed by somebody else.`,
       keepMine: ({ change, entityId, serverRevision }) =>
@@ -81,7 +81,7 @@ function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): vo
           expectedRevision: serverRevision,
           id: crypto.randomUUID(),
           op: 'update',
-          ts: Date.now(),
+          createdAt: Date.now(),
         }),
       store: opened(),
     }),
@@ -118,7 +118,7 @@ const app = {
         id: asIntentId(crypto.randomUUID()),
         sortOrder: 0,
         title,
-        ts: Date.now(),
+        createdAt: Date.now(),
         url: 'https://example.test/',
         workspaceId: WORKSPACE,
       })
@@ -132,7 +132,7 @@ const app = {
         expectedRevision,
         id: asIntentId(crypto.randomUUID()),
         title,
-        ts: Date.now(),
+        createdAt: Date.now(),
       })
     );
     opened().flush();
@@ -148,7 +148,7 @@ const app = {
   },
   close(): Promise<void> {
     stopFeed?.();
-    return opened().destroy();
+    return opened().dispose();
   },
   errors: () => errors,
   history: () => history,

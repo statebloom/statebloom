@@ -189,7 +189,7 @@ in review: whether a use loses function.
 
 #### Exception: listeners for wheel and touch events
 
-**`packages/view/src/vlist-scroll.ts` listens for `wheel` and touch events although Baseline lists
+**`packages/view/src/virtual-list-scroll.ts` listens for `wheel` and touch events although Baseline lists
 `wheel-events` and `touch-events` as `limited`.** A browser lacks them where it lacks the hardware:
 there is no wheel on iOS and no touch screen under desktop Safari. The listeners only tell the list
 that the user is scrolling, so where the events do not exist, neither does the input they report.

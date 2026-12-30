@@ -4,7 +4,7 @@
 //
 // Rules:
 //   - The registry is module-level, not per application instance: an icon catalog is page-wide
-//     boot-time configuration, like `configureTagPrefix` (see `define-element.ts`'s
+//     boot-time configuration, like `setTagPrefix` (see `define-element.ts`'s
 //     "Multi-instance / multi-version").
 // - Unregistered name: fail loud in dev/test, fail soft in production. Dev/test
 //     throws, naming the icon. Production warns once per name and renders a blank `<svg>` with the
@@ -53,13 +53,13 @@ const ICON_SIZES: Record<IconSize, string> = {
 
 /** Options for {@link icon} and {@link iconClass}: the accessible name, extra classes and size. */
 export interface IconOptions {
+  /** Escape-hatch extra classes appended after the primitive's own (a plain join). */
+  readonly class?: string;
   /**
    * Accessible name. When omitted (the default) the icon is `aria-hidden` decoration — correct when
    * it sits beside a visible text label. Provide a label ONLY for a standalone/icon-only control.
    */
-  readonly ariaLabel?: string;
-  /** Escape-hatch extra classes appended after the primitive's own (a plain join). */
-  readonly class?: string;
+  readonly label?: string;
   /** Spacing-token-derived size; defaults to `sm` (16px equivalent). */
   readonly size?: IconSize;
 }
@@ -155,10 +155,10 @@ function registered(entry: IconCatalogEntry): RegisteredIcon {
  * ```ts
  * icon('Download');                        // 16px decorative icon beside a text label
  * icon('Trash2', { size: 'md' });          // a registered icon at 20px
- * icon('Users', { size: 'lg', ariaLabel: 'Members' }); // labelled standalone icon
+ * icon('Users', { size: 'lg', label: 'Members' }); // labelled standalone icon
  * ```
  *
- * Decorative by default (`aria-hidden`); pass `ariaLabel` to give it an accessible name
+ * Decorative by default (`aria-hidden`); pass `label` to give it an accessible name
  * (`role="img"`). A `directional` entry mirrors under a right-to-left computed direction — see
  * {@link IconDefinition}. `name` not present in the registered catalog: throws in dev/test, warns and
  * renders a blank fallback in production — see the module header.
@@ -201,8 +201,8 @@ export function iconWithFallback(
 }
 
 function iconSvg(entry: RegisteredIcon | undefined, options: IconOptions): TemplateResult {
-  const { ariaLabel } = options;
-  const labelled = ariaLabel !== undefined && ariaLabel !== '';
+  const { label } = options;
+  const labelled = label !== undefined && label !== '';
   const directional = entry?.directional === true;
   // A bare-fragment entry gets no hook attribute (`nothing`) and its fragment is interpolated
   // unwrapped. A directional one is wrapped in the RTL mirror: `scale: -1 1` about the viewBox
@@ -225,7 +225,7 @@ function iconSvg(entry: RegisteredIcon | undefined, options: IconOptions): Templ
     stroke-linejoin="round"
     aria-hidden=${labelled ? nothing : 'true'}
     role=${labelled ? 'img' : nothing}
-    aria-label=${labelled ? ariaLabel : nothing}
+    aria-label=${labelled ? label : nothing}
     data-icon-directional=${directional ? '' : nothing}
   >
     ${content}

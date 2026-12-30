@@ -7,10 +7,10 @@
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from './client-db.js';
-import { createStore, type StoreHandle } from './client.js';
+import { createSyncedStore, type StoreHandle } from './client.js';
 import type { StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import { createStoreCore } from './store-core.js';
 
@@ -29,7 +29,7 @@ const SCHEMA = {
 `,
   version: 1,
 };
-const overlay: EntityOverlayDescriptor<never> = {
+const overlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [
@@ -69,7 +69,7 @@ const notes: ProjectionDefinition<unknown, Row> = {
 let engine: PgliteEngine | undefined;
 let store: StoreHandle<'notes'> | undefined;
 afterEach(async () => {
-  await store?.destroy();
+  await store?.dispose();
   store = undefined;
   engine = undefined;
 });
@@ -95,13 +95,13 @@ async function subscribed({ secondDelta = false } = {}) {
   })(function post(event, again = secondDelta) {
     toPage.push(
       event.kind === 'delta'
-        ? `delta: ${event.delta?.type ?? 'no change'}, ${event.writes?.length ?? 0} write(s)`
+        ? `delta: ${event.delta?.kind ?? 'no change'}, ${event.writes?.length ?? 0} write(s)`
         : event.kind
     );
     onmessage?.({ data: structuredClone(event) as never });
     if (again && event.kind === 'delta') post(event, false);
   });
-  const handle = await createStore<'notes'>({
+  const handle = await createSyncedStore<'notes'>({
     schedule: (flush) => flush(),
     userId: 'user-a',
     watchdog: { startTimer: () => () => {} },
@@ -140,8 +140,8 @@ async function subscribed({ secondDelta = false } = {}) {
   const titles: string[][] = [];
   const source = handle.source<object, Row>('notes');
   source.subscribe({}, (delta) => {
-    if (delta.type === 'reset') titles.push(delta.result.rows.map((row) => row.title));
-    else if (delta.type === 'patch') titles.push(delta.changes.map(({ row }) => row!.title));
+    if (delta.kind === 'reset') titles.push(delta.result.rows.map((row) => row.title));
+    else if (delta.kind === 'patch') titles.push(delta.changes.map(({ row }) => row!.title));
   });
   source.setWindow!(0, 2);
   await settled();
@@ -159,7 +159,7 @@ async function subscribed({ secondDelta = false } = {}) {
         op: 'update',
         expectedRevision: 1,
         id: '00000000-0000-4000-8000-000000000001',
-        ts: 1,
+        createdAt: 1,
       });
       await settled();
       return { titles, toPage, toWorker };

@@ -49,11 +49,11 @@ export interface InspectedIntent {
   auditLabel: string;
   /** Redacted overlay shape — field names/structure only, never values. */
   change: Redacted;
+  createdAt: number;
   entityId: string; // parse-once-exempt: redacted inspection DTO over postMessage (display-only id)
   id: string;
   serverRevision?: number;
   status: string;
-  ts: number;
 }
 
 export interface InspectedConflict {
@@ -102,7 +102,7 @@ export function buildInspectionSnapshot<V extends object>(
       entityId: tagOf('entity', it.entityId, rowKey(it.entityTable, it.entityId)),
       auditLabel: tagOf('label', it.auditLabel),
       status: it.status,
-      ts: it.ts,
+      createdAt: it.createdAt,
       ...(it.serverRevision === undefined ? {} : { serverRevision: it.serverRevision }),
       // Field names/structure only: every number and boolean is a user value here.
       change: redact(it.change, { booleans: 'tag', numbers: 'tag' }),

@@ -1,7 +1,7 @@
 // SyncStatus primitive: a stateless lit-html template function, `syncStatus(opts) =>
 // TemplateResult`, one line saying whether the writes made on this device have reached the server:
 // offline, saving N changes, retrying, or N changes not sent. The numbers come from the application;
-// `syncStatusState()` derives them from an intent log or the worker store handle's sync
+// `syncStatusState()` derives them from an intent log or the synced store's sync
 // state, with no dependency on `@statebloom/store`.
 //
 // Rules:
@@ -97,8 +97,8 @@ export function syncStatusPhase(state: {
 
 /**
  * What `syncStatusState()` reads: an intent log (`intents`) or the number of writes not confirmed
- * yet (`pending`), with the coordinator's lists when there is one. The sync state of the worker
- * store handle (`subscribeSyncState`) and of the coordinator (`syncState()`) carries `pending`,
+ * yet (`pending`), with the coordinator's lists when there is one. The sync state of the synced
+ * store (`subscribeSyncState`) and of the coordinator (`syncState()`) carries `pending`,
  * `rejects` and `retrying`, so `{ online, ...state }` fits.
  */
 export type SyncStatusSource = {
@@ -130,7 +130,7 @@ export type SyncStatusSource = {
  *   retrying: coordinator.listRetrying(),
  *   rejects: coordinator.listRejects(),
  * }));
- * // In a worker-tier app, from the store handle:
+ * // With the synced store, from its handle:
  * store.subscribeSyncState((state) => render(syncStatus(syncStatusState({ online, ...state }))));
  * ```
  */
@@ -231,7 +231,7 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
   const text = statusText(phase, options, messages);
   return html`<p
     class=${syncStatusClass(phase, options)}
-    data-sb-sync-status
+    data-sync-status
     data-phase=${phase}
     data-testid=${testId ?? nothing}
     ${ref(track(phase, text))}

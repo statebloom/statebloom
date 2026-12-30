@@ -2,9 +2,9 @@
  * strings (e.g. two UUIDs) can't be assigned to each other's branded type by mistake. */
 export type Brand<T, TBrand> = T & { readonly __brand: TBrand };
 
-// Base UUID type
+// Base Uuid type
 /** A branded UUID string — the base brand every entity-specific id below refines. */
-export type UUID = Brand<string, 'UUID'>;
+export type Uuid = Brand<string, 'Uuid'>;
 
 // Entity-specific IDs - we brand the base string directly to avoid nested brand conflicts
 /** Branded identifier for a project. */
@@ -21,7 +21,7 @@ export type EntityId = Brand<string, 'EntityId'>;
 export type IntentId = Brand<string, 'IntentId'>;
 
 /** Type-guard: does `value` look like an RFC-shaped UUID (accepts versions 1-8)? */
-export function isUuid(value: string): value is UUID {
+export function isUuid(value: string): value is Uuid {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 

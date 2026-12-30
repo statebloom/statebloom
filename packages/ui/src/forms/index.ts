@@ -15,4 +15,6 @@ export {
   DeclarativeFormElement,
   defineDeclarativeForm,
   type DeclarativeField,
-} from './declarative-form-element.js';
+  type DeclarativeFormDraftChangeDetail,
+  type DeclarativeFormLoadingChangeDetail,
+} from './declarative-form.js';

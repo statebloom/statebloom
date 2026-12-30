@@ -20,7 +20,7 @@ const TEXT_SIZE_CSS = 'html { font-size: 200% !important; }';
 const TEXT_SIZE_FIXTURE = `<!doctype html><html lang="en"><body>
 <section data-testid="gallery.section.fixture" id="fixture"><div class="gallery-demo">
 <p style="font-size: 14px">Fixed size</p>
-<div role="grid" data-vlist style="line-height: 1.5"><div role="row" style="display: grid; height: 36px; overflow: clip">
+<div role="grid" data-virtual-list style="line-height: 1.5"><div role="row" style="display: grid; height: 36px; overflow: clip">
 <div role="gridcell" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Row of 36px</div>
 </div></div>
 <button type="button" data-gallery-open popovertarget="cut">Open</button>

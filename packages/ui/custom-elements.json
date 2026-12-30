@@ -72,7 +72,7 @@
               "name": "--spacing"
             },
             {
-              "name": "--app-shell-top"
+              "name": "--sb-app-shell-top"
             }
           ],
           "cssStates": []
@@ -253,7 +253,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'",
@@ -288,7 +288,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'"
@@ -496,7 +496,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
               "fieldName": "tone"
@@ -604,7 +604,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "text": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset."
             },
@@ -728,7 +728,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
               "default": "'neutral'",
@@ -805,7 +805,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
               "default": "'neutral'"
@@ -953,7 +953,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'",
@@ -989,7 +989,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Semantic intent.",
               "default": "'neutral'"
@@ -2545,7 +2545,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
               "default": "3",
               "fieldName": "headingLevel"
             },
@@ -2614,7 +2614,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
               "default": "3"
             },
             {
@@ -2871,7 +2871,7 @@
             {
               "name": "action-activate",
               "type": {
-                "text": "CustomEvent<ErrorStateActionDetail>"
+                "text": "CustomEvent<ErrorStateActionActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }
@@ -3313,7 +3313,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/forms/declarative-form-element.ts",
+      "path": "src/forms/declarative-form.ts",
       "declarations": [
         {
           "kind": "class",
@@ -3677,7 +3677,7 @@
             {
               "name": "draft-change",
               "type": {
-                "text": "CustomEvent<Readonly<DeclarativeDraft>>"
+                "text": "CustomEvent<DeclarativeFormDraftChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -3691,7 +3691,7 @@
             {
               "name": "loading-change",
               "type": {
-                "text": "CustomEvent<{ readonly loading: boolean }>"
+                "text": "CustomEvent<DeclarativeFormLoadingChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }
@@ -5229,6 +5229,15 @@
               "fieldName": "label"
             },
             {
+              "name": "silent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false",
+              "fieldName": "silent"
+            },
+            {
               "name": "root-class",
               "type": {
                 "text": "string"
@@ -5285,6 +5294,15 @@
                 "text": "string | undefined"
               },
               "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\"."
+            },
+            {
+              "kind": "field",
+              "name": "silent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false"
             },
             {
               "kind": "field",
@@ -5420,7 +5438,7 @@
             {
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
               "fieldName": "tone"
@@ -5496,7 +5514,7 @@
               "kind": "field",
               "name": "tone",
               "type": {
-                "text": "'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "text": "'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\"."
             },

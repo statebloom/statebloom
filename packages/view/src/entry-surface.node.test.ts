@@ -17,7 +17,7 @@ const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8
 
 const CORE = {
   components: ['defineView', 'enumProp', 'eventType', 'AriaDefaults'],
-  errors: ['DefineViewFlushLoopError', 'DefineViewInvalidAttributeError'],
+  errors: ['DefineViewFlushLoopError', 'InvalidAttributeValueError'],
   signals: [
     'batch',
     'computed',
@@ -40,7 +40,7 @@ const CORE = {
     'ref',
   ],
   values: ['cx', 'styleProperties', 'safeUrl', 'trustedHtml', 'trustedUrl', 'resolveTextDirection'],
-  registration: ['defineElement', 'configureTagPrefix', 'tag'],
+  registration: ['defineElement', 'setTagPrefix', 'tag'],
   looks: ['icon', 'registerIcons', 'visuallyHiddenClass'],
   page: ['announce', 'skipLink', 'installUnregisteredElementCheck', 'onRenderError'],
 };

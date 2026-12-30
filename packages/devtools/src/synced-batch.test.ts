@@ -3,7 +3,7 @@
 // It lives here because this package depends on both the store and the renderer.
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from '@statebloom/store';
+import { createSyncedStore, type WorkerLike } from '@statebloom/store';
 import { defineView, html, keyedRepeat, onRenderError, signal } from '@statebloom/view';
 
 interface Note {
@@ -35,7 +35,7 @@ it('applies a synced batch in full while the template of one row throws', async 
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     schedule: (flush) => flush(),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
@@ -66,7 +66,7 @@ it('applies a synced batch in full while the template of one row throws', async 
   const notes = store.source<object, Note>('notes');
   const later = vi.fn();
   notes.subscribe({}, (delta) => {
-    if (delta.type === 'reset') rows.set(delta.result.rows);
+    if (delta.kind === 'reset') rows.set(delta.result.rows);
   });
   notes.subscribe({}, later);
 
@@ -74,7 +74,7 @@ it('applies a synced batch in full while the template of one row throws', async 
     for (const subscriptionId of ids) {
       const result = { count: next.length, rows: next, start: 0 };
       worker.onmessage?.({
-        data: { delta: { result, type: 'reset' }, kind: 'delta', subscriptionId },
+        data: { delta: { result, kind: 'reset' }, kind: 'delta', subscriptionId },
       });
     }
   };

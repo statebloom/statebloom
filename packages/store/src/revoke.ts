@@ -1,30 +1,31 @@
-// What a store core runs when access was withdrawn: `revokeWorkspace` and `evictProject`. Each deletes the
-// data in one transaction (`evict.ts`), then drops it from the coordinator's memory.
+// What a store core runs when access was withdrawn and the page asks to revoke: `revokeWorkspace` and
+// `revokeProject`. Each deletes it in one transaction (`revoke-delete.ts`), then drops it from the coordinator's memory.
 import type { ProjectId, WorkspaceId } from '@statebloom/core';
 import type { PgliteEngine } from './engine.js';
 import {
   deleteProject,
   deleteWorkspace,
-  type EvictProjectScopedTables,
-  type EvictScopedTables,
-} from './evict.js';
+  type RevokeProjectScopedTables,
+  type RevokeScopedTables,
+} from './revoke-delete.js';
 import { idKey } from './id-key.js';
 import { internalsOf, type WritePathCoordinator } from './intent/coordinator.js';
 import { definedTables, type ClientSchema } from './schema-loader.js';
 
-export interface EvictProjectOptions<V extends object> {
+export interface RevokeProjectOptions<V extends object> {
   /** The coordinator `bootCoordinator` returned for this store. */
   coordinator: WritePathCoordinator<V>;
   engine: PgliteEngine;
   /** The project the user lost access to, in any spelling Postgres reads when it is a UUID. */
   projectId: ProjectId;
   /** How the rows of each project-scoped table are found; see `ProjectScopedResolution`. */
-  scopedTables: EvictProjectScopedTables;
+  scopedTables: RevokeProjectScopedTables;
 }
 
 /**
  * Delete a project the user lost access to, leaving the rest of the workspace in place: what a store
- * core runs for an `evict-project` request. The narrow sibling of {@link revokeWorkspace}.
+ * core runs for a `revokeProject` request, which `StoreAdmin.revokeProject` of the page sends. The narrow
+ * sibling of {@link revokeWorkspace}.
  *
  * One transaction deletes the project's rows, every intent for its entities, queued and unsent writes
  * included, and every conflict not known to be another project's (`deleteProject` says how each is found).
@@ -41,11 +42,11 @@ export interface EvictProjectOptions<V extends object> {
  * starts the feed of the rest again, from a snapshot: a dependent row whose pivot is not here goes too, and it
  * can be another project's. A table that lost such rows refuses every batch until one with a `reset`.
  */
-export async function evictProject<V extends object>(
-  options: EvictProjectOptions<V>
+export async function revokeProject<V extends object>(
+  options: RevokeProjectOptions<V>
 ): Promise<void> {
   const { coordinator, engine, projectId, scopedTables } = options;
-  await internalsOf(coordinator).evict(() =>
+  await internalsOf(coordinator).revoke(() =>
     engine.transaction((tx) => deleteProject(tx, projectId, scopedTables))
   );
 }
@@ -76,15 +77,15 @@ export interface RevokeWorkspaceOptions<V extends object> {
   /** The schema the store was booted with. */
   schema: ClientSchema;
   /** Every table `schema` defines. */
-  scopedTables: EvictScopedTables;
+  scopedTables: RevokeScopedTables;
   /** The workspace the user lost access to, in any spelling Postgres reads when it is a UUID. */
   workspaceId: WorkspaceId;
 }
 
 /**
- * Delete a workspace the user lost access to: what a store core runs for an `evict` request. One
- * transaction deletes the workspace's intents, unsent writes and conflicts included, and its rows in every
- * table `scopedTables` gives a column for. Once it is stored, the coordinator drops all it holds in memory,
+ * Delete a workspace the user lost access to: what a store core runs for a `revokeWorkspace` request, which
+ * `StoreAdmin.revokeWorkspace` of the page sends. One transaction
+ * deletes the workspace's intents, unsent writes and conflicts included, and its rows in every table `scopedTables` gives a column for. Once it is stored, the coordinator drops all it holds in memory,
  * so nothing of the workspace overlays, is listed or is sent any more, and the answer to a write on the
  * wire is dropped.
  *

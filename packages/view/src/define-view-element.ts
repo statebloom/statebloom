@@ -19,7 +19,7 @@ import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { nothing } from 'lit-html';
 import { instrumentationHook } from './define-view-hooks.js';
-import { viewHotReload } from './define-view-hot-steps.js';
+import { viewHmr } from './define-view-hot-steps.js';
 import { applyAttributeChange, installInputAccessors } from './define-view-inputs.js';
 import { createInstrumentationTarget } from './define-view-inspection.js';
 import {
@@ -29,7 +29,7 @@ import {
   type ViewInstance,
 } from './define-view-instance.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   InputAccessors,
   Renderable,
   ViewCssStates,
@@ -159,7 +159,7 @@ export function createDefinedViewClass<
   R extends ViewProperties,
   E extends ViewEvents,
   C extends ViewCssStates,
->(def: ViewDefinition<S, P, R, E, C>): DefinedViewConstructor<P, R, E> {
+>(def: ViewDefinition<S, P, R, E, C>): DefinedViewClass<P, R, E> {
   class DefinedView extends HTMLElement implements ViewElement<S, P, R, E, C> {
     // Attributes the platform notifies `attributeChangedCallback` for: the kebab-cased prop names.
     static get observedAttributes(): readonly string[] {
@@ -272,7 +272,7 @@ export function createDefinedViewClass<
   // The declared inputs are installed as accessors at runtime (`define-view-inputs.ts`) and the
   // declared events dispatched by `emit`, so the class constructs exactly the element type its
   // definition declares; the class body itself cannot spell members named by the definition.
-  return DefinedView as unknown as DefinedViewConstructor<P, R, E>;
+  return DefinedView as unknown as DefinedViewClass<P, R, E>;
 }
 
 /** The rest of the constructor, after the input accessors exist. */
@@ -312,7 +312,7 @@ function instrumentViewElement<
 /**
  * Dev-only: {@link instrumentViewElement}, `undefined` in a production build. The element reaches
  * the instrumentation seam only through this binding, assigned by the same bare
- * `process.env.NODE_ENV` gate as {@link viewHotReload}. A production bundle folds the branch, so
+ * `process.env.NODE_ENV` gate as {@link viewHmr}. A production bundle folds the branch, so
  * `instrumentViewElement`, `createInstrumentationTarget` and the inspection helpers
  * (`define-view-inspection.ts`) are dropped (`define-view-hmr.prod-bundle.node.test.ts`), and nothing
  * reads the hook slot: `installDefineViewProfiler` has no effect there. What remains per
@@ -447,7 +447,7 @@ function connectView<
     let failure: RenderFailure | undefined;
     try {
       if (!stateDerived.has(el)) el.viewState = el.deriveState();
-      else viewHotReload?.refresh(el, def);
+      else viewHmr?.refresh(el, def);
     } catch (error) {
       failure = { error };
     }
@@ -475,10 +475,10 @@ function connectView<
     // with no update open the element is up to date. A later `requestUpdate()` opens its own promise.
     if (el.resolveUpdate === undefined) el.updatePromise = settledUpdate;
     // Dev-only HMR: register a narrow controls handle so a compatible hot update can refresh this
-    // live instance in place (preserving its state). `viewHotReload` is `undefined` in a production
+    // live instance in place (preserving its state). `viewHmr` is `undefined` in a production
     // build, which compiles this step out. Before the controllers, whose `hostConnected` can remove
     // the element: its disconnect then finds the handle to take back.
-    viewHotReload?.register(el, def, () => connectView(el, def));
+    viewHmr?.register(el, def, () => connectView(el, def));
     // hostConnected fires after the first render: unlike a shadow-DOM Lit element, this element's
     // controllers manage its freshly rendered light-DOM children (RovingTabindex reads its items in
     // hostConnected), so the nodes must exist by then. Controllers attached later get their acquire
@@ -489,7 +489,7 @@ function connectView<
     if (rendered && !el.commitScheduled) restoreFocus(el);
   } else if (el.isConnected) {
     // `state()` threw. An edit that corrects it reaches this element too, and so does a new input.
-    viewHotReload?.register(el, def, () => connectView(el, def));
+    viewHmr?.register(el, def, () => connectView(el, def));
     retryOnInput(el, def);
   }
 }
@@ -601,7 +601,7 @@ function restoreFocus(el: HTMLElement): void {
   if (el.contains(child) && (activeElement ?? body) === body) child.focus();
 }
 
-// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `strict-read-check.ts`). The branch is a
+// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `top-level-signal-read-check.ts`). The branch is a
 // bare `process.env.NODE_ENV` read inside a `try`, for the reasons given at `signals.ts`'s
 // production gate: only the bare expression folds in a production bundle, which then drops the
 // module.
@@ -648,7 +648,7 @@ function deriveViewState<
     const runState = (): S => def.activeOptions.state(el.inputAccessors, el);
     const state = checkedState === undefined ? runState() : checkedState(el, runState);
     stateDerived.add(el);
-    viewHotReload?.recordDerivation(el, def, attachedBefore);
+    viewHmr?.recordDerivation(el, def, attachedBefore);
     return state;
   } catch (err) {
     el.runDisposers();
@@ -774,7 +774,7 @@ function disconnectView<
   scheduleTerminalTeardown(el);
   // Dev-only HMR: stop tracking this instance. Compiled out of a production build with the
   // connect-side registration.
-  viewHotReload?.deregister(el, def);
+  viewHmr?.deregister(el, def);
   rethrowTeardownErrors(errors, 'disconnect');
 }
 

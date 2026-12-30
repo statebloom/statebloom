@@ -1,7 +1,7 @@
 // Headless compound Accordion, following ADR-0010's "native compound parts" convention with the
 // same shape as `radio-group.ts`, `toggle-group.ts` and `overlays/select.ts`:
 //
-//   <sb-accordion type="single" collapsible value="a" @open-change=${onOpenChange}>
+//   <sb-accordion collapsible value="a" @open-change=${onOpenChange}>
 //     <sb-accordion-item value="a">
 //       <sb-accordion-trigger>Section A</sb-accordion-trigger>
 //       <sb-accordion-panel>Content A</sb-accordion-panel>
@@ -28,8 +28,8 @@
 // Why not a literal <button> tag: a native `<button>` needs shadow DOM or a wrapper the consumer's
 // styles cannot reach, so the trigger sets role and tabindex and wires Enter/Space itself.
 //
-// `type="single"` (default) allows one open item, and `collapsible` lets it close to none;
-// `type="multiple"` tracks an independent open set. `value`/`values` parse as in ToggleGroup.
+// One item is open at a time by default, and `collapsible` lets it close to none;
+// `multiple` tracks an independent open set. `value`/`values` parse as in ToggleGroup.
 //
 // Find-in-page: a collapsed panel sets `hidden="until-found"`, and `beforematch` on it calls
 // `context.reveal(value)`, which opens the item even while the accordion is disabled. Never write `this.hidden = !expanded`: the
@@ -47,7 +47,6 @@ import { defineElement, getTagPrefix } from './define-element.js';
 import { inDocumentOrder, itemContaining, parseValueList, toggleInList } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
-import { choiceValue } from './invalid-value.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -60,7 +59,7 @@ import {
 
 /** Detail of the `open-change` event of `<sb-accordion>`. */
 export interface AccordionOpenChangeDetail {
-  /** The values of the open items, in the order they were opened; at most one when `type="single"`. */
+  /** The values of the open items, in the order they were opened; at most one without `multiple`. */
   readonly values: readonly string[];
 }
 
@@ -94,6 +93,8 @@ export interface AccordionContext {
   /** Whether `value` is currently expanded (untracked point read — pair with `expandedValues` in an
    * effect for reactivity). */
   isExpanded(value: string): boolean;
+  /** Whether several items can be open. Plain (not a signal) — same rationale as `collapsible`. */
+  readonly multiple: boolean;
   /** Single mode without `collapsible`: the open item cannot be closed, so its trigger does nothing
    * and reports `aria-disabled="true"`. Always `false` in multiple mode and in a collapsible
    * accordion. */
@@ -108,8 +109,6 @@ export interface AccordionContext {
    * `collapsible` — close it; multiple mode: flip its own membership). Emits `open-change`. A no-op when
    * `value` is already the sole open item in non-collapsible single mode. */
   toggle(value: string): void;
-  /** `"single"` (default) or `"multiple"`. Plain (not a signal) — same rationale as `collapsible`. */
-  readonly type: 'multiple' | 'single';
 }
 
 /** The context key the `trigger`/`panel`/`item` parts request. A `Symbol` gives it unique identity; the
@@ -131,11 +130,11 @@ export class AccordionElement extends CompoundHostElement {
   readonly #disabledSig: Signal<boolean> = signal(false);
   readonly #openLockedSig: Signal<boolean> = signal(false);
 
-  #type: 'multiple' | 'single' = 'single';
+  #multiple = false;
   #collapsible = false;
   // The array last parsed from the `value` attribute. While `#expandedSig` still holds this exact
   // reference the expanded set is attribute-derived (no toggle, setter or `values` write replaced it), so a
-  // `type` change can re-parse the authored pair without clobbering user state.
+  // `multiple` change can re-parse the authored pair without clobbering user state.
   #attributeParsed: readonly string[] | null = null;
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
@@ -151,25 +150,25 @@ export class AccordionElement extends CompoundHostElement {
     registerTrigger: (handle) => this.#registerTrigger(handle),
     reveal: (value) => this.#open(value),
     toggle: (value) => this.#toggle(value),
-    type: 'single', // kept up to date by #setType
+    multiple: false, // kept up to date by #setMultiple
   };
 
   public static get observedAttributes(): readonly string[] {
-    return ['type', 'collapsible', 'value', 'disabled'];
+    return ['multiple', 'collapsible', 'value', 'disabled'];
   }
 
-  /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
-  public get type(): 'multiple' | 'single' {
-    return this.#type;
+  /** Whether several items can be open at once, from the `multiple` boolean attribute or a write;
+   * not reflected. */
+  public get multiple(): boolean {
+    return this.#multiple;
   }
 
-  public set type(next: 'multiple' | 'single') {
-    // `''` is how a framework clears a property.
-    this.#setType(next || undefined);
+  public set multiple(next: boolean) {
+    this.#setMultiple(Boolean(next));
   }
 
   /** Whether the single open item can be closed to an all-closed state, from the `collapsible`
-   * boolean attribute or a write; not reflected. Ignored in `type="multiple"`. */
+   * boolean attribute or a write; not reflected. Ignored with `multiple`. */
   public get collapsible(): boolean {
     return this.#collapsible;
   }
@@ -187,7 +186,7 @@ export class AccordionElement extends CompoundHostElement {
     reflectAttribute(this, 'disabled', next);
   }
 
-  /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use
+  /** Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use
    * {@link values}. */
   public get value(): string {
     return this.#expandedSig.peek()[0] ?? '';
@@ -197,7 +196,7 @@ export class AccordionElement extends CompoundHostElement {
     this.#expandedSig.set(next === '' ? [] : [next]);
   }
 
-  /** Controlled open set — the `type="multiple"` analog of {@link value}. */
+  /** Controlled open set — the `multiple` analog of {@link value}. */
   public get values(): readonly string[] {
     return this.#expandedSig.peek();
   }
@@ -207,7 +206,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'collapsible', 'disabled');
+    this.upgradeProperties('multiple', 'collapsible', 'disabled');
     this.#syncOpenLocked();
     // The authored `value` is the initial state, read on the first connect only, so a re-insertion
     // keeps a panel the user collapsed (an empty set cannot tell that apart from "never touched").
@@ -248,8 +247,8 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
-    if (name === 'type') {
-      this.#setType(value);
+    if (name === 'multiple') {
+      this.#setMultiple(value !== null);
     } else if (name === 'collapsible') {
       this.#setCollapsible(value !== null);
     } else if (name === 'value') {
@@ -265,9 +264,9 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   // Neither setter is reflected (ADR-0041 §2), so the field is what the accordion goes by.
-  #setType(raw: unknown): void {
-    this.#type = choiceValue(this, 'type', raw, ['single', 'multiple'], 'single');
-    (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
+  #setMultiple(multiple: boolean): void {
+    this.#multiple = multiple;
+    (this.#context as { multiple: boolean }).multiple = multiple;
     this.#syncOpenLocked();
     // `value` may have been parsed while the mode was still the default: re-parse the authored
     // pair so attribute order never changes the result. Skipped once a user toggle/setter
@@ -289,11 +288,11 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   #syncOpenLocked(): void {
-    this.#openLockedSig.set(this.#type === 'single' && !this.#collapsible);
+    this.#openLockedSig.set(!this.#multiple && !this.#collapsible);
   }
 
   #applyValueAttribute(raw: string): void {
-    const parsed = parseValueList(raw, this.#type === 'multiple');
+    const parsed = parseValueList(raw, this.#multiple);
     this.#attributeParsed = parsed;
     this.#expandedSig.set(parsed);
   }
@@ -335,7 +334,7 @@ export class AccordionElement extends CompoundHostElement {
   #open(value: string): void {
     const current = this.#expandedSig.peek();
     if (current.includes(value)) return;
-    this.#setOpen(toggleInList(current, value, this.#type === 'multiple'));
+    this.#setOpen(toggleInList(current, value, this.#multiple));
   }
 
   /** Every change that comes from the user. */

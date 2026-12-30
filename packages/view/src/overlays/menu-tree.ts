@@ -321,7 +321,7 @@ export class MenuTree {
 
   // The focus going to something outside the element (F6 to a toast, a script) closes the menus, which
   // would stay over the page out of reach of the keys. It stays where it went. Focus going to nothing or
-  // to an element around this one keeps them open, as in `popover-element.ts`.
+  // to an element around this one keeps them open, as in `popover.ts`.
   readonly #onFocusout = (event: FocusEvent): void => {
     const { close, host } = this.#options;
     const next = event.relatedTarget as Node | null;

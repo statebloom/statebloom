@@ -9,9 +9,9 @@ import { effect } from './signals.js';
 import { defineElement } from './define-element.js';
 import { defineView } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import { scaledTimeout } from './timeout-scale.test.support.js';
 
@@ -386,18 +386,18 @@ describe('createLazyComponent', () => {
   // --- AC5 + AC7 "HMR development mode": composition with defineView's state-preserving HMR ---------
   //
   // Real Vite HMR (module re-execution driven by `import.meta.hot`) cannot run inside Vitest —
-  // `packages/vite-hmr`'s own suite documents the identical constraint and tests its pure
+  // `packages/vite-plugin`'s own suite documents the identical constraint and tests its pure
   // transform instead of a live dev server. What is testable here: `define-view-hmr.ts`'s
-  // own dev seam (`applyDefineViewHotUpdate`), driven directly — exactly how the Vite plugin's
+  // own dev seam (`applyDefineViewHmrUpdate`), driven directly — exactly how the Vite plugin's
   // injected `import.meta.hot.accept` handler drives it in a real dev session — against a component
   // this primitive lazily loaded and cached, proving `createLazyComponent`'s cache does not fight a
-  // hot-swapped implementation. This does not re-prove `applyDefineViewHotUpdate`'s own swap/reload
+  // hot-swapped implementation. This does not re-prove `applyDefineViewHmrUpdate`'s own swap/reload
   // semantics (already covered by `define-view-hmr.test.ts`); it proves the composition boundary.
   describe('composition with defineView + state-preserving HMR (AC5, AC7)', () => {
-    afterEach(() => uninstallDefineViewHotReload());
+    afterEach(() => uninstallDefineViewHmr());
 
     it('a cached lazy-loaded defineView component keeps its identity across a hot swap of its implementation', async () => {
-      installDefineViewHotReload();
+      installDefineViewHmr();
       const tagName = freshTag();
       const lazy = createLazyComponent<CustomElementConstructor>(() =>
         Promise.resolve(defineView({ tag: tagName, state: () => ({}), template: () => html`v1` }))
@@ -408,7 +408,7 @@ describe('createLazyComponent', () => {
 
       // Simulate the dev-server re-executing the component module after a source edit — the same
       // call define-view-hmr's own Vite accept-glue drives.
-      const result = applyDefineViewHotUpdate(tagName, {
+      const result = applyDefineViewHmrUpdate(tagName, {
         tag: tagName,
         state: () => ({}),
         template: () => html`v2`,

@@ -1,25 +1,25 @@
 /** @vitest-environment jsdom */
 // Node only: reads the source files through `node:fs`.
-// `configureTagPrefix()` must rename every element this package registers when a `defineX()` is
+// `setTagPrefix()` must rename every element this package registers when a `defineX()` is
 // called with no argument: the factories' default tags come from the prefix in force when
 // `defineX()` runs, not from `sb-*` constants. Otherwise the README's collision fix
-// (`configureTagPrefix('acme'); defineSelect(); …`) would still register every `sb-*` tag.
+// (`setTagPrefix('acme'); defineSelect(); …`) would still register every `sb-*` tag.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defineAccordion } from './accordion.js';
-import { configureTagPrefix, DEFAULT_TAG_PREFIX } from './define-element.js';
+import { setTagPrefix, DEFAULT_TAG_PREFIX } from './define-element.js';
 import { defineCombobox } from './overlays/combobox.js';
-import { defineCommand } from './overlays/command-element.js';
-import { defineContextMenu } from './overlays/context-menu-element.js';
-import { defineMenu } from './overlays/menu-element.js';
-import { defineMenubar } from './overlays/menubar-element.js';
-import { defineOverlay } from './overlays/overlay-element.js';
-import { definePopover } from './overlays/popover-element.js';
+import { defineCommand } from './overlays/command.js';
+import { defineContextMenu } from './overlays/context-menu.js';
+import { defineMenu } from './overlays/menu.js';
+import { defineMenubar } from './overlays/menubar.js';
+import { defineDialog } from './overlays/dialog.js';
+import { definePopover } from './overlays/popover.js';
 import { defineSelect } from './overlays/select.js';
-import { defineToaster } from './overlays/toaster-element.js';
-import { defineTooltip } from './overlays/tooltip-element.js';
+import { defineToaster } from './overlays/toaster.js';
+import { defineTooltip } from './overlays/tooltip.js';
 import { defineRadioGroup } from './radio-group.js';
 import { defineResizable } from './resizable.js';
 import { defineTable } from './table-element.js';
@@ -35,7 +35,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineContextMenu, ['context-menu']],
   [defineMenu, ['menu']],
   [defineMenubar, ['menubar']],
-  [defineOverlay, ['overlay']],
+  [defineDialog, ['dialog']],
   [definePopover, ['popover']],
   [defineResizable, ['resizable']],
   [defineTable, ['table']],
@@ -49,11 +49,11 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
 ];
 const EXPECTED_LOCAL_NAMES = FACTORIES.flatMap(([, names]) => names);
 
-afterAll(() => configureTagPrefix(DEFAULT_TAG_PREFIX));
+afterAll(() => setTagPrefix(DEFAULT_TAG_PREFIX));
 
-describe('configureTagPrefix() before defineX()', () => {
+describe('setTagPrefix() before defineX()', () => {
   it('registers every element under the configured prefix and no sb-* tag', () => {
-    configureTagPrefix('acme');
+    setTagPrefix('acme');
     for (const [define] of FACTORIES) define();
     const registered = EXPECTED_LOCAL_NAMES.map((name) => ({
       name,

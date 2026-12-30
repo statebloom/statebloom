@@ -52,7 +52,7 @@ import {
 import { laneOf, type Lane } from './lanes.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { PROJECTION_FAILURE } from './request-failure.js';
-import { evictProject, revokeWorkspace } from './revoke.js';
+import { revokeProject, revokeWorkspace } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
 import type { ChunkedSyncSink } from './sync/sync-source.js';
@@ -138,7 +138,7 @@ interface Opened<V extends object, Table extends string> extends StoreIdentity {
   readonly tables: CoreTables;
 }
 
-/** What a step changed: `intents` alone when no row an overlay shows can differ. */
+/** What a step changed: `statebloom_intents` alone when no row an overlay shows can differ. */
 type Changed = ReadonlySet<string> | 'all';
 const withIntents = (tables: ReadonlyArray<string>): Changed => new Set([INTENTS_TABLE, ...tables]);
 const INTENTS_ONLY = withIntents([]);
@@ -155,7 +155,7 @@ function laneStoring(transition: Transition): Lane | undefined {
     case 'emit':
       return 'user';
     case 'discard':
-    case 'evict':
+    case 'revoke':
       return 'both';
     default:
       return undefined;
@@ -175,7 +175,7 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
  * ```
  *
  * It answers every request as `StoreCore.handle` says, and re-runs the query of an open subscription
- * when a write, an answer of the server, a sync or an eviction changed a table its projection declares
+ * when a write, an answer of the server, a sync or a revocation changed a table its projection declares
  * in `tables`; a projection that declares none is re-run after every change. `flush` does not hold up the
  * requests behind it, and neither does a large `sync`: its rows are
  * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
@@ -497,7 +497,7 @@ function buildCore<V extends object, Table extends string>(
             }
           );
         return;
-      case 'evict': {
+      case 'revokeWorkspace': {
         const store = openStore();
         const { coordinator, engine, tables } = store;
         const { workspaceId } = req.scope;
@@ -507,7 +507,7 @@ function buildCore<V extends object, Table extends string>(
         await readDue(store); // the page has windows without its rows before it has the answer
         break;
       }
-      case 'evict-project': {
+      case 'revokeProject': {
         const store = openStore();
         const { coordinator, engine, tables } = store;
         const { projectTables: scopedTables } = tables;
@@ -515,7 +515,7 @@ function buildCore<V extends object, Table extends string>(
           throw new Error('[store] no table of the store core has a project rule');
         }
         const { projectId } = req.scope;
-        await evictProject({ coordinator, engine, projectId, scopedTables });
+        await revokeProject({ coordinator, engine, projectId, scopedTables });
         await readDue(store);
         break;
       }
@@ -529,8 +529,8 @@ function buildCore<V extends object, Table extends string>(
         auth = { apiBaseUrl, token, userId, workspaceId };
         break;
       }
-      case 'resolveConflict':
-        await openStore().coordinator.resolveConflict(asIntentId(req.intentId));
+      case 'clearConflict':
+        await openStore().coordinator.clearConflict(asIntentId(req.intentId));
         break;
       case 'acknowledgeReject':
         await openStore().coordinator.acknowledgeReject(asIntentId(req.intentId));

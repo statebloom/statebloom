@@ -69,7 +69,7 @@ describe('SignalGraphPanelElement a11y', () => {
 
   it('makes the scrolling body a named, focusable region', () => {
     const el = mountOpen();
-    const body = el.querySelector<HTMLElement>('.sb-signal-graph__body')!;
+    const body = el.querySelector<HTMLElement>('.sb-signal-graph-panel__body')!;
     expect(body).toHaveAttribute('role', 'region');
     expect(body).toHaveAttribute('aria-label', 'Signal graph details');
     expect(body).toHaveAttribute('tabindex', '0');

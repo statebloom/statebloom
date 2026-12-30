@@ -1,0 +1,84 @@
+# positive (invalid) and negative (valid) cases for rules/effect-outlives-element.yml.
+id: effect-outlives-element
+valid:
+  # Registered with the element.
+  - |
+    defineView({
+      tag: 'x-title',
+      state: (_inputs, host) => {
+        host.addDisposer(effect(() => save(title())));
+        return {};
+      },
+    });
+  # Started and stopped by a controller.
+  - |
+    defineView({
+      tag: 'x-title',
+      state: (_inputs, host) => {
+        let stop;
+        host.addController({
+          hostConnected() {
+            stop = effect(() => save(title()));
+          },
+          hostDisconnected: () => stop?.(),
+        });
+        return {};
+      },
+    });
+  # Unowned on purpose.
+  - |
+    defineView({
+      tag: 'x-title',
+      state: () => {
+        unowned(() => {
+          effect(() => save(title()));
+        });
+      },
+    });
+  # The author keeps the result to stop it.
+  - |
+    defineView({
+      tag: 'x-title',
+      state: () => {
+        const stop = effect(() => save(title()));
+        return { stop };
+      },
+    });
+  # An inner effect belongs to the outer one.
+  - |
+    defineView({
+      tag: 'x-title',
+      state: (_inputs, host) => {
+        host.addDisposer(
+          effect(() => {
+            effect(() => save(title()));
+          })
+        );
+      },
+    });
+  # Not in a component.
+  - |
+    effect(() => save(title()));
+  - |
+    createMachine({ state: () => { effect(() => save(title())); } });
+invalid:
+  - |
+    defineView({
+      tag: 'x-title',
+      state: () => {
+        const title = signal('');
+        effect(() => save(title()));
+        return { title };
+      },
+    });
+  # In a condition, and with `void`.
+  - |
+    export const Title = defineView({
+      tag: 'x-title',
+      state({ saved }, host) {
+        if (saved.peek()) {
+          void effect(() => save(title()));
+        }
+        return {};
+      },
+    });

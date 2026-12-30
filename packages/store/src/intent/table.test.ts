@@ -1,13 +1,13 @@
-// The library owns `intents`: an application schema may not declare it, and every write is stored with the
+// The library owns `statebloom_intents`: an application schema may not declare it, and every write is stored with the
 // table of its entity.
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
-import { createStore, type StoreHandle, type StoreOptions } from '../client.js';
+import { createSyncedStore, type StoreHandle, type StoreOptions } from '../client.js';
 import { createQueryBuilder } from '../client-db.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
-import { loadSchema, type ClientSchema } from '../schema-loader.js';
+import { optimisticEntity, type EntityOverlayDefinition } from '../projection/entity-overlay.js';
+import { applySchema, type ClientSchema } from '../schema-loader.js';
 import { bootCoordinator } from './bindings.js';
 import type { WritePathCoordinator } from './coordinator.js';
 import type { NewIntent } from './machine.js';
@@ -53,7 +53,7 @@ const edit = (n: number, entity = NOTE): NewIntent<Note, 'notes'> => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: n,
+  createdAt: n,
 });
 
 const tables = async (engine: PgliteEngine) =>
@@ -64,16 +64,16 @@ const tables = async (engine: PgliteEngine) =>
   ).rows.map((row) => row.name);
 
 describe('an application schema with a mistake about the tables', () => {
-  const INTENTS = 'CREATE TABLE intents (id uuid PRIMARY KEY);\n';
+  const INTENTS = 'CREATE TABLE statebloom_intents (id uuid PRIMARY KEY);\n';
   const loaders: ReadonlyArray<
     readonly [string, (engine: PgliteEngine, schema: ClientSchema) => Promise<unknown>]
   > = [
     ['bootCoordinator', boot],
-    ['loadSchema', loadSchema],
+    ['applySchema', applySchema],
   ];
 
   it.each(loaders)(
-    '%s refuses one that declares `intents`, and creates nothing',
+    '%s refuses one that declares `statebloom_intents`, and creates nothing',
     async (_, load) => {
       const engine = await open();
       const error: unknown = await load(engine, { ...SCHEMA, sql: `${INTENTS}\n${NOTES}` }).catch(
@@ -82,7 +82,9 @@ describe('an application schema with a mistake about the tables', () => {
       expect(error).toBeInstanceOf(ClientSchemaError);
       expect(error).toMatchObject({
         failure: 'client-schema',
-        message: expect.stringMatching(/declares intents.*remove the CREATE TABLE statement/),
+        message: expect.stringMatching(
+          /declares statebloom_intents.*remove the CREATE TABLE statement/
+        ),
       });
       expect(await tables(engine)).toEqual([]);
     }
@@ -90,15 +92,15 @@ describe('an application schema with a mistake about the tables', () => {
 
   it.each([
     ['in the block of another table', NOTES + INTENTS],
-    ['with a quoted name', `${NOTES}\ncreate table if not exists "intents" (id text);`],
+    ['with a quoted name', `${NOTES}\ncreate table if not exists "statebloom_intents" (id text);`],
     ['for the staged rows', `${NOTES}\nCREATE TABLE statebloom_staged_rows (id text);`],
   ])('sees it %s', async (_, sql) => {
     await expect(boot(await open(), { ...SCHEMA, sql })).rejects.toBeInstanceOf(ClientSchemaError);
   });
 
   it.each([
-    'CREATE TABLE public.intents (id text);',
-    'create table if not exists "public"."intents" (id text);',
+    'CREATE TABLE public.statebloom_intents (id text);',
+    'create table if not exists "public"."statebloom_intents" (id text);',
     'CREATE TABLE public . tags (id text);',
   ])('refuses a schema-qualified name: %s', async (statement) => {
     const engine = await open();
@@ -109,8 +111,16 @@ describe('an application schema with a mistake about the tables', () => {
   });
 
   it('does not take a comment or another name for it', async () => {
-    const sql = `-- CREATE TABLE intents (…) is the library's\n${NOTES}\nCREATE TABLE intents_archive (id text);`;
+    const sql = `-- CREATE TABLE statebloom_intents (…) is the library's\n${NOTES}\nCREATE TABLE statebloom_intents_archive (id text);`;
     await expect(boot(await open(), { ...SCHEMA, sql })).resolves.toBeDefined();
+  });
+
+  it('leaves the name `intents` to the application', async () => {
+    const engine = await open();
+    await boot(engine, { ...SCHEMA, sql: `${NOTES}\nCREATE TABLE intents (id text);` });
+    expect(await tables(engine)).toEqual(
+      expect.arrayContaining(['intents', 'notes', 'statebloom_intents'])
+    );
   });
 
   it('is refused for an entity table its sql does not define', async () => {
@@ -123,11 +133,11 @@ describe('the table of a write', () => {
   it('is stored with it', async () => {
     const engine = await open();
     await (await boot(engine, SCHEMA)).emit(edit(1));
-    const stored = await engine.query('SELECT entity_table, entity_id FROM intents');
+    const stored = await engine.query('SELECT entity_table, entity_id FROM statebloom_intents');
     expect(stored.rows).toEqual([{ entity_table: 'notes', entity_id: NOTE }]);
   });
 
-  it.each(['folders', 'intents', 'toString'])(
+  it.each(['folders', 'statebloom_intents', 'toString'])(
     'must be one of the entities: %s is refused before anything is stored',
     async (entityTable) => {
       const engine = await open();
@@ -139,7 +149,7 @@ describe('the table of a write', () => {
       await expect(coordinator.emit(write)).rejects.toThrow(`names the table "${entityTable}"`);
 
       expect(coordinator.snapshot().intents).toEqual([]);
-      expect((await engine.query('SELECT id FROM intents')).rows).toEqual([]);
+      expect((await engine.query('SELECT id FROM statebloom_intents')).rows).toEqual([]);
       expect(told).not.toHaveBeenCalled();
     }
   );
@@ -151,7 +161,7 @@ describe('the table of a write', () => {
     expectTypeOf<Omit<Spec, 'entityTable'>>().not.toExtend<Spec>();
     expectTypeOf<Omit<Spec, 'entityTable'> & { entityTable: 'folders' }>().not.toExtend<Spec>();
     // Without the names, no write type-checks, rather than every one.
-    const unnamed = () => createStore({} as StoreOptions);
+    const unnamed = () => createSyncedStore({} as StoreOptions);
     type Unnamed = Awaited<ReturnType<typeof unnamed>>;
     expectTypeOf<Parameters<Unnamed['emit']>[0]['entityTable']>().toEqualTypeOf<never>();
 
@@ -163,7 +173,7 @@ describe('the table of a write', () => {
       bootCoordinator({
         engine: {} as PgliteEngine,
         schema: SCHEMA,
-        submit: { submit: async (_: unknown) => ({ type: 'reject' as const }) },
+        submit: { submit: async (_: unknown) => ({ kind: 'reject' as const }) },
         workspaceId: WS,
       });
     type Booted = Awaited<ReturnType<typeof booted>>;
@@ -174,7 +184,7 @@ describe('the table of a write', () => {
 // `entity_id` is text whatever the application uses, so the id column of the entity's table is what
 // still decides the scheme.
 describe('the ids of a write', () => {
-  const overlay: EntityOverlayDescriptor<never> = {
+  const overlay: EntityOverlayDefinition<never> = {
     baseTable: 'items',
     passthroughTypes: {} as Record<never, never>,
     scopeColumns: [],
@@ -222,7 +232,9 @@ describe('the ids of a write', () => {
       { id: t.type === 'integer' ? 7 : t.synced, title: 'edit 1' },
       { id: t.read, title: 'edit 2' },
     ]);
-    const stored = await engine.query('SELECT entity_id FROM intents ORDER BY ts');
+    const stored = await engine.query(
+      'SELECT entity_id FROM statebloom_intents ORDER BY created_at'
+    );
     expect(stored.rows).toEqual([{ entity_id: t.synced }, { entity_id: t.stored }]);
   });
 
@@ -234,7 +246,7 @@ describe('the ids of a write', () => {
     const { coordinator, engine } = await store(type);
     await expect(coordinator.emit(write(1, id, 0))).rejects.toThrow();
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect((await engine.query('SELECT id FROM intents')).rows).toEqual([]);
+    expect((await engine.query('SELECT id FROM statebloom_intents')).rows).toEqual([]);
     expect(await shown(engine)).toEqual([]);
   });
 });

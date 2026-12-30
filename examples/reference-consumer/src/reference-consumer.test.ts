@@ -1,4 +1,4 @@
-// End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (descriptor →
+// End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (overlay definition →
 // projection → optimism overlay → mutation adapter → coordinator), driven entirely through the
 // kernel's public API for a second, hypothetical app ("Marks"). This goes beyond the synthetic
 // overlay unit test (`@statebloom/store`'s `entity-overlay.test.ts`, raw SQL only): it exercises the write path
@@ -31,7 +31,7 @@ type Bookmarks = StoreHandle<ReferenceTable>;
 let consumer: Bookmarks | undefined;
 
 afterEach(async () => {
-  await consumer?.destroy();
+  await consumer?.dispose();
   consumer = undefined;
 });
 
@@ -90,7 +90,7 @@ async function seedSyncedBookmark(app: Bookmarks, server: FakeBookmarkServer): P
       title: 'Kernel docs',
       url: 'https://example.test/docs',
       sortOrder: 0,
-      ts: 1,
+      createdAt: 1,
     })
   );
   await flushed(app);
@@ -120,7 +120,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         title: 'Kernel docs',
         url: 'https://example.test/docs',
         sortOrder: 0,
-        ts: 1,
+        createdAt: 1,
       })
     );
 
@@ -155,7 +155,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         bookmarkId: asEntityId(B1),
         title: 'Kernel guide',
         expectedRevision: 1,
-        ts: 2,
+        createdAt: 2,
       })
     );
 
@@ -182,7 +182,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         bookmarkId: asEntityId(B1),
         title: 'Renamed by peer',
         expectedRevision: 1,
-        ts: 2,
+        createdAt: 2,
       })
     );
     await flushed(app);
@@ -203,7 +203,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
         bookmarkId: asEntityId(B1),
         title: 'Stale local edit',
         expectedRevision: 1,
-        ts: 3,
+        createdAt: 3,
       })
     );
     await flushed(app);
@@ -221,7 +221,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     expect(projected.rows[0]).toMatchObject({ title: 'Renamed by peer', optimistic: false });
 
     // Resolving the conflict clears it and GCs the rejected intent.
-    app.resolveConflict(conflict.intentId);
+    app.clearConflict(conflict.intentId);
     expect(await conflictsOf(app)).toEqual([]);
     expect(await intentsOf(app)).toEqual([]);
   });
@@ -230,8 +230,8 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
 describe('reference consumer: a write whose response was lost', () => {
   const FIRST = asIntentId('bbbbbbbb-0000-0000-0000-000000000002');
   const SECOND = asIntentId('cccccccc-0000-0000-0000-000000000003');
-  const rename = (id: typeof FIRST, title: string, ts: number) =>
-    renameBookmarkIntent({ id, bookmarkId: asEntityId(B1), title, expectedRevision: 1, ts });
+  const rename = (id: typeof FIRST, title: string, createdAt: number) =>
+    renameBookmarkIntent({ id, bookmarkId: asEntityId(B1), title, expectedRevision: 1, createdAt });
 
   /**
    * The fake server behind a network that the test controls: `loseNext` lets the server apply
@@ -308,7 +308,7 @@ describe('reference consumer: an acknowledged create the feed deletes before del
         title: 'Moved away',
         url: 'https://example.test/moved',
         sortOrder: 0,
-        ts: 1,
+        createdAt: 1,
       })
     );
     await flushed(app);
@@ -334,7 +334,7 @@ describe('reference consumer: an acknowledged create a completed snapshot omits'
         title: 'Moved away',
         url: 'https://example.test/moved',
         sortOrder: 0,
-        ts: 1,
+        createdAt: 1,
       })
     );
     await flushed(app);
@@ -406,12 +406,12 @@ describe('reference consumer: losing access to the workspace', () => {
         title: 'Unsent',
         url: 'https://example.test/docs',
         sortOrder: 0,
-        ts: 1,
+        createdAt: 1,
       })
     );
     expect((await shown(app)).rows).toHaveLength(2);
 
-    await app.evict(asWorkspaceId(WS));
+    await app.revokeWorkspace(asWorkspaceId(WS));
 
     expect(await intentsOf(app)).toEqual([]);
     expect((await shown(app)).rows).toEqual([]);

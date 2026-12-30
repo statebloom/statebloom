@@ -8,7 +8,7 @@
 // The design follows Bonsai's `uri_parsing` (`project ~parse_exn ~unparse`): a field declares both
 // directions at one call site. `UrlParam` is that unit: a search-param key, the Zod schema that
 // decodes it, and the `encode` back to a raw string. `urlCodec` composes a record of them into an
-// object codec whose `parse`/`unparse` are inverses by construction, which makes round-tripping a
+// object codec whose `parse`/`serialize` are inverses by construction, which makes round-tripping a
 // property a test can assert rather than a convention a reviewer must police.
 //
 // Three deliberate choices:
@@ -22,7 +22,7 @@
 //     `parse` can report `hasCanonicalChanges`; the host may then replace the URL with its
 //     canonical form.
 //   • Foreign params survive. A codec owns its own keys and nothing else; every other query
-//     parameter passes through `parse`/`unparse` untouched. Two codecs can therefore share one
+//     parameter passes through `parse`/`serialize` untouched. Two codecs can therefore share one
 //     URL (the app's project view does this: a dashboard codec and a task-list codec).
 //
 // `samples` (per field) exists for the URL sitemap: enumerating each field's representative
@@ -56,7 +56,7 @@ export interface UrlParam<T> {
    * `encode` returns the values to write back, in order. Without it a field is single-valued: it
    * reads the first occurrence. `canonicalize()`, and a `patch()` or `update()` that does not name
    * the field, leave a URL that repeats its key exactly as it is, so extra values are never silently
-   * dropped. A patch that names the field, and `unparse()` and `href()`, replace all of its values.
+   * dropped. A patch that names the field, and `serialize()` and `href()`, replace all of its values.
    */
   readonly multiple?: boolean;
   /**
@@ -90,6 +90,8 @@ export type UrlParamsFor<State> = { readonly [K in keyof State]-?: UrlParam<Stat
 
 /** A bidirectional codec between a query string and typed state. */
 export interface UrlCodec<State> {
+  /** Run `state` through the field schemas, yielding its canonical (fixed-point) form. */
+  canonicalize(state: State): State;
   /**
    * Every state this codec can express, as the product of its fields' `samples`. Feeds the URL
    * sitemap snapshot; the order is stable (field declaration order, samples in listed order).
@@ -97,13 +99,11 @@ export interface UrlCodec<State> {
   enumerate(): State[];
   /**
    * Build an href for `pathname` carrying `state`, so callers never concatenate `?` by hand. Every key
-   * of this codec in `base` is replaced, as by {@link unparse}.
+   * of this codec in `base` is replaced, as by {@link serialize}.
    */
   href(pathname: string, state: State, base?: URLSearchParams | string): string;
   /** The search-param keys this codec owns. */
   readonly keys: readonly string[];
-  /** Run `state` through the field schemas, yielding its canonical (fixed-point) form. */
-  normalize(state: State): State;
   /** Decode a query string. Total: never throws, whatever the URL holds. */
   parse(search: URLSearchParams | string): ParsedUrlState<State>;
   /**
@@ -116,11 +116,11 @@ export interface UrlCodec<State> {
    * Encode `state` into `base` (default: empty), preserving foreign params. A whole state names every
    * field, so all values of each of this codec's keys are replaced.
    */
-  unparse(state: State, base?: URLSearchParams | string): URLSearchParams;
+  serialize(state: State, base?: URLSearchParams | string): URLSearchParams;
 }
 
 function toSearchParams(search: URLSearchParams | string | undefined): URLSearchParams {
-  // Always a copy: neither `parse` nor `unparse` may mutate a caller's params object.
+  // Always a copy: neither `parse` nor `serialize` may mutate a caller's params object.
   return new URLSearchParams(search ?? '');
 }
 
@@ -194,7 +194,7 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
     for (const [field, param] of named) {
       // Encode → decode → encode, so writing normalizes through the same schema reading does. A
       // value the schema would rewrite (an untrimmed string, a stale enum member) is written in
-      // the form it will read back as; without this, `unparse` could emit a URL that is not a
+      // the form it will read back as; without this, `serialize` could emit a URL that is not a
       // fixed point of `parse` and the round-trip property would be false for one step.
       const raw = param.encode(decodeValue(param, schemaInput(param, param.encode(state[field]))));
       writeKey(params, param, toList(raw));
@@ -225,7 +225,7 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
     };
   };
 
-  const unparse = (state: State, base?: URLSearchParams | string): URLSearchParams => {
+  const serialize = (state: State, base?: URLSearchParams | string): URLSearchParams => {
     const params = toSearchParams(base);
     writeInto(params, state);
     return params;
@@ -234,8 +234,8 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
   return {
     keys,
     parse,
-    unparse,
-    normalize: (state) => parse(unparse(state)).state,
+    serialize,
+    canonicalize: (state) => parse(serialize(state)).state,
     patch: (patch, base) => {
       const { canonicalSearchParams: params } = parse(base ?? '');
       const named = entries.filter(([field]) => Object.hasOwn(patch, field));
@@ -243,7 +243,7 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
       return params;
     },
     href: (pathname, state, base) =>
-      createPath({ pathname, search: unparse(state, base).toString() }),
+      createPath({ pathname, search: serialize(state, base).toString() }),
     enumerate: () => {
       let states: Array<Partial<Record<keyof State, unknown>>> = [{}];
       for (const [field, param] of entries) {

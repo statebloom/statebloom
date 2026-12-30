@@ -43,7 +43,7 @@ export function makeInMemorySource<Row>(rows: readonly Row[]): ProjectionSource<
   return {
     query: (): Promise<ProjectionResult<Row>> => Promise.resolve(result),
     subscribe: (_params, onChange): Unsubscribe => {
-      onChange({ result, type: 'reset' });
+      onChange({ result, kind: 'reset' });
       return () => undefined;
     },
   };

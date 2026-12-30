@@ -42,7 +42,7 @@ describe('typed draft survives an unchanged value written again', () => {
       value: '2026-06-10',
     };
     const el = mountDate(config);
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, '2026-07-01');
     Object.assign(el, { ...config });
@@ -64,8 +64,8 @@ describe('typed draft survives an unchanged value written again', () => {
       value: ['', ''],
     };
     const el = mountDate(config);
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
-    const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
+    const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
     await typeInto(start, '2026-07-01');
     await typeInto(end, '2026-07-09');
@@ -86,7 +86,7 @@ describe('typed draft survives an unchanged value written again', () => {
       value: '2026-06-10',
     };
     const el = mountDate(config);
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, '2026-07-01');
     Object.assign(el, { ...config, value: '2026-08-15' });
@@ -106,8 +106,8 @@ describe('typed draft survives an unchanged value written again', () => {
       value: ['2026-06-10', '2026-06-20'],
     };
     const el = mountDate(config);
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
-    const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
+    const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
     await typeInto(start, '2026-07-01');
     Object.assign(el, { ...config, value: ['2026-09-01', '2026-09-30'] });
@@ -123,16 +123,16 @@ describe('typed draft survives an unchanged value written again', () => {
       value: '2026-06-10',
     };
     const el = mountDate(config);
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     if (!input) throw new Error('input not rendered');
     await typeInto(input, '2026-02-30');
     await keydown(input, 'Enter');
-    const message = el.querySelector('[data-dp-error]')?.textContent?.trim();
+    const message = el.querySelector('[data-date-picker-error]')?.textContent?.trim();
     expect(message).toBeTruthy();
     Object.assign(el, { ...config });
     await taskEnd();
     expect(input.value).toBe('2026-02-30');
-    expect(el.querySelector('[data-dp-error]')?.textContent?.trim()).toBe(message);
+    expect(el.querySelector('[data-date-picker-error]')?.textContent?.trim()).toBe(message);
   });
 
   it('a rejected range draft and its error survive an equal-value re-push', async () => {
@@ -144,16 +144,16 @@ describe('typed draft survives an unchanged value written again', () => {
       value: ['', ''],
     };
     const el = mountDate(config);
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
-    const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
+    const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
     if (!start || !end) throw new Error('range inputs not rendered');
     await typeInto(start, '2026-07-09');
     await typeInto(end, '2026-07-01');
     await keydown(end, 'Enter');
-    expect(el.querySelector('[data-dp-error]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-error]')).not.toBeNull();
     Object.assign(el, { ...config });
     await taskEnd();
     expect([start.value, end.value]).toEqual(['2026-07-09', '2026-07-01']);
-    expect(el.querySelector('[data-dp-error]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-error]')).not.toBeNull();
   });
 });

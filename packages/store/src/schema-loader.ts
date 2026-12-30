@@ -39,7 +39,7 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
 /**
  * A client schema: the DDL a consumer injects, and the tables that take writes.
  *
- * The library creates its own tables: `intents` (the log of the writes made on this page) and, while a
+ * The library creates its own tables: `statebloom_intents` (the log of the writes made on this page) and, while a
  * large snapshot is applied, `statebloom_staged_rows`. A `sql` that declares one of them is
  * refused with `ClientSchemaError`, and so is a schema-qualified `CREATE TABLE` (write the bare
  * name), a name in `entities` that `sql` does not define, and a parent table that `entities` does not
@@ -47,7 +47,7 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  *
  * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
  * `Table` is then those names, and `emit` takes no other. The page needs only that type:
- * `createStore<keyof typeof schema.entities>`.
+ * `createSyncedStore<keyof typeof schema.entities>`.
  *
  * DDL contract: `sql` is a sequence of `CREATE TABLE`, `CREATE INDEX` and
  * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comments allowed, on a line of
@@ -224,12 +224,12 @@ export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred
 }
 
 /**
- * Load the boot-critical schema (the library's `intents`, then the tables and unique indexes) and return
+ * Load the boot-critical schema (the library's `statebloom_intents`, then the tables and unique indexes) and return
  * the deferrable non-unique index statements for the caller to create off the cold-boot path.
  * Tables are exec'd as per-table blocks, never one giant exec (see splitSchemaBlocks); inside a
  * transaction too, where the same stack limit applies. `engine` may be a `PgliteTransaction`.
  */
-export async function loadSchemaBoot(
+export async function applyBootSchema(
   engine: Pick<PgliteEngine, 'exec'>,
   schema: ClientSchema
 ): Promise<string[]> {
@@ -244,7 +244,7 @@ export async function loadSchemaBoot(
  * Create the deferred non-unique read-path indexes of `partitionSchemaDdl` in one transaction, each in
  * its own small exec (see `splitSchemaBlocks`).
  */
-export async function loadDeferredIndexes(
+export async function createDeferredIndexes(
   engine: PgliteEngine,
   statements: ReadonlyArray<string>
 ): Promise<void> {
@@ -258,7 +258,7 @@ export async function loadDeferredIndexes(
  * Load the full client schema: the boot-critical part in one transaction, then the deferred indexes.
  * A mistake in the schema throws `ClientSchemaError` before anything is created.
  */
-export async function loadSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
-  const deferred = await engine.transaction((tx) => loadSchemaBoot(tx, schema));
-  await loadDeferredIndexes(engine, deferred);
+export async function applySchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
+  const deferred = await engine.transaction((tx) => applyBootSchema(tx, schema));
+  await createDeferredIndexes(engine, deferred);
 }

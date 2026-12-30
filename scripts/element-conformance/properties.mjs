@@ -30,7 +30,7 @@ export const PROPERTIES = {
       { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'Title' }], intentId: 'a' },
     ],
     keepMine: noop,
-    store: { resolveConflict: noop },
+    store: { clearConflict: noop },
   },
   'sb-data-list:attributes': { items: [{ term: 'Owner', values: ['Ada'] }] },
   'sb-declarative-form:attributes': {
@@ -39,7 +39,7 @@ export const PROPERTIES = {
     initialValues: { displayName: 'Ada' },
     parse: (data) => ({ data, success: true }),
   },
-  'sb-overlay:attributes': { body: 'The project and its files are removed.' },
+  'sb-dialog:attributes': { body: 'The project and its files are removed.' },
   'sb-reject-notice:attributes': {
     reapply: noop,
     rejects: [{ intentId: 'a' }],

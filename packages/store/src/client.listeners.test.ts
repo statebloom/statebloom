@@ -2,7 +2,7 @@
 // still told, as is whoever called the method that led to it.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const MISTAKE = new Error('a mistake in the application');
@@ -20,7 +20,7 @@ async function openStore() {
     terminate() {},
   };
   const emit = (event: StoreEvent): void => worker.onmessage?.({ data: event });
-  const booting = createStore<string>({
+  const booting = createSyncedStore<string>({
     userId: 'user-1',
     watchdog: {
       missThreshold: 1,

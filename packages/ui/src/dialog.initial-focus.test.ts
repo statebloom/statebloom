@@ -3,11 +3,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { html } from '@statebloom/view';
-import { alertDialog, dialog, type DialogOptions } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openAlertDialog, openDialog, type DialogOptions } from './dialog.js';
+import { openDrawer } from './drawer.js';
 
 let sheet: HTMLLinkElement;
-let handle: { destroy: () => void } | undefined;
+let handle: { dispose: () => void } | undefined;
 
 beforeAll(async () => {
   sheet = document.createElement('link');
@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
 });
@@ -40,13 +40,13 @@ const base = {
 } satisfies DialogOptions;
 
 const openers = {
-  'dialog()': (options: DialogOptions) => dialog(options),
-  'alertDialog()': (options: DialogOptions) =>
-    alertDialog({ ...options, description: options.description! }),
+  'dialog()': (options: DialogOptions) => openDialog(options),
+  'openAlertDialog()': (options: DialogOptions) =>
+    openAlertDialog({ ...options, description: options.description! }),
   'drawer() at the end': (options: DialogOptions) =>
-    drawer({ ...options, placement: 'inline-end' }),
+    openDrawer({ ...options, placement: 'inline-end' }),
   'drawer() at the bottom': (options: DialogOptions) =>
-    drawer({ ...options, placement: 'block-end' }),
+    openDrawer({ ...options, placement: 'block-end' }),
 };
 
 async function opened(): Promise<{ content: HTMLElement; surface: HTMLDialogElement }> {
@@ -55,7 +55,7 @@ async function opened(): Promise<{ content: HTMLElement; surface: HTMLDialogElem
   requestAnimationFrame(() => requestAnimationFrame(frame.resolve));
   await frame.promise;
   const surface = document.querySelector<HTMLDialogElement>('dialog[open]')!;
-  return { surface, content: surface.querySelector<HTMLElement>('[data-overlay-content]')! };
+  return { surface, content: surface.querySelector<HTMLElement>('[data-dialog-content]')! };
 }
 
 /** Whether all of `element` shows inside each of `boxes`. */
@@ -83,7 +83,7 @@ describe.each([
 
       expect([content.scrollTop, surface.scrollTop]).toEqual([0, 0]);
       const focused = document.activeElement!;
-      expect(focused.hasAttribute('data-overlay-close')).toBe(true);
+      expect(focused.hasAttribute('data-dialog-close')).toBe(true);
       expect(inView(focused, surface)).toBe(true);
     }
   );
@@ -105,7 +105,7 @@ describe('initial focus at 1,280 by 800', () => {
   );
 
   it('keeps initialFocus on an element further down', async () => {
-    handle = dialog({
+    handle = openDialog({
       ...base,
       body: html`${terms}<button id="last">Last</button>`,
       initialFocus: 'last',
@@ -118,7 +118,7 @@ describe('initial focus at 1,280 by 800', () => {
   });
 
   it('takes initialFocus to an action under a long text', async () => {
-    handle = dialog({ ...base, body: terms, initialFocus: 'accept' });
+    handle = openDialog({ ...base, body: terms, initialFocus: 'accept' });
     const { content } = await opened();
 
     expect(document.activeElement?.id).toBe('accept');
@@ -126,7 +126,7 @@ describe('initial focus at 1,280 by 800', () => {
   });
 
   it('keeps autofocus on an element further down', async () => {
-    handle = dialog({ ...base, body: html`${terms}<button autofocus id="last">Last</button>` });
+    handle = openDialog({ ...base, body: html`${terms}<button autofocus id="last">Last</button>` });
     const { content } = await opened();
 
     const focused = document.activeElement!;
@@ -138,28 +138,28 @@ describe('initial focus at 1,280 by 800', () => {
     await page.viewport(1280, 800);
     const tall = document.createElement('div');
     tall.style.height = '800px';
-    handle = dialog({ ...base, body: tall });
+    handle = openDialog({ ...base, body: tall });
     await opened();
 
-    expect(document.activeElement?.hasAttribute('data-overlay-close')).toBe(true);
+    expect(document.activeElement?.hasAttribute('data-dialog-close')).toBe(true);
   });
 
   it('takes the close button when the first Tab stop is below the fold of its own scroller', async () => {
     const box = document.createElement('div');
     box.style.cssText = 'max-height: 100px; overflow: auto';
     box.innerHTML = '<div style="height: 400px"></div><a href="#terms">Full text</a>';
-    handle = dialog({ ...base, body: box });
+    handle = openDialog({ ...base, body: box });
     await opened();
 
     expect(box.scrollTop).toBe(0);
-    expect(document.activeElement?.hasAttribute('data-overlay-close')).toBe(true);
+    expect(document.activeElement?.hasAttribute('data-dialog-close')).toBe(true);
   });
 
   it('focuses the content, at its top, when there is no close button to take focus', async () => {
     const hidden = document.createElement('style');
-    hidden.textContent = '[data-overlay-close] { display: none }';
+    hidden.textContent = '[data-dialog-close] { display: none }';
     document.body.append(hidden);
-    handle = dialog({ ...base, body: terms });
+    handle = openDialog({ ...base, body: terms });
     const { content } = await opened();
 
     expect(content.scrollTop).toBe(0);

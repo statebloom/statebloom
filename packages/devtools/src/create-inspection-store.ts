@@ -2,14 +2,14 @@
 // Dev-only. The timer lives inside `subscribe` (an imperative
 // subscription), not an effect deriving data into state — consistent with the no-effect-driven-
 // data-flow rule. Headless and framework-free.
-import type { InspectionSnapshot, StoreHandle } from '@statebloom/store';
+import type { InspectionSnapshot, StoreHandle, Unsubscribe } from '@statebloom/store';
 
 export interface InspectionStore {
   /** The last `store.inspect()` rejection (worker terminated, store disposed), cleared by the next
    * successful poll; the last good snapshot is kept meanwhile. */
   getError(): unknown;
   getSnapshot(): InspectionSnapshot | null;
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => void): Unsubscribe;
 }
 
 export interface InspectionStoreOptions {

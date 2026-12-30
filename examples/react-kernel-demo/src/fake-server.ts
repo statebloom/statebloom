@@ -1,6 +1,6 @@
 // The "fake sync harness": stands in for the synced tier's server so the kernel-lite demo can
 // drive confirm/reject without any backend. Each helper is a one-liner over the store's
-// `resolve` server-result seam. In the real synced tier this verdict arrives from the write-path
+// `applyServerResult` seam. In the real synced tier this verdict arrives from the write-path
 // coordinator over HTTP; here a button click supplies it.
 import type { IntentId } from '@statebloom/core';
 import type { LocalStore, ServerResult } from '@statebloom/store';
@@ -11,8 +11,8 @@ export function confirm<V extends object>(
   id: IntentId,
   serverRevision = 2
 ): void {
-  store.resolve(id, {
-    type: 'ack',
+  store.applyServerResult(id, {
+    kind: 'ack',
     serverRevision,
     rebaseSiblings: true,
   } satisfies ServerResult<V>);
@@ -21,5 +21,5 @@ export function confirm<V extends object>(
 /** The server refused the pending write: reject it. The overlay drops and an `IntentReject` is
  *  recorded in `store.log.rejects` — surfaced to the UI, never a silent revert. */
 export function reject<V extends object>(store: LocalStore<V>, id: IntentId): void {
-  store.resolve(id, { type: 'reject' } satisfies ServerResult<V>);
+  store.applyServerResult(id, { kind: 'reject' } satisfies ServerResult<V>);
 }

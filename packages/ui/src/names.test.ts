@@ -198,9 +198,9 @@ const rows: readonly Row[] = [
     options: { ...grid, label: ' ' },
   },
   {
-    element: 'sb-overlay',
-    fix: 'set heading on <sb-overlay>',
-    markup: '<sb-overlay data-it></sb-overlay>',
+    element: 'sb-dialog',
+    fix: 'set heading on <sb-dialog>',
+    markup: '<sb-dialog data-it></sb-dialog>',
     named: { options: { heading: 'Terms' } },
     options: { body: 'Text', heading: ' ', open: true },
   },

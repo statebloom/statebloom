@@ -43,7 +43,7 @@ function mount(overrides: PickerOptions = {}): Mounted {
     value: '2026-06-17',
     ...overrides,
   });
-  const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+  const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, onChange, trigger };
 }
@@ -53,12 +53,13 @@ async function open(overrides: PickerOptions = {}): Promise<Mounted> {
   const mounted = mount(overrides);
   mounted.trigger.click();
   await taskEnd();
-  if (!mounted.el.querySelector('[data-dp-dialog]')) throw new Error('dialog did not open');
+  if (!mounted.el.querySelector('[data-date-picker-dialog]'))
+    throw new Error('dialog did not open');
   return mounted;
 }
 
 const focusedDate = (el: DatePickerElement): string | null =>
-  el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.dataset.date ?? null;
+  el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]')?.dataset.date ?? null;
 
 const gridKey = async (
   el: DatePickerElement,
@@ -66,8 +67,8 @@ const gridKey = async (
   init: KeyboardEventInit = {}
 ): Promise<void> => {
   const target =
-    el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]') ??
-    el.querySelector<HTMLElement>('[data-dp-dialog] tbody');
+    el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]') ??
+    el.querySelector<HTMLElement>('[data-date-picker-dialog] tbody');
   target?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, ...init }));
   await taskEnd();
 };
@@ -109,7 +110,7 @@ describe('date-picker day-grid horizontal arrows under dir=rtl', () => {
       { label: 'Checkpoint date', locale: 'en-US', value: '2026-06-17' },
       island
     );
-    el.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
     await taskEnd();
     await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-18');
@@ -167,21 +168,21 @@ describe('date-picker BLOCK-axis and reading-order keys are NOT inverted by rtl'
     // A combobox-open affordance on the block axis — not a grid-navigation key, so it never inverts.
     document.documentElement.setAttribute('dir', 'rtl');
     const { el } = mount({ textEntry: true });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
+    const input = el.querySelector<HTMLInputElement>('[data-date-picker-input]');
     expect(input).not.toBeNull();
     input!.dispatchEvent(
       new KeyboardEvent('keydown', { altKey: true, bubbles: true, key: 'ArrowDown' })
     );
     await taskEnd();
-    expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-dialog]')).not.toBeNull();
   });
 });
 
 describe('date-picker month-nav chevrons mirror through directional icons under rtl', () => {
   it('renders the SAME glyph names in both directions, each carrying the mirror hook', async () => {
     const { el: ltrEl } = await open();
-    const ltrPrev = glyph(ltrEl, '[data-dp-prev-month]');
-    const ltrNext = glyph(ltrEl, '[data-dp-next-month]');
+    const ltrPrev = glyph(ltrEl, '[data-date-picker-prev-month]');
+    const ltrNext = glyph(ltrEl, '[data-date-picker-next-month]');
     expect(ltrPrev).not.toBeNull();
     expect(ltrPrev).not.toBe(ltrNext);
 
@@ -189,26 +190,29 @@ describe('date-picker month-nav chevrons mirror through directional icons under 
     const { el: rtlEl } = await open();
     // The names do not swap: a swapped directional glyph would be mirrored a second time and point
     // back the way it came (see date-picker.ts's file header).
-    expect(glyph(rtlEl, '[data-dp-prev-month]')).toBe(ltrPrev);
-    expect(glyph(rtlEl, '[data-dp-next-month]')).toBe(ltrNext);
-    for (const selector of ['[data-dp-prev-month]', '[data-dp-next-month]']) {
+    expect(glyph(rtlEl, '[data-date-picker-prev-month]')).toBe(ltrPrev);
+    expect(glyph(rtlEl, '[data-date-picker-next-month]')).toBe(ltrNext);
+    for (const selector of ['[data-date-picker-prev-month]', '[data-date-picker-next-month]']) {
       expect(rtlEl.querySelector(`${selector} svg`)).toHaveAttribute('data-icon-directional');
     }
     // The accessible names describe the action, which does not mirror.
-    expect(rtlEl.querySelector('[data-dp-prev-month]')).toHaveAttribute(
+    expect(rtlEl.querySelector('[data-date-picker-prev-month]')).toHaveAttribute(
       'aria-label',
       'Previous month'
     );
-    expect(rtlEl.querySelector('[data-dp-next-month]')).toHaveAttribute('aria-label', 'Next month');
+    expect(rtlEl.querySelector('[data-date-picker-next-month]')).toHaveAttribute(
+      'aria-label',
+      'Next month'
+    );
   });
 
   it('the mirrored chevrons still shift the month in the direction their label promises', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { el } = await open();
-    el.querySelector<HTMLButtonElement>('[data-dp-prev-month]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-prev-month]')!.click();
     await taskEnd();
     expect(focusedDate(el)).toBe('2026-05-17');
-    el.querySelector<HTMLButtonElement>('[data-dp-next-month]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-next-month]')!.click();
     await taskEnd();
     expect(focusedDate(el)).toBe('2026-06-17');
   });

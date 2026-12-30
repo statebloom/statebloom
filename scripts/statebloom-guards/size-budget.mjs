@@ -4,7 +4,7 @@
 // `packages/ui/size-budget.json`, `packages/store/size-budget.json`,
 // `packages/router/size-budget.json`):
 // `{ "entries": { "<key>": <gzip bytes>, … } }`. A key is an exports subpath (`"./view"`), which
-// budgets the whole entry point, or a subpath and one of its exports (`".#createStore"`).
+// budgets the whole entry point, or a subpath and one of its exports (`".#createSyncedStore"`).
 //
 // Usage: node scripts/statebloom-guards/size-budget.mjs [--root <dir>]   (pnpm run check:size-budget)
 // Exit: 0 every entry within its budget; 1 an entry over budget, or so far under it that the budget

@@ -38,7 +38,7 @@ export const cardDeclaration = /* @__PURE__ */ declareElement({
     /** The padding. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
     /** Semantic intent. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
   },
 });
 
@@ -113,7 +113,7 @@ const cardTones: Record<CardTone, string> = {
   info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info} ${cardUnderline}`,
   success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
   warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning} ${cardUnderline}`,
-  destructive: `sb:border-destructive-soft-border sb:bg-destructive-soft sb:text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive} ${cardUnderline}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger} ${cardUnderline}`,
 };
 
 /** Compose the resolved class string for a card (exported for callers and tests). */

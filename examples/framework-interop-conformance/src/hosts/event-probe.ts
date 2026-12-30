@@ -20,7 +20,7 @@ export function createProbeRecord(): ProbeRecord {
  * argument it dispatches, so a mismatch there means the two disagree about what was sent, an
  * instrument fault that must fail loudly rather than produce a wrong matrix cell
  * (an instrument is measured, not assumed). A real primitive's own `CustomEvent` (such as
- * `OverlayElement`'s `overlay-close`, dispatched with no `detail` at all) carries no such echo, so
+ * `DialogElement`'s `dialog-close`, dispatched with no `detail` at all) carries no such echo, so
  * there is nothing to disagree and the check is skipped rather than treating "no detail" as a
  * fault.
  */

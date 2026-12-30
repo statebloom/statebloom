@@ -9,7 +9,7 @@ import {
   cpuSplit,
   fromJsSelfProfile,
   fromV8CpuProfile,
-  sourceMapResolver,
+  createSourceMapResolver,
   toCollapsedStacks,
   toSpeedscope,
   type CpuFrame,
@@ -26,7 +26,7 @@ function span(
   spanId: string,
   t: number,
   durationMs: number,
-  extra: { boundary?: string; op?: string; parentId?: string; queuedMs?: number } = {}
+  extra: { boundary?: string; op?: string; parentSpanId?: string; queuedMs?: number } = {}
 ): TraceEvent {
   return {
     boundary: extra.boundary ?? 'main',
@@ -37,7 +37,7 @@ function span(
     ok: true,
     traceId: 'T',
     spanId,
-    ...(extra.parentId === undefined ? {} : { parentId: extra.parentId }),
+    ...(extra.parentSpanId === undefined ? {} : { parentSpanId: extra.parentSpanId }),
     ...(extra.queuedMs === undefined ? {} : { queuedMs: extra.queuedMs }),
   };
 }
@@ -65,8 +65,8 @@ describe('cpuSplit', () => {
     const path = criticalPath(
       [
         span('root', 0, 100),
-        span('compute', 10, 30, { parentId: 'root' }),
-        span('wait', 40, 50, { parentId: 'root', queuedMs: 0 }),
+        span('compute', 10, 30, { parentSpanId: 'root' }),
+        span('wait', 40, 50, { parentSpanId: 'root', queuedMs: 0 }),
       ],
       'T'
     );
@@ -85,8 +85,8 @@ describe('cpuSplit', () => {
     const path = criticalPath(
       [
         span('root', 0, 100),
-        span('worker', 10, 30, { parentId: 'root', boundary: 'store' }),
-        span('late', 60, 40, { parentId: 'root' }),
+        span('worker', 10, 30, { parentSpanId: 'root', boundary: 'store' }),
+        span('late', 60, 40, { parentSpanId: 'root' }),
       ],
       'T'
     );
@@ -101,7 +101,7 @@ describe('cpuSplit', () => {
     const path = criticalPath(
       [
         span('root', 0, 100, { queuedMs: 10 }),
-        span('blocked', 60, 0, { parentId: 'root', op: 'blocked:longtask', queuedMs: 20 }),
+        span('blocked', 60, 0, { parentSpanId: 'root', op: 'blocked:longtask', queuedMs: 20 }),
       ],
       'T'
     );
@@ -394,7 +394,7 @@ describe('source-map resolution', () => {
     ];
     const file = toSpeedscope(
       { samples: [framed(0, 1, frames)] },
-      { resolveLocation: sourceMapResolver(load), root: fileURLToPath(FIXTURE) }
+      { resolveLocation: createSourceMapResolver(load), root: fileURLToPath(FIXTURE) }
     );
     expect(file.shared.frames).toEqual([
       { name: 'outer', file: 'src/sample.ts', line: 6, col: 17 },
@@ -406,7 +406,7 @@ describe('source-map resolution', () => {
   });
 
   it('resolves every position of the fixture as Node\u2019s own source-map reader does', () => {
-    const resolve = sourceMapResolver(load);
+    const resolve = createSourceMapResolver(load);
     const mapUrl = new URL('lib/sample.js.map', FIXTURE);
     const node = new SourceMap(JSON.parse(readFileSync(mapUrl, 'utf8')));
     const lines = readFileSync(fileURLToPath(SCRIPT), 'utf8').split('\n');
@@ -433,12 +433,12 @@ describe('source-map resolution', () => {
 
   it('resolves a location without a column to its line\u2019s first mapping, and nothing from a malformed map', () => {
     const source = new URL('src/sample.ts', FIXTURE).href;
-    expect(sourceMapResolver(load)({ url: SCRIPT, line: 2 })).toEqual({
+    expect(createSourceMapResolver(load)({ url: SCRIPT, line: 2 })).toEqual({
       url: source,
       line: 7,
       col: 3,
     });
-    const malformed = sourceMapResolver(() => ({
+    const malformed = createSourceMapResolver(() => ({
       map: { mappings: 'AA!A', sources: ['a.ts'] },
       url: SCRIPT,
     }));

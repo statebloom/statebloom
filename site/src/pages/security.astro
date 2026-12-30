@@ -185,7 +185,7 @@ const value = policyHeader({
     </li>
   </ul>
   <p>
-    The lint rules of <code>statebloom-lint-preset</code> report the same mistakes before the code
+    The lint rules of <code>@statebloom/lint-preset</code> report the same mistakes before the code
     runs, and the import of <code>unsafeHTML</code>, <code>unsafeSVG</code>,
     <code>unsafeMathML</code> and <code>unsafeStatic</code>:
     <a href="/diagnostics/#event-handler-attribute">SB210</a> to
@@ -252,7 +252,7 @@ const value = policyHeader({
   <p>
     <code>@statebloom/core</code>, <code>@statebloom/boundaries</code>, <code>@statebloom/observe</code> and
     <code>@statebloom/router</code> need only <code>script-src</code>.
-    <code>@statebloom/vite-hmr</code> runs in the dev server only and works under the same policy.
+    <code>@statebloom/vite-plugin</code> runs in the dev server only and works under the same policy.
   </p>
 
   <h3 id="worker-policy">A worker has a policy of its own</h3>
@@ -336,18 +336,18 @@ const value = policyHeader({
     <li>
       Script that runs on your origin can read the data and send writes as the user. The store a page
       holds has <code>query</code> and <code>emit</code>, and asks its caller for nothing
-      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>createStore</code>).
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>createSyncedStore</code>).
     </li>
     <li>
       Whoever uses an open page sees what it shows, until your application closes the store. A closed
       store answers no more reads
       (<a href={at('store/src/client.source.test.ts')}><code>client.source.test.ts</code></a>,
-      "a read made after destroy() rejects at once").
+      "a read made after dispose() rejects at once").
     </li>
     <li>
       A page that stays open without a connection does not learn that access was withdrawn, and goes on
-      showing its rows. Rows leave the store when your application calls <code>evict</code> or
-      <code>evictProject</code>, or when your sync feed deletes them
+      showing its rows. Rows leave the store when your application calls <code>revokeWorkspace</code> or
+      <code>revokeProject</code>, or when your sync feed deletes them
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>StoreAdmin</code>).
     </li>
   </ul>
@@ -371,7 +371,7 @@ const value = policyHeader({
     </li>
     <li>
       That is no barrier to hostile script: script on the origin can start a store, or call your server,
-      by itself. <code>createStore</code> takes any caller's worker and ids
+      by itself. <code>createSyncedStore</code> takes any caller's worker and ids
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>).
     </li>
     <li>
@@ -395,7 +395,7 @@ const value = policyHeader({
   <ul>
     <li>
       StateBloom does not know when a user signs out. <strong>Application:</strong> call
-      <code>destroy()</code> on the store, in every tab. It closes the database and terminates the worker,
+      <code>dispose()</code> on the store, in every tab. It closes the database and terminates the worker,
       and the data goes with it
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>shutDown</code>;
       <a href={at('store/src/client.emit.test.ts')}><code>client.emit.test.ts</code></a>,
@@ -404,19 +404,19 @@ const value = policyHeader({
     </li>
     <li>
       A revocation happens when your application asks for it, so it reaches a page that is connected.
-      <code>evict(workspaceId)</code> deletes the rows, the unsent writes and the conflicts of the
+      <code>revokeWorkspace(workspaceId)</code> deletes the rows, the unsent writes and the conflicts of the
       workspace from the open store
       (<a href={at('store/src/revoke-workspace.test.ts')}><code>revoke-workspace.test.ts</code></a>,
       "deletes the writes, the conflicts and the scoped rows"), and
-      <code>evictProject(projectId)</code> those of one project
-      (<a href={at('store/src/evict.test.ts')}><code>evict.test.ts</code></a>, suites
-      "evictProject" and "evictProject and the conflicts of the project").
+      <code>revokeProject(projectId)</code> those of one project
+      (<a href={at('store/src/revoke-delete.test.ts')}><code>revoke-delete.test.ts</code></a>, suites
+      "revokeProject" and "revokeProject and the conflicts of the project").
       <a href={storeReadme('when-access-is-withdrawn')}>When access is withdrawn</a> says what to do when a
       deletion fails.
     </li>
     <li>
       <strong>Application:</strong> remove the rows you copied out of the store, into your own state or
-      into browser storage. An eviction deletes from the store alone
+      into browser storage. A revocation deletes from the store alone
       (<a href={at('store/src/revoke.ts')}><code>revoke.ts</code></a>).
     </li>
   </ul>
@@ -484,7 +484,7 @@ const value = policyHeader({
   </p>
   <p>
     <code>sb-declarative-form</code> sets it on its own form once it has had a secret field
-    (<a href={at('ui/src/forms/declarative-form-element.test.ts')}><code>declarative-form-element.test.ts</code></a>,
+    (<a href={at('ui/src/forms/declarative-form.test.ts')}><code>declarative-form.test.ts</code></a>,
     suite "secret fields stay out of the restorable state"), and a form around it needs it too. A field you
     wrote yourself inside an element behaves as plain HTML
     (<a href={at('ui/src/secret-restore.browser.test.ts')}><code>secret-restore.browser.test.ts</code></a>).

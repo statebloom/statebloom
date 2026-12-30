@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-26
 - Scope: the public interface of every element published by `@statebloom/ui`, and of `sb-combobox`,
-  `sb-command`, `sb-overlay`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
+  `sb-command`, `sb-dialog`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
   properties, events, children, factories and manifest.
 - Related: ADR-0010 (compound parts; its §5 is amended by this record), ADR-0017 (who owns which DOM;
   this record adds a profile), ADR-0040 (breaking changes before the first publish need no alias), the
@@ -116,6 +116,10 @@ interface of its tags for another prefix.
   attribute form (§4). A missing accessible name is reported (#566) and never stops a form field from
   rendering, because an outside `<label for>` can supply it. For the other elements a bold `label`,
   `caption` or `heading` below is required like any option. `defaultValue` satisfies a required `value`.
+- **A heading level with no safe default is required of a factory and defaulted on its element.**
+  `emptyState()` does not type-check without `headingLevel`, since only the caller knows the page's
+  outline (#1020). `<sb-empty-state>` without `heading-level` renders an `<h3>`: markup is not
+  type-checked, and rendering nothing would lose the message for a skipped level.
 - **Only attributes that HTML itself reflects are reflected:** `name`, `disabled`, `required`,
   `readonly`, `open` and similar. Other state stays in `:state()` (ADR-0008).
 - **The two rules above, on invalid values and reflection, hold for every element either package
@@ -207,9 +211,10 @@ text. A control accepts one of two forms.
   | `sb-slider`                                                            | `aria-valuetext`, from `valueText`                                             |
   | `sb-file-input`                                                        | `aria-labelledby`, for an input that only the `<label>` around it names        |
 
-- `sb-file-input` also styles a `<label for>` that stands beside the control in the tag, since it is the
-  form its docs show first: it needs nothing written on the author's elements (#1034). The rules come from
-  classes on the tag and have no specificity, so a class of the author's wins.
+- Each element with a label, that is all seven but `sb-button`, also styles a `<label for>` that stands
+  beside the control in the tag like one around it: size, weight and colour. It needs nothing written on
+  the author's elements (#1034, #1042). The rules come from classes on the tag and have no specificity, so
+  a class of the author's wins.
 - `class` and `aria-describedby` are lists: the element adds its entries beside the author's. For any
   other attribute in the table the author's value wins, also when it is written later, and
   `data-invalid` follows the `aria-invalid` that results. A `role` other than `switch` on a switch is
@@ -292,7 +297,7 @@ additions in place; it does not make a captured copy of the children follow the 
   cannot be `isTrusted`. No other event is touched: `beforeinput`, composition, keyboard and focus
   events reach the host from the inner control as the browser sends them.
 - Other events are `CustomEvent`s in kebab-case, named for what changed or what the user acted on, with
-  a typed `detail` object: `page-change`, `row-activate`, `overlay-close`. The hyphen keeps them clear
+  a typed `detail` object: `page-change`, `row-activate`, `dialog-close`. The hyphen keeps them clear
   of native names. The one exception is `dismiss` of `sb-callout`: no element of the platform fires it, and
   cancelling it keeps the callout.
 - **A container fires no `input` or `change`** (#1027). A container is an element that holds or switches
@@ -336,7 +341,7 @@ published. The `…Class()` functions stay. `@statebloom/view` elements move too
 publish.
 
 - **Functions that take an options object keep it:** `createTable` and `createVirtualList`, and
-  `dialog()` and `drawer()`, whose options are renamed as the table for `sb-overlay` says. No host
+  `openDialog()` and `openDrawer()`, whose options are renamed as the table for `sb-dialog` says. No host
   framework stands between them and the caller.
 - **`command(host, options)` becomes `mountCommand()`,** which frees `command()` for the factory. Its
   options gain `onItemActivate` beside `onQueryChange`, since it has no element to listen to.
@@ -344,11 +349,11 @@ publish.
   with `isDirty`, `resetDraft()` and `hasCustomState()`. Its `configuration` setter becomes a protected
   method that a subclass calls from its own properties. Form members come from the mixin of #560. A
   single custom field uses `defineView` (#569) instead.
-- **`sb-overlay` gets `open`.** Setting `configuration` is what opens it today. `open` is a reflected
+- **`sb-dialog` gets `open`.** Setting `configuration` is what opens it today. `open` is a reflected
   boolean. The dialog opens at the first render in which `open` is set, the required options are there
   and the element is connected. Clearing `open` from code closes the dialog at once, restores focus, and
   runs neither `beforeClose` nor an event. When the user closes it, `beforeClose` runs first and `open`
-  stays true until it settles; then the element clears `open` and fires `overlay-close`. A `<form method="dialog">` closes the
+  stays true until it settles; then the element clears `open` and fires `dialog-close`. A `<form method="dialog">` closes the
   dialog before script can intervene, so there `beforeClose` does not run, as today. This replaces
   `dispose()`.
 - **Methods stay:** `focusInput()` on the command list; `selectIndex()`, `beginEdit()` and
@@ -394,7 +399,7 @@ tag's own attributes.
 A declarative form can leave its buttons to the page (`hide-actions`), as a dialog does for its footer
 (#672). `form-id` is the `id` of the `<form>` it renders, so that a button anywhere submits or resets it
 through HTML's `form` attribute; `loading`, which is read-only, and `loading-change` tell such a button
-that a commit is in flight. `dialog()` gains nothing for it. A `dialog({ form })` option was rejected:
+that a commit is in flight. `openDialog()` gains nothing for it. A `openDialog({ form })` option was rejected:
 it would serve dialogs only.
 
 ### `@statebloom/ui`
@@ -421,7 +426,7 @@ it would serve dialogs only.
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 |                                                  | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                           | `input`, `change`                               |                                                  | `numberInput()`     |
 | `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                           | `input`, `change`                               |                                                  | `otpInput()`        |
-| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                              | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
+| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                           |                                                 |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                      |                                                 |                                                  | `rejectNotice()`    |
 | `sb-side-nav`         |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `sideNav()`         |
@@ -441,13 +446,16 @@ except as the default.
 
 ### `@statebloom/view`
 
-| Element           | Attributes                                                                                                                               | Properties only                                                                                                                                          | Events                          | Factory                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
-| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                           |
-| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                            |
-| `sb-overlay`      | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `overlay-close`                 | `dialog()` and `drawer()` in `ui` stay |
-| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                              |
-| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                        |
+| Element           | Attributes                                                                                                                               | Properties only                                                                                                                                          | Events                          | Factory                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
+| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                                   |
+| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                                    |
+| `sb-dialog`       | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `dialog-close`                  | `openDialog()` and `openDrawer()` in `ui` stay |
+| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                                      |
+| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                                |
+
+The elements above are the ones that took options. Of the others, `sb-accordion` and `sb-toggle-group`
+have the boolean attribute `multiple`, and `sb-popover` has `placement` (#836, ADR-0048 §1).
 
 `row-height` is a number of pixels or a CSS length, such as `calc(1lh + 0.75rem)`. The property holds a
 number for plain digits and the text otherwise. `auto` makes each row as high as its text, once the page has
@@ -468,8 +476,8 @@ Nothing is published, so these reach only this repository and people who built f
 | `configuration` and the `…Configuration` types are gone                             | About 300 assignments in `packages/ui/src`, 110 in `packages/view/src` and 110 uses in `examples`, most of them in tests |
 | `onChange` and similar inside the object                                            | Use the event, or the factory's callback                                                                                 |
 | `button({ on: { click } })`, and its other handlers                                 | `button({ onClick })` and so on                                                                                          |
-| `title` on empty state, item, overlay, `dialog()` and `drawer()`                    | `heading`                                                                                                                |
-| `dismissable: false`, also on `dialog()` and `drawer()`                             | `persistent`                                                                                                             |
+| `title` on empty state, item, dialog, `openDialog()` and `openDrawer()`             | `heading`                                                                                                                |
+| `dismissable: false`, also on `openDialog()` and `openDrawer()`                     | `persistent`                                                                                                             |
 | `selected` on tabs                                                                  | `value`                                                                                                                  |
 | `controlled: true`, and a `value` meant as a starting value                         | `value` drives the field; `defaultValue` starts it                                                                       |
 | `ariaLabel`, `ariaLabelledby`, `describedBy`                                        | `label` with `hide-label`, `labelledby`, `describedby`                                                                   |
@@ -481,8 +489,8 @@ Nothing is published, so these reach only this repository and people who built f
 | `command(host, options)`                                                            | `mountCommand()`                                                                                                         |
 | `sparkline(data, color, options)`                                                   | One options object                                                                                                       |
 | `online` on the sync status                                                         | `offline`                                                                                                                |
-| `content` on overlay, button and declarative form                                   | `body`; for a button, its children                                                                                       |
-| Setting `configuration` to open `sb-overlay`, and `dispose()`                       | `open`                                                                                                                   |
+| `content` on dialog, button and declarative form                                    | `body`; for a button, its children                                                                                       |
+| Setting `configuration` to open `sb-dialog`, and `dispose()`                        | `open`                                                                                                                   |
 | A breadcrumb entry's `onClick`, a command entry's `run`                             | `item-activate`                                                                                                          |
 | Several rows selectable by default                                                  | `multiselectable`                                                                                                        |
 | The `configuration` setter of a `FormAssociatedElement` subclass                    | A protected method and the subclass's own properties                                                                     |

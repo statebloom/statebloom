@@ -41,7 +41,7 @@ const rejects: never[] = [];
 const store = { acknowledgeReject: () => {} };
 const reapply = () => {};
 const conflicts: never[] = [];
-const conflictStore = { resolveConflict: () => {} };
+const conflictStore = { clearConflict: () => {} };
 const keepMine = () => {};
 const series = [3, 5, 4, 8, 9];
 const columns = [{ cell: (row: typeof task) => row.title, header: 'Task', key: 'title' }];
@@ -194,10 +194,10 @@ export const DeclarativeForm = () => (
 
 export const Dialog = () => (
   // docgen-example:start dialog
-  <sb-overlay
+  <sb-dialog
     body="This removes its tasks too."
     heading="Delete the project?"
-    onoverlay-close={() => setAsking(false)}
+    ondialog-close={() => setAsking(false)}
     open={asking}
   />
   // docgen-example:end dialog
@@ -205,10 +205,10 @@ export const Dialog = () => (
 
 export const Drawer = () => (
   // docgen-example:start drawer
-  <sb-overlay
+  <sb-dialog
     body="No filters yet."
     heading="Filters"
-    onoverlay-close={() => setFiltering(false)}
+    ondialog-close={() => setFiltering(false)}
     open={filtering}
     placement="inline-end"
   />
@@ -217,7 +217,11 @@ export const Drawer = () => (
 
 export const EmptyState = () => (
   // docgen-example:start empty-state
-  <sb-empty-state description="Invite someone to start." heading="No members yet" />
+  <sb-empty-state
+    description="Invite someone to start."
+    heading="No members yet"
+    headingLevel={2}
+  />
   // docgen-example:end empty-state
 );
 

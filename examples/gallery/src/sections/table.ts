@@ -41,7 +41,7 @@ const ELEMENT_COLUMNS: ReadonlyArray<TableColumn<Task>> = [
 function elementDemo(): HTMLElement {
   const tasks = makeTasks(200);
   const element = document.createElement('sb-table');
-  element.className = 'gallery-vlist';
+  element.className = 'gallery-virtual-list';
   Object.assign(element, {
     caption: 'Tasks, element',
     columns: ELEMENT_COLUMNS,
@@ -63,7 +63,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** `<sb-table>` that scrolls sideways under the column that names the row. */
 function pinnedDemo(): HTMLElement {
   const element = document.createElement('sb-table');
-  element.className = 'gallery-vlist gallery-vlist-pinned';
+  element.className = 'gallery-virtual-list gallery-virtual-list-pinned';
   Object.assign(element, {
     caption: 'Hours per month',
     columns: [
@@ -93,7 +93,7 @@ const NOTES = [
 /** `<sb-table>` whose text wraps, in rows that are as high as it. */
 function growingDemo(): HTMLElement {
   const element = document.createElement('sb-table');
-  element.className = 'gallery-vlist gallery-vlist-growing';
+  element.className = 'gallery-virtual-list gallery-virtual-list-growing';
   Object.assign(element, {
     caption: 'Notes',
     columns: [
@@ -174,7 +174,7 @@ export const section: GallerySection = {
     const opened = signal('none');
     const selected = signal('nothing');
     const order = signal('unsorted');
-    const grid = mountInto('gallery-vlist', (container) => {
+    const grid = mountInto('gallery-virtual-list', (container) => {
       const table = createTable<Task>({
         caption: 'Tasks',
         columns: [
@@ -185,19 +185,19 @@ export const section: GallerySection = {
         container,
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
         multiselectable: true,
-        onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
+        onRowActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onSelectionChange: (...report) => selected.set(selectionText(...report)),
-        onSort: (key, direction) => {
+        onSortChange: (key, direction) => {
           order.set(direction === 'none' ? 'unsorted' : `${key} ${direction}`);
           const rows = sorted(original, key as keyof Task, direction);
-          table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+          table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
         },
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
         rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
       });
-      table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: original.length, rows: original, start: 0 }, kind: 'reset' });
     });
     return html`<div class="sb-stack">
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">

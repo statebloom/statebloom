@@ -9,8 +9,8 @@ import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { optimisticEntity } from '../projection/entity-overlay.js';
-import { evictProject, revokeWorkspace } from '../revoke.js';
-import { loadSchema } from '../schema-loader.js';
+import { revokeProject, revokeWorkspace } from '../revoke.js';
+import { applySchema } from '../schema-loader.js';
 import { STAGED_ROWS_TABLE } from '../store-tables.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { ChunkedSyncSink, RowChange } from '../sync/sync-source.js';
@@ -64,7 +64,7 @@ const edit = (id: string, title: string, more: Partial<Write> = {}): Write => ({
   op: 'update' as const,
   expectedRevision: 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
   ...more,
 });
 const create = (id: string, title: string): Write => ({
@@ -78,13 +78,13 @@ const row = (id: string, revision: number, title: string): RowChange => ({
   op: 'upsert',
   row: { id, project_id: PROJECT, revision, title, workspace_id: WS },
 });
-const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, type: 'ack' };
-const CREATED: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 1, type: 'ack' };
-const REFUSED: ServerResult<Row> = { type: 'reject' };
+const ACK: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 2, kind: 'ack' };
+const CREATED: ServerResult<Row> = { rebaseSiblings: true, serverRevision: 1, kind: 'ack' };
+const REFUSED: ServerResult<Row> = { kind: 'reject' };
 const CONFLICT: ServerResult<Row> = {
-  currentRevision: 5,
-  currentValue: { project_id: PROJECT, title: 'theirs', workspace_id: WS },
-  type: 'conflict',
+  serverRevision: 5,
+  serverValue: { project_id: PROJECT, title: 'theirs', workspace_id: WS },
+  kind: 'conflict',
 };
 
 /** A write the server refuses at once: an attempt at another one counts only beside such an answer. */
@@ -163,8 +163,8 @@ async function openStore(engine: PgliteEngine): Promise<Store> {
         { chunkRows: CHUNK }
       ),
       [
-        { coordinator, overlayTable: 'tasks' },
-        { coordinator, overlayTable: 'notes' },
+        { coordinator, baseTable: 'tasks' },
+        { coordinator, baseTable: 'notes' },
       ]
     ),
   };
@@ -259,7 +259,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
   ],
   collect: [
     {
-      act: (store) => store.coordinator.gc(),
+      act: (store) => store.coordinator.collectGarbage(),
       async arrange(store) {
         await store.coordinator.emit(edit('i1', 'first'));
         await store.coordinator.emit(edit('i2', 'second'));
@@ -288,7 +288,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       name: 'a refusal is acknowledged',
     },
     {
-      act: (store) => store.coordinator.resolveConflict(asIntentId('i1')),
+      act: (store) => store.coordinator.clearConflict(asIntentId('i1')),
       arrange: (store) => settle(store, edit('i1', 'mine'), CONFLICT),
       name: 'a conflict is resolved',
     },
@@ -296,7 +296,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       act: (store) => store.coordinator.discardUnanswered(asIntentId('i1')),
       async arrange(store) {
         await store.coordinator.emit(edit(BESIDE, 'refused', { entityId: asEntityId('8') }));
-        await settle(store, edit('i1', 'mine'), { retryAfterMs: 1, type: 'retry' });
+        await settle(store, edit('i1', 'mine'), { retryAfterMs: 1, kind: 'retry' });
         await store.coordinator.acknowledgeReject(BESIDE);
       },
       name: 'an unanswered write is discarded',
@@ -311,10 +311,10 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       name: 'an edit that replaces an unsent one',
     },
   ],
-  evict: [
+  revoke: [
     {
       act: ({ coordinator, engine }) =>
-        evictProject({
+        revokeProject({
           coordinator,
           engine,
           projectId: asProjectId(PROJECT),
@@ -407,7 +407,7 @@ async function shown(engine: PgliteEngine, coordinator: WritePathCoordinator<Row
 const statuses = async (engine: PgliteEngine) =>
   (
     await engine.query<{ expected_revision: number; id: string; status: string }>(
-      'SELECT id, status, expected_revision FROM intents ORDER BY id'
+      'SELECT id, status, expected_revision FROM statebloom_intents ORDER BY id'
     )
   ).rows.map((it) => [it.id, it.status, it.expected_revision]);
 
@@ -431,7 +431,7 @@ afterEach(async () => {
 async function arranged(it: Pick<Case, 'arrange'>, at: () => void = () => {}): Promise<Store> {
   const engine = await openEngine();
   engines.push(engine);
-  await loadSchema(engine, SCHEMA);
+  await applySchema(engine, SCHEMA);
   await engine.exec(
     TABLES.map(
       (name) => `INSERT INTO ${name} (id, workspace_id, project_id, revision, title) VALUES
@@ -541,8 +541,8 @@ describe('a batch of several chunks', () => {
       );
     return { outcome, store };
   }
-  const revokeProject = ({ coordinator, engine }: Store) =>
-    evictProject({
+  const revokeTheProject = ({ coordinator, engine }: Store) =>
+    revokeProject({
       coordinator,
       engine,
       projectId: asProjectId(PROJECT),
@@ -553,7 +553,7 @@ describe('a batch of several chunks', () => {
   it.each([1, 2, 3])(
     'never brings back the rows of a project revoked after chunk %i',
     async (after) => {
-      const { outcome, store } = await revokedAfter(after, revokeProject);
+      const { outcome, store } = await revokedAfter(after, revokeTheProject);
       expect(outcome).toMatch(/access was revoked/);
       // Task 8 is of the other project: the table keeps it, as it was.
       expect(await titles(store)).toEqual(['tasks 8']);
@@ -586,13 +586,13 @@ describe('a batch of several chunks', () => {
     const columns = ['workspace_id', 'project_id', 'title', 'note'];
     const sink = createSyncBackSinks<Row>(
       createBaseTableSink(engine, [{ columns, table: 'notes' }], { chunkRows: CHUNK }),
-      [{ coordinator, overlayTable: 'tasks' }]
+      [{ coordinator, baseTable: 'tasks' }]
     );
     let chunks = 0;
     await expect(
       sink.applyChanges('notes', SNAPSHOT.slice(1, -1), async () => {
         chunks += 1;
-        if (chunks === 1) await revokeProject(store);
+        if (chunks === 1) await revokeTheProject(store);
       })
     ).rejects.toThrow(/access was revoked/);
     // The first chunk had moved note 7 to the revoked project.
@@ -603,7 +603,7 @@ describe('a batch of several chunks', () => {
 describe('an attempt without an answer', () => {
   it.each([
     { fails: () => Promise.reject(new Error('offline')), name: 'a submit that throws' },
-    { fails: async () => ({ retryAfterMs: 1, type: 'retry' }) as const, name: 'a retry verdict' },
+    { fails: async () => ({ retryAfterMs: 1, kind: 'retry' }) as const, name: 'a retry verdict' },
   ])('$name stores nothing: the row still says the write was sent', async ({ fails }) => {
     const engine = await openEngine();
     engines.push(engine);

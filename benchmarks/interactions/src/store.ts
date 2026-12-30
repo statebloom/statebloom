@@ -1,7 +1,7 @@
 // The two scenarios with a local store, which is in the memory of its worker. The sync feed is a stand-in: the page makes the rows a server would send.
 import { asWorkspaceId } from '@statebloom/core';
 import {
-  createStore,
+  createSyncedStore,
   type ProjectionDelta,
   type RowChange,
   type StoreHandle,
@@ -38,9 +38,9 @@ interface NoteWindow {
 }
 
 function applied(shown: NoteWindow, delta: ProjectionDelta<Note>): NoteWindow {
-  if (delta.type === 'reset') return { count: delta.result.count, rows: delta.result.rows };
-  if (delta.type === 'window') return { ...shown, rows: delta.rows };
-  if (delta.type === 'count') return { ...shown, count: delta.count };
+  if (delta.kind === 'reset') return { count: delta.result.count, rows: delta.result.rows };
+  if (delta.kind === 'window') return { ...shown, rows: delta.rows };
+  if (delta.kind === 'count') return { ...shown, count: delta.count };
   const rows = [...shown.rows];
   for (const { pos, row } of delta.changes) if (row !== null) rows[pos] = row;
   return { count: delta.count, rows };
@@ -75,7 +75,7 @@ function notesPage(main: HTMLElement, label: string, onClick: () => void) {
     message,
     /** Boots the store, subscribes to the notes and stores the first `count` of them. */
     async open(count: number): Promise<StoreHandle<NoteTable>> {
-      const store = await createStore<NoteTable>({
+      const store = await createSyncedStore<NoteTable>({
         userId: 'user-1',
         worker: new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' }),
         workspaceId: WORKSPACE,
@@ -119,7 +119,7 @@ export function writeDuringSync(main: HTMLElement): Scenario {
       op: 'update',
       expectedRevision: 1,
       id: crypto.randomUUID(),
-      ts: play,
+      createdAt: play,
     });
     store!.flush();
   };

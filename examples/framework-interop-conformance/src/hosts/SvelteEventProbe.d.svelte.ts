@@ -7,7 +7,7 @@ declare const SvelteEventProbe: Component<{
   onCountChangeFlat: (event: Event) => void;
   onCountChangeKebab: (event: Event) => void;
   onCountChangePascal: (event: Event) => void;
-  onOverlayClose: (event: Event) => void;
+  onDialogClose: (event: Event) => void;
   setElement: (element: HTMLElement | null) => void;
   tag: string;
 }>;

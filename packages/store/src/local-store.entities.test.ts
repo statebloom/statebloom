@@ -74,7 +74,7 @@ function work(count: number): { project: number; resolve: number; update: number
   return {
     update: countVisits(() => store.update(id, { title: 'once more' })),
     resolve: countVisits(() =>
-      store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true })
+      store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true })
     ),
     project: countVisits(() => store.project(id)),
   };
@@ -99,11 +99,11 @@ describe('the work of clearing a notice', () => {
     for (let i = 0; i < count; i++) store.update(asEntityId(`doc-${i}`), { title: 'created' });
     const refused = store.update(asEntityId('refused'), { title: 'x' });
     const conflicting = store.update(asEntityId('conflicting'), { title: 'x' });
-    store.resolve(refused, { type: 'reject' });
-    store.resolve(conflicting, {
-      type: 'conflict',
-      currentRevision: 2,
-      currentValue: { title: 'theirs' },
+    store.applyServerResult(refused, { kind: 'reject' });
+    store.applyServerResult(conflicting, {
+      kind: 'conflict',
+      serverRevision: 2,
+      serverValue: { title: 'theirs' },
     });
     const visits = {
       acknowledge: countVisits(() => store.acknowledgeReject(refused)),
@@ -159,18 +159,22 @@ describe('the log over several entities', () => {
   it('lists the writes in the order they were made, after some left it', () => {
     const { store, ids, creates } = unanswered(2);
     const [first] = ids as [EntityId];
-    store.resolve(creates[0] as IntentId, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+    store.applyServerResult(creates[0] as IntentId, {
+      kind: 'ack',
+      serverRevision: 1,
+      rebaseSiblings: true,
+    });
     store.update(first, { title: 'later' });
 
     expect(titles(store)).toEqual(['doc-0:edited', 'doc-1:created', 'doc-1:edited', 'doc-0:later']);
   });
 
-  it('orders a write with an old ts after the unsettled writes of other entities', () => {
+  it('orders a write with an old createdAt after the unsettled writes of other entities', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
-    store.update(asEntityId('doc-1'), { title: 'a' }, { ts: 100 });
-    store.update(asEntityId('doc-2'), { title: 'b' }, { ts: 5 });
+    store.update(asEntityId('doc-1'), { title: 'a' }, { createdAt: 100 });
+    store.update(asEntityId('doc-2'), { title: 'b' }, { createdAt: 5 });
 
-    expect(store.log.intents.map((it) => it.ts)).toEqual([100, 101]);
+    expect(store.log.intents.map((it) => it.createdAt)).toEqual([100, 101]);
   });
 
   it('refuses an id that another write in the log has', () => {

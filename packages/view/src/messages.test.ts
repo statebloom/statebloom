@@ -14,7 +14,7 @@ import { computed, effect, signal } from './signals.js';
 import { resetUntranslatedTextCheck } from './untranslated-text-check.js';
 
 const slider = messageSource({ resizable: { decrease: 'Smaller', increase: 'Larger' } });
-const both = messageSource({ overlay: { close: 'Close' } }, slider);
+const both = messageSource({ dialog: { close: 'Close' } }, slider);
 
 const german: Partial<MessageCatalog> = {
   resizable: { decrease: 'Kleiner', increase: 'Größer' },
@@ -164,6 +164,6 @@ describe('English text on a page in another language (SB407)', () => {
     void both.read().increase;
     expect(recording.events).toEqual([]);
     void both.read().close;
-    expect(recording.events[0]!.message).toContain('"overlay.close"');
+    expect(recording.events[0]!.message).toContain('"dialog.close"');
   });
 });

@@ -1,6 +1,6 @@
 // Conflict resolution surface for the write path. When a pending intent is rejected because its
 // `expectedRevision` is stale (invariant I4), the machine records an IntentConflict; this module
-// turns that raw record into a structured, presentable resolution (the fields that actually diverge
+// turns that raw record into a structured view to show (the fields that actually diverge
 // and the revision gap) and ties it back to the one error taxonomy (`ConflictError` in
 // @statebloom/core). Pure: no DOM, no IO. The change is never silently applied; the user (or a
 // policy) decides from this view.
@@ -19,8 +19,8 @@ export interface FieldConflict<V> {
   readonly field: keyof V & string;
 }
 
-/** A presentable view of a single conflict: diverging fields + the revision gap. */
-export interface ConflictResolution<V> {
+/** What {@link describeConflict} returns: one conflict to show, with the fields that differ and the revision gap. */
+export interface ConflictView<V> {
   /** The intent's whole change: write it again at `serverRevision` to keep it over the server's row. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
@@ -38,14 +38,13 @@ export interface ConflictResolution<V> {
 }
 
 /**
- * Turn a recorded conflict into a resolution view: diff the intent's attempted change
+ * Turn a recorded conflict into a view to show. It changes nothing: `clearConflict` of the store removes the
+ * conflict once the user has decided. It diffs the intent's attempted change
  * against the authoritative server value (keeping only fields that actually diverge) and
- * compute the revision gap. A field set to the value the server already holds is not a conflict:
+ * computes the revision gap. A field set to the value the server already holds is not a conflict:
  * arrays and objects are compared by what they hold, whatever the order of an object's keys.
  */
-export function resolveConflict<V extends object>(
-  conflict: IntentConflict<V>
-): ConflictResolution<V> {
+export function describeConflict<V extends object>(conflict: IntentConflict<V>): ConflictView<V> {
   const fields: Array<FieldConflict<V>> = [];
   for (const field of Object.keys(conflict.change) as Array<keyof V & string>) {
     const attempted = conflict.change[field];
@@ -81,11 +80,12 @@ function sameJson(a: unknown, b: unknown): boolean {
   );
 }
 
-/** All recorded conflicts in the log, as resolution views (most-recent order preserved). */
-export function listConflicts<V extends object>(
-  log: IntentLog<V>
-): ReadonlyArray<ConflictResolution<V>> {
-  return log.conflicts.map((c) => resolveConflict(c));
+/**
+ * All recorded conflicts in the log, as views (most-recent order preserved). `WritePathCoordinator.listConflicts`
+ * returns the conflicts themselves: put each through {@link describeConflict}.
+ */
+export function listConflicts<V extends object>(log: IntentLog<V>): ReadonlyArray<ConflictView<V>> {
+  return log.conflicts.map((c) => describeConflict(c));
 }
 
 /** True iff the entity has at least one unresolved conflict on record. */

@@ -141,8 +141,8 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                  |
 | `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                  |
 | `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group`  |
-| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                  |
-| `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                  |
+| `dialog`            | handle            | `openDialog`, `openAlertDialog`, `dialogBody`, `dialogFooter`                                                                                                     | n/a                  |
+| `drawer`            | handle            | `openDrawer`                                                                                                                                                      | n/a                  |
 
 `cn` (the class merge) and `composeDescribedBy` are exported from the root as well. The element
 primitives also have their `<NAME>_DEFAULT_TAG` constant (e.g. `TABS_DEFAULT_TAG`).
@@ -153,20 +153,20 @@ Each option name means one thing in every primitive (`guides/design_system_autho
 `variant` is visual weight, `size` is the `sm`/`md`/`lg` scale, `tone` is semantic intent. A
 choice of markup arrangement is `layout` and a choice of outline is `shape`. The default is in bold.
 
-| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                           | Other                                  |
-| ----------------------------------------- | ------------------------------------------- | -------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
-| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `destructive` |                                        |
-| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
-| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
-| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
-| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`           |                                        |
-| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                                  |                                        |
-| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                                  |                                        |
-| `checkbox`, `checkboxGroup`               |                                             |                            |                                                                  | `layout`: **`inline`**, `card`         |
-| `errorState`                              |                                             |                            |                                                                  | `layout`: **`page`**, `banner`         |
-| `skeleton`                                |                                             |                            |                                                                  | `shape`: **`text`**, `block`, `circle` |
+| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                      | Other                                  |
+| ----------------------------------------- | ------------------------------------------- | -------------------------- | ----------------------------------------------------------- | -------------------------------------- |
+| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `danger` |                                        |
+| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `callout`                                 |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `danger`       |                                        |
+| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                             |                                        |
+| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                             |                                        |
+| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `danger`           |                                        |
+| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                             |                                        |
+| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                             |                                        |
+| `checkbox`, `checkboxGroup`               |                                             |                            |                                                             | `layout`: **`inline`**, `card`         |
+| `errorState`                              |                                             |                            |                                                             | `layout`: **`page`**, `banner`         |
+| `skeleton`                                |                                             |                            |                                                             | `shape`: **`text`**, `block`, `circle` |
 
 The form controls share their heights: `input` and `selectTriggerClass` are 32px at `sm`, 40px at
 `md` and 48px at `lg`, and `textarea` takes the same padding and type size per step.
@@ -221,40 +221,40 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 
 <!-- generated:ui-styling-hooks -->
 
-| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Custom properties read                                                                                                                              | `size`         |
-| --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `sb-app-shell`        | none                                                 | `data-app-shell-toggle` `data-state` `data-app-shell-measure`                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-control-md` `--sb-target-min` `--spacing` `--app-shell-top`                                                                                   | none           |
-| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-radius-sm`                                                                                                                                    | none           |
-| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-callout`          | none                                                 | `data-callout-text` `data-tone`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
-| `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                                       | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | none           |
-| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-conflict-notice`  | none                                                 | `data-conflict-id` `data-sb-conflict-notice` `data-conflict-field`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | none           |
-| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-placement` `data-dp-input-start` `data-dp-input-end` `data-invalid` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
-| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-radius-sm` `--sb-border` `--sb-surface-muted`                                                                               | none           |
-| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `lg` `sm`      |
-| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-file-input`       | none                                                 | `data-invalid` `data-state` `data-file-remove` `data-dragging`                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-control-md` `--sb-target-min`                                                                                                                 | none           |
-| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-number-input`     | none                                                 | `data-invalid` `data-disabled` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-otp-input`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
-| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
-| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
-| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                                         | none                                                                                                                                                | none           |
-| `sb-side-nav`         | none                                                 | `data-current`                                                                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-target-min`                                                                                                                                   | none           |
-| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                                            | `--sb-target-min` `--sb-surface-muted` `--sb-accent-strong` `--spacing`                                                                             | none           |
-| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-surface-muted` `--sb-radius-sm`                                                                                                               | none           |
-| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                                    | `--sb-accent-strong` `--sb-target-min`                                                                                                              | none           |
-| `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | none           |
-| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                                               | `--sb-target-min`                                                                                                                                   | none           |
-| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
+| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Custom properties read                                                                                                                              | `size`         |
+| --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `sb-app-shell`        | none                                                 | `data-app-shell-toggle` `data-state` `data-app-shell-measure`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-control-md` `--sb-target-min` `--spacing` `--sb-app-shell-top`                                                                                | none           |
+| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-radius-sm`                                                                                                                                    | none           |
+| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-callout`          | none                                                 | `data-callout-text` `data-tone`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
+| `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | none           |
+| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-conflict-notice`  | none                                                 | `data-conflict-id` `data-conflict-notice` `data-conflict-field`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
+| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-date-picker`      | none                                                 | `data-date-picker-input` `data-date-picker-trigger` `data-date-picker-dialog` `data-date-picker-day` `data-placement` `data-date-picker-input-start` `data-date-picker-input-end` `data-invalid` `data-date-picker-hint` `data-date-picker-error` `data-date-picker-error-field` `data-date-picker-group` `data-state` `data-date-picker-prev-month` `data-date-picker-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-date-picker-clear` `data-date-picker-range-announcement` `data-date-picker-presets` `data-date-picker-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
+| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-radius-sm` `--sb-border` `--sb-surface-muted`                                                                               | none           |
+| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `lg` `sm`      |
+| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-file-input`       | none                                                 | `data-invalid` `data-state` `data-file-remove` `data-dragging`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-control-md` `--sb-target-min`                                                                                                                 | none           |
+| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-number-input`     | none                                                 | `data-invalid` `data-disabled` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-otp-input`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
+| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
+| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
+| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                                                | none           |
+| `sb-side-nav`         | none                                                 | `data-current`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-target-min`                                                                                                                                   | none           |
+| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
+| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                                                                                                                                                                                            | `--sb-target-min` `--sb-surface-muted` `--sb-accent-strong` `--spacing`                                                                             | none           |
+| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-surface-muted` `--sb-radius-sm`                                                                                                               | none           |
+| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `--sb-accent-strong` `--sb-target-min`                                                                                                              | none           |
+| `sb-sync-status`      | none                                                 | `data-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
+| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `--sb-target-min`                                                                                                                                   | none           |
+| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | `sm` `md` `lg` |
 
 <!-- /generated:ui-styling-hooks -->
 
@@ -266,11 +266,11 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
   here.
 - `size` lists the values of the element's `size` attribute.
 - The compound elements these primitives compose (`sb-radio`, `sb-toggle`, the accordion and select
-  parts, `sb-overlay`) belong to `@statebloom/view`. Their `:state()` names and events are in that
+  parts, `sb-dialog`) belong to `@statebloom/view`. Their `:state()` names and events are in that
   package's `custom-elements.json`.
 - There is no `::part()` and no `part` attribute: the elements render into the light DOM, so a
   descendant selector reaches everything.
-- `configureTagPrefix()` renames the tags. A selector that names one (`sb-input[data-invalid]`) stops
+- `setTagPrefix()` renames the tags. A selector that names one (`sb-input[data-invalid]`) stops
   matching under another prefix, so select on the attribute or state alone (`[data-invalid]`,
   `:state(open)`) or use the Tailwind variant (`data-[invalid]:`).
 
@@ -339,7 +339,7 @@ only**; the `@statebloom/view` core takes no `tailwind-merge` dependency (it shi
 **Per-component byte budget (gzip, `src/cn.node.test.ts`).** Importing only the template function,
 bundled with vite, minified ESM, browser: `skeleton` 3,746 → ≤ 4,400; `badge` 4,012 → ≤ 4,700; `card`
 3,953 → ≤ 4,700; `button` 7,768 → ≤ 8,900; `dialog` 26,321 → ≤ 27,500; the merge entry alone is 9,904.
-The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `dialog()` creates an `<sb-overlay>`, which is in its number.
+The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `openDialog()` creates an `<sb-dialog>`, which is in its number.
 
 `cn` reads `sb:px-3` as `px-3`, and is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
 `text-2xs`, `duration-fast`/`-base`/`-slow`, `ease-standard`, `rounded-control`, `rounded-surface`,
@@ -766,9 +766,9 @@ The hooks are the parts of the rendered markup that are part of the API:
 - **Element names**: `sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch`, `sb-slider`,
   `sb-date-picker`, `sb-tabs`, `sb-select` and the other default tags (or the tag you registered).
 - **State attributes** (ADR-0008): `data-state` (`checked`, `unchecked`, `indeterminate` on
-  `checkbox`; `on`/`off` on `switch`), `data-invalid`, `data-disabled`, `data-selected`,
+  `checkbox` and `checked`, `unchecked` on `switch`), `data-invalid`, `data-disabled`, `data-selected`,
   `data-highlighted`, `data-dragging`.
-- **Part attributes**: `data-dp-trigger`, `data-dp-input`, `data-dp-dialog`, `data-dp-day` on
+- **Part attributes**: `data-date-picker-trigger`, `data-date-picker-input`, `data-date-picker-dialog`, `data-date-picker-day` on
   `date-picker`; `data-slider-track`, `data-slider-thumb` on `slider`; `data-menu-trigger`,
   `data-menu-content`, `data-menu-item` on the menus; `data-popover-trigger`,
   `data-popover-content`, `data-tooltip-content`.
@@ -776,7 +776,15 @@ The hooks are the parts of the rendered markup that are part of the API:
   `placeholder`, `loading`, `readonly`, `dirty`, `horizontal`, `collapsed` (`variants.css` says which
   element sets which).
 
-`data-testid` is a test hook only.
+`data-testid` is a test hook only. An element puts your `testId` on its control or its root. For a
+part inside it, it derives `<testId>.<part>`, the part in camelCase:
+
+| Element               | Derived test ids                                                      |
+| --------------------- | --------------------------------------------------------------------- |
+| `sb-checkbox-group`   | `.selectAll`                                                          |
+| `sb-date-picker`      | `.input` with `text-entry`; `.startInput` and `.endInput` for a range |
+| `sb-slider`           | `.lower` and `.upper`, the thumbs of a range                          |
+| `sb-declarative-form` | `.hint` and `.error`, from a field's `testId`                         |
 
 Layering costs one thing: an unlayered element rule in your page (`button { padding: 0 }`, a
 site-wide `label { display: block }`) now beats the primitives' utilities too. If your page's CSS
@@ -853,7 +861,7 @@ The reserved sizes are those of `styles.css`. Any rule of yours that sets the sa
 `@statebloom/view/pre-upgrade.css` holds the rules for the `@statebloom/view` elements alone; this
 package's sheet includes them.
 
-With another tag prefix (`configureTagPrefix('acme')`), write your own copy at build time and link
+With another tag prefix (`setTagPrefix('acme')`), write your own copy at build time and link
 that file in place of the shipped one:
 
 ```js
@@ -874,7 +882,7 @@ Types included: every page its browser tests serve has it. Of that policy it nee
 pictures you give an avatar, with `data:` if they are `data:` URLs. No component writes a `style` attribute: the values that change
 at runtime (slider thumb and range positions, the progress fill width) are written through the
 CSSOM with `@statebloom/view`'s `styleProperties`, anchored popovers are placed through the CSSOM,
-and fixed positioning comes from utility classes. The date-picker dialog (`[data-dp-dialog]`) takes
+and fixed positioning comes from utility classes. The date-picker dialog (`[data-date-picker-dialog]`) takes
 `position: fixed` and `margin: 0` from the `fixed` and `m-0` classes until it is placed, so load
 `styles.css` or have Tailwind scan this package's sources. The package injects no `<style>`
 element.
@@ -961,7 +969,7 @@ two bridged keys `--ring-width-focus` and `--outline-width-focus`, beside the co
 `stroke-width="2"`. Both are `:root` custom properties, so re-pointing either on `:root` changes
 every component at once. A host that supplies its own `@theme` instead of `tokens.css` defines
 `--ring-width-focus`, `--outline-width-focus` and `--stroke-width-icon`, or focus indicators lose
-their width. The modal scrim behind `dialog()` and `drawer()` is `backdrop:bg-overlay`, the
+their width. The modal scrim behind `openDialog()` and `openDrawer()` is `backdrop:bg-overlay`, the
 per-theme `--sb-overlay`.
 
 **Container breakpoints.** The primitives that reflow by their own width use three container
@@ -1060,11 +1068,11 @@ default convention:
 | ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
 | `prefix: false`  | the group contributes no name segment                  | `structural` (`--sb-app-bg`)                           |
 | `bridge: false`  | emit no `@theme inline` utility                        | `sb-radius`, `focus`, `icon` (bridged by an alias)     |
-| `rootVar: false` | emit no `:root` custom property                        | `destructive`, `radius` and other bridge-only groups   |
+| `rootVar: false` | emit no `:root` custom property                        | `danger`, `radius` and other bridge-only groups        |
 | `theme: true`    | emit a literal in `@theme` and nothing on `:root`      | `typography`, `motion`, `container`, `shadow`, `layer` |
 | `follow: true`   | on one alias token: emit a `var(--<target>)` reference | `structural.focus-ring`                                |
 
-The bridge-only groups besides `destructive` and `radius` are `ring-width`, `outline-width` and
+The bridge-only groups besides `danger` and `radius` are `ring-width`, `outline-width` and
 `stroke-width`. `follow: true` is the one field set on a token rather than a group. Its custom
 property is `var()` of its alias target in every theme block, so an override of the target moves it
 too (`--sb-focus-ring: var(--sb-accent-strong)`). Any other
@@ -1077,7 +1085,7 @@ target's custom property (`radius.control` gives `--radius-control: var(--sb-rad
 `app.statebloom.themes` carries the colour token's `dark`, `high-contrast` and
 `dark-high-contrast` values (`$value` is `light`). Every literal colour token must carry all three
 (the generator fails otherwise), so a dark theme can never silently show a light colour. Aliases
-(`focus-ring`, `destructive`) carry none and
+(`focus-ring`, `danger`) carry none and
 follow their target into every theme. Only colours vary per theme; the generator rejects the
 extension on any other type.
 
@@ -1158,7 +1166,7 @@ Dialog pattern. Keyboard focus stays inside it while it is open:
 
 The page behind the dialog is not made `inert`.
 
-Each day is a focusable `gridcell` (`[data-dp-day]`), as in the APG example. Today has
+Each day is a focusable `gridcell` (`[data-date-picker-day]`), as in the APG example. Today has
 `aria-current="date"`, a day outside `min`/`max` has `aria-disabled="true"`, and the selected day is
 `aria-selected`. A range grid is `aria-multiselectable` and every day from start to end is
 `aria-selected`; `data-selected` marks the two ends and `data-in-range` the days between.
@@ -1176,7 +1184,7 @@ WebKit and Gregorian in Chromium and Firefox, so name the calendar where it matt
 locale.
 
 An `invalid` picker-only trigger is a button, so it takes no `aria-invalid`. It renders
-`errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedby`.
+`errorMessage` under itself (`[data-date-picker-error]`) and is described by it, after any `describedby`.
 With no `errorMessage` it is described by the visually hidden `invalidValue` message ("Invalid").
 
 ## `date-picker`: sizes
@@ -1206,7 +1214,7 @@ digits, and the day must exist in the month. Any Unicode decimal digits count as
 for the typed order, the calendar, the month and day names and the first day of the week alike. The
 default hint and placeholder name `YYYY-MM-DD`; set the messages `formatHint` and `placeholder` to name
 the locale's own order. The hint
-(`[data-dp-hint]`) is always visible and wired into the field's `aria-describedby`, alongside any
+(`[data-date-picker-hint]`) is always visible and wired into the field's `aria-describedby`, alongside any
 error id, through [`composeDescribedBy`](./src/aria.ts), so a hint and an error are announced
 together and neither silently replaces the other.
 
@@ -1249,7 +1257,7 @@ focus, on a Send button for example, the message appears after its click. The fo
 
 **Rejection is calm and never lossy.** Unparseable, incomplete, ambiguous, impossible
 (`2026-02-30`, checked against the real days-in-month, never rolled forward to March 2), and
-out-of-`min`/`max` input all raise an inline `role="alert"` message (`[data-dp-error]`), set
+out-of-`min`/`max` input all raise an inline `role="alert"` message (`[data-date-picker-error]`), set
 `aria-invalid="true"`, commit nothing, and **leave the typed text in the field** for the user to
 correct. The error is raised on commit (Enter, or leaving the field), never keystroke by keystroke,
 and is retracted as soon as the user resumes typing. Enter inside a `<form>` commits in place and,
@@ -1843,10 +1851,10 @@ such buttons in view under a long form:
 
 ```ts
 const actions = (loading = false): DialogAction[] => [
-  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.destroy() },
+  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.dispose() },
   { id: 'save', label: 'Save', type: 'submit', form: 'edit-task', loading, onSelect: () => {} },
 ];
-const handle = dialog({
+const handle = openDialog({
   heading: 'Edit task',
   actions: actions(),
   body: declarativeForm({
@@ -1876,9 +1884,9 @@ the element's tag is defined, they are passed to `reportError` instead and `fiel
 and percent-encoded into one id token.
 
 The element renders ids that embed a number unique to the instance, so two forms on one page never
-share an id: the error slot of a field is `declarative-form-<n>-<field>-error` (read it from
+share an id: the error slot of a field is `sb-declarative-form-<n>-<field>-error` (read it from
 `fieldErrorId(field)`), and a select has the id
-`declarative-form-control-<n>-<field>`. A field name can never make a control id equal an error-slot
+`sb-declarative-form-<n>-<field>-control`. A field name can never make a control id equal an error-slot
 id. The text of the form-level summary has the id `form-validation-error-<n>` (`validationSummaryId`). Do not
 hard-code these ids; query a control by `name` or `data-testid`.
 
@@ -2058,6 +2066,10 @@ the page the user chose, sets its `page` and then fires `page-change`. A `page` 
 applies, so write the previous one to stay there. The element updates its nodes in place, so focus
 stays where it was. A property assigned before the tag is defined is applied when it is.
 
+The page the user chose is announced politely, as "Page 3 of 8", in the words of `compactPageLabel`,
+since focus stays on the button. A page you set from code is not. Set `silent` when your application
+announces the change itself.
+
 | Element              | Attributes                                                                                                      | Properties only                                                                                      | Events                                                             |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `sb-app-shell`       |                                                                                                                 |                                                                                                      |                                                                    |
@@ -2071,7 +2083,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-empty-state`     | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                                                   |                                                                    |
 | `sb-error-state`     | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
 | `sb-item`            | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                                                 |                                                                    |
-| `sb-pagination`      | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                                                      | `page-change`, detail `{ page }`                                   |
+| `sb-pagination`      | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                | `pageLabel`, `compactPageLabel`                                                                      | `page-change`, detail `{ page }`                                   |
 | `sb-progress`        | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                                                      |                                                                    |
 | `sb-reject-notice`   |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                 |                                                                    |
 | `sb-side-nav`        |                                                                                                                 |                                                                                                      |                                                                    |
@@ -2112,8 +2124,10 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 
 ## Headings in `emptyState` and `item`
 
-`emptyState` renders its `heading` as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
-follow the page outline without skipping a level. `item` renders no heading of its own. Its `heading`
+`emptyState` renders its `heading` at the `headingLevel` you pass (`2` to `6`). The level is required,
+because only the caller knows the outline around it: under a page's `<h1>` it is `2`. On
+`<sb-empty-state>` the `heading-level` attribute defaults to `3`, so that markup without it still shows
+its message; set it wherever `3` would skip a level. `item` renders no heading of its own. Its `heading`
 and `description` take text, a template or a DOM element, as `emptyState`'s do: text renders as a
 plain title line or a muted paragraph, and a template or element carries your own heading at whatever
 level the outline needs.
@@ -2176,7 +2190,7 @@ your `<main>` right after the `<nav>`. Any other child takes a full row.
 ## `callout`: a message that stays in the page
 
 `<sb-callout>` and `callout()` show a title, an optional `description`, one or two buttons in `action` and,
-with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `destructive`. Each
+with `dismissible`, a close button. `tone` is `neutral`, `info`, `success`, `warning` or `danger`. Each
 has its own icon and a hidden word from the message catalog, so the tones do not differ by color alone. The
 title is plain text unless `headingLevel` makes it a heading.
 
@@ -2199,7 +2213,7 @@ across renders. Set `hidden = false` to show it again, and with `announce` it is
 ## `rejectNotice`, `conflictNotice` and `syncStatus`: telling the user where their changes are
 
 All three take plain data and callbacks, so they work with `@statebloom/store` without importing
-it: its write-path coordinator, the worker store handle of `createStore` and a `createLocalStore`
+it: its write-path coordinator, the store handle of `createSyncedStore` and a `createLocalStore`
 fit the `store` option as they are. Render them on every render, also when there is nothing to show:
 each renders an empty element then, which holds what the previous render listed (so only a change
 is announced) and keeps the page from moving when it fills.
@@ -2239,9 +2253,9 @@ that differ, with the user's value and the server's, and two buttons:
   `store.flush()` when the store has one. When `keepMine` throws or its promise rejects, the conflict
   stays listed. When the new write loses too, it is listed as a conflict of its own.
 - **Use theirs** writes nothing. A local store takes the server's row (`adoptConflict`); the synced store
-  clears the conflict (`resolveConflict`) and gets the row from its feed.
+  clears the conflict (`clearConflict`) and gets the row from its feed.
 
-`conflicts` takes what `resolveConflict()` of `@statebloom/store` returns for a conflict: `intentId`, and
+`conflicts` takes what `describeConflict()` of `@statebloom/store` returns for a conflict: `intentId`, and
 `fields` with the values that differ. Data of your own fits with those two. `describe(conflict)` says
 what the conflict is about and `fieldLabel(field, conflict)` names a field. Text, numbers and booleans are
 shown as they are. For a date, a list or an id that stands for something, give
@@ -2258,8 +2272,8 @@ politely, as is the recovery from them; the routine saving and saved of each wri
 `syncStatusState({ online, intents, retrying?, rejects? })` derives the numbers from an intent log:
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's
 `log.intents`. In place of `intents` it takes `pending`, the count of writes not confirmed yet, so a
-sync state (`{ conflicts, pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
-store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
+sync state (`{ conflicts, pending, rejects, retrying }`, from the coordinator's `syncState()` or the synced
+store's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
 `offline`.
 `@statebloom/store` does not detect connectivity; `online` is the application's, for example
 `navigator.onLine` kept current by the `online` and `offline` events.
@@ -2285,7 +2299,7 @@ render(
 );
 ```
 
-On the worker tier (`createStore`), the page has the store handle and no coordinator. The handle
+With the synced store (`createSyncedStore`), the page has the store handle and no coordinator. The handle
 delivers the sync state through `subscribeSyncState(listener)`, once the store core answers and
 after each change, so all three render from the handle alone; the handle is also the `store` of
 `rejectNotice` and `conflictNotice`:
@@ -2302,7 +2316,7 @@ const stop = store.subscribeSyncState<Task>((state) =>
       returnFocus: () => taskList,
     })}
     ${conflictNotice({
-      conflicts: state.conflicts.map(resolveConflict),
+      conflicts: state.conflicts.map(describeConflict),
       store,
       keepMine: (c) => store.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
       describe: (c) =>
@@ -2375,8 +2389,8 @@ three.
   (`data-context-menu-item` and `data-context-menu-content` in a context menu). An item that owns a
   submenu gets its chevron from `data-submenu`, which the element writes.
 - To style an open trigger, menubar item or submenu owner yourself, select `data-state="open"`; the
-  elements write `"open"` or `"closed"` on each. An open `[data-context-menu-trigger]` has
-  `data-context-menu-open` instead.
+  elements write `"open"` or `"closed"` on each. On a `[data-context-menu-trigger]` the hook is
+  `data-context-menu-state`.
 - `<sb-menu>` names its popup after the trigger, and `<sb-menubar>` after the item that owns it. The
   trigger of `<sb-context-menu>` is an area whose text can be long, so its popup takes only the
   area's `aria-label` or `aria-labelledby`; without one, put an `aria-label` on
@@ -2397,7 +2411,7 @@ any other item; it draws no check mark, so add one from `aria-checked`. In all t
 character moves to the next item whose label starts with it; typing it again cycles through the
 matches.
 
-## `dialog`, `alertDialog` and `drawer`: the panel
+## `openDialog`, `openAlertDialog` and `openDrawer`: the panel
 
 The `actions` are a footer under the content. It stays in view while the content scrolls, and it
 scrolls with the content where the panel is too low for both, for example at 400% zoom.
@@ -2406,7 +2420,7 @@ scrolls with the content where the panel is too low for both, for example at 400
 changes its padding, border and radius:
 
 ```ts
-dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.destroy() });
+openDialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.dispose() });
 ```
 
 ```css
@@ -2417,33 +2431,33 @@ dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.de
 }
 ```
 
-The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
+The tokens do it for every dialog and drawer: `--sb-dialog-padding`, `--sb-border` and
 `--sb-radius-lg`.
 
 An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
 action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
-"Saving…", or whose label is a template you build for each update. After `destroy()` an `update()` does nothing.
+"Saving…", or whose label is a template you build for each update. After `dispose()` an `update()` does nothing.
 
-`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
+`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-dialog>`
 you open yourself.
 
-## `dialog`, `alertDialog` and `drawer`: where focus goes
+## `openDialog`, `openAlertDialog` and `openDrawer`: where focus goes
 
 When one of these opens, focus goes to the first of these that can take it:
 
 1. `initialFocus`: an element in `body`, or the `id` of an element in the dialog. Give a footer
-   action an `id` and name it here to start an alert dialog on its safe action when the destructive
+   action an `id` and name it here to start an alert dialog on its safe action when the deleting
    one comes first:
    ```ts
-   const handle = alertDialog({
+   const handle = openAlertDialog({
      heading: 'Discard changes?',
      description: 'Your unsaved edits will be lost.',
      actions: [
-       { label: 'Discard', tone: 'destructive', onSelect: discard },
+       { label: 'Discard', tone: 'danger', onSelect: discard },
        { id: 'keep-editing', label: 'Keep editing', variant: 'primary', onSelect: keep },
      ],
      initialFocus: 'keep-editing',
-     onClose: () => handle.destroy(),
+     onClose: () => handle.dispose(),
    });
    ```
 2. An element in `body` with the `autofocus` attribute.
@@ -2463,7 +2477,7 @@ start of the value. To choose the caret or a selection, set it before you open t
 a command palette (`sb-command`), or any field whose `aria-controls` names a list that shows a selected row,
 also gets the focus two frames later, so that NVDA reads the dialog first.
 
-When it closes, or `destroy()` removes it, focus returns to the element that had it before the
+When it closes, or `dispose()` removes it, focus returns to the element that had it before the
 dialog opened. If that element has left the document (a "Delete" confirmation opened from the row it
 deletes) or cannot take focus, focus goes to the element `fallbackFocus()` returns. It is called at
 that moment, so it can return an element created by the change. Without it, or when it returns
@@ -2483,8 +2497,8 @@ markup.
   panel on Escape, on a press outside it, when focus moves from the trigger or the panel to anything
   outside both (Tab past the panel's last control), and on a second click of the trigger, and has no
   close method: a close button inside the panel
-  clicks the trigger, then focuses it. `align="start"`, `"center"` (the default) or `"end"` lines
-  the panel up with the trigger. The trigger has `data-state="open"` or `"closed"`, which
+  clicks the trigger, then focuses it. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
+  puts the panel below the trigger. The trigger has `data-state="open"` or `"closed"`, which
   `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps
   its own look (a `button()` or `buttonClass()` button) and, when it shows only an icon, its own

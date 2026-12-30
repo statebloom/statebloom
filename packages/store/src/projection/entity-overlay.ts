@@ -1,12 +1,12 @@
-// Optimism-as-join, generalized over an entity descriptor. The overlay rule: every overlaying
+// Optimism-as-join, generalized over an overlay definition. The overlay rule: every overlaying
 // intent for each entity is folded, oldest first, into one jsonb `change` (the newest write to a
 // key wins), looked up per base row, where it overrides columns by key presence (an explicit
 // JSON null clears), with an `optimistic` flag marking overridden rows; plus a UNION-ed
 // insert-overlay branch for not-yet-synced creates (a create is an intent whose `op` is `create`), whose synthesized row the same folded change overlays the same way.
 // An overlaying `delete` leaves the entity's row out of both branches. No write overlays after one
-// (`createIntent` refuses it), so its place in the order does not matter.
+// (`appendIntent` refuses it), so its place in the order does not matter.
 // Nothing in that rule is entity-specific. This module authors it once over an
-// `EntityOverlayDescriptor`, so any entity instantiates the overlay by config rather than forking
+// `EntityOverlayDefinition`, so any entity instantiates the overlay by config rather than forking
 // the SQL.
 //
 // Overlay set = the reconciliation rule's overlaying statuses: queued | pending |
@@ -18,7 +18,7 @@
 // equivalent.
 //
 // The base table is referenced through raw SQL (`sql.table` + `sql.ref`) because the table and
-// column names are descriptor-supplied; the intent log (`intents`) stays the typed, shared overlay
+// column names are definition-supplied; the intent log (`statebloom_intents`) stays the typed, shared overlay
 // source. Callers needing a precisely-typed subquery (the task projections) re-assert the row shape
 // at their boundary via `.$castTo` in the thin wrapper.
 
@@ -27,16 +27,16 @@ import { type Kysely, type RawBuilder, sql } from 'kysely';
 /** Intent statuses eligible to overlay a base row (the confirmed guard is applied in the fold). */
 export const OVERLAY_STATUSES = ['queued', 'pending', 'confirmed'] as const;
 
-/** The columns of the library's `intents` table that this file reads through Kysely's types. */
+/** The columns of the library's `statebloom_intents` table that this file reads through Kysely's types. */
 interface OverlayIntentsTable {
   readonly change: unknown;
+  readonly created_at: number;
   readonly entity_id: string;
   readonly entity_table: string;
   readonly id: string;
   readonly op: string;
   readonly server_revision: number | null;
   readonly status: string;
-  readonly ts: number;
 }
 
 /** Postgres type a column is cast to when synthesized from a create intent's jsonb `change`. */
@@ -51,10 +51,10 @@ export interface CastColumn {
 /**
  * The per-entity configuration of the overlay: which table, which columns, and how each is cast.
  * `Passthrough` is the (literal) column-name union whose Postgres casts the
- * descriptor must carry; the overlayable column set carries no per-column metadata and is supplied
+ * definition must carry; the overlayable column set carries no per-column metadata and is supplied
  * (and constrained) at the `optimisticEntity` call instead.
  */
-export interface EntityOverlayDescriptor<Passthrough extends string> {
+export interface EntityOverlayDefinition<Passthrough extends string> {
   /**
    * The base table whose rows are overlaid, e.g. a `tasks` table. Only the intents emitted with it
    * as their `entityTable` overlay it, so one log can hold the writes of several tables. None of
@@ -121,46 +121,46 @@ const ISO_UTC_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
 const DEFAULT_DELETED_COLUMN: CastColumn = { name: 'deleted_at', pgType: 'timestamptz' };
 
 /**
- * A derived `<baseTable>` with the active overlaying intent applied, generalized over `descriptor`.
+ * A derived `<baseTable>` with the active overlaying intent applied, generalized over `definition`.
  * Selects the id, scope, soft-delete and text identity columns, then for each requested overlay
  * column the folded change's value where it has the key (else the base value), an `optimistic`
  * boolean, and any requested `passthrough` base columns verbatim. Every overlaying intent per entity
- * applies in `ts` order, so the newest write to each key wins and an earlier in-flight or confirmed
+ * applies in `created_at` order, so the newest write to each key wins and an earlier in-flight or confirmed
  * field is not reverted by a later write to another field. A create-only intent (no base row yet)
  * is UNION-ed in as a synthesized optimistic row from its `change`, which those same overlaying
  * intents override like a base row. An entity with an overlaying delete has no row. A query folds every
  * overlaying intent in the log once, even when it reads a single row. Use as a subquery:
- * `selectFrom(optimisticEntity(qb, descriptor, [...]).as('t'))`.
+ * `selectFrom(optimisticEntity(qb, definition, [...]).as('t'))`.
  */
 export function optimisticEntity<DB, Overlayable extends string, Passthrough extends string>(
   qb: Kysely<DB>,
-  descriptor: EntityOverlayDescriptor<Passthrough>,
+  definition: EntityOverlayDefinition<Passthrough>,
   columns: ReadonlyArray<Overlayable>,
   passthrough: ReadonlyArray<Passthrough> = []
 ) {
-  const idColumn = descriptor.idColumn ?? 'id';
-  const revisionColumn = descriptor.revisionColumn ?? 'revision';
-  const deletedColumn = descriptor.deletedColumn ?? DEFAULT_DELETED_COLUMN;
-  const textColumns = descriptor.textColumns ?? [];
-  const instantColumns = descriptor.instantColumns ?? [];
+  const idColumn = definition.idColumn ?? 'id';
+  const revisionColumn = definition.revisionColumn ?? 'revision';
+  const deletedColumn = definition.deletedColumn ?? DEFAULT_DELETED_COLUMN;
+  const textColumns = definition.textColumns ?? [];
+  const instantColumns = definition.instantColumns ?? [];
 
-  // The overlay is authored typed against only the library's `intents` log (the base table is
+  // The overlay is authored typed against only the library's `statebloom_intents` log (the base table is
   // reached purely through raw SQL; see the file header). The library creates that table, so it is
   // there whatever the caller's `DB` lists. Narrowing to it also gives the returned query a stable,
   // DB-independent type (without this, the generic `DB` propagates through Kysely's builder types
   // and collapses the inferred return type, breaking `.$castTo` at every call site).
-  const kb = qb as unknown as Kysely<{ intents: OverlayIntentsTable }>;
+  const kb = qb as unknown as Kysely<{ statebloom_intents: OverlayIntentsTable }>;
 
   // An intent's `entity_id` (text) as the type of the base table's id column, so the comparison can
   // use that table's index and the synthesized row's id has the type of a stored one. SQL cannot
   // name the type of a column in a cast, but a row of the table has it.
   const asBaseId = (entityId: RawBuilder<unknown>) =>
-    sql`(jsonb_populate_record(NULL::${sql.table(descriptor.baseTable)}, jsonb_build_object(${sql.lit(idColumn)}, ${entityId}))).${sql.ref(idColumn)}`;
+    sql`(jsonb_populate_record(NULL::${sql.table(definition.baseTable)}, jsonb_build_object(${sql.lit(idColumn)}, ${entityId}))).${sql.ref(idColumn)}`;
 
   // Every overlaying intent, folded oldest-first into one jsonb `change` per entity
   // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins), then
   // into one object keyed by entity id, in which `entity` is looked up. The order is the
-  // machine's: `createIntent` keeps `ts` strictly increasing, so only rows written some other way have
+  // machine's: `appendIntent` keeps `createdAt` strictly increasing, so only rows written some other way have
   // tied timestamps and reach the tiebreaks (a create first, then id).
   //
   // `o.change` is NULL when no intent overlays the entity, and `{}` when one does without setting a
@@ -183,15 +183,15 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
         FROM (
           SELECT i.entity_id,
             bool_or(i.op = 'delete') AS deleted,
-            jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.op = 'create') DESC, i.id)
+            jsonb_object_agg(e.key, e.value ORDER BY i.created_at, (i.op = 'create') DESC, i.id)
               FILTER (WHERE e.key IS NOT NULL) AS change
-          FROM intents AS i
-          LEFT JOIN ${sql.table(descriptor.baseTable)} AS b
+          FROM statebloom_intents AS i
+          LEFT JOIN ${sql.table(definition.baseTable)} AS b
             ON b.${sql.ref(idColumn)} = ${asBaseId(sql`i.entity_id`)}
           LEFT JOIN LATERAL jsonb_each(
             CASE WHEN jsonb_typeof(i.change) = 'object' THEN i.change ELSE '{}'::jsonb END
           ) AS e ON TRUE
-          WHERE i.entity_table = ${sql.lit(descriptor.baseTable)}
+          WHERE i.entity_table = ${sql.lit(definition.baseTable)}
             AND i.status IN (${overlayStatuses})
             AND (i.status <> 'confirmed'
               OR b.${sql.ref(idColumn)} IS NULL
@@ -207,12 +207,12 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
 
   // Branch A: base rows, each with its folded overlaying intents (update overlay).
   const overlaid = kb
-    .selectFrom(sql.table(descriptor.baseTable).as('t'))
+    .selectFrom(sql.table(definition.baseTable).as('t'))
     .crossJoin(layered(sql`t.${sql.ref(idColumn)}`).as('o'))
     .where(isKept)
     .select([
       sql`t.${sql.ref(idColumn)}`.as(idColumn),
-      ...descriptor.scopeColumns.map((c) => sql`t.${sql.ref(c.name)}`.as(c.name)),
+      ...definition.scopeColumns.map((c) => sql`t.${sql.ref(c.name)}`.as(c.name)),
       sql`t.${sql.ref(deletedColumn.name)}`.as(deletedColumn.name),
       ...textColumns.map((name) => sql<string | null>`t.${sql.ref(name)}::text`.as(name)),
       ...instantColumns.map((name) =>
@@ -239,20 +239,20 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
   // moment the authoritative row syncs this set drops the intent and branch A takes over. A create
   // is known by its `op`, as in the machine, never by its `audit_label`, which is caller-supplied text. Its
   // `entity_table` says whose create it is, before any of its values is cast to this table's types.
-  // "Most recent" is the last in replay order (ts, then id), the create the machine's `project`
+  // "Most recent" is the last in replay order (created_at, then id), the create the machine's `project`
   // stands in for the base.
   const created = kb
-    .selectFrom('intents as o')
-    .select(['o.entity_id', 'o.change', 'o.ts'])
-    .where('o.entity_table', '=', descriptor.baseTable)
+    .selectFrom('statebloom_intents as o')
+    .select(['o.entity_id', 'o.change', 'o.created_at'])
+    .where('o.entity_table', '=', definition.baseTable)
     .where('o.status', 'in', [...OVERLAY_STATUSES])
     .where('o.op', '=', 'create')
     .where(
-      sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(descriptor.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = ${asBaseId(sql`o.entity_id`)})`
+      sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(definition.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = ${asBaseId(sql`o.entity_id`)})`
     )
     .distinctOn('o.entity_id')
     .orderBy('o.entity_id')
-    .orderBy('o.ts', 'desc')
+    .orderBy('o.created_at', 'desc')
     .orderBy('o.id', 'desc')
     .as('c');
 
@@ -269,7 +269,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
     .where(isKept)
     .select([
       asBaseId(sql`c.entity_id`).as(idColumn),
-      ...descriptor.scopeColumns.map((c) =>
+      ...definition.scopeColumns.map((c) =>
         sql`(c.change->>${sql.lit(c.name)})::${sql.raw(c.pgType)}`.as(c.name)
       ),
       sql`NULL::${sql.raw(deletedColumn.pgType)}`.as(deletedColumn.name),
@@ -291,7 +291,7 @@ export function optimisticEntity<DB, Overlayable extends string, Passthrough ext
         )
       ),
       ...passthrough.map((col) =>
-        sql`(c.change->>${sql.lit(col)})::${sql.raw(descriptor.passthroughTypes[col])}`.as(col)
+        sql`(c.change->>${sql.lit(col)})::${sql.raw(definition.passthroughTypes[col])}`.as(col)
       ),
       sql<boolean>`TRUE`.as('optimistic'),
     ]);

@@ -5,7 +5,7 @@
 // feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
-// reaches its server. Booting, sync, eviction and the open subscriptions are the core's.
+// reaches its server. Booting, sync, revocation and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { optimisticEntity } from '@statebloom/store';
@@ -54,7 +54,7 @@ interface OverlaidBookmark {
 /**
  * Desktop engine: the `bookmarks` window, read through `optimisticEntity` so an in-flight intent
  * overlays the displayed title/url and a not-yet-synced create surfaces as a synthesized row. This
- * is the generic overlay from bookmark-app.ts's descriptor — no bookmark-specific SQL is forked.
+ * is the generic overlay from bookmark-app.ts's definition — no bookmark-specific SQL is forked.
  */
 async function queryBookmarks(
   engine: PgliteEngine,
@@ -62,7 +62,7 @@ async function queryBookmarks(
   window: ProjectionWindow = { end: params.start + params.limit, start: params.start }
 ): Promise<ProjectionResult<BookmarkRow>> {
   // The app's own tables would be typed here. It reads none but through the overlay, whose
-  // descriptor names its table and columns.
+  // definition names its table and columns.
   const qb = createQueryBuilder<object>();
   const overlaid = optimisticEntity(qb, bookmarkOverlay, BOOKMARK_OVERLAY_COLUMNS, [
     'sort_order',

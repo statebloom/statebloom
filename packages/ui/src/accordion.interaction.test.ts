@@ -11,7 +11,7 @@ afterEach(() => document.body.replaceChildren());
 function mount(): HTMLElement[] {
   const item = (value: string, attrs = ''): string =>
     `<sb-accordion-item value="${value}" ${attrs}><h4><sb-accordion-trigger>${value}</sb-accordion-trigger></h4><sb-accordion-panel>${value} body</sb-accordion-panel></sb-accordion-item>`;
-  document.body.innerHTML = `<sb-accordion type="single" collapsible>${item('one')}${item('two')}${item('three')}</sb-accordion>`;
+  document.body.innerHTML = `<sb-accordion collapsible>${item('one')}${item('two')}${item('three')}</sb-accordion>`;
   return [...document.querySelectorAll<HTMLElement>('sb-accordion-trigger')];
 }
 

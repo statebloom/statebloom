@@ -129,7 +129,7 @@ describe('lint rung', () => {
         file: 'src/a.ts',
         message: 'Use the registry helper.',
         range: { start: { line: 1 } },
-        ruleId: 'no-bare-custom-element-define',
+        ruleId: 'bare-custom-element-define',
         severity: 'error',
       },
       {
@@ -149,7 +149,7 @@ describe('lint rung', () => {
     ]);
     const parsed = parseAstGrepJson(stdout, lookup);
     expect(parsed?.errors[0]?.message).toBe(
-      '[no-bare-custom-element-define] Use the registry helper.'
+      '[bare-custom-element-define] Use the registry helper.'
     );
     expect(parsed?.warnings).toEqual([
       'src/b.ts:5 [custom-element-registration] Registers `app-x` as a global custom element.',

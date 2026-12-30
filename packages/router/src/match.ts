@@ -269,10 +269,15 @@ interface PathMatch {
 }
 
 /**
- * Match one route `path` against `pathname`. Returns the decoded params, the matched pathname and
- * its `pathnameBase`, or `null` when the path does not match. `end` is as for {@link compilePath}.
+ * Match one route path against `pathname`, as react-router's `matchPath` does. `pattern` is the path,
+ * or `{ path, end }`, with `end` as for {@link compilePath}; it is `true` unless set. Returns the
+ * decoded params, the matched pathname and its `pathnameBase`, or `null` when the path does not match.
  */
-export function matchPath(path: string, end: boolean, pathname: string): PathMatch | null {
+export function matchPath(
+  pattern: string | { readonly end?: boolean; readonly path: string },
+  pathname: string
+): PathMatch | null {
+  const { path, end = true } = typeof pattern === 'string' ? { path: pattern } : pattern;
   return execCompiled(compilePath(path, end), pathname);
 }
 

@@ -41,7 +41,7 @@ export function help(root: string, query: string): Promise<string> {
   return promise;
 }
 
-/** The snapshot of a page that is open on the dev server at `url`, from the endpoint of `@statebloom/vite-hmr`. */
+/** The snapshot of a page that is open on the dev server at `url`, from the endpoint of `@statebloom/vite-plugin`. */
 export async function devSnapshot(url: string, signal: string | undefined): Promise<string> {
   const address = new URL('__statebloom/snapshot', url.endsWith('/') ? url : `${url}/`);
   if (signal !== undefined) address.searchParams.set('signal', signal);
@@ -59,7 +59,7 @@ export async function devSnapshot(url: string, signal: string | undefined): Prom
   }
   if (response.headers.get('content-type') !== 'application/json') {
     throw new Error(
-      `The server at ${url} has no snapshots. Its Vite config needs the plugin statebloomDefineViewHmr() of @statebloom/vite-hmr.`
+      `The server at ${url} has no snapshots. Its Vite config needs the plugin statebloom() of @statebloom/vite-plugin.`
     );
   }
   const body = (await response.json()) as { error?: string };

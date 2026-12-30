@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine, type PgliteTransaction } from './engine.js';
-import type { EvictScopedTables } from './evict.js';
+import type { RevokeScopedTables } from './revoke-delete.js';
 import { bootCoordinator } from './intent/bindings.js';
 import type { IntentSubmitPort, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
@@ -36,7 +36,7 @@ CREATE TABLE settings (
 );
 `,
 };
-const SCOPED: EvictScopedTables = {
+const SCOPED: RevokeScopedTables = {
   Folders: 'workspace_id',
   notes: 'workspace_id',
   settings: null,
@@ -52,7 +52,7 @@ const write = (n: number, entityId = NOTE) => ({
   op: 'update' as const,
   expectedRevision: 1,
   auditLabel: 'note.title.update',
-  ts: n,
+  createdAt: n,
 });
 
 /** A store with a row in every table and one unsent write. */
@@ -82,7 +82,7 @@ async function count(engine: PgliteEngine, table: string): Promise<number | unde
 
 const contents = async (engine: PgliteEngine) => ({
   folders: await count(engine, 'Folders'),
-  intents: await count(engine, 'intents'),
+  intents: await count(engine, 'statebloom_intents'),
   notes: await count(engine, 'notes'),
   settings: await count(engine, 'settings'),
 });
@@ -92,7 +92,7 @@ const REVOKED = { folders: 0, intents: 0, notes: 0, settings: 1 };
 const revoke = (
   engine: PgliteEngine,
   coordinator: WritePathCoordinator<Note>,
-  options: { scopedTables?: EvictScopedTables; workspaceId?: string } = {}
+  options: { scopedTables?: RevokeScopedTables; workspaceId?: string } = {}
 ) =>
   revokeWorkspace({
     coordinator,
@@ -105,9 +105,9 @@ const revoke = (
 describe('revokeWorkspace', () => {
   it('deletes the writes, the conflicts and the scoped rows, in the store and in memory', async () => {
     const { coordinator, engine } = await seed(async () => ({
-      currentRevision: 5,
-      currentValue: { title: 'secret' },
-      type: 'conflict',
+      serverRevision: 5,
+      serverValue: { title: 'secret' },
+      kind: 'conflict',
     }));
     await coordinator.flush();
     await coordinator.emit(write(2, NOTE_2));
@@ -236,17 +236,17 @@ describe('revokeWorkspace', () => {
     expect(coordinator.snapshot().intents).toEqual([]);
     // The coordinator still serves: access can be granted again.
     await coordinator.emit(write(4));
-    expect(await count(engine, 'intents')).toBe(1);
+    expect(await count(engine, 'statebloom_intents')).toBe(1);
     await engine.close();
   });
 
   it.each<[string, () => Promise<ServerResult<Note>>]>([
-    ['an ack', async () => ({ type: 'ack', rebaseSiblings: true, serverRevision: 2 })],
+    ['an ack', async () => ({ kind: 'ack', rebaseSiblings: true, serverRevision: 2 })],
     [
       'a conflict',
-      async () => ({ type: 'conflict', currentRevision: 5, currentValue: { title: 'secret' } }),
+      async () => ({ kind: 'conflict', serverRevision: 5, serverValue: { title: 'secret' } }),
     ],
-    ['a retry', async () => ({ type: 'retry', retryAfterMs: 5 })],
+    ['a retry', async () => ({ kind: 'retry', retryAfterMs: 5 })],
     ['a failed submit', () => Promise.reject(new Error('offline'))],
   ])('a write on the wire leaves nothing when it ends in %s', async (_, end) => {
     const { promise: held, resolve: release } = Promise.withResolvers<void>();

@@ -19,7 +19,7 @@ export interface ProjectionResult<Row> {
   start: number;
 }
 
-/** Detaches a subscription registered via {@link ProjectionSource.subscribe}. */
+/** Ends a subscription to a source of data, such as one registered via {@link ProjectionSource.subscribe}. */
 export type Unsubscribe = () => void;
 
 /** The swappable engine seam a store implements once and every renderer consumes identically. */
@@ -53,15 +53,15 @@ export interface RowPatch<Row> {
 
 /** The one thing that crosses the worker/main-thread boundary; one coalesced flush per frame. */
 export type ProjectionDelta<Row> =
-  | { result: ProjectionResult<Row>; type: 'reset' } // full window (init / large change)
-  | { rows: ReadonlyArray<Row>; start: number; type: 'window' } // window slice refreshed
-  | { changes: ReadonlyArray<RowPatch<Row>>; count: number; type: 'patch' } // per-row
-  | { count: number; type: 'count' }; // result-set size changed
+  | { kind: 'reset'; result: ProjectionResult<Row> } // full window (init / large change)
+  | { kind: 'window'; rows: ReadonlyArray<Row>; start: number } // window slice refreshed
+  | { changes: ReadonlyArray<RowPatch<Row>>; count: number; kind: 'patch' } // per-row
+  | { count: number; kind: 'count' }; // result-set size changed
 
 /** main → worker request channel — the counterpart to {@link ProjectionDelta}. */
 export type ProjectionRequest<Params> =
-  | { params: Params; type: 'setParams' }
-  | { end: number; start: number; type: 'setWindow' };
+  | { kind: 'setParams'; params: Params }
+  | { end: number; kind: 'setWindow'; start: number };
 
 // ── Intent (Command/Projection ↔ Sync) and its lifecycle ───────
 
@@ -86,6 +86,7 @@ export interface Intent<Change> {
   auditLabel: string;
   /** The optimistic delta. Empty for a `delete`. */
   change: Change;
+  createdAt: number;
   entityId: EntityId;
   /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */
   entityTable: string;
@@ -96,5 +97,4 @@ export interface Intent<Change> {
   /** Set on confirm; overlay until base.revision ≥ this. */
   serverRevision?: number;
   status: IntentStatus;
-  ts: number;
 }

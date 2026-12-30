@@ -11,7 +11,7 @@ export interface DeltaSink<Row> {
 }
 
 /** Options accepted by {@link bindProjection}. */
-export interface BindOptions {
+export interface BindProjectionOptions {
   /** Frame scheduler; defaults to requestAnimationFrame. Injectable for tests. Unused for a source
    *  with `subscribeFrames`, which already delivers once per frame. */
   schedule?: (flush: () => void) => void;
@@ -22,7 +22,7 @@ export function bindProjection<Params, Row>(
   source: ProjectionSource<Params, Row>,
   params: Params,
   sink: DeltaSink<Row>,
-  options: BindOptions = {}
+  options: BindProjectionOptions = {}
 ): Unsubscribe {
   const schedule = options.schedule ?? ((flush) => requestAnimationFrame(flush));
   // An eagerly coalesced running delta rather than an unbounded array of every arrival: browsers

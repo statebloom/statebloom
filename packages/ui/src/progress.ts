@@ -14,7 +14,7 @@
 // branches below, so neither threads `nothing` through the aria-value* trio.
 //
 // State (ADR-0008): `data-state="determinate"|"indeterminate"` on the track, a two-value state (not
-// a single flag), the same `data-state="on"|"off"` idiom `switch.ts`/`tabs.ts` use.
+// a single flag), the same valued `data-state` idiom `switch.ts` uses.
 //
 // Label: like `spinner.ts`'s `label` and `switch.ts`'s `label`, a progressbar has no content of its
 // own to fall back to for accessible-name computation, and unlike spinner's generic "Loading"
@@ -64,7 +64,7 @@ export const progressDeclaration = /* @__PURE__ */ declareElement({
     /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`.
      * Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent
      * text) must carry the meaning, such as "Upload failed, 40 percent". */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'] },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'] },
   },
   rootClass: true,
 });
@@ -132,7 +132,7 @@ const toneFills: Record<ProgressTone, FillColor> = {
     stripes:
       'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
   },
-  destructive: {
+  danger: {
     solid: 'sb:bg-[color:var(--sb-danger-strong)]',
     stripes:
       'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',

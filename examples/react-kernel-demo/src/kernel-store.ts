@@ -1,9 +1,9 @@
 // The demo's kernel-backed store. Adopts the kernel-lite tier `createLocalStore` (in-memory intent
 // log, no sync/Postgres/worker) and injects `@statebloom/view`'s real `signal`, so
 // `title`/`done`/`rejects` are signals-reactive `computed`s: each re-runs on the next
-// `update`/`resolve` because it reads `store.project`/`store.log` through the same backing signal.
+// `update`/`applyServerResult` because it reads `store.project`/`store.log` through the same backing signal.
 // The confirm/reject verdicts come from `./fake-server`, which calls the store's server-result seam
-// (`resolve`). The `Todo` entity type lives in the app (`./todo`), never in the kernel.
+// (`applyServerResult`). The `Todo` entity type lives in the app (`./todo`), never in the kernel.
 import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
 import { createLocalStore, type IntentReject, type LocalStore } from '@statebloom/store';
 import { computed, signal, type Computed } from '@statebloom/view';
@@ -13,7 +13,7 @@ import type { Todo } from './todo.js';
 const TODO_ID = 'todo-write-docs';
 
 export interface KernelTodoStore {
-  /** The reactive done-flag; re-derives whenever an `update`/`resolve` changes the projection. */
+  /** The reactive done-flag; re-derives whenever an `update`/`applyServerResult` changes the projection. */
   readonly done: Computed<boolean>;
   /** Append an optimistic edit to the todo; returns its intent id (hand to fake-server confirm/reject). */
   edit(change: Partial<Todo>): IntentId;
@@ -41,11 +41,11 @@ export function describeRejectedChange(change: Partial<Todo>, title: string): st
 export function createKernelTodoStore(): KernelTodoStore {
   const todo = asEntityId(TODO_ID);
   // Inject the real `signal`, so `store.project`/`store.log` reads are tracked and the `computed`s
-  // below re-run automatically on every `update`/`resolve`.
+  // below re-run automatically on every `update`/`applyServerResult`.
   // Base revision 1 = the first stored revision (0 means "no row yet" and is refused as a base).
   // An optimistic edit is `pending` (always overlays); `confirm` assigns serverRevision 2, which
   // stays overlaying because it is > the base revision (the confirmed handoff only lets go once
-  // base catches up). See the kernel `resolve` tests for the same rule.
+  // base catches up). See the kernel `applyServerResult` tests for the same rule.
   const store = createLocalStore<Todo>({
     signalFactory: signal,
     base: { [TODO_ID]: { revision: 1, value: { title: 'Write the docs', done: false } } },

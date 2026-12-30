@@ -71,7 +71,7 @@ const EXPECTED_CASES = [
   'a11y-real-enter-key-activates-the-control',
   'nested-callback-in-a-rich-object-prop-3650',
   'event-name-shapes-3647',
-  'real-primitive-overlay-close-3650',
+  'real-primitive-dialog-close-3650',
   'callback-prop-interception-diagnostic-3651',
 ];
 // One more case per component, from the list `check:component-elements` compares with the elements the

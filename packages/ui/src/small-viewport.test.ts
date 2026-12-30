@@ -16,8 +16,8 @@ import {
   defineTooltip,
 } from '@statebloom/view/overlays';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
-import { dialog, type DialogHandle } from './dialog.js';
-import { drawer, type DrawerHandle, type DrawerPlacement } from './drawer.js';
+import { openDialog, type DialogHandle } from './dialog.js';
+import { openDrawer, type DrawerHandle, type DrawerPlacement } from './drawer.js';
 import { menuContentClass, menuItemClass, menuTriggerClass } from './menu.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
 import { selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
@@ -50,7 +50,7 @@ beforeEach(() => page.viewport(WIDTH, HEIGHT));
 
 let handle: DialogHandle | DrawerHandle | undefined;
 afterEach(() => {
-  handle?.destroy();
+  handle?.dispose();
   handle = undefined;
   document.body.replaceChildren();
   document.documentElement.style.fontSize = '';
@@ -214,7 +214,7 @@ describe('a menu longer than the screen', () => {
 describe('a popover longer than the screen', () => {
   const popover = (content: string): HTMLElement =>
     mount(
-      `<sb-popover align="start">
+      `<sb-popover placement="bottom-start">
         <button type="button" data-popover-trigger class="${popoverTriggerClass()}">Terms</button>
         <div data-popover-content class="${popoverContentClass()}">${content}</div>
       </sb-popover>`,
@@ -270,10 +270,10 @@ describe('a date picker calendar', () => {
       '<sb-date-picker label="Start" value="2026-01-31"></sb-date-picker>',
       100
     );
-    host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
+    host.querySelector<HTMLElement>('[data-date-picker-trigger]')!.focus();
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => host.querySelector('[data-dp-dialog]')).not.toBeNull();
-    const calendar = host.querySelector<HTMLElement>('[data-dp-dialog]')!;
+    await expect.poll(() => host.querySelector('[data-date-picker-dialog]')).not.toBeNull();
+    const calendar = host.querySelector<HTMLElement>('[data-date-picker-dialog]')!;
     await expect.poll(() => insideViewport(calendar)).toBe(true);
     await expect.poll(() => calendar.contains(document.activeElement)).toBe(true);
     await expect.poll(() => shown(document.activeElement!, calendar)).toBe(true);
@@ -287,7 +287,7 @@ describe('a popup at 200% text', () => {
     [
       'date range calendar',
       html`<sb-date-picker label="Stay" locale="en-US" mode="range"></sb-date-picker>`,
-      '[data-dp-dialog]',
+      '[data-date-picker-dialog]',
     ],
     [
       'menu',
@@ -341,7 +341,7 @@ describe('a popup at 200% text', () => {
     render(view, host);
     await expect.poll(() => host.querySelector('button, input, [tabindex="0"]')).not.toBeNull();
     const trigger = host.querySelector<HTMLElement>(
-      '[data-dp-trigger], [aria-haspopup]:not(sb-select), [role="combobox"], button'
+      '[data-date-picker-trigger], [aria-haspopup]:not(sb-select), [role="combobox"], button'
     )!;
     trigger.focus();
     if (selector !== '[data-tooltip-content]') trigger.click();
@@ -357,9 +357,9 @@ describe('a popup at 200% text', () => {
       '<sb-date-picker label="Start" locale="en-US" value="2026-06-14" style="letter-spacing:0.5em"></sb-date-picker>',
       8
     );
-    host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
+    host.querySelector<HTMLElement>('[data-date-picker-trigger]')!.focus();
     await userEvent.keyboard('{Enter}');
-    const calendar = await vi.waitUntil(() => host.querySelector('[data-dp-dialog]'));
+    const calendar = await vi.waitUntil(() => host.querySelector('[data-date-picker-dialog]'));
     for (let day = 14; day <= 20; day += 1) {
       const cell = calendar.querySelector(`[data-date="2026-06-${String(day)}"]`)!;
       await expect.poll(() => document.activeElement).toBe(cell);
@@ -377,7 +377,7 @@ describe('a dialog header longer than the screen', () => {
 
   const open = (placement: DrawerPlacement | 'center'): HTMLDialogElement => {
     const options = { description, message, onClose() {}, heading: title };
-    handle = placement === 'center' ? dialog(options) : drawer({ ...options, placement });
+    handle = placement === 'center' ? openDialog(options) : openDrawer({ ...options, placement });
     return document.querySelector('dialog')!;
   };
 
@@ -395,24 +395,41 @@ describe('a dialog header longer than the screen', () => {
     async (placement) => {
       const surface = open(placement);
       await expect.poll(() => insideViewport(surface)).toBe(true);
-      const region = surface.querySelector<HTMLElement>('[data-overlay-content]')!;
+      const region = surface.querySelector<HTMLElement>('[data-dialog-content]')!;
       region.focus();
-      await userEvent.keyboard('{Home}');
-      await expect.poll(() => surface.scrollTop).toBe(0);
+      /** Resolves once the surface has kept its position for ten frames. */
+      const still = async (): Promise<void> => {
+        let last = surface.scrollTop;
+        for (let frames = 0; frames < 10; frames += 1) {
+          await new Promise(requestAnimationFrame);
+          if (surface.scrollTop === last) continue;
+          last = surface.scrollTop;
+          frames = -1;
+        }
+      };
+      // The key is held until the surface moves and the scroll is waited out. A key released at
+      // once, or pressed again meanwhile, can leave WebKit's animated scroll with little or no
+      // movement. The position is read, since a `scroll` or `scrollend` event may still be due from
+      // the scroll before: `focus()` above also scrolls.
+      const press = async (key: 'ArrowDown' | 'End' | 'Home'): Promise<void> => {
+        const before = surface.scrollTop;
+        await userEvent.keyboard(`{${key}>}`);
+        await expect.poll(() => surface.scrollTop).not.toBe(before);
+        await userEvent.keyboard(`{/${key}}`);
+        await still();
+      };
+      await still();
+      await press('End');
+      await press('Home');
+      expect(surface.scrollTop).toBe(0);
       await expect.poll(() => endShown(surface.querySelector('h2')!, surface)).toBe(true);
       const descriptionEnd = surface.querySelector('[data-overlay-description]')!;
-      // Engines animate the scroll, so the key is pressed until the text is on screen.
-      const pressDown = async (): Promise<boolean> => {
-        await userEvent.keyboard('{ArrowDown}');
-        return endShown(descriptionEnd, surface);
-      };
-      await expect.poll(pressDown, { timeout: 5000 }).toBe(true);
-      const body = surface.querySelector('[data-dialog-message]')!;
-      const pressEnd = async (): Promise<boolean> => {
-        await userEvent.keyboard('{End}');
-        return endShown(body, surface);
-      };
-      await expect.poll(pressEnd, { timeout: 5000 }).toBe(true);
+      while (!endShown(descriptionEnd, surface)) {
+        expect(surface.scrollTop).toBeLessThan(surface.scrollHeight - surface.clientHeight);
+        await press('ArrowDown');
+      }
+      await press('End');
+      expect(endShown(surface.querySelector('[data-dialog-message]')!, surface)).toBe(true);
     }
   );
 
@@ -426,9 +443,9 @@ describe('a dialog header longer than the screen', () => {
   });
 
   it('wraps a title of one unbroken word', () => {
-    handle = dialog({ message: 'Body', onClose() {}, heading: 'reconciliation_'.repeat(6) });
+    handle = openDialog({ message: 'Body', onClose() {}, heading: 'reconciliation_'.repeat(6) });
     const surface = document.querySelector('dialog')!;
-    expect(insideViewport(surface.querySelector('[data-overlay-close]')!)).toBe(true);
+    expect(insideViewport(surface.querySelector('[data-dialog-close]')!)).toBe(true);
     const heading = surface.querySelector('h2')!.getBoundingClientRect();
     expect(heading.left).toBeGreaterThanOrEqual(0);
     expect(heading.right).toBeLessThanOrEqual(WIDTH);

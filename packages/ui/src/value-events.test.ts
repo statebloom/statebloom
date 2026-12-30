@@ -183,7 +183,7 @@ describe('<sb-slider>', () => {
 
 describe('<sb-date-picker> with typed entry', () => {
   const field = (el: Element, endpoint = ''): HTMLInputElement =>
-    inside(el, `[data-dp-input${endpoint}]`);
+    inside(el, `[data-date-picker-input${endpoint}]`);
   const typed = (more: object = {}) =>
     configured({ label: 'Due', locale: 'en-US', textEntry: true, ...more });
 

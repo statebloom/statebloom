@@ -2,7 +2,7 @@
 // Node only: builds a production bundle and reads it.
 //
 // The duplicate-runtime-copy warning is absent from a production bundle of the root
-// entry, shown with esbuild (same method as `signal-stringify-check.prod-bundle.node.test.ts`).
+// entry, shown with esbuild (same method as `bare-signal-read-check.prod-bundle.node.test.ts`).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

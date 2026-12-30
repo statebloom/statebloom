@@ -8,7 +8,7 @@ import { compileTables, type StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
-import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type {
   CoordinatorProjectionDefinition,
   ProjectionDefinition,
@@ -37,7 +37,7 @@ CREATE TABLE labels (
 `,
 };
 
-const notesOverlay: EntityOverlayDescriptor<never> = {
+const notesOverlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [
@@ -216,7 +216,7 @@ const write = (
     op: expectedRevision === 0 ? 'create' : 'update',
     expectedRevision,
     id,
-    ts: 1,
+    createdAt: 1,
   },
 });
 
@@ -408,12 +408,12 @@ describe('createStoreCore', () => {
       acknowledgeReject: { intentId: id },
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
-      evict: { scope: { workspaceId: WS } },
-      'evict-project': { scope: { projectId: PROJECT } },
+      revokeWorkspace: { scope: { workspaceId: WS } },
+      revokeProject: { scope: { projectId: PROJECT } },
       flush: {},
       inspect: {},
       ping: {},
-      resolveConflict: { intentId: id },
+      clearConflict: { intentId: id },
       retryUnanswered: { intentId: id },
       setAuth: { apiBaseUrl: '/api', token: null, userId: 'user-a', workspaceId: WS },
       setWindow: { end: 1, start: 0, subscriptionId: 'notes' },
@@ -424,7 +424,7 @@ describe('createStoreCore', () => {
       unsubscribeSyncState: { subscriptionId: 'state' },
       dispose: {}, // last: the store is closed after it
     };
-    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, type: 'ack' });
+    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, kind: 'ack' });
     for (const [kind, fields] of Object.entries(requests)) {
       await it.core.handle({ ...fields, kind, requestId: kind } as StoreRequest);
       await vi.waitFor(() =>
@@ -508,8 +508,8 @@ describe('createStoreCore', () => {
     it.events.length = 0;
 
     it.verdicts.push(
-      { currentRevision: 5, currentValue: { title: 'theirs' }, type: 'conflict' },
-      { retryAfterMs: 10, type: 'retry' }
+      { serverRevision: 5, serverValue: { title: 'theirs' }, kind: 'conflict' },
+      { retryAfterMs: 10, kind: 'retry' }
     );
     await it.core.handle({ kind: 'flush', requestId: 'flush' });
     await vi.waitFor(() => expect(it.ofKind('answered')).toHaveLength(1));
@@ -518,7 +518,7 @@ describe('createStoreCore', () => {
       it.ofKind('delta').flatMap((e) => (e.subscriptionId === id && e.delta ? [e.delta] : []));
     // The write the server refused stops showing; the retried one still does.
     expect(windows('notes')).toEqual([
-      { changes: [{ pos: 0, row: { id: 1, text: 'one' } }], count: 2, type: 'patch' },
+      { changes: [{ pos: 0, row: { id: 1, text: 'one' } }], count: 2, kind: 'patch' },
     ]);
     expect(windows('conflicts').at(-1)).toMatchObject({
       result: {
@@ -530,11 +530,11 @@ describe('createStoreCore', () => {
     });
 
     it.events.length = 0;
-    it.verdicts.push({ type: 'reject' });
+    it.verdicts.push({ kind: 'reject' });
     it.due.shift()?.(); // the coordinator's own timer
     await vi.waitFor(() =>
       expect(windows('notes')).toEqual([
-        { changes: [{ pos: 1, row: { id: 2, text: 'two' } }], count: 2, type: 'patch' },
+        { changes: [{ pos: 1, row: { id: 2, text: 'two' } }], count: 2, kind: 'patch' },
       ])
     );
     await settled(it);
@@ -555,7 +555,7 @@ describe('createStoreCore', () => {
     await settled(it);
     expect(it.ofKind('delta')).toEqual([
       {
-        delta: { changes: [{ pos: 0, row: { id: 1, text: 'edited' } }], count: 1, type: 'patch' },
+        delta: { changes: [{ pos: 0, row: { id: 1, text: 'edited' } }], count: 1, kind: 'patch' },
         kind: 'delta',
         subscriptionId: 'notes',
         writes: ['i1'],
@@ -609,7 +609,7 @@ describe('createStoreCore', () => {
             ],
             start: 1,
           },
-          type: 'reset',
+          kind: 'reset',
         },
         kind: 'delta',
         requestId: 'w1',
@@ -633,7 +633,7 @@ describe('createStoreCore', () => {
     await it.core.handle({ ...window, requestId: 'w3' });
     expect(it.events).toMatchObject([
       {
-        delta: { result: { rows: [{ text: 'two' }, { text: 'three' }], start: 1 }, type: 'reset' },
+        delta: { result: { rows: [{ text: 'two' }, { text: 'three' }], start: 1 }, kind: 'reset' },
         kind: 'delta',
         requestId: 'w2',
       },
@@ -654,7 +654,7 @@ describe('createStoreCore', () => {
     await it.core.handle(sync(row(2, 'edited', 2)));
     await settled(it);
     expect(it.ofKind('delta')).toMatchObject([
-      { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, type: 'reset' } },
+      { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, kind: 'reset' } },
     ]);
     await it.core.dispose();
   });
@@ -663,7 +663,7 @@ describe('createStoreCore', () => {
     const it = await booted();
     await it.core.handle(subscribe('notes'));
     await it.core.handle(write('i1', '7', 'created', 0));
-    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, type: 'ack' });
+    it.verdicts.push({ rebaseSiblings: true, serverRevision: 1, kind: 'ack' });
     await it.core.handle({ kind: 'flush', requestId: 'flush' });
     await vi.waitFor(() => expect(it.ofKind('answered')).toHaveLength(1));
     await it.core.handle(sync(row(7, 'created')));
@@ -688,18 +688,22 @@ describe('createStoreCore', () => {
       return [notes, labels].map((it) => it?.rows.map((found) => found.text));
     };
     await it.core.handle({
-      kind: 'evict-project',
+      kind: 'revokeProject',
       requestId: 'project',
       scope: { projectId: PROJECT },
     });
     expect(await stored()).toEqual([['kept'], ['urgent']]);
-    await it.core.handle({ kind: 'evict', requestId: 'workspace', scope: { workspaceId: WS } });
+    await it.core.handle({
+      kind: 'revokeWorkspace',
+      requestId: 'workspace',
+      scope: { workspaceId: WS },
+    });
     expect(await stored()).toEqual([[], ['urgent']]);
     expect(it.ofKind('answered').map((e) => e.requestId)).toEqual(['project', 'workspace']);
     await it.core.dispose();
   });
 
-  it('sends no row of a revoked project after its eviction was answered, from a query under way', async () => {
+  it('sends no row of a revoked project after its revocation was answered, from a query under way', async () => {
     const started = Promise.withResolvers<void>();
     const parked = Promise.withResolvers<void>();
     let isSlow = false;
@@ -722,18 +726,20 @@ describe('createStoreCore', () => {
     isSlow = true;
     await it.core.handle(sync(row(1, 'secret')));
     await started.promise;
-    const evicted = it.core.handle({
-      kind: 'evict-project',
-      requestId: 'evict',
+    const revoked = it.core.handle({
+      kind: 'revokeProject',
+      requestId: 'revoke',
       scope: { projectId: PROJECT },
     });
     parked.resolve();
-    await evicted;
-    const answer = it.events.findIndex((e) => e.kind === 'answered' && e.requestId === 'evict');
+    await revoked;
+    const answer = it.events.findIndex(
+      (e) => e.kind === 'answered' && e.requestId === 'revokeWorkspace'
+    );
     const [before, after] = [it.events.slice(0, answer), it.events.slice(answer)];
     // The page has the window without the row before it has the answer.
     expect(before.findLast((e) => e.kind === 'delta')).toMatchObject({
-      delta: { result: { rows: [] }, type: 'reset' },
+      delta: { result: { rows: [] }, kind: 'reset' },
     });
     await settled(it);
     expect(JSON.stringify([after, it.events.slice(answer)])).not.toContain('secret');
@@ -869,7 +875,7 @@ describe('an address used as an id', () => {
   async function inspected(more: { showRawIds?: true }) {
     const events: StoreEvent[] = [];
     const answers = [
-      () => ({ type: 'conflict', currentRevision: 2, currentValue: { title: EMAIL } }) as const,
+      () => ({ kind: 'conflict', serverRevision: 2, serverValue: { title: EMAIL } }) as const,
       () => {
         const error = Object.assign(new Error(EMAIL), { code: EMAIL, kind: EMAIL, name: EMAIL });
         throw error;
@@ -905,7 +911,7 @@ describe('an address used as an id', () => {
       entityTable: 'people',
       op: 'update' as const,
       expectedRevision: 1,
-      ts: 1,
+      createdAt: 1,
     };
     await core.handle({ kind: 'emit', spec: { ...spec, entityId: EMAIL, id: 'i1' } });
     await core.handle({ kind: 'emit', spec: { ...spec, entityId: `2-${EMAIL}`, id: EMAIL } });
@@ -981,8 +987,8 @@ describe('the table map of a store core', () => {
     const pivot = { idColumn: 'key', projectColumn: 'project_id', table: 'tasks' };
     expect(compileTables(schema, tables)).toEqual({
       entities: [
-        { idColumn: 'id', overlayTable: 'projects', revisionColumn: 'revision' },
-        { idColumn: 'key', overlayTable: 'tasks', revisionColumn: 'version' },
+        { idColumn: 'id', baseTable: 'projects', revisionColumn: 'revision' },
+        { idColumn: 'key', baseTable: 'tasks', revisionColumn: 'version' },
       ],
       projectTables: {
         comments: { column: 'task_key', idColumn: null, kind: 'via-pivot', pivot },

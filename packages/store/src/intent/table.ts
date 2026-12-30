@@ -1,6 +1,6 @@
-// `intents`, the table that holds the log of the writes made on this page. The library creates it: the
+// `statebloom_intents`, the table that holds the log of the writes made on this page. The library creates it: the
 // application's DDL does not declare it.
-export const INTENTS_TABLE = 'intents';
+export const INTENTS_TABLE = 'statebloom_intents';
 
 /**
  * The ids are text. `entity_id` is written in the form the id column of the entity's own table gives
@@ -18,5 +18,5 @@ export const CREATE_INTENTS_TABLE = `CREATE TABLE IF NOT EXISTS ${INTENTS_TABLE}
   status text NOT NULL,
   server_revision bigint,
   conflict_snapshot jsonb,
-  ts bigint NOT NULL
+  created_at bigint NOT NULL
 );`;

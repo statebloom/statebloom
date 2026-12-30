@@ -130,7 +130,11 @@
 
       <section id="sb-empty-state:attributes">
         <form>
-          <sb-empty-state heading="No members" description="Invite someone."></sb-empty-state>
+          <sb-empty-state
+            heading="No members"
+            heading-level="2"
+            description="Invite someone."
+          ></sb-empty-state>
         </form>
       </section>
 
@@ -200,7 +204,7 @@
 
       <section id="sb-popover:attributes">
         <form>
-          <sb-popover align="start">
+          <sb-popover placement="bottom-start">
             <button type="button" data-popover-trigger>Share</button>
             <div data-popover-content role="dialog" aria-label="Share options">
               <button type="button">Copy link</button>
@@ -362,13 +366,9 @@
         </form>
       </section>
 
-      <section id="sb-overlay:attributes">
+      <section id="sb-dialog:attributes">
         <form>
-          <sb-overlay
-            heading="Delete project"
-            description="This cannot be undone."
-            open
-          ></sb-overlay>
+          <sb-dialog heading="Delete project" description="This cannot be undone." open></sb-dialog>
         </form>
       </section>
     </main>

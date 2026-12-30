@@ -20,7 +20,7 @@
 // - CPU time attributed to a step is the thread's CPU while the step was on the path; on a thread
 //   that runs several traces at once, another trace's work in that time counts as well.
 // - A frame's location is where its function is defined in the script that ran. `toSpeedscope`
-//   resolves it through source maps only when given `resolveLocation` (`sourceMapResolver` with a
+//   resolves it through source maps only when given `resolveLocation` (`createSourceMapResolver` with a
 //   loader that reads or fetches the maps); this module does no I/O.
 
 import type { CriticalPath, CriticalPathStep } from './critical-path.js';
@@ -297,7 +297,7 @@ export interface SpeedscopeOptions extends ProfileWindow {
    * its time was spent in left-out code: its innermost frame with a `url` (native code counts as
    * its caller's), or its innermost frame when none has one, matches. */
   omitFrame?: (frame: CpuFrame) => boolean;
-  /** Maps each frame's location to its source, e.g. a {@link sourceMapResolver}. */
+  /** Maps each frame's location to its source, e.g. a {@link createSourceMapResolver}. */
   resolveLocation?: ResolveLocation;
   /** Prefix removed from each frame's `file`, such as the repository root: a path or a URL. A
    * `file:` URL, in a frame or here, is read as its path. */
@@ -412,7 +412,7 @@ export function toSpeedscope(profile: CpuProfile, options: SpeedscopeOptions = {
   };
 }
 
-/** The fields of a source map (ECMA-426) that {@link sourceMapResolver} reads. An index map
+/** The fields of a source map (ECMA-426) that {@link createSourceMapResolver} reads. An index map
  * (`sections`) is not supported and resolves nothing. */
 export interface SourceMapV3 {
   readonly mappings: string;
@@ -492,7 +492,7 @@ function decodeMappings(mappings: string): Segment[][] | undefined {
  * resolves to the mapping at or before its column on its line (the line's first mapping when it
  * has no column), and stays as it is when the map has no mapping there.
  */
-export function sourceMapResolver(
+export function createSourceMapResolver(
   load: (scriptUrl: string) => LoadedSourceMap | undefined
 ): ResolveLocation {
   type Decoded = { readonly lines: Segment[][]; readonly sources: ReadonlyArray<string | null> };

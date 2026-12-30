@@ -18,7 +18,7 @@ interface Task {
 const WS = asWorkspaceId('workspace-1');
 const ENTITIES = { tasks: 'id' };
 const TASK = asEntityId('t1');
-const ACK: ServerResult<Task> = { type: 'ack', serverRevision: 6, rebaseSiblings: true };
+const ACK: ServerResult<Task> = { kind: 'ack', serverRevision: 6, rebaseSiblings: true };
 
 const edit = (id: string, change: Partial<Task>) => ({
   auditLabel: 'task.edit',
@@ -28,7 +28,7 @@ const edit = (id: string, change: Partial<Task>) => ({
   op: 'update' as const,
   expectedRevision: 5,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
 });
 
 let engine: PgliteEngine;
@@ -60,7 +60,7 @@ async function ackBehindAReplacement(storeC: () => Promise<void>) {
     submit: {
       async submit({ expectedRevision, id }) {
         sent.push([id, expectedRevision]);
-        if (id !== 'a') return { type: 'retry', retryAfterMs: 1 };
+        if (id !== 'a') return { kind: 'retry', retryAfterMs: 1 };
         received.resolve();
         const result = await answer.promise;
         answered.resolve();
@@ -100,7 +100,7 @@ describe('an ack stored while the emit that replaces a queued write is not', () 
     const b = coordinator.snapshot().intents.find((it) => it.id === 'b');
     expect(b).toMatchObject({ expectedRevision: 6, status: 'queued' });
     const { rows } = await engine.query(
-      "SELECT status, expected_revision FROM intents WHERE id = 'b'"
+      "SELECT status, expected_revision FROM statebloom_intents WHERE id = 'b'"
     );
     expect(rows).toEqual([{ expected_revision: 6, status: 'queued' }]);
 

@@ -18,7 +18,7 @@ interface Task {
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const TASK = 'ABCDEF33-3333-4333-8333-333333333333'; // the feed prints it in lower case
 const OTHER = '44444444-4444-4444-8444-444444444444';
-const ACK: ServerResult<Task> = { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+const ACK: ServerResult<Task> = { kind: 'ack', serverRevision: 2, rebaseSiblings: true };
 
 const schemaWith = (revision: string) => ({
   entities: { notes: 'id', tasks: 'id' },
@@ -43,7 +43,7 @@ const edit = (id: string, more: { entityId?: string; expectedRevision?: number }
   op: (more.expectedRevision ?? 1) === 0 ? ('create' as const) : ('update' as const),
   expectedRevision: more.expectedRevision ?? 1,
   id: asIntentId(id),
-  ts: 1,
+  createdAt: 1,
 });
 const synced = (revision: number, column = 'revision'): RowChange => ({
   op: 'upsert',
@@ -66,13 +66,14 @@ async function open(submit: IntentSubmitPort<Task>['submit']) {
   const sink = createSyncBackSink(
     createBaseTableSink(engine, [{ columns: ['title'], table: 'tasks' }]),
     coordinator,
-    { overlayTable: 'tasks' }
+    { baseTable: 'tasks' }
   );
   return { coordinator, feed: (...rows: RowChange[]) => sink.applyChanges('tasks', rows) };
 }
 
 const stored = async () =>
-  (await engine.query('SELECT id, status, server_revision FROM intents ORDER BY id')).rows;
+  (await engine.query('SELECT id, status, server_revision FROM statebloom_intents ORDER BY id'))
+    .rows;
 
 describe('a confirmed write', () => {
   it('is collected once its replay is acked, when the row synced before the answer', async () => {
@@ -99,7 +100,7 @@ describe('a confirmed write', () => {
     await coordinator.emit(edit('i1'));
     await coordinator.emit(edit('i2', { entityId: OTHER, expectedRevision: 0 }));
     await coordinator.flush();
-    await coordinator.gc();
+    await coordinator.collectGarbage();
     expect(await stored()).toEqual([
       { id: 'i1', server_revision: 2, status: 'confirmed' },
       { id: 'i2', server_revision: 2, status: 'confirmed' },

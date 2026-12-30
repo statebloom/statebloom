@@ -2,32 +2,32 @@
 // backdrop, which closes the dialog.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineOverlay, type OverlayElement } from './overlay-element.js';
+import { defineDialog, type DialogElement } from './dialog.js';
 import { toast } from './toast.js';
-import { defineToaster } from './toaster-element.js';
+import { defineToaster } from './toaster.js';
 
 beforeAll(() => {
-  defineOverlay();
+  defineDialog();
   defineToaster();
 });
 
 afterEach(() => {
   // The toaster goes home when the overlay that hosts it leaves.
-  for (const overlay of document.querySelectorAll('sb-overlay')) overlay.remove();
+  for (const overlay of document.querySelectorAll('sb-dialog')) overlay.remove();
   document.body.replaceChildren();
 });
 
 /** A dialog on a text field that holds a value: it opens a second time, two frames later, to give the
  * field its focus. */
-function openRename(): { field: HTMLInputElement; onClose: () => void; overlay: OverlayElement } {
+function openRename(): { field: HTMLInputElement; onClose: () => void; overlay: DialogElement } {
   const body = document.createElement('div');
   const field = document.createElement('input');
   field.value = 'Quarterly report';
   body.append(field);
-  const overlay = document.createElement('sb-overlay');
+  const overlay = document.createElement('sb-dialog');
   Object.assign(overlay, { body, heading: 'Rename', open: true });
   const onClose = vi.fn();
-  overlay.addEventListener('overlay-close', onClose);
+  overlay.addEventListener('dialog-close', onClose);
   document.body.append(overlay);
   return { field, onClose, overlay };
 }

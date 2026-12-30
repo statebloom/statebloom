@@ -1,9 +1,14 @@
-// When `createStore` asks before the page unloads. `unload-guard.browser.test.ts` has the real dialog;
+// When `createSyncedStore` asks before the page unloads. `unload-guard.browser.test.ts` has the real dialog;
 // here a fake worker holds each answer, so every moment of a write can be looked at.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createStore, type StoreHandle, type StoreOptions, type WorkerLike } from './client.js';
+import {
+  createSyncedStore,
+  type StoreHandle,
+  type StoreOptions,
+  type WorkerLike,
+} from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 let page: EventTarget;
@@ -30,7 +35,7 @@ async function boot(options: Partial<StoreOptions> = {}): Promise<StoreHandle<st
     terminate() {},
   };
   answer = (event) => worker.onmessage?.({ data: event });
-  store = await createStore<string>({
+  store = await createSyncedStore<string>({
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
     worker,
@@ -50,7 +55,7 @@ const write = (it: StoreHandle<string>, id = 'w-1'): Promise<unknown> =>
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'note.title.update',
-      ts: 1,
+      createdAt: 1,
     })
     .catch((error: unknown) => error);
 
@@ -71,7 +76,7 @@ describe('asking before the page unloads', () => {
     vi.stubGlobal('removeEventListener', page.removeEventListener.bind(page));
   });
   afterEach(async () => {
-    await store?.destroy();
+    await store?.dispose();
     store = undefined;
     vi.unstubAllGlobals();
   });
@@ -139,7 +144,7 @@ describe('asking before the page unloads', () => {
     void write(first);
     const second = await boot();
     void write(second);
-    await first.destroy();
+    await first.dispose();
     expect(asks()).toBe(true);
   });
 
@@ -147,7 +152,7 @@ describe('asking before the page unloads', () => {
     const opened = await boot();
     void write(opened);
     tellPending(1);
-    await opened.destroy();
+    await opened.dispose();
     expect(asks()).toBe(false);
   });
 

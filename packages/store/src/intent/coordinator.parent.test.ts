@@ -19,9 +19,9 @@ interface Row {
 type Answer = ServerResult<Row>;
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
-const CREATED: Answer = { type: 'ack', serverRevision: 1, rebaseSiblings: true };
-const SHED: Answer = { type: 'retry', retryAfterMs: 2000 };
-const REFUSED: Answer = { type: 'reject' };
+const CREATED: Answer = { kind: 'ack', serverRevision: 1, rebaseSiblings: true };
+const SHED: Answer = { kind: 'retry', retryAfterMs: 2000 };
+const REFUSED: Answer = { kind: 'reject' };
 
 const ENTITIES: EntityTables = {
   comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
@@ -29,10 +29,10 @@ const ENTITIES: EntityTables = {
   tasks: { id: 'id', parent: { column: 'parent_id', table: 'tasks' } },
 };
 
-let ts = 0;
+let createdAt = 0;
 /** The create of `table`'s row `entityId`; the write has the name of both, as `tasks 1`. */
 function create(table: string, entityId: string, change: Partial<Row> = {}): NewIntent<Row> {
-  ts += 1;
+  createdAt += 1;
   return {
     auditLabel: 'row.create',
     change: { title: 'new', ...change },
@@ -41,7 +41,7 @@ function create(table: string, entityId: string, change: Partial<Row> = {}): New
     op: 'create' as const,
     expectedRevision: 0,
     id: asIntentId(`${table} ${entityId}`),
-    ts,
+    createdAt,
   };
 }
 const edit = (id: string, table: string, entityId: string, change: Partial<Row>) => ({
@@ -152,7 +152,7 @@ describe('a write that names a parent the server does not have yet', () => {
 describe('a parent the server refuses', () => {
   it.each<[string, Answer]>([
     ['a refusal', REFUSED],
-    ['a conflict', { type: 'conflict', currentRevision: 4, currentValue: { title: 'theirs' } }],
+    ['a conflict', { kind: 'conflict', serverRevision: 4, serverValue: { title: 'theirs' } }],
   ])('takes what was made under it down with it, in one write: %s', async (_kind, answer) => {
     const { c, sent, stored } = setup((id) => (id === 'tasks 1' ? answer : CREATED));
     await c.emit(create('tasks', '1'));

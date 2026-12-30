@@ -18,9 +18,9 @@ declare global {
 export async function startDevtools<V extends object>(myLocalStore: LocalStore<V>): Promise<void> {
   // docgen-example:start devtools
   if (import.meta.env.DEV) {
-    const { installStatebloomDevtools, localStoreIntentLogSource } =
+    const { installStatebloomDevtools, createLocalStoreIntentLogSource } =
       await import('@statebloom/devtools');
-    installStatebloomDevtools({ timeTravel: localStoreIntentLogSource(myLocalStore) });
+    installStatebloomDevtools({ timeTravel: createLocalStoreIntentLogSource(myLocalStore) });
   }
   // docgen-example:end devtools
 }

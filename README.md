@@ -112,11 +112,11 @@ already run in the browser
 | `@statebloom/ui`             | Styled component catalog on top of `@statebloom/view`                              |
 | `@statebloom/devtools`       | Dev-only inspector, render HUD and time-travel panel                               |
 | `@statebloom/testing`        | Component testing kit for custom elements                                          |
-| `@statebloom/vite-hmr`       | Vite plugin for state-preserving `defineView` hot reload                           |
+| `@statebloom/vite-plugin`    | Vite plugin for state-preserving `defineView` hot reload                           |
 | `create-statebloom`          | Project scaffolder (`npm create statebloom`)                                       |
 | `@statebloom/template-check` | Checks `` html`...` `` templates with `tsc`, on the command line and in the editor |
 | `@statebloom/mcp`            | MCP server with the lookups of `statebloom-help`, for agents without a terminal    |
-| `statebloom-lint-preset`     | oxlint config and ast-grep rules for StateBloom authoring patterns                 |
+| `@statebloom/lint-preset`    | oxlint config and ast-grep rules for StateBloom authoring patterns                 |
 
 ## Accessibility features
 
@@ -164,7 +164,7 @@ scripts/           pack, scaffold and browser conformance checks
 ## Develop
 
 Requires Node `^22.18 || ^24 || >=26` and pnpm 11 (`corepack enable` picks up the pinned version).
-The `statebloom-lint-preset` tests need the [`ast-grep`](https://ast-grep.github.io) CLI on `PATH`,
+The `@statebloom/lint-preset` tests need the [`ast-grep`](https://ast-grep.github.io) CLI on `PATH`,
 and the browser tests need Playwright's Chromium, Firefox and WebKit (some launch all three). One of
 them opens a Firefox window for a few seconds, so on Linux without a display run the tests under
 `xvfb-run -a`.

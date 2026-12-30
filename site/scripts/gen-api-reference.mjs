@@ -58,7 +58,7 @@ const TUTORIAL_OUT = path.join(SITE_ROOT, 'src', 'pages', 'tutorial.md');
 
 // Directory names under packages/; each directory is `@statebloom/<name>`. Every package here gets an
 // API page. `create-statebloom` (a scaffolder with no importable API), `template-check` and `mcp` (commands) and
-// `statebloom-lint-preset` (an ESLint configuration) are not listed: they export no runtime or type surface to document, and
+// `@statebloom/lint-preset` (an ESLint configuration) are not listed: they export no runtime or type surface to document, and
 // the API index says so.
 const PACKAGES = [
   'view',
@@ -70,7 +70,7 @@ const PACKAGES = [
   'ui',
   'testing',
   'devtools',
-  'vite-hmr',
+  'vite-plugin',
 ];
 
 // The packages whose tarball carries API.md (their `package.json` `files` lists it, and
@@ -91,7 +91,7 @@ const SUBPATHS = {
     { entryRelative: 'src/async.ts', slug: 'async', summary: 'Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.' },
     { entryRelative: 'src/controllers.ts', slug: 'controllers', summary: 'The Reactive Controller protocol: `ReactiveController`, `ReactiveControllerHost`, `MountHost`, its `MountHostFlushLoopError` and `RovingTabindexController`.' },
     { entryRelative: 'src/animation-controller.ts', slug: 'animation', summary: 'Springs, tweens and gestures: `AnimationController`, `springTransition` and their types. Loads `motion`.' },
-    { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.' },
+    { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-plugin` use it.' },
     { entryRelative: 'src/pre-upgrade.ts', slug: 'pre-upgrade', summary: '`preUpgradeCss`, which writes the stylesheet for the time before the elements are defined, under a tag prefix of your own.' },
     { entryRelative: 'src/signals-entry.ts', slug: 'signals', summary: 'The whole reactivity core without the renderer: `signal`/`computed`/`effect`/`batch`/`untrack`, the inspection functions and `keyedMap`.' },
     { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement`, `declaredOptions` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry. For an element written by hand, `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `iconClass` and the `MOTION_*` timing tokens.' },
@@ -105,9 +105,9 @@ const SUBPATHS = {
     { entryRelative: 'src/shadow.ts', slug: 'shadow', summary: '`shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.' },
     { entryRelative: 'src/shortcuts.ts', slug: 'shortcuts', summary: 'Keyboard shortcuts of an application: `bindShortcuts`, and `shortcutText` and `shortcutAria` for the text to show.' },
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
-    { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
+    { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `unmountAnnouncer` and their options and timing constants.' },
     { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },
-    { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
+    { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `DialogElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
   ],
   store: [
     { entryRelative: 'src/worker.ts', slug: 'worker', summary: 'What the module of a store worker imports beside the root: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.' },
@@ -145,11 +145,11 @@ const KIND_GROUPS = [
 const AC4_PRIMARY_EXPORTS = new Map([
   ['overlays/combobox.ts', 'ComboboxElement'],
   ['overlays/select.ts', 'SelectElement'],
-  ['overlays/menu-element.ts', 'MenuElement'],
-  ['overlays/overlay-element.ts', 'OverlayElement'],
-  ['overlays/popover-element.ts', 'PopoverElement'],
-  ['overlays/tooltip-element.ts', 'TooltipElement'],
-  ['overlays/toaster-element.ts', 'ToasterElement'],
+  ['overlays/menu.ts', 'MenuElement'],
+  ['overlays/dialog.ts', 'DialogElement'],
+  ['overlays/popover.ts', 'PopoverElement'],
+  ['overlays/tooltip.ts', 'TooltipElement'],
+  ['overlays/toaster.ts', 'ToasterElement'],
   ['radio-group.ts', 'RadioGroupElement'],
   ['toggle-group.ts', 'ToggleGroupElement'],
   ['accordion.ts', 'AccordionElement'],

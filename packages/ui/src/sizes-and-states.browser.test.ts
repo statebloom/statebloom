@@ -18,14 +18,14 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (file: string): string => JSON.stringify(resolve(here, file));
 
-const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive'] as const;
+const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'danger'] as const;
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `
 import { html, render } from ${source('../node_modules/@statebloom/view/dist/index.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};

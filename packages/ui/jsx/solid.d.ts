@@ -17,7 +17,7 @@ import type {} from '../dist/date-picker.js';
 import type {} from '../dist/empty-state.js';
 import type {} from '../dist/error-state.js';
 import type {} from '../dist/file-input.js';
-import type {} from '../dist/forms/declarative-form-element.js';
+import type {} from '../dist/forms/declarative-form.js';
 import type {} from '../dist/input.js';
 import type {} from '../dist/item.js';
 import type {} from '../dist/number-input.js';
@@ -35,7 +35,8 @@ import type {} from '../dist/sync-status.js';
 import type {} from '../dist/tabs.js';
 import type {} from '../dist/textarea.js';
 import type { BreadcrumbItemActivateDetail } from '../dist/breadcrumb.js';
-import type { ErrorStateActionDetail } from '../dist/error-state.js';
+import type { ErrorStateActionActivateDetail } from '../dist/error-state.js';
+import type { DeclarativeFormDraftChangeDetail, DeclarativeFormLoadingChangeDetail } from '../dist/forms/declarative-form.js';
 import type { PaginationPageChangeDetail } from '../dist/pagination.js';
 import type { TabsTabChangeDetail } from '../dist/tabs.js';
 
@@ -125,7 +126,7 @@ export interface SolidUiElements {
       /** The `data-testid` of the root the element renders. */
       'prop:testId'?: HTMLElementTagNameMap['sb-badge']['testId'] | undefined;
       /** Semantic intent. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** Accessible name, for a badge whose visible text alone does not convey full context. It also sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive technology may ignore the label; the name then replaces the visible text. An empty one is none. */
       'attr:label'?: string | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -220,7 +221,7 @@ export interface SolidUiElements {
       /** Visual weight. */
       'attr:variant'?: 'primary' | 'outline' | 'ghost' | 'subtle' | undefined;
       /** Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset. */
-      'attr:tone'?: 'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** The native `type`. */
       'attr:type'?: 'button' | 'submit' | 'reset' | undefined;
@@ -293,7 +294,7 @@ export interface SolidUiElements {
       /** The `data-testid` of the root the element renders. */
       'prop:testId'?: HTMLElementTagNameMap['sb-callout']['testId'] | undefined;
       /** Semantic intent. It gives the colours, the icon and the word a screen reader hears. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** The title. An attribute takes text; the property also takes a template or a DOM element. */
       'attr:heading'?: string | undefined;
       /** Text under the title. The property also takes a template or a DOM element. */
@@ -338,7 +339,7 @@ export interface SolidUiElements {
       /** The padding. */
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** Semantic intent. */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** The `data-testid` of the root the element renders. */
       'attr:test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
@@ -891,9 +892,9 @@ export interface SolidUiElements {
       'attr:required'?: '' | undefined;
       /** Whether the form needs a value here. Setting it writes the `required` attribute. */
       'bool:required'?: boolean | undefined;
-      'on:draft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<Readonly<Record<string, boolean | string | string[]>>>> | undefined;
+      'on:draft-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormDraftChangeDetail>> | undefined;
       'on:form-cancel'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent> | undefined;
-      'on:loading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<{ readonly loading: boolean }>> | undefined;
+      'on:loading-change'?: Listener<HTMLElementTagNameMap['sb-declarative-form'], CustomEvent<DeclarativeFormLoadingChangeDetail>> | undefined;
     }
   >;
   'sb-empty-state': Tag<
@@ -903,7 +904,7 @@ export interface SolidUiElements {
       'heading'?: HTMLElementTagNameMap['sb-empty-state']['heading'] | undefined;
       /** A sentence under the title. The property also takes a template or a DOM element. */
       'description'?: HTMLElementTagNameMap['sb-empty-state']['description'] | undefined;
-      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. */
+      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it. */
       'heading-level'?: HTMLElementTagNameMap['sb-empty-state']['headingLevel'] | undefined;
       /** `lg` (icon, heading and body) or `sm` (one compact line). */
       'size'?: HTMLElementTagNameMap['sb-empty-state']['size'] | undefined;
@@ -921,7 +922,7 @@ export interface SolidUiElements {
       'prop:heading'?: HTMLElementTagNameMap['sb-empty-state']['heading'] | undefined;
       /** A sentence under the title. The property also takes a template or a DOM element. */
       'prop:description'?: HTMLElementTagNameMap['sb-empty-state']['description'] | undefined;
-      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. */
+      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it. */
       'prop:headingLevel'?: HTMLElementTagNameMap['sb-empty-state']['headingLevel'] | undefined;
       /** `lg` (icon, heading and body) or `sm` (one compact line). */
       'prop:size'?: HTMLElementTagNameMap['sb-empty-state']['size'] | undefined;
@@ -939,7 +940,7 @@ export interface SolidUiElements {
       'attr:heading'?: string | undefined;
       /** A sentence under the title. The property also takes a template or a DOM element. */
       'attr:description'?: string | undefined;
-      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. */
+      /** Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it. */
       'attr:heading-level'?: number | undefined;
       /** `lg` (icon, heading and body) or `sm` (one compact line). */
       'attr:size'?: 'lg' | 'sm' | undefined;
@@ -1014,7 +1015,7 @@ export interface SolidUiElements {
       'attr:defer-hydration'?: '' | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'bool:defer-hydration'?: boolean | undefined;
-      'on:action-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionDetail>> | undefined;
+      'on:action-activate'?: Listener<HTMLElementTagNameMap['sb-error-state'], CustomEvent<ErrorStateActionActivateDetail>> | undefined;
     }
   >;
   'sb-file-input': Tag<
@@ -1563,6 +1564,8 @@ export interface SolidUiElements {
       'sibling-count'?: HTMLElementTagNameMap['sb-pagination']['siblingCount'] | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'label'?: HTMLElementTagNameMap['sb-pagination']['label'] | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'silent'?: HTMLElementTagNameMap['sb-pagination']['silent'] | undefined;
       /** Classes for the root the element renders. */
       'root-class'?: HTMLElementTagNameMap['sb-pagination']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -1577,6 +1580,8 @@ export interface SolidUiElements {
       'prop:siblingCount'?: HTMLElementTagNameMap['sb-pagination']['siblingCount'] | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'prop:label'?: HTMLElementTagNameMap['sb-pagination']['label'] | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'prop:silent'?: HTMLElementTagNameMap['sb-pagination']['silent'] | undefined;
       /** Accessible label for a page button. Default: the `page` message, "Page 3"; the current page carries `aria-current="page"` rather than restating "current" in the label text. */
       'prop:pageLabel'?: HTMLElementTagNameMap['sb-pagination']['pageLabel'] | undefined;
       /** Compact current-page context shown in place of the numbered page range at narrow container widths: plain text with no interactive control, so its wording supplies context rather than an action. Default: the `compactPage` message, "Page 3 of 12". */
@@ -1595,6 +1600,10 @@ export interface SolidUiElements {
       'attr:sibling-count'?: number | undefined;
       /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
       'attr:label'?: string | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'attr:silent'?: '' | undefined;
+      /** Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced. */
+      'bool:silent'?: boolean | undefined;
       /** Classes for the root the element renders. */
       'attr:root-class'?: string | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -1648,7 +1657,7 @@ export interface SolidUiElements {
       'bool:indeterminate'?: boolean | undefined;
       'attr:size'?: 'sm' | 'md' | 'lg' | undefined;
       /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as "Upload failed, 40 percent". */
-      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined;
+      'attr:tone'?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined;
       /** Classes for the root the element renders. */
       'attr:root-class'?: string | undefined;
       /** The `data-testid` of the root the element renders. */

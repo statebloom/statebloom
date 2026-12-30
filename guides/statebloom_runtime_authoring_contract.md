@@ -211,13 +211,13 @@ declares `input` and `change` as `'native'`.
 ### Other events
 
 Every other event is a `CustomEvent` named for what changed or what the user acted on, with a typed
-`detail`: `page-change`, `row-activate`, `overlay-close`. Writing from code fires none. A function
+`detail`: `page-change`, `row-activate`, `dialog-close`. Writing from code fires none. A function
 whose result the element needs is a property named for what it does, such as `parse` or `filter`.
 
 ### The canonical name shape: kebab-case
 
 **Declared events other than `input` and `change` are named in kebab-case**: `value-change`, `count-change`,
-`overlay-close`. Every candidate shape was run against all host frameworks (React, Vue and Svelte in
+`dialog-close`. Every candidate shape was run against all host frameworks (React, Vue and Svelte in
 chromium, firefox and webkit; Solid and Angular in happy-dom), and kebab-case is **the only shape
 reachable from all of them**. The alternatives each fail on at least one host:
 
@@ -237,8 +237,8 @@ past two words and collides with the DOM's own all-lowercase event namespace.
 separator, so `onoverlay:close` parses as a directive `onoverlay` with a `close` modifier and is
 **rejected at compile time**: a Svelte adopter cannot write the subscription at all. Angular rejects
 it too: a colon in an event binding names a global target (`(window:resize)`), so `(overlay:close)`
-fails with "Unexpected global target 'overlay'". This is why `OverlayElement`'s close event is
-`overlay-close`.
+fails with "Unexpected global target 'overlay'". This is why `DialogElement`'s close event is
+`dialog-close`.
 
 ### There is no universal subscription spelling, and the docs must say so per host
 
@@ -407,10 +407,10 @@ takes focus, clicks on the label, and the browser's message.
 - [ADR-0006](../adrs/0006-reactive-controller-protocol-scoped-registry.md): the Reactive Controller
   protocol this document's scheduling section builds on. Its §2 records the dev-only
   state-preserving HMR path for `defineView`.
-- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-hmr` package: the exact "what
+- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-plugin` package: the exact "what
   is / isn't state-preserving" contract is in a scaffolded app's `README.md` ("Hot reloading (dev)"),
   and the implementation is split across `packages/view/src/define-view-hmr.ts` (the swap/registry)
-  and `packages/vite-hmr/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
+  and `packages/vite-plugin/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
   `create-statebloom`'s scaffold and installable directly in an existing app; see that package's
   README). Dev-only and tree-shaken from production.
 - **An element is its own error boundary, and no ancestor is one.** See "Failed-update settlement" in §1.

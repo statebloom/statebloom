@@ -2,7 +2,7 @@
 // `requestAnimationFrame` but still receives messages. Here `schedule` only collects its callbacks.
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
 
@@ -18,7 +18,7 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     answer({
       kind: 'delta',
       subscriptionId,
-      delta: { type: 'reset', result: { rows: [], count, start: 0 } },
+      delta: { kind: 'reset', result: { rows: [], count, start: 0 } },
     });
   const worker: WorkerLike = {
     onmessage: null,
@@ -34,7 +34,7 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     schedule: (flush) => frames.push(flush),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
@@ -99,7 +99,7 @@ describe('query() while no frame runs', () => {
     answer({
       kind: 'delta',
       subscriptionId: id!,
-      delta: { type: 'patch', changes: [], count: 1 },
+      delta: { kind: 'patch', changes: [], count: 1 },
     });
     await microtasks();
     expect(settled).toEqual([]);
@@ -133,7 +133,7 @@ describe('query() while no frame runs', () => {
 
     runFrames();
     expect(onFrame.mock.calls).toEqual([
-      [[{ type: 'reset', result: { rows: [], count: 3, start: 0 } }]],
+      [[{ kind: 'reset', result: { rows: [], count: 3, start: 0 } }]],
     ]);
     source.setWindow!(10, 20);
     runFrames();
@@ -163,7 +163,7 @@ describe('query() while no frame runs', () => {
     await microtasks();
     expect(refused.settled).toEqual(['[store] the store core failed to answer the read']);
     expect(open.settled).toEqual([]);
-    await store.destroy();
+    await store.dispose();
     await microtasks();
     expect(open.settled).toEqual([expect.stringMatching(/before the read was answered/)]);
     error.mockRestore();

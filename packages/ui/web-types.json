@@ -162,7 +162,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -195,7 +195,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "label",
@@ -322,7 +322,7 @@
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
               "value": {
                 "kind": "plain",
-                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -423,7 +423,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
-                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               {
                 "name": "size",
@@ -489,7 +489,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -564,7 +564,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "heading",
@@ -651,7 +651,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -681,7 +681,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "testId",
@@ -1749,7 +1749,7 @@
             },
             {
               "name": "heading-level",
-              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
               "default": "3",
               "value": {
                 "kind": "plain",
@@ -1813,7 +1813,7 @@
               },
               {
                 "name": "headingLevel",
-                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
                 "type": "number"
               },
               {
@@ -1991,7 +1991,7 @@
               {
                 "name": "action-activate",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<ErrorStateActionDetail>"
+                "type": "CustomEvent<ErrorStateActionActivateDetail>"
               }
             ]
           }
@@ -2559,7 +2559,7 @@
               {
                 "name": "draft-change",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<Readonly<DeclarativeDraft>>"
+                "type": "CustomEvent<DeclarativeFormDraftChangeDetail>"
               },
               {
                 "name": "form-cancel",
@@ -2569,7 +2569,7 @@
               {
                 "name": "loading-change",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<{ readonly loading: boolean }>"
+                "type": "CustomEvent<DeclarativeFormLoadingChangeDetail>"
               }
             ]
           }
@@ -3655,6 +3655,15 @@
               }
             },
             {
+              "name": "silent",
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "root-class",
               "description": "Classes for the root the element renders.",
               "value": {
@@ -3700,6 +3709,11 @@
                 "name": "label",
                 "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\".",
                 "type": "string | undefined"
+              },
+              {
+                "name": "silent",
+                "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+                "type": "boolean"
               },
               {
                 "name": "pageLabel",
@@ -3793,7 +3807,7 @@
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -3849,7 +3863,7 @@
               {
                 "name": "tone",
                 "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               {
                 "name": "rootClass",

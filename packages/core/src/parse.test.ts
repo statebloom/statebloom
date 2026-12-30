@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { zodParser, envParser, unwrapOrThrow, parseRows, parseError, safeParse } from './parse.js';
+import { zodParser, parseEnv, unwrapOrThrow, parseRows, parseError, safeParse } from './parse.js';
 import { summarizeError } from './errors.js';
 import type { ParseResult } from './parse.js';
 import { ok, err, map, flatMap, combine, all } from './result.js';
@@ -68,7 +68,7 @@ describe('ZodParser', () => {
     const result = parser.parse(input);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error.code).toBe('validation_failed');
+      expect(result.error.code).toBe('validation-failed');
       expect(result.error.message).toBe('validation failed: invalid_format, expected uuid');
       expect(result.error.path).toEqual(['id']);
     }
@@ -119,10 +119,10 @@ describe('ZodParser', () => {
   });
 });
 
-describe('envParser', () => {
+describe('parseEnv', () => {
   it('should parse from record', () => {
     const schema = z.object({ PORT: z.coerce.number() });
-    const result = envParser(schema, { PORT: '3000' });
+    const result = parseEnv(schema, { PORT: '3000' });
     expect(result).toEqual(ok({ PORT: 3000 }));
   });
 });

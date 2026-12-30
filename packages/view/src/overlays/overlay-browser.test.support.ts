@@ -32,7 +32,7 @@ export async function serveFixture(
   body = '',
   { css = '', trustedTypes = [] }: FixtureOptions = {}
 ): Promise<PolicyPage> {
-  const entryFile = join(mkdtempSync(join(tmpdir(), 'sb-overlay-fixture-')), 'entry.ts');
+  const entryFile = join(mkdtempSync(join(tmpdir(), 'sb-dialog-fixture-')), 'entry.ts');
   writeFileSync(entryFile, entry);
   const result = await build({
     configFile: false,

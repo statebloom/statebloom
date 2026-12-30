@@ -5,9 +5,9 @@ import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@stateblo
 import { html, nothing } from 'lit-html';
 import { defineView, type Renderable } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import { signal } from './signals.js';
 
@@ -194,7 +194,7 @@ describe('defineView — declarative content projection', () => {
 
   // the HMR case holds with content captured as a node array.
   it('an HMR swap re-renders using the SAME already-captured content, without re-capturing (AC4 — HMR)', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const makeOpts = (gen: string) => ({
@@ -212,14 +212,14 @@ describe('defineView — declarative content projection', () => {
       mountElement(el, { parent: document.body });
       expect(el.querySelector('.host .c')?.textContent).toBe('hi');
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       expect(el.querySelector('.host')?.getAttribute('data-gen')).toBe('gen2');
       // Still projected after the swap: `rederive()` reads the same captured field, it does not
       // re-run the connect-time capture block (which would find nothing left in the light DOM to
       // move, since the first render already relocated it into the rendered template).
       expect(el.querySelector('.host .c')?.textContent).toBe('hi');
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 

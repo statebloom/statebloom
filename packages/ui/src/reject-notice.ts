@@ -1,7 +1,7 @@
 // RejectNotice primitive: a stateless lit-html template function, `rejectNotice(opts) =>
 // TemplateResult`, listing every write of a data store that did not go through, each with a
 // Retry and a Discard button. The data and the actions come from the application, so it fits the
-// coordinator's `listRejects()`, the worker store handle and a `createLocalStore` log alike, with no
+// coordinator's `listRejects()`, the handle of the synced store and a `createLocalStore` log alike, with no
 // dependency on `@statebloom/store`.
 //
 // Rules:
@@ -53,7 +53,7 @@ export interface RejectNoticeReject {
 }
 
 /**
- * The store calls behind the buttons. The worker store handle (`createStore`), the write-path
+ * The store calls behind the buttons. The handle of the synced store (`createSyncedStore`), the write-path
  * coordinator and a local store (`createLocalStore`, refused writes only) fit as they are.
  */
 export interface RejectNoticeStore {
@@ -154,7 +154,7 @@ export function rejectNoticeItemClass(reason: RejectNoticeReason = 'refused'): s
 }
 
 /** What `notice-list.ts` finds the container and its items by. */
-const PARTS = { item: 'data-reject-id', root: 'data-sb-reject-notice' } as const;
+const PARTS = { item: 'data-reject-id', root: 'data-reject-notice' } as const;
 
 type NoticeAction<R> = (reject: R) => Promise<void>;
 
@@ -263,7 +263,7 @@ export function rejectNotice<R extends RejectNoticeReject>(
   return html`<div
     class=${rejectNoticeClass(options)}
     tabindex="-1"
-    data-sb-reject-notice
+    data-reject-notice
     data-testid=${testId ?? nothing}
     ${ref(trackNotices(PARTS, ids, messages.announce, options.returnFocus))}
   >

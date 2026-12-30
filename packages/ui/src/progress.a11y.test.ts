@@ -91,7 +91,7 @@ describe('progress — override contract & testId passthrough', () => {
 
 describe('progress — tone', () => {
   it('changes colour only: the ARIA contract is the same with a tone', () => {
-    const el = mount(progress({ label: 'Upload failed', tone: 'destructive', value: 30 }));
+    const el = mount(progress({ label: 'Upload failed', tone: 'danger', value: 30 }));
     expect(el.getAttribute('aria-label')).toBe('Upload failed');
     expect(el.getAttribute('aria-valuenow')).toBe('30');
     expect((el.firstElementChild as HTMLElement).style.width).toBe('30%');

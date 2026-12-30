@@ -3,7 +3,7 @@
 // A real mouse press on a row of a windowed table, and rows that arrive before it, during it and after it,
 // in three engines (#1018). The mouse and the page take turns, so each order is made on purpose and none
 // depends on how fast the machine is. A list too high to lay out also corrects its scroll position late
-// (vlist-scroll.ts), which the page does here when the test says so.
+// (virtual-list-scroll.ts), which the page does here when the test says so.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -136,7 +136,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><title>pressed table fixtu
 const css = 'body { margin: 0 } sb-table { height: 400px; width: 400px }';
 
 async function bundle(): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), 'sb-vlist-press-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sb-virtual-list-press-'));
   try {
     const entryFile = join(dir, 'entry.ts');
     writeFileSync(entryFile, entry);

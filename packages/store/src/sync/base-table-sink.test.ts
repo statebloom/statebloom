@@ -368,10 +368,10 @@ describe('createBaseTableSink under createSyncBackSink', () => {
       entities: { notes: 'id' },
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
       persistence,
-      submit: { submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: false }) },
+      submit: { submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: false }) },
     });
     const sink = createSyncBackSink<Note>(createBaseTableSink(db, [NOTES]), coordinator, {
-      overlayTable: 'notes',
+      baseTable: 'notes',
     });
     const coordinatorBase = () =>
       [...coordinator.snapshot().base.values()].map((row) => ({

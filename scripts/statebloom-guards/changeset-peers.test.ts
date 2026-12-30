@@ -83,7 +83,7 @@ describe('a release of @statebloom/view', () => {
       '@statebloom/router',
       '@statebloom/template-check',
       '@statebloom/ui',
-      '@statebloom/vite-hmr',
+      '@statebloom/vite-plugin',
     ]);
   });
 

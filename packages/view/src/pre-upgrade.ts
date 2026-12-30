@@ -63,7 +63,7 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   menu: [{ hide: '[data-menu-content]' }],
   menubar: [{ hide: '[data-menu-content]' }],
   // It renders its own closed dialog: there is nothing to hide and no space to keep.
-  overlay: [],
+  dialog: [],
   popover: [{ hide: '[data-popover-content]' }],
   select: [],
   // It shows the placeholder the author wrote.
@@ -221,7 +221,7 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
 
 /**
  * `@statebloom/view/pre-upgrade.css` for the elements registered under `prefix`, the value given to
- * `configureTagPrefix`.
+ * `setTagPrefix`.
  */
 export function preUpgradeCss(prefix = 'sb'): string {
   return preUpgradeStylesheet(VIEW_PRE_UPGRADE, prefix);

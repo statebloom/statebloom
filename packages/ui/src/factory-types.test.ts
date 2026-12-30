@@ -7,7 +7,7 @@ import * as forms from './forms/index.js';
 import * as catalog from './index.js';
 import type { ButtonEventHandlers } from './button.js';
 import type { BreadcrumbItemActivateDetail } from './breadcrumb.js';
-import type { ErrorStateActionDetail } from './error-state.js';
+import type { ErrorStateActionActivateDetail } from './error-state.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
 import type { TabsTabChangeDetail } from './tabs.js';
 
@@ -93,12 +93,15 @@ type DeclaredRequired<D> =
         { [K in keyof P]: P[K] extends { readonly defaultProperty: string } ? K : never }[keyof P]
       >
     : never;
-/** A button takes its text as children too; a progress bar has no text to fall back to. */
+/** A button takes its text as children too; a progress bar has no text to fall back to; only the
+ * caller of an empty state knows the heading level, which the element defaults. */
 type Required<F extends Factory> = F extends 'button'
   ? never
   : F extends 'progress'
     ? 'label'
-    : DeclaredRequired<DeclarationOf<F>>;
+    : F extends 'emptyState'
+      ? DeclaredRequired<DeclarationOf<F>> | 'headingLevel'
+      : DeclaredRequired<DeclarationOf<F>>;
 
 /** The factories whose option names are not those of the declaration and the additions. */
 type WrongNames = {
@@ -186,7 +189,7 @@ const callbacks: {
   emptyState: {},
   errorState: {
     onActionActivate: (detail, event) => {
-      exactly<ErrorStateActionDetail>()(detail);
+      exactly<ErrorStateActionActivateDetail>()(detail);
       exactly<MouseEvent>()(event);
     },
   },
@@ -260,7 +263,7 @@ const trail = { items: [] };
 const conflicts = {
   conflicts: [],
   keepMine: () => {},
-  store: { resolveConflict: () => {} },
+  store: { clearConflict: () => {} },
 };
 const rejects = {
   reapply: () => {},
@@ -366,11 +369,13 @@ const rejected: { [F in Factory]: () => void } = {
   },
   emptyState: () => {
     // @ts-expect-error -- no such option
-    emptyState({ heading: 'None', nope: 1 });
+    emptyState({ heading: 'None', headingLevel: 2, nope: 1 });
     // @ts-expect-error -- not a heading level
     emptyState({ heading: 'None', headingLevel: 1 });
     // @ts-expect-error -- `heading` is required
-    emptyState({});
+    emptyState({ headingLevel: 2 });
+    // @ts-expect-error -- `headingLevel` is required
+    emptyState({ heading: 'None' });
   },
   errorState: () => {
     // @ts-expect-error -- no such option
@@ -433,8 +438,8 @@ const rejected: { [F in Factory]: () => void } = {
     conflictNotice({ ...conflicts, nope: 1 });
     // @ts-expect-error -- not a function
     conflictNotice({ ...conflicts, keepMine: 1 });
-    // @ts-expect-error -- a local store needs both of its methods
-    conflictNotice({ ...conflicts, store: { clearConflict: () => {} } });
+    // @ts-expect-error -- a store has to clear a conflict
+    conflictNotice({ ...conflicts, store: { adoptConflict: () => {} } });
     // @ts-expect-error -- `store` is required
     conflictNotice({ conflicts: [], keepMine: conflicts.keepMine });
   },

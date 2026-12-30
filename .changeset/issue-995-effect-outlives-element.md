@@ -1,6 +1,6 @@
 ---
 '@statebloom/view': minor
-'statebloom-lint-preset': minor
+'@statebloom/lint-preset': minor
 ---
 
 Development reports an `effect()` that `state()` created and that still runs after its element was removed (SB215,

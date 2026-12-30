@@ -194,7 +194,7 @@ async function applyChange(
  *
  * Wrap it in `createSyncBackSink` (or `createSyncBackSinks`) for an overlaid table: each chunk and
  * the intents it collects are then written in one transaction, and the coordinator adopts the chunk
- * once that is stored. A chunk that fails leaves the table, `intents` and the coordinator as they were.
+ * once that is stored. A chunk that fails leaves the table, `statebloom_intents` and the coordinator as they were.
  * The coordinator applies the same revision, delete and reset rules to the same chunk.
  *
  * `chunkRows` is for a test, which can have several chunks without thousands of rows.

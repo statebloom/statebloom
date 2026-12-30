@@ -4,15 +4,15 @@
 import type { ClassAttributes, HTMLAttributes } from 'react';
 import type {} from '../dist/accordion.js';
 import type {} from '../dist/overlays/combobox.js';
-import type {} from '../dist/overlays/command-element.js';
-import type {} from '../dist/overlays/context-menu-element.js';
-import type {} from '../dist/overlays/menu-element.js';
-import type {} from '../dist/overlays/menubar-element.js';
-import type {} from '../dist/overlays/overlay-element.js';
-import type {} from '../dist/overlays/popover-element.js';
+import type {} from '../dist/overlays/command.js';
+import type {} from '../dist/overlays/context-menu.js';
+import type {} from '../dist/overlays/dialog.js';
+import type {} from '../dist/overlays/menu.js';
+import type {} from '../dist/overlays/menubar.js';
+import type {} from '../dist/overlays/popover.js';
 import type {} from '../dist/overlays/select.js';
-import type {} from '../dist/overlays/toaster-element.js';
-import type {} from '../dist/overlays/tooltip-element.js';
+import type {} from '../dist/overlays/toaster.js';
+import type {} from '../dist/overlays/tooltip.js';
 import type {} from '../dist/radio-group.js';
 import type {} from '../dist/resizable.js';
 import type {} from '../dist/table-element.js';
@@ -20,7 +20,7 @@ import type {} from '../dist/toggle-group.js';
 import type {} from '../dist/virtual-list-element.js';
 import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
-import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command-element.js';
+import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command.js';
 import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
@@ -34,15 +34,15 @@ export interface ReactViewElements {
   'sb-accordion': Tag<
     'sb-accordion',
     {
-      /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
-      'type'?: HTMLElementTagNameMap['sb-accordion']['type'] | undefined;
-      /** Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored in `type="multiple"`. */
+      /** Whether several items can be open at once, from the `multiple` boolean attribute or a write; not reflected. */
+      'multiple'?: HTMLElementTagNameMap['sb-accordion']['multiple'] | undefined;
+      /** Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored with `multiple`. */
       'collapsible'?: HTMLElementTagNameMap['sb-accordion']['collapsible'] | undefined;
       /** Whether every item is disabled: mirrors the `disabled` boolean attribute. */
       'disabled'?: HTMLElementTagNameMap['sb-accordion']['disabled'] | undefined;
-      /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use `values`. */
+      /** Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use `values`. */
       'value'?: HTMLElementTagNameMap['sb-accordion']['value'] | undefined;
-      /** Controlled open set — the `type="multiple"` analog of `value`. */
+      /** Controlled open set — the `multiple` analog of `value`. */
       'values'?: HTMLElementTagNameMap['sb-accordion']['values'] | undefined;
       'onopen-change'?: Listener<HTMLElementTagNameMap['sb-accordion'], CustomEvent<AccordionOpenChangeDetail>> | undefined;
     }
@@ -146,6 +146,48 @@ export interface ReactViewElements {
       'placement'?: HTMLElementTagNameMap['sb-context-menu']['placement'] | undefined;
     }
   >;
+  'sb-dialog': Tag<
+    'sb-dialog',
+    {
+      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`. */
+      'open'?: HTMLElementTagNameMap['sb-dialog']['open'] | undefined;
+      /** The visible title, and the dialog's accessible name. */
+      'heading'?: HTMLElementTagNameMap['sb-dialog']['heading'] | undefined;
+      /** A subtitle under the heading, and the dialog's accessible description. */
+      'description'?: HTMLElementTagNameMap['sb-dialog']['description'] | undefined;
+      /** Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
+      'placement'?: HTMLElementTagNameMap['sb-dialog']['placement'] | undefined;
+      /** Width of the surface, or the greatest height of one at `block-end`. */
+      'size'?: HTMLElementTagNameMap['sb-dialog']['size'] | undefined;
+      /** A message that interrupts the user and needs an answer: `role="alertdialog"`. Give it a `description` too, which that role expects. */
+      'alert'?: HTMLElementTagNameMap['sb-dialog']['alert'] | undefined;
+      /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
+      'persistent'?: HTMLElementTagNameMap['sb-dialog']['persistent'] | undefined;
+      /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
+      'body'?: HTMLElementTagNameMap['sb-dialog']['body'] | undefined;
+      /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both. */
+      'footer'?: HTMLElementTagNameMap['sb-dialog']['footer'] | undefined;
+      /** The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus. */
+      'initialFocus'?: HTMLElementTagNameMap['sb-dialog']['initialFocus'] | undefined;
+      /** Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling. */
+      'fallbackFocus'?: HTMLElementTagNameMap['sb-dialog']['fallbackFocus'] | undefined;
+      /** Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
+      'beforeClose'?: HTMLElementTagNameMap['sb-dialog']['beforeClose'] | undefined;
+      /** Overrides the built-in text for this element. */
+      'messages'?: HTMLElementTagNameMap['sb-dialog']['messages'] | undefined;
+      /** Classes for the root the element renders. */
+      'rootClass'?: HTMLElementTagNameMap['sb-dialog']['rootClass'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'testId'?: HTMLElementTagNameMap['sb-dialog']['testId'] | undefined;
+      /** Classes for the root the element renders. */
+      'root-class'?: string | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'test-id'?: string | undefined;
+      /** Keeps the element inactive until the attribute is removed. */
+      'defer-hydration'?: boolean | undefined;
+      'ondialog-close'?: Listener<HTMLElementTagNameMap['sb-dialog'], CustomEvent> | undefined;
+    }
+  >;
   'sb-menu': Tag<
     'sb-menu',
     {
@@ -158,53 +200,11 @@ export interface ReactViewElements {
     {
     }
   >;
-  'sb-overlay': Tag<
-    'sb-overlay',
-    {
-      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`. */
-      'open'?: HTMLElementTagNameMap['sb-overlay']['open'] | undefined;
-      /** The visible title, and the dialog's accessible name. */
-      'heading'?: HTMLElementTagNameMap['sb-overlay']['heading'] | undefined;
-      /** A subtitle under the heading, and the dialog's accessible description. */
-      'description'?: HTMLElementTagNameMap['sb-overlay']['description'] | undefined;
-      /** Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
-      'placement'?: HTMLElementTagNameMap['sb-overlay']['placement'] | undefined;
-      /** Width of the surface, or the greatest height of one at `block-end`. */
-      'size'?: HTMLElementTagNameMap['sb-overlay']['size'] | undefined;
-      /** A message that interrupts the user and needs an answer: `role="alertdialog"`. Give it a `description` too, which that role expects. */
-      'alert'?: HTMLElementTagNameMap['sb-overlay']['alert'] | undefined;
-      /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
-      'persistent'?: HTMLElementTagNameMap['sb-overlay']['persistent'] | undefined;
-      /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
-      'body'?: HTMLElementTagNameMap['sb-overlay']['body'] | undefined;
-      /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both. */
-      'footer'?: HTMLElementTagNameMap['sb-overlay']['footer'] | undefined;
-      /** The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus. */
-      'initialFocus'?: HTMLElementTagNameMap['sb-overlay']['initialFocus'] | undefined;
-      /** Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling. */
-      'fallbackFocus'?: HTMLElementTagNameMap['sb-overlay']['fallbackFocus'] | undefined;
-      /** Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
-      'beforeClose'?: HTMLElementTagNameMap['sb-overlay']['beforeClose'] | undefined;
-      /** Overrides the built-in text for this element. */
-      'messages'?: HTMLElementTagNameMap['sb-overlay']['messages'] | undefined;
-      /** Classes for the root the element renders. */
-      'rootClass'?: HTMLElementTagNameMap['sb-overlay']['rootClass'] | undefined;
-      /** The `data-testid` of the root the element renders. */
-      'testId'?: HTMLElementTagNameMap['sb-overlay']['testId'] | undefined;
-      /** Classes for the root the element renders. */
-      'root-class'?: string | undefined;
-      /** The `data-testid` of the root the element renders. */
-      'test-id'?: string | undefined;
-      /** Keeps the element inactive until the attribute is removed. */
-      'defer-hydration'?: boolean | undefined;
-      'onoverlay-close'?: Listener<HTMLElementTagNameMap['sb-overlay'], CustomEvent> | undefined;
-    }
-  >;
   'sb-popover': Tag<
     'sb-popover',
     {
-      /** Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected. */
-      'align'?: HTMLElementTagNameMap['sb-popover']['align'] | undefined;
+      /** Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A write moves open content. Not reflected. */
+      'placement'?: HTMLElementTagNameMap['sb-popover']['placement'] | undefined;
     }
   >;
   'sb-radio': Tag<
@@ -397,13 +397,13 @@ export interface ReactViewElements {
     {
       /** `"horizontal"` (default) or `"vertical"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`. */
       'orientation'?: HTMLElementTagNameMap['sb-toggle-group']['orientation'] | undefined;
-      /** `"single"` (default) or `"multiple"`, from the `type` attribute or a write; not reflected. */
-      'type'?: HTMLElementTagNameMap['sb-toggle-group']['type'] | undefined;
+      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. */
+      'multiple'?: HTMLElementTagNameMap['sb-toggle-group']['multiple'] | undefined;
       /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
       'disabled'?: HTMLElementTagNameMap['sb-toggle-group']['disabled'] | undefined;
-      /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"` use `values`. As the initial state, a `type="multiple"` group also reads a comma-separated `value` attribute: `<sb-toggle-group type="multiple" value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. A `type="single"` group takes the whole attribute as one value. */
+      /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. Any other group takes the whole attribute as one value. */
       'value'?: HTMLElementTagNameMap['sb-toggle-group']['value'] | undefined;
-      /** Controlled pressed set: the `type="multiple"` analog of `value`. */
+      /** Controlled pressed set: the `multiple` analog of `value`. */
       'values'?: HTMLElementTagNameMap['sb-toggle-group']['values'] | undefined;
       'oninput'?: Listener<HTMLElementTagNameMap['sb-toggle-group'], InputEvent> | undefined;
       'onchange'?: Listener<HTMLElementTagNameMap['sb-toggle-group'], Event> | undefined;

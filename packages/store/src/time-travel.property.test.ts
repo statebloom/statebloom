@@ -10,8 +10,8 @@ import fc from 'fast-check';
 import { asEntityId, asIntentId, type IntentId } from '@statebloom/core';
 import {
   applyServerResult,
-  cancel,
-  createIntent,
+  abandonIntent,
+  appendIntent,
   createLog,
   project,
   requeue,
@@ -32,37 +32,37 @@ const B = asEntityId('B');
 // with `requeue` (pending to queued, the offline-retry path) so generated sequences cover
 // conflicts, rejects, and requeues.
 type Action =
-  | { readonly entity: 'A' | 'B'; readonly status: string; readonly type: 'create' }
-  | { readonly entity: 'A' | 'B'; readonly type: 'submit' }
-  | { readonly entity: 'A' | 'B'; readonly type: 'requeue' }
-  | { readonly entity: 'A' | 'B'; readonly serverRevision: number; readonly type: 'ack' }
-  | { readonly entity: 'A' | 'B'; readonly type: 'reject' }
-  | { readonly currentRevision: number; readonly entity: 'A' | 'B'; readonly type: 'conflict' }
-  | { readonly entity: 'A' | 'B'; readonly type: 'cancel' }
-  | { readonly entity: 'A' | 'B'; readonly revision: number; readonly type: 'sync' };
+  | { readonly entity: 'A' | 'B'; readonly kind: 'create'; readonly status: string }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'submit' }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'requeue' }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'ack'; readonly serverRevision: number }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'reject' }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'conflict'; readonly serverRevision: number }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'cancel' }
+  | { readonly entity: 'A' | 'B'; readonly kind: 'sync'; readonly revision: number };
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({
-    type: fc.constant('create' as const),
+    kind: fc.constant('create' as const),
     entity: fc.constantFrom('A', 'B'),
     status: fc.string({ minLength: 1, maxLength: 5 }),
   }),
-  fc.record({ type: fc.constant('submit' as const), entity: fc.constantFrom('A', 'B') }),
-  fc.record({ type: fc.constant('requeue' as const), entity: fc.constantFrom('A', 'B') }),
+  fc.record({ kind: fc.constant('submit' as const), entity: fc.constantFrom('A', 'B') }),
+  fc.record({ kind: fc.constant('requeue' as const), entity: fc.constantFrom('A', 'B') }),
   fc.record({
-    type: fc.constant('ack' as const),
+    kind: fc.constant('ack' as const),
     entity: fc.constantFrom('A', 'B'),
     serverRevision: fc.integer({ min: 1, max: 6 }),
   }),
-  fc.record({ type: fc.constant('reject' as const), entity: fc.constantFrom('A', 'B') }),
+  fc.record({ kind: fc.constant('reject' as const), entity: fc.constantFrom('A', 'B') }),
   fc.record({
-    type: fc.constant('conflict' as const),
+    kind: fc.constant('conflict' as const),
     entity: fc.constantFrom('A', 'B'),
-    currentRevision: fc.integer({ min: 1, max: 6 }),
+    serverRevision: fc.integer({ min: 1, max: 6 }),
   }),
-  fc.record({ type: fc.constant('cancel' as const), entity: fc.constantFrom('A', 'B') }),
+  fc.record({ kind: fc.constant('cancel' as const), entity: fc.constantFrom('A', 'B') }),
   fc.record({
-    type: fc.constant('sync' as const),
+    kind: fc.constant('sync' as const),
     entity: fc.constantFrom('A', 'B'),
     revision: fc.integer({ min: 1, max: 6 }),
   })
@@ -82,10 +82,10 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
   let seq = 0;
   for (const action of actions) {
     const entityId = asEntityId(action.entity);
-    switch (action.type) {
+    switch (action.kind) {
       case 'create': {
         const id = asIntentId(`gen-${seq++}`);
-        log = createIntent(log, {
+        log = appendIntent(log, {
           id,
           entityTable: 'tasks',
           entityId,
@@ -93,7 +93,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
           op: 'update',
           expectedRevision: 1,
           auditLabel: 'x',
-          ts: seq,
+          createdAt: seq,
         });
         current.set(action.entity, id);
         break;
@@ -112,7 +112,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
         const id = current.get(action.entity);
         if (id)
           log = applyServerResult(log, id, {
-            type: 'ack',
+            kind: 'ack',
             serverRevision: action.serverRevision,
             rebaseSiblings: true,
           });
@@ -120,22 +120,22 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
       }
       case 'reject': {
         const id = current.get(action.entity);
-        if (id) log = applyServerResult(log, id, { type: 'reject' });
+        if (id) log = applyServerResult(log, id, { kind: 'reject' });
         break;
       }
       case 'conflict': {
         const id = current.get(action.entity);
         if (id)
           log = applyServerResult(log, id, {
-            type: 'conflict',
-            currentRevision: action.currentRevision,
-            currentValue: { status: 'srv' },
+            kind: 'conflict',
+            serverRevision: action.serverRevision,
+            serverValue: { status: 'srv' },
           });
         break;
       }
       case 'cancel': {
         const id = current.get(action.entity);
-        if (id) log = cancel(log, id);
+        if (id) log = abandonIntent(log, id);
         break;
       }
       case 'sync': {

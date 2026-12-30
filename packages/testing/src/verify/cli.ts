@@ -3,7 +3,7 @@
 //
 //   typecheck  tsc --noEmit
 //   template   statebloom-template-check (types inside html`...` templates, which tsc does not read)
-//   lint       oxlint ., then ast-grep scan src (statebloom-lint-preset's rules)
+//   lint       oxlint ., then ast-grep scan src (@statebloom/lint-preset's rules)
 //   boot       index.html's scripts loaded into happy-dom (or jsdom) under the app's Vite
 //              config: anything thrown, any coded diagnostic (`[SB203] ...`), any console.error,
 //              any custom element in the page that nothing registered
@@ -534,14 +534,14 @@ async function lint(root: string, lookup: HelpLookup, timeoutMs: number): Promis
     hasRules && hasSources ? tool(root, 'ast-grep', ['scan', 'src', '--json=compact']) : undefined;
   const astGrepSkipped =
     hasRules && !hasSources
-      ? "lint: statebloom-lint-preset's ast-grep rules did not run, there is no src directory"
-      : "lint: statebloom-lint-preset's ast-grep rules did not run (they need @ast-grep/cli and an sgconfig.yml)";
+      ? "lint: @statebloom/lint-preset's ast-grep rules did not run, there is no src directory"
+      : "lint: @statebloom/lint-preset's ast-grep rules did not run (they need @ast-grep/cli and an sgconfig.yml)";
   const rerun = [oxlint && 'npx --no oxlint .', astGrep && 'npx --no ast-grep scan src']
     .filter(Boolean)
     .join(' && ');
   if (oxlint === undefined && astGrep === undefined) {
     const reason =
-      'neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)';
+      'neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint @statebloom/lint-preset @ast-grep/cli)';
     return hasRules && !hasSources
       ? {
           ...skipped('lint', '', 'oxlint is not installed'),
@@ -588,7 +588,7 @@ async function lint(root: string, lookup: HelpLookup, timeoutMs: number): Promis
         rawFailure(
           'ast-grep',
           result.output,
-          'Check sgconfig.yml: its ruleDirs must point at node_modules/statebloom-lint-preset/rules.'
+          'Check sgconfig.yml: its ruleDirs must point at node_modules/@statebloom/lint-preset/rules.'
         )
       );
     }

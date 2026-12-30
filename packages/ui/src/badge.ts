@@ -25,7 +25,7 @@ export const badgeDeclaration = /* @__PURE__ */ declareElement({
   display: 'sb:inline-flex',
   props: {
     /** Semantic intent. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
     /** Accessible name, for a badge whose visible text alone does not convey full context. It also
      * sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive
      * technology may ignore the label; the name then replaces the visible text. An
@@ -67,7 +67,7 @@ const badgeTones: Record<BadgeTone, string> = {
   info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
   success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
   warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `sb:border-destructive-soft-border sb:bg-destructive-soft sb:text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger}`,
 };
 
 /** The classes of a badge beside its `display`, which the element's tag gets from the declaration. */

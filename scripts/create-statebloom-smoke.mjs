@@ -29,7 +29,7 @@
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
 //     `@statebloom/store` and `@statebloom/observe` to installable pinned versions.
-//   - Lint runs against `statebloom-lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
+//   - Lint runs against `@statebloom/lint-preset`'s compiled `dist/oxlint/preset.js`. Node refuses to
 //     strip types under a `node_modules` path, so a raw `.ts` preset works only inside this monorepo.
 //   - Strict install: pnpm's isolated layout, the scaffold's package.json exactly as shipped, and the
 //     tarballs reached only through `overrides` in a scratch pnpm-workspace.yaml
@@ -261,17 +261,17 @@ async function hmrBrowserCheck(projectDir, url) {
 
 /**
  * Grep the scaffolded project's production build output for the HMR plugin's injection markers.
- * `apply: 'serve'` is the mechanism @statebloom/vite-hmr relies on to keep HMR out of production
+ * `apply: 'serve'` is the mechanism @statebloom/vite-plugin relies on to keep HMR out of production
  * (the plugin's `transform` hook never runs during `vite build`); this is the end-to-end proof of
- * that against the built artifact, complementing @statebloom/vite-hmr's own unit assertion on the
- * returned `Plugin` object's `apply` field (`packages/vite-hmr/src/vite-statebloom-hmr.test.ts`).
+ * that against the built artifact, complementing @statebloom/vite-plugin's own unit assertion on the
+ * returned `Plugin` object's `apply` field (`packages/vite-plugin/src/vite-statebloom-hmr.test.ts`).
  */
 async function verifyProductionBuildHasNoHmr(projectDir) {
   const distDir = join(projectDir, 'dist');
   const markers = [
     '__statebloomInstallHmr',
-    'acceptDefineViewHotReload',
-    'installDefineViewHotReload',
+    'acceptDefineViewHmr',
+    'installDefineViewHmr',
     'statebloom:dev-snapshot',
   ];
   const offenders = [];
@@ -370,7 +370,7 @@ async function templateDiagnosticsCheck(projectDir) {
 const LINT_SEED_PATH = 'src/lint-seed.ts';
 const LINT_SEED_HTML = "import { html } from '@statebloom/view';\n";
 
-// One mistake per security rule of statebloom-lint-preset, and the code `npm run lint` must report.
+// One mistake per security rule of @statebloom/lint-preset, and the code `npm run lint` must report.
 // Each passes oxlint and statebloom-template-check, so ast-grep, the last step, is what fails.
 const LINT_SEEDS = [
   {

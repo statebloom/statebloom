@@ -3,7 +3,7 @@
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { pushedSyncSource, scriptedSubmitPort, storeSettled } from '@statebloom/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import type { SubmittedWrite } from '@statebloom/testing';
 import { createLocalStore, plainSignalFactory } from './local-store.js';
 import { runStoreCore } from './run-store-core.js';
@@ -16,7 +16,7 @@ interface Note {
 
 let handle: StoreHandle<'notes'> | undefined;
 afterEach(async () => {
-  await handle?.destroy();
+  await handle?.dispose();
   handle = undefined;
 });
 
@@ -52,7 +52,7 @@ async function open(
     }),
     (event) => queueMicrotask(() => worker.onmessage?.({ data: event }))
   );
-  handle = await createStore<'notes'>({ userId: 'user-a', worker, workspaceId: WS });
+  handle = await createSyncedStore<'notes'>({ userId: 'user-a', worker, workspaceId: WS });
   return handle;
 }
 
@@ -65,16 +65,16 @@ const rename = (title: string, expectedRevision: number, entityId = 'n1') => ({
   expectedRevision,
   id: asIntentId(`00000000-0000-4000-8000-${String((writes += 1)).padStart(12, '0')}`),
   op: 'update' as const,
-  ts: writes,
+  createdAt: writes,
 });
 
 describe('the store helpers with a store handle', () => {
   it('answer a write as scripted, deliver rows, and wait for the last answer', async () => {
     const server = scriptedSubmitPort<Note>(
-      { retryAfterMs: 1, type: 'retry' },
-      { delayMs: 20, rebaseSiblings: true, serverRevision: 2, type: 'ack' },
-      { currentRevision: 4, currentValue: { title: 'Theirs' }, type: 'conflict' },
-      { type: 'reject' }
+      { retryAfterMs: 1, kind: 'retry' },
+      { delayMs: 20, rebaseSiblings: true, serverRevision: 2, kind: 'ack' },
+      { serverRevision: 4, serverValue: { title: 'Theirs' }, kind: 'conflict' },
+      { kind: 'reject' }
     );
     const store = await open(server);
     const feed = pushedSyncSource();
@@ -109,8 +109,8 @@ describe('the store helpers with a store handle', () => {
 
   it('do not wait for a write the store has given up as unanswered', async () => {
     const server = scriptedSubmitPort<Note>(
-      { retryAfterMs: 0, type: 'retry' },
-      { rebaseSiblings: true, serverRevision: 2, type: 'ack' }
+      { retryAfterMs: 0, kind: 'retry' },
+      { rebaseSiblings: true, serverRevision: 2, kind: 'ack' }
     );
     const store = await open(server, { retryAttemptCap: 1 });
     await store.emit(rename('One', 1));
@@ -129,7 +129,7 @@ describe('the store helpers with createLocalStore', () => {
 
   it('answer each write, in order, and again after a retry', async () => {
     const store = createLocalStore<Note>({ signalFactory: plainSignalFactory });
-    const server = scriptedSubmitPort<Note>({ retryAfterMs: 0, type: 'retry' });
+    const server = scriptedSubmitPort<Note>({ retryAfterMs: 0, kind: 'retry' });
     store.update(N1, { title: 'Before the port' });
     const stop = server.serve(store);
     await expect(storeSettled(store, { timeoutMs: 20 })).rejects.toThrow(
@@ -137,8 +137,8 @@ describe('the store helpers with createLocalStore', () => {
     );
 
     server.answer(
-      { rebaseSiblings: true, serverRevision: 1, type: 'ack' },
-      { currentRevision: 5, currentValue: { title: 'Theirs' }, type: 'conflict' }
+      { rebaseSiblings: true, serverRevision: 1, kind: 'ack' },
+      { serverRevision: 5, serverValue: { title: 'Theirs' }, kind: 'conflict' }
     );
     await storeSettled(store);
     expect(store.project(N1)).toMatchObject({ revision: 1, value: { title: 'Before the port' } });
@@ -165,8 +165,8 @@ describe('scriptedSubmitPort', () => {
     given.abort(new Error('given up'));
     await expect(first).rejects.toThrow('given up');
     const second = server.submit(write);
-    server.answer({ type: 'reject' });
-    expect(await second).toEqual({ type: 'reject' });
+    server.answer({ kind: 'reject' });
+    expect(await second).toEqual({ kind: 'reject' });
   });
 });
 

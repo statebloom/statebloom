@@ -46,7 +46,7 @@ export interface ProjectionDefinition<Params, Row> {
   /** Row identity for incremental delta diffing. */
   rowEq(a: Row, b: Row): boolean;
   /**
-   * The store tables `query` reads, the base table of each overlay among them, and `intents` only when
+   * The store tables `query` reads, the base table of each overlay among them, and `statebloom_intents` only when
    * it reads that table itself. A store core then re-runs a subscription only after a change to one of
    * them. Absent means undeclared: the subscription is re-run after every change, so it is never left
    * stale.

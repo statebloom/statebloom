@@ -278,6 +278,11 @@ factory is the tag in camel case (`otpInput()`). `pnpm check:component-names` ho
 factories of both manifests to this (ADR-0041 §7). A head noun or a part word that is new goes into
 `scripts/statebloom-guards/component-name-words.mjs` with its reason, in the same change.
 
+[ADR-0048](adrs/0048-naming.md) has the rule for every other name the element brings: its exports, events
+and their detail types, hooks, custom properties, ids and files. `pnpm check:naming` holds what a script can
+read of it, for all packages. Rename what it reports, or add the name with a reason to
+`scripts/naming-exceptions.json`. An entry there with an `issue` goes when that issue renames the thing.
+
 A new module of `@statebloom/ui` that an application imports by subpath gets its own entry in
 `exports` of `packages/ui/package.json` and a row in the module table of its README. The map has no
 `./*` pattern, so every other module stays internal.
@@ -540,8 +545,8 @@ environment: it waits until its required reviewer approves the run.
 
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
-- the npm names: the `@statebloom` organization, which owns the scope of the twelve
-  `@statebloom/*` packages, and the unscoped names `create-statebloom` and `statebloom-lint-preset`.
+- the npm names: the `@statebloom` organization, which owns the scope of the thirteen
+  `@statebloom/*` packages, and the unscoped name `create-statebloom`.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
@@ -612,7 +617,7 @@ per package.
   than 5,000 words: `gen:api` fails and names the page (split that source file), and
   `pnpm run check:docs-site-build-output` checks the built pages again.
 - `PACKAGES` lists the packages with a page and `SUBPATHS` the entry points beyond a package's root.
-  `@statebloom/view/bundle` has none on purpose. `create-statebloom`, `statebloom-lint-preset` and
+  `@statebloom/view/bundle` has none on purpose. `create-statebloom`, `@statebloom/lint-preset` and
   `@statebloom/template-check` have no page; the index says why.
 - The root entry of `@statebloom/view` is its core and every subpath an advanced subject, so each of its
   exports is marked core or advanced, on its page and in `help-exports.json` (`CORE_PACKAGES`). A new

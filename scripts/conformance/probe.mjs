@@ -106,7 +106,7 @@ const inPage = {
   contrast: () => {
     const { behind, over, ratio, rgba } = window.__contrast;
     const CONTROLS =
-      'button, input, select, textarea, [role=checkbox], [role=switch], [role=slider], [role=radio], [role=combobox], [role=separator], [role=progressbar], [data-dp-trigger]';
+      'button, input, select, textarea, [role=checkbox], [role=switch], [role=slider], [role=radio], [role=combobox], [role=separator], [role=progressbar], [data-date-picker-trigger]';
     return [...document.querySelectorAll(`.gallery-demo :is(${CONTROLS})`)]
       .filter(
         (el) =>

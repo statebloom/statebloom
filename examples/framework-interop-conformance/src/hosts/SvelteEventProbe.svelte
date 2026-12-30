@@ -17,8 +17,8 @@
   that reaches nothing: "cannot be written down" and "compiles and registers nothing" are different
   findings and the matrix must not conflate them.
 
-  `onoverlay-close` is present, unlike the namespaced shape above: it is plain kebab-case, the same
-  reachable-everywhere shape as `oncount-change`, and is the real `OverlayElement`'s own event. It
+  `ondialog-close` is present, unlike the namespaced shape above: it is plain kebab-case, the same
+  reachable-everywhere shape as `oncount-change`, and is the real `DialogElement`'s own event. It
   proves that specific real name declaratively, not just the general kebab-case shape
   `oncount-change` already proves.
 
@@ -30,7 +30,7 @@
     onCountChangePascal: (event: Event) => void;
     onCountChangeFlat: (event: Event) => void;
     onCountChangeKebab: (event: Event) => void;
-    onOverlayClose: (event: Event) => void;
+    onDialogClose: (event: Event) => void;
     setElement: (element: HTMLElement | null) => void;
     tag: string;
   }
@@ -39,7 +39,7 @@
     onCountChangeFlat,
     onCountChangeKebab,
     onCountChangePascal,
-    onOverlayClose,
+    onDialogClose,
     setElement,
     tag,
   }: Props = $props();
@@ -57,5 +57,5 @@
   oncount-change={onCountChangeKebab}
   onCountChange={onCountChangePascal}
   oncountchange={onCountChangeFlat}
-  onoverlay-close={onOverlayClose}
+  ondialog-close={onDialogClose}
 ></svelte:element>

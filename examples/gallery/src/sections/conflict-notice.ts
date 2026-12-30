@@ -52,7 +52,7 @@ function elementNotice(): HTMLElement {
     keepMine: () => undefined,
     messages: { label: 'Changes in conflict, element' },
     store: {
-      resolveConflict: () => {
+      clearConflict: () => {
         element.conflicts = [];
       },
     },

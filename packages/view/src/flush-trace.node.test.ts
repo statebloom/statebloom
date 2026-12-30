@@ -82,7 +82,7 @@ describe('loading the span code', () => {
     const frames = buffer.all().filter((e) => e.op === 'frame');
     expect(frames).toHaveLength(2);
     const flush = only(buffer, 'flush');
-    expect(flush).toMatchObject({ traceId: frames[1]!.traceId, parentId: frames[1]!.spanId });
-    expect(only(buffer, 'commit')).toMatchObject({ parentId: flush.spanId });
+    expect(flush).toMatchObject({ traceId: frames[1]!.traceId, parentSpanId: frames[1]!.spanId });
+    expect(only(buffer, 'commit')).toMatchObject({ parentSpanId: flush.spanId });
   });
 });

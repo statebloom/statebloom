@@ -37,11 +37,11 @@ export interface DevSnapshotStore {
     readonly auditLabel: string;
     /** The fields that the intent changes. Their values are tags. */
     readonly change: unknown;
+    readonly createdAt: number;
     readonly entityId: string; // parse-once-exempt: a tag of the redaction
     readonly id: string;
     readonly serverRevision?: number;
     readonly status: string;
-    readonly ts: number;
   }>;
   /** The `label` of the devtools installation, when it has one. */
   readonly label?: string;
@@ -119,7 +119,7 @@ function graph(name: string | undefined): DevSnapshotNode[] {
  * production build has no signal graph and measures no renders.
  *
  * The renders are measured from `installStatebloomDevtools()` or {@link installRuntimeProfiler} on. In a page of a
- * Vite dev server with the plugin of `@statebloom/vite-hmr`, a tool that evaluates code calls it like this:
+ * Vite dev server with the plugin of `@statebloom/vite-plugin`, a tool that evaluates code calls it like this:
  *
  * ```ts
  * const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');

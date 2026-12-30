@@ -3,7 +3,7 @@
 // `startRouter` does. The docs site's Routing guide prints the code between the docgen-example
 // markers as its advanced path, and the test below runs it.
 import { html, render, type TemplateResult } from '@statebloom/view';
-import { teardownAnnouncer } from '@statebloom/view/announcer';
+import { unmountAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, expect, it } from 'vitest';
 import { currentMatch, setCurrentMatch } from './current-match.js';
 import { shouldHandleLinkClick } from './intercept.js';
@@ -76,7 +76,7 @@ export function runRouter(navigator: RouterNavigator, main: HTMLElement): () => 
 
 afterEach(() => {
   document.body.replaceChildren();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 it('renders each navigation, moves focus to the heading, and stops', () => {

@@ -8,7 +8,7 @@
 //
 // It is not a second reconciliation engine. It packages the existing pure machine, as the devtools
 // demo composes it by hand:
-//   - `createLog` / `createIntent` / `submit`: append a queued, then pending, intent (machine.ts);
+//   - `createLog` / `appendIntent` / `submit`: append a queued, then pending, intent (machine.ts);
 //   - `project`: reconcile base ⊕ active intent (machine.ts, the one reconciliation rule);
 //   - `stepCount` / `logAtStep`: time-travel over the store's step history (time-travel.ts).
 // The only thing this module adds is a thin stateful shell: it holds the current `IntentLog<V>`,
@@ -32,17 +32,17 @@
 // `project()` a `computed` or a `defineView` template could read and never see change, with no
 // error (#67). A consumer without signals passes `plainSignalFactory` by name and reacts through
 // `subscribe(listener)`, which every store has. An example with the real `signal`, where a computed
-// re-runs on dispatch, is examples/devtools-demo/src/local-store-todo.ts.
+// re-runs on emit, is examples/devtools-demo/src/local-store-todo.ts.
 
 import { asIntentId, type EntityId, type IntentId } from '@statebloom/core';
-import type { Intent } from '@statebloom/boundaries';
+import type { Intent, Unsubscribe } from '@statebloom/boundaries';
 import { entityKey, rowKey } from './id-key.js';
 import {
   acknowledgeReject as acknowledgeRejectTx,
   applyServerResult,
   clearConflict as clearConflictTx,
   collectGarbage,
-  createIntent,
+  appendIntent,
   createLog,
   findIntent,
   project,
@@ -84,6 +84,9 @@ export interface LocalStoreUpdateMeta {
   /** Semantic (dotted) audit label for this write, e.g. `todo.title.update`. Defaults to `local.update`
    *  (a valid semantic label), so the same intent also passes the synced coordinator's `emit` guard. */
   readonly auditLabel?: string;
+  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
+   *  strictly greater than every prior intent's `createdAt`, so a later `update` always wins. */
+  readonly createdAt?: number;
   /** The base revision this edit was computed against (causal base, invariant I3). Defaults to the
    *  current projection's revision, i.e. "edit the value as it reads right now"; for an entity with no
    *  base yet that already has a local create, that is the first stored revision (1), so the
@@ -92,16 +95,13 @@ export interface LocalStoreUpdateMeta {
   readonly expectedRevision?: number;
   /** Explicit intent id. Defaults to an auto-assigned UUID, so the intent passes the persistence id contract unchanged. */
   readonly id?: IntentId;
-  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
-   *  strictly greater than every prior intent's `ts`, so a later `update` always wins. */
-  readonly ts?: number;
 }
 
 export interface LocalStoreOptions<V extends object> {
   /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. */
   readonly base?: Readonly<Record<string, BaseRow<V>>>;
   /** The `entityTable` of the intents `update` makes. Defaults to `'local'`. Name the table of the
-   *  worker store's schema here when the log's intents move on to `createWritePathCoordinator`, which
+   *  synced store's schema here when the log's intents move on to `createWritePathCoordinator`, which
    *  refuses any other. */
   readonly entityTable?: string;
   /** How many steps the time-travel history (`stepCount`/`logAt`/`projectionAt`) keeps; the
@@ -128,23 +128,38 @@ export interface LocalStore<V extends object> {
    *  adopted, nor is a `serverValue` that is not an object (the conflict is still cleared). Writes still unsettled for the entity keep overlaying
    *  the new base. No-op if the id is not a surfaced conflict. */
   adoptConflict(intentId: IntentId): void;
+  /** Apply a server result to a pending intent: confirm `{kind:'ack',serverRevision}`, reject
+   *  `{kind:'reject'}`, or a `{kind:'conflict'}` snapshot. Thin wrapper over machine
+   *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
+   *  ack is its handoff: the change is applied to the entity's base at the acknowledged
+   *  revision (or the held one, if higher), or the base row goes for a delete, and the confirmed intent
+   *  leaves the live log. So acknowledge with the revision this write produced: one that includes the
+   *  write of somebody else would have the next edit overwrite it without a conflict. Afterwards every queued intent of the entity that is no longer held behind an
+   *  unacknowledged insert is submitted: a write waiting on a create goes pending once the create acks,
+   *  and a `retry` verdict's intent goes pending again, so both can be resolved in turn. A reject records an observable
+   *  `IntentReject` in `log.rejects` (the "no silent revert" record) and the overlay drops. This is
+   *  the seam the synced tier's server normally drives; the local tier exposes it so a consumer (e.g.
+   *  a demo or a fully-offline app) can model the full optimistic lifecycle without transport. */
+  applyServerResult(intentId: IntentId, result: ServerResult<V>): void;
   /** Clear a surfaced conflict without adopting its server row (discard): drops the `IntentConflict`
    *  and its rejected intent, and leaves the base as it is. Thin wrapper over machine
    *  `clearConflict`. To keep the user's change instead, `update` again with the conflict's
    *  `serverRevision` as `expectedRevision`, then clear: that `update` makes the server row the base, since it
    *  is a write to that row. No-op if the id is not a surfaced conflict. */
   clearConflict(intentId: IntentId): void;
-  /** Append + submit an already-built intent spec (the escape hatch that shares the synced tier's own
-   *  `NewIntent` builders verbatim), a delete (`op` `'delete'`) for example. Returns the intent id. */
-  dispatch(spec: NewIntent<V>): IntentId;
+  /** Add a write, as `emit` of the synced store does: append + submit an already-built intent spec (the
+   *  escape hatch that shares the synced tier's own `NewIntent` builders verbatim), a delete (`op`
+   *  `'delete'`) for example. It is done when it returns, with the intent id, where that of the synced
+   *  store returns a promise. */
+  emit(spec: NewIntent<V>): IntentId;
   /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base, put
    *  together when it is read (once per write; a reader of `log` re-runs on every write). This
    *  is the seam into the synced tier: the same intents recorded here plug into
    *  `createWritePathCoordinator` unchanged (moving from tier 2 to tier 3 adds transport without
    *  rewriting intents). Settled intents leave it: an acknowledged write is folded into `base` (see
-   *  `resolve`) and a superseded one is dropped, so its size follows the unsettled writes rather than
-   *  the session. A store without a server settles them by calling `resolve`. The cost of
-   *  `project`/`update`/`resolve` follows the unsettled writes of their entity alone, as long as
+   *  `applyServerResult`) and a superseded one is dropped, so its size follows the unsettled writes rather than
+   *  the session. A store without a server settles them by calling `applyServerResult`. The cost of
+   *  `project`/`update`/`applyServerResult` follows the unsettled writes of their entity alone, as long as
    *  `log` is unread, nothing subscribes and `historyLimit` is unset. The full step history is
    *  `logAt(stepCount())`. */
   readonly log: IntentLog<V>;
@@ -156,7 +171,7 @@ export interface LocalStore<V extends object> {
   /** Reconcile `entityId` through the current log (base overlaid by its active intent). Reads the
    *  entity's signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next write
    *  to this entity, and on no other.
-   *  `entityTable` defaults to the store's; name it for an intent `dispatch` recorded for another. */
+   *  `entityTable` defaults to the store's; name it for an intent `emit` recorded for another. */
   project(entityId: EntityId, entityTable?: string): ProjectedEntity<V> | undefined;
   /** `entityId`'s reconciled value as of step `step` (`project` over `logAt(step)`): time travel. */
   projectionAt(
@@ -164,26 +179,13 @@ export interface LocalStore<V extends object> {
     step: number,
     entityTable?: string
   ): ProjectedEntity<V> | undefined;
-  /** Apply a server result to a pending intent: confirm `{type:'ack',serverRevision}`, reject
-   *  `{type:'reject'}`, or a `{type:'conflict'}` snapshot. Thin wrapper over machine
-   *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
-   *  ack is its handoff: the change is applied to the entity's base at the acknowledged
-   *  revision (or the held one, if higher), or the base row goes for a delete, and the confirmed intent
-   *  leaves the live log. So acknowledge with the revision this write produced: one that includes the
-   *  write of somebody else would have the next edit overwrite it without a conflict. Afterwards every queued intent of the entity that is no longer held behind an
-   *  unacknowledged insert is submitted: a write waiting on a create goes pending once the create acks,
-   *  and a `retry` verdict's intent goes pending again, so both can be resolved in turn. A reject records an observable
-   *  `IntentReject` in `log.rejects` (the "no silent revert" record) and the overlay drops. This is
-   *  the seam the synced tier's server normally drives; the local tier exposes it so a consumer (e.g.
-   *  a demo or a fully-offline app) can model the full optimistic lifecycle without transport. */
-  resolve(intentId: IntentId, result: ServerResult<V>): void;
   /** Steps in the history: one per appended intent, up to `historyLimit`. A time-travel slider
    *  ranges over `[0, stepCount()]`. */
   stepCount(): number;
-  /** Subscribe to log changes (fires after every `update`/`dispatch` with the new log, which is then
+  /** Subscribe to log changes (fires after every `update`/`emit` with the new log, which is then
    *  put together over every entity). Returns an
    *  unsubscribe. Works with any `signalFactory`, including {@link plainSignalFactory}. */
-  subscribe(listener: (log: IntentLog<V>) => void): () => void;
+  subscribe(listener: (log: IntentLog<V>) => void): Unsubscribe;
   /** The one-line ergonomic path: append + submit an optimistic change to `entityId`, auto-assigning a
    *  monotonic id/ts and defaulting the audit label + expected revision. Returns the intent id. */
   update(entityId: EntityId, change: Partial<V>, meta?: LocalStoreUpdateMeta): IntentId;
@@ -243,7 +245,7 @@ function replace<Item>(
 }
 
 /**
- * Create an in-memory intent-log store. Packages the pure machine (`createLog`/`createIntent`/
+ * Create an in-memory intent-log store. Packages the pure machine (`createLog`/`appendIntent`/
  * `submit`/`project`) and time-travel (`stepCount`/`logAtStep`) behind a thin stateful shell, with
  * no reconciliation logic of its own. Entity-agnostic: `V` is any row value; the concrete entity
  * type (a todo, a bookmark, …) lives in the consumer, never here.
@@ -263,7 +265,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // The state, by `rowKey`: each entity's row, and the log of each entity that has writes, conflicts
   // or rejects, which is what the machine works on. Writes read these, never a signal, so
-  // `update`/`dispatch` called inside an `effect`, a `computed` or a `defineView` `state()` neither
+  // `update`/`emit` called inside an `effect`, a `computed` or a `defineView` `state()` neither
   // subscribes it to the store nor reports a top-level signal read (SB203).
   const rows = new Map(initial.base);
   const logs = new Map<string, IntentLog<V>>();
@@ -318,8 +320,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   const deletedAt = new Map<string, number>();
 
   const listeners = new Set<(log: IntentLog<V>) => void>();
-  // The `ts` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
-  // writes before it have settled or not: the step history holds those too, and projects them by `ts`.
+  // The `createdAt` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
+  // writes before it have settled or not: the step history holds those too, and projects them by `createdAt`.
   let clock = 0;
 
   // The step history time travel reads, kept apart from the live log so that log can let go
@@ -490,7 +492,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   }
 
   // Defined as a closure (not a `this`-bound method) so it stays correct under destructuring.
-  function dispatch(spec: NewIntent<V>): IntentId {
+  function emit(spec: NewIntent<V>): IntentId {
     // The same contract the synced tier enforces, so an intent recorded here plugs into
     // `createWritePathCoordinator` unchanged: fail at the first tier, with the coordinator's message.
     if (!isSemanticAuditLabel(spec.auditLabel)) {
@@ -504,7 +506,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     }
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);
-    const ts = Math.max(spec.ts, clock + 1);
+    const createdAt = Math.max(spec.createdAt, clock + 1);
     // A write made on the row of a conflict ("keep mine") goes over that row: with the base left as it was, the
     // ack would give the base's other fields the revision of a row that has other values.
     const { revision = 0 } = prev.base.get(key) ?? {};
@@ -512,9 +514,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       (it) => it.serverRevision === spec.expectedRevision && it.serverRevision > revision
     );
     const over = answered === undefined ? prev : withServerRow(prev, answered);
-    const next = submitReleased(createIntent(over, { ...spec, ts }));
+    const next = submitReleased(appendIntent(over, { ...spec, createdAt }));
     if (over !== prev) recordAdopted(key, over);
-    clock = ts;
+    clock = createdAt;
     record(next, spec.id);
     commit(key, prev, compact(next));
     return spec.id;
@@ -557,11 +559,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       };
     },
 
-    dispatch,
+    emit,
 
     update(entityId, change, meta = {}) {
       const id = meta.id ?? asIntentId(crypto.randomUUID());
-      const ts = meta.ts ?? clock + 1;
+      const createdAt = meta.createdAt ?? clock + 1;
       // Unpinned: the current projection's revision. For an entity whose only row is a local create
       // that is the first stored revision, 1 (`project`), so the edit is not itself taken for a
       // create; a wholly unknown entity's first write is the create (0).
@@ -569,7 +571,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         meta.expectedRevision ??
         project(view(rowKey(ownTable, entityId)), ownTable, entityId)?.revision ??
         0;
-      return dispatch({
+      return emit({
         id,
         entityTable: ownTable,
         entityId,
@@ -577,11 +579,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         change,
         expectedRevision,
         auditLabel: meta.auditLabel ?? 'local.update',
-        ts,
+        createdAt,
       });
     },
 
-    resolve(intentId, result) {
+    applyServerResult(intentId, result) {
       const intent = intents.get(intentId);
       if (intent === undefined) return commitNothing();
       const key = entityKey(intent);

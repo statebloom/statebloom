@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createTraceBuffer, type TraceBuffer, type TraceEvent } from '@statebloom/observe';
 import { MountHost } from '@statebloom/view/controllers';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { withTracing, type BeginRequest } from './trace.js';
@@ -24,7 +24,7 @@ function makeCore(emit: (event: StoreEvent) => void, begin: BeginRequest): Store
         emit({
           kind: 'delta',
           subscriptionId: req.subscriptionId,
-          delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
+          delta: { kind: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
     },
@@ -60,7 +60,7 @@ async function boot(traceOn: boolean): Promise<{
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     schedule: (fn) => fn(),
     worker,
@@ -110,10 +110,10 @@ describe('a trace from the store into the view', () => {
     const frame = find(events, 'projection/frame');
     const flush = find(events, 'view/flush');
     const commit = find(events, 'view/commit');
-    expect(handled.parentId).toBe(subscribe.spanId);
-    expect(frame.parentId).toBe(handled.spanId);
-    expect(flush.parentId).toBe(frame.spanId);
-    expect(commit.parentId).toBe(flush.spanId);
+    expect(handled.parentSpanId).toBe(subscribe.spanId);
+    expect(frame.parentSpanId).toBe(handled.spanId);
+    expect(flush.parentSpanId).toBe(frame.spanId);
+    expect(commit.parentSpanId).toBe(flush.spanId);
     expect(flush.queuedMs).toBeGreaterThan(0);
 
     const path = buffer.criticalPath(subscribe.traceId);

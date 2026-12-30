@@ -1,0 +1,124 @@
+{
+  "about": "What scripts/statebloom-guards/naming.mjs lets through (adrs/0048-naming.md). Its header says what `names` holds for each rule. `issue` is the task that renames them: it removes the names here in the same change. An entry without one stays, for its reason.",
+  "tailwindKeys": [
+    {
+      "name": "--tw-*",
+      "reason": "What Tailwind's own utilities write into the compiled `styles.css`."
+    },
+    {
+      "name": "--default-*",
+      "reason": "Tailwind's defaults for the `transition` utilities, compiled into `styles.css`."
+    },
+    {
+      "name": "--animate-*",
+      "reason": "Tailwind namespace of `animate-spin` and `animate-pulse`."
+    },
+    {
+      "name": "--color-*",
+      "reason": "Tailwind namespace of the color utilities, which alias the `--sb-` tokens."
+    },
+    {
+      "name": "--container-*",
+      "reason": "Tailwind namespace of the widths, such as `max-w-md`."
+    },
+    {
+      "name": "--ease-*",
+      "reason": "Tailwind namespace of the timing functions."
+    },
+    {
+      "name": "--font-*",
+      "reason": "Tailwind namespaces of the font families and the font weights."
+    },
+    {
+      "name": "--outline-width-*",
+      "reason": "Tailwind namespace of `outline-focus`."
+    },
+    {
+      "name": "--radius-*",
+      "reason": "Tailwind namespace of the `rounded-*` utilities."
+    },
+    {
+      "name": "--ring-width-*",
+      "reason": "Tailwind namespace of `ring-focus`."
+    },
+    {
+      "name": "--shadow-*",
+      "reason": "Tailwind namespace of the `shadow-*` utilities."
+    },
+    {
+      "name": "--spacing",
+      "reason": "Tailwind's spacing unit. A theme sets it, and the switch pins it for its own geometry."
+    },
+    {
+      "name": "--stroke-width-*",
+      "reason": "Tailwind namespace of `stroke-icon`."
+    },
+    {
+      "name": "--text-*",
+      "reason": "Tailwind namespace of the font sizes and their line heights."
+    },
+    {
+      "name": "--transition-duration-*",
+      "reason": "Tailwind namespace of the `duration-*` utilities."
+    },
+    {
+      "name": "--z-index-*",
+      "reason": "Tailwind namespace of the `z-*` utilities."
+    }
+  ],
+  "reactivePrimitives": [
+    {
+      "name": "computed",
+      "reason": "The word of Preact Signals for a derived signal."
+    },
+    {
+      "name": "keyedMap",
+      "reason": "A derived signal over a list, on `@statebloom/view/signals` beside `computed`."
+    }
+  ],
+  "exceptions": [
+    {
+      "rule": "event",
+      "names": [
+        "sb-table row-activate",
+        "sb-table cursor-change",
+        "sb-table selection-change",
+        "sb-table edit-commit",
+        "sb-table window-change",
+        "sb-table row-preview",
+        "sb-virtual-list row-activate",
+        "sb-virtual-list cursor-change",
+        "sb-virtual-list selection-change",
+        "sb-virtual-list edit-commit",
+        "sb-virtual-list window-change",
+        "sb-virtual-list row-preview"
+      ],
+      "reason": "Both elements fire these events of the grid layer they share, with one type each, so the type is named after the event alone."
+    },
+    {
+      "rule": "event",
+      "names": ["sb-table sort-change"],
+      "reason": "Named `SortChangeDetail` like the types of the other events of the grid layer, though only the table sorts."
+    },
+    {
+      "rule": "create",
+      "names": ["scrollPositionOf"],
+      "reason": "It looks up the position a list already keeps, and that list releases it. Nothing is made."
+    },
+    {
+      "rule": "create",
+      "names": ["messageSource"],
+      "reason": "Its result is a value passed to an element or to `defineView`. The owner listed it among the bare nouns (#833)."
+    },
+    {
+      "rule": "create",
+      "names": ["instrument"],
+      "reason": "It returns the projection source it is given, with tracing around it. The caller already has the thing with `subscribe`."
+    },
+    {
+      "rule": "create",
+      "names": ["observeInputLatency"],
+      "reason": "`observe…` is the verb for measuring what the platform reports, as in `observeMainThread`. The result ends with `stop()`."
+    }
+  ]
+}

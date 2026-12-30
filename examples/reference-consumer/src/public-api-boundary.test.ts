@@ -1,5 +1,5 @@
 // The structural check that the reference app uses no kernel internals. Its write-path surface
-// (bookmark-app.ts: descriptor, mutation adapter, commands, submit port) builds on the
+// (bookmark-app.ts: overlay definition, mutation adapter, commands, submit port) builds on the
 // `@statebloom/store` barrel alone. Its store worker adds `@statebloom/store/worker`, and nothing of the
 // example imports `@statebloom/store/internal` or an application package. We assert it by reading the
 // modules' own source (Vite `?raw`), as @statebloom/store's own guard does.

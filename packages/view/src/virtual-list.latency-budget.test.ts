@@ -5,7 +5,7 @@
 // `latency-budget.test.ts`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 // vitest hoists `vi.mock` calls above imports at transform time, so this still intercepts the
 // `./latency-budget` import `virtual-list.ts` makes internally, regardless of source order here.
@@ -20,7 +20,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r: Row) => r.id },
   { key: 'title', cell: (r: Row) => r.title },
 ];
@@ -28,7 +28,7 @@ const columns: Column<Row>[] = [
 const ROW_H = 20;
 let container: HTMLElement;
 // Undisposed instances leave their per-row effects and container listeners live for the rest of
-// the file; disposing in afterEach (even when a test already calls destroy() itself)
+// the file; disposing in afterEach (even when a test already calls dispose() itself)
 // guards against a test throwing before reaching its own cleanup.
 let currentList: VirtualList<Row> | undefined;
 
@@ -50,12 +50,12 @@ function mkRows(n: number): Row[] {
 }
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   // The announcer mounts as a sibling of the grid; clear stray live regions between tests.
@@ -74,7 +74,7 @@ describe('grid keydown latency-budget wiring', () => {
     expect(measureBudgetSpy).toHaveBeenCalledWith('grid-key-handler', 16, expect.any(Function));
     // The wrapped work still ran (cursor actually moved from its initial rank 0) — transparent wrap.
     expect(list.selectedRank).toBe(1);
-    list.destroy();
+    list.dispose();
   });
 
   it('still runs the wrapped selection logic even when the budget gate is bypassed by the mock', () => {
@@ -83,6 +83,6 @@ describe('grid keydown latency-budget wiring', () => {
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(list.selectedRank).toBe(2);
-    list.destroy();
+    list.dispose();
   });
 });

@@ -67,9 +67,7 @@ describe('registerIcons + icon — directional entries', () => {
         'aria-hidden="true">\n' +
         '    <path d="m9 18 6-6-6-6"></path>\n  </svg>'
     );
-    expect(
-      markup(mount(icon('TestDirectionalBare', { ariaLabel: 'L', class: 'x', size: 'lg' })))
-    ).toBe(
+    expect(markup(mount(icon('TestDirectionalBare', { label: 'L', class: 'x', size: 'lg' })))).toBe(
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
         'stroke-linecap="round" stroke-linejoin="round" class="sb:size-6 sb:stroke-icon x" role="img" ' +
         'aria-label="L">\n    <path d="m9 18 6-6-6-6"></path>\n  </svg>'
@@ -152,17 +150,17 @@ describe('icon — wrapper mechanism (sizing, viewBox, stroke, a11y)', () => {
     expect(el.hasAttribute('aria-label')).toBe(false);
   });
 
-  it('exposes an accessible name when ariaLabel is given (role=img, not hidden)', () => {
+  it('exposes an accessible name when label is given (role=img, not hidden)', () => {
     registerIcons({ TestMechanismLabelled: svg`<path d="M0 0" />` });
-    const el = mount(icon('TestMechanismLabelled', { ariaLabel: 'Widget' }));
+    const el = mount(icon('TestMechanismLabelled', { label: 'Widget' }));
     expect(el.getAttribute('role')).toBe('img');
     expect(el.getAttribute('aria-label')).toBe('Widget');
     expect(el.hasAttribute('aria-hidden')).toBe(false);
   });
 
-  it('treats an empty ariaLabel as decorative (no bogus empty name)', () => {
+  it('treats an empty label as decorative (no bogus empty name)', () => {
     registerIcons({ TestMechanismEmptyLabel: svg`<path d="M0 0" />` });
-    const el = mount(icon('TestMechanismEmptyLabel', { ariaLabel: '' }));
+    const el = mount(icon('TestMechanismEmptyLabel', { label: '' }));
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.hasAttribute('role')).toBe(false);
   });

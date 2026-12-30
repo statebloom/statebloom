@@ -1,8 +1,8 @@
 // Headless Table. Table does not re-implement virtualization, row selection, or grid keyboard
 // navigation: virtual-list.ts already ships all of that (recycled/virtualized `role="grid"`, a
-// `Column<Row>` config, a `role="columnheader"` header row, `role="gridcell"` cells with
+// `VirtualListColumn<Row>` config, a `role="columnheader"` header row, `role="gridcell"` cells with
 // `aria-colindex`/`aria-colcount`, `aria-multiselectable` + row-level `aria-selected`
-// multi-selection with `onSelect`/`onSelectionChange` hooks, roving grid keyboard nav, and a live
+// multi-selection with `onCursorChange`/`onSelectionChange` hooks, roving grid keyboard nav, and a live
 // region). Per ADR-0010 §5, a data/config-driven primitive stays a config-object factory rather than
 // authored compound parts (nobody hand-authors 10k rows), so Table is `createTable(options)`
 // composing `createVirtualList(options)` for the body.
@@ -11,8 +11,8 @@
 //  1. Sortable column headers: the `aria-sort` affordance virtual-list lacks. Table augments the
 //     header row virtual-list already renders: each sortable `role="columnheader"` gains an
 //     `aria-sort` attribute and cycles none→ascending→descending→none on click and on Enter/Space,
-//     firing `onSort(columnKey, direction)`. The header row joins the grid's keyboard model instead
-//     of adding Tab stops: vlist-header.ts has the keys, which the headers of a list share. The header
+//     firing `onSortChange(columnKey, direction)`. The header row joins the grid's keyboard model instead
+//     of adding Tab stops: virtual-list-header.ts has the keys, which the headers of a list share. The header
 //     cell is the control, so what says it can be activated is its description (the `sort` message), not a
 //     `button` nested in it, which would be a second element for the grid's focus to name.
 //     Headless: Table never re-sorts the data; it emits the hook, and the consumer re-sorts and
@@ -27,11 +27,11 @@
 //     because it renders no filter controls and therefore has no filter gesture.
 //
 // It composes virtual-list as-is. Column alignment between the augmented header and the virtualized
-// body is one shared `--vlist-cols` grid-template on the container, driven by `gridTemplateColumns`:
+// body is one shared `--sb-virtual-list-columns` grid-template on the container, driven by `gridTemplateColumns`:
 // virtual-list lays out the header and every data row as a CSS grid reading that property inline,
 // so one template aligns them without any stylesheet.
 import {
-  type Column,
+  type VirtualListColumn,
   type VirtualList,
   type VirtualListOptions,
   createList,
@@ -43,8 +43,8 @@ import {
   type TableMessages,
 } from './messages.js';
 import { untrack } from './signals.js';
-import { addHeaderControl } from './vlist-header.js';
-import { gridText } from './vlist-state.js';
+import { addHeaderControl } from './virtual-list-header.js';
+import { gridText } from './virtual-list-state.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 
 /** The text of the table, and of the list in it. */
@@ -81,8 +81,8 @@ export interface TableQuery {
   sort: TableSortState | null;
 }
 
-/** A virtual-list {@link Column} plus Table's per-column query flags. */
-export interface TableColumn<Row> extends Column<Row> {
+/** A virtual-list {@link VirtualListColumn} plus Table's per-column query flags. */
+export interface TableColumn<Row> extends VirtualListColumn<Row> {
   /** Eligible for a consumer-owned value filter; enables `data-filtered` reflection on its header. */
   filterable?: boolean;
   /**
@@ -100,7 +100,7 @@ export interface TableColumn<Row> extends Column<Row> {
    */
   sortable?: boolean;
   /**
-   * Comparable/filterable scalar for this column. Not `Column.cell`, which returns `unknown` (it may
+   * Comparable/filterable scalar for this column. Not `VirtualListColumn.cell`, which returns `unknown` (it may
    * be a lit-html result), and not `CellEditor.value`'s `string`: `number` keeps numeric columns off
    * a lexicographic ordering, and `null` must survive the accessor because a NULL has to sort last
    * in both directions; coercing it to `''` here would make that undecidable downstream. Required
@@ -114,7 +114,7 @@ export interface TableColumn<Row> extends Column<Row> {
  * {@link createTable} options. A superset of {@link VirtualListOptions} (every field threads through
  * to the composed virtual-list) minus `columns` (widened to {@link TableColumn}), plus Table's
  * additional fields: `caption` (accessible name), `gridTemplateColumns` (header/body column
- * alignment), `onSort` (the sort hook), and optional controlled initial `sort`/`filters`/
+ * alignment), `onSortChange` (the sort hook), and optional controlled initial `sort`/`filters`/
  * `globalFilter` state.
  */
 export interface TableOptions<Row> {
@@ -131,12 +131,12 @@ export interface TableOptions<Row> {
   globalFilter?: string;
   /**
    * CSS `grid-template-columns` shared by the header row and every data row so their columns align.
-   * Set as the `--vlist-cols` custom property on the container; the header and each data row are
+   * Set as the `--sb-virtual-list-columns` custom property on the container; the header and each data row are
    * laid out inline as CSS grids reading it, so no stylesheet is needed for alignment. Omit
    * it for equal-width columns. Tracks must be content-independent (fixed lengths / `fr` /
    * `minmax(0, …)`), never `auto`/`max-content`: each row is its own independent grid, so only
    * content-independent tracks align across rows. Cells clip what does not fit; theming (colours,
-   * borders, gaps, the sticky header's background) targets `[data-vlist]` in your own CSS. Tracks that
+   * borders, gaps, the sticky header's background) targets `[data-virtual-list]` in your own CSS. Tracks that
    * are together wider than the container make the table scroll sideways, and rows then render only
    * the cells in view, a few beside them, and those in use.
    */
@@ -150,9 +150,9 @@ export interface TableOptions<Row> {
   messages?: Partial<GridMessages & TableMessages> | undefined;
   /** See `VirtualListOptions.multiselectable`. */
   multiselectable?: boolean;
-  onActivate?: (rank: number, row: Row | null) => void;
+  onCursorChange?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
-  onSelect?: (rank: number, row: Row | null) => void;
+  onRowActivate?: (rank: number, row: Row | null) => void;
   /** See `VirtualListOptions.onSelectionChange`: `all` reports a select-all, `pending` the selected
    * ranks without a loaded row. */
   onSelectionChange?: VirtualListOptions<Row>['onSelectionChange'];
@@ -161,7 +161,7 @@ export interface TableOptions<Row> {
    * Headless: Table only emits; the consumer re-sorts the data and feeds the new order back through
    * `TableHandle.apply()`. `columnKey` is the activated column's `key`.
    */
-  onSort?: (columnKey: string, direction: SortDirection | 'none') => void;
+  onSortChange?: (columnKey: string, direction: SortDirection | 'none') => void;
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
   /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
@@ -182,7 +182,7 @@ export interface TableOptions<Row> {
 }
 
 /**
- * The handle a host drives a Table through. `apply`/`destroy` mirror the composed virtual-list;
+ * The handle a host drives a Table through. `apply`/`dispose` mirror the composed virtual-list;
  * `list` is the virtual-list handle itself, so the full selection/edit API (`selectIndex`,
  * `toggleSelection`, `selectAll`, `beginEdit`, …) is delegated and never reimplemented. `sort`/`setSort`
  * and `filters`/`globalFilter`/`setFilters`/`setGlobalFilter` expose the query state Table owns on
@@ -190,7 +190,7 @@ export interface TableOptions<Row> {
  */
 export interface TableHandle<Row> {
   apply(delta: ProjectionDelta<Row>): void;
-  destroy(): void;
+  dispose(): void;
   readonly filters: TableColumnFilters;
   readonly globalFilter: string;
   /** The composed virtual-list: selection, keyboard nav, and inline edit all live here. */
@@ -204,12 +204,12 @@ export interface TableHandle<Row> {
   /**
    * Replace the column filters. Reflects `data-filtered`; emits nothing: the primitive renders no
    * filter controls, so there is no filter gesture, and a hook here could only ever fire in
-   * response to the consumer's own call. (`setSort` likewise does not fire `onSort`.)
+   * response to the consumer's own call. (`setSort` likewise does not fire `onSortChange`.)
    */
   setFilters(next: TableColumnFilters): void;
   /** Replace the global search term. Reflects `data-filtered` on searchable headers; emits nothing. */
   setGlobalFilter(next: string): void;
-  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSort`. */
+  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSortChange`. */
   setSort(next: TableSortState | null): void;
   readonly sort: TableSortState | null;
 }
@@ -241,13 +241,13 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   const { list, state } = createList(options as VirtualListOptions<Row>);
 
   // ── Caption: the grid's accessible name ────────────────────────────────────
-  // virtual-list snapshots container attrs for restore on destroy but not aria-label, so Table owns
-  // this attribute's full lifecycle (set here, removed in destroy()).
+  // virtual-list snapshots container attrs for restore on dispose but not aria-label, so Table owns
+  // this attribute's full lifecycle (set here, removed in dispose()).
   container.setAttribute('aria-label', options.caption);
 
   // ── Column alignment: one shared grid-template on header + body ─────────────
   if (options.gridTemplateColumns !== undefined) {
-    container.style.setProperty('--vlist-cols', options.gridTemplateColumns);
+    container.style.setProperty('--sb-virtual-list-columns', options.gridTemplateColumns);
   }
 
   // ── Sortable headers ───────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   // Collected in the same header pass as `sortableCells`, because the two capabilities are
   // independent: a searchable-but-not-sortable column (the `title` case) is invisible to
   // `sortableCells`, and a second pass would have to re-walk cells the sort pass has already
-  // destructively rewritten with `replaceChildren`.
+  // rewritten from scratch with `replaceChildren`.
   const filterableCells: FilterableCell[] = [];
 
   // ADR-0008 `data-filtered` styling hook, per header cell, matching `data-sort`'s placement,
@@ -308,7 +308,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     const dir = nextSortDirection(currentSort, columnKey);
     currentSort = dir === 'none' ? null : { columnKey, direction: dir };
     applySortAttrs();
-    options.onSort?.(columnKey, dir);
+    options.onSortChange?.(columnKey, dir);
   };
 
   // The list renders its header row once, when it is created, so the cells exist and what is written on
@@ -329,7 +329,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     // `role="button"` or an `aria-sort="none"` would be an a11y defect, not harmless extra markup.
     if (!col.sortable) continue;
     // The header cell itself is the control: it keeps its content and `role="columnheader"`, is
-    // never a Tab stop (the grid is one), and is reached with the grid's keys (vlist-header.ts).
+    // never a Tab stop (the grid is one), and is reached with the grid's keys (virtual-list-header.ts).
     cell.id = `${headerIdPrefix}${i + 1}`;
     cell.dataset.sortable = '';
     addHeaderControl(state, { cell, press: () => cycle(col.key), target: cell });
@@ -355,14 +355,15 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
 
   return {
     apply: (delta) => list.apply(delta),
-    destroy() {
+    dispose() {
       for (const dispose of disposers) dispose();
       container.removeAttribute('aria-label');
       // Table owns `data-filtered`'s full lifecycle the way it owns `aria-label`'s: virtual-list
       // snapshots neither, so an undone Table must leave the header cells as it found them.
       for (const { cell } of filterableCells) delete cell.dataset.filtered;
-      if (options.gridTemplateColumns !== undefined) container.style.removeProperty('--vlist-cols');
-      list.destroy();
+      if (options.gridTemplateColumns !== undefined)
+        container.style.removeProperty('--sb-virtual-list-columns');
+      list.dispose();
     },
     get filters() {
       return currentFilters;

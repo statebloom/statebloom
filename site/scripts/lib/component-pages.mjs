@@ -201,11 +201,11 @@ export const COMPONENT_MAP = {
     related: ['input', 'textarea'],
   },
   dialog: {
-    elements: ['sb-overlay'],
+    elements: ['sb-dialog'],
     exports: {
       '@statebloom/ui/dialog': [
-        'dialog',
-        'alertDialog',
+        'openDialog',
+        'openAlertDialog',
         'dialogBody',
         'DialogOptions',
         'AlertDialogOptions',
@@ -216,8 +216,8 @@ export const COMPONENT_MAP = {
     related: ['drawer', 'nested-layers'],
   },
   drawer: {
-    elements: ['sb-overlay'],
-    exports: { '@statebloom/ui/drawer': ['drawer', 'DrawerOptions', 'DrawerHandle'] },
+    elements: ['sb-dialog'],
+    exports: { '@statebloom/ui/drawer': ['openDrawer', 'DrawerOptions', 'DrawerHandle'] },
     related: ['dialog'],
   },
   'empty-state': {
@@ -240,7 +240,7 @@ export const COMPONENT_MAP = {
         'errorStateClass',
         'defineErrorState',
         'ErrorStateOptions',
-        'ErrorStateActionDetail',
+        'ErrorStateActionActivateDetail',
         'ErrorStateTestIds',
       ],
     },
@@ -337,8 +337,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/radio-card': [
         'radioGroupCardClass',
         'radioCardClass',
-        'RadioGroupCardOptions',
-        'RadioCardOptions',
+        'RadioGroupCardClassOptions',
+        'RadioCardClassOptions',
       ],
     },
     related: ['segmented-control'],
@@ -379,8 +379,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/segmented-control': [
         'segmentedControlClass',
         'segmentedItemClass',
-        'SegmentedControlOptions',
-        'SegmentedItemOptions',
+        'SegmentedControlClassOptions',
+        'SegmentedItemClassOptions',
       ],
     },
     related: ['radio-card'],
@@ -513,7 +513,7 @@ export const COMPONENT_MAP = {
         'virtualList',
         'VirtualListOptions',
         'VirtualList',
-        'Column',
+        'VirtualListColumn',
         'GridKeymap',
         'SelectionChangeDetail',
         'SelectedRange',

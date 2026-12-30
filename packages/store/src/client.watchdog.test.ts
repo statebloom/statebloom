@@ -3,7 +3,7 @@
 // detector logic is exercised deterministically by driving the captured `tick` by hand.
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WatchdogOptions, type WorkerLike } from './client.js';
+import { createSyncedStore, type WatchdogOptions, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 // A store serves exactly one workspace; these tests boot a single fixture workspace.
@@ -65,7 +65,7 @@ describe('store handle liveness watchdog', () => {
   it('does not fire onWatchdogMiss while the worker keeps ponging (no false positive under load)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => true });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -77,13 +77,13 @@ describe('store handle liveness watchdog', () => {
     for (let i = 0; i < 20; i++) tick();
 
     expect(missed).not.toHaveBeenCalled();
-    await store.destroy();
+    await store.dispose();
   });
 
   it('fires onWatchdogMiss after missThreshold consecutive missed pongs (hung/killed worker)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false }); // worker never pongs
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -101,14 +101,14 @@ describe('store handle liveness watchdog', () => {
     tick(); // miss 3: fire
     expect(missed).toHaveBeenCalledTimes(1);
 
-    await store.destroy();
+    await store.dispose();
   });
 
   it('a single dropped pong does not trip the watchdog (jitter tolerance)', async () => {
     const { opts, tick } = withCapturedTimer();
     // Pong every ping except the 3rd: a lone blip surrounded by healthy pongs.
     const worker = makeWorker({ onPing: (n) => n !== 3 });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -120,13 +120,13 @@ describe('store handle liveness watchdog', () => {
     for (let i = 0; i < 20; i++) tick();
 
     expect(missed).not.toHaveBeenCalled();
-    await store.destroy();
+    await store.dispose();
   });
 
-  it('stops pinging after destroy (no further ticks act)', async () => {
+  it('stops pinging after dispose (no further ticks act)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -134,7 +134,7 @@ describe('store handle liveness watchdog', () => {
     });
     const missed = vi.fn();
     store.onWatchdogMiss(missed);
-    await store.destroy();
+    await store.dispose();
 
     for (let i = 0; i < 10; i++) tick(); // timer captured=null after stop, so a no-op
 
@@ -145,7 +145,7 @@ describe('store handle liveness watchdog', () => {
 describe('store handle post-boot worker-error seam', () => {
   it('routes a post-boot { kind: "error" } to onWorkerError listeners', async () => {
     const worker = makeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -156,12 +156,12 @@ describe('store handle post-boot worker-error seam', () => {
     worker.emit({ kind: 'error', message: 'sync apply failed' });
 
     expect(seen).toEqual(['sync apply failed']);
-    await store.destroy();
+    await store.dispose();
   });
 
   it('an unsubscribed worker-error listener receives no events', async () => {
     const worker = makeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -173,6 +173,6 @@ describe('store handle post-boot worker-error seam', () => {
     worker.emit({ kind: 'error', message: 'boom' });
 
     expect(seen).toEqual([]);
-    await store.destroy();
+    await store.dispose();
   });
 });

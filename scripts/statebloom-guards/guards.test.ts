@@ -418,7 +418,7 @@ describe('layout-animations', () => {
 describe('aria-styling', () => {
   const ok = {
     'packages/ui/src/a.ts':
-      "// never aria-[invalid=true]: as a style\nexport const c = 'data-[invalid]:border-destructive';\nexport const a = 'aria-invalid=\"true\"';\n",
+      "// never aria-[invalid=true]: as a style\nexport const c = 'data-[invalid]:border-danger';\nexport const a = 'aria-invalid=\"true\"';\n",
     'packages/ui/src/a.test.ts': "expect(cls).not.toContain('aria-[invalid');\n",
   };
 
@@ -462,7 +462,7 @@ describe('aria-styling', () => {
         'packages/ui/variants.css':
           '/* never styled off [aria-invalid]\n   nor .x[aria-invalid="true"] { }\n*/\n.y { color: red; }\n',
         'packages/ui/src/b.ts':
-          '/**\n * Do not write [&[aria-invalid=true]]:border-destructive.\n */\nexport const b = 1;\n',
+          '/**\n * Do not write [&[aria-invalid=true]]:border-danger.\n */\nexport const b = 1;\n',
       }),
     ]);
     expect(result.status).toBe(0);
@@ -470,8 +470,8 @@ describe('aria-styling', () => {
 
   // Both spellings, in TypeScript and in the real stylesheets under `packages/ui`.
   it.each([
-    ['packages/view/src/x.ts', "export const c = 'aria-[invalid=true]:border-destructive';\n"],
-    ['packages/ui/src/x.ts', "export const c = '[&[aria-invalid=true]]:border-destructive';\n"],
+    ['packages/view/src/x.ts', "export const c = 'aria-[invalid=true]:border-danger';\n"],
+    ['packages/ui/src/x.ts', "export const c = '[&[aria-invalid=true]]:border-danger';\n"],
     ['packages/ui/src/x.ts', "export const c = 'has-[[aria-invalid]]:ring-1';\n"],
     ['packages/ui/src/x.css', '.f[aria-invalid="true"] { outline: 1px dashed; }\n'],
     ['packages/ui/variants.css', '.f[aria-invalid="true"] { outline: 1px dashed; }\n'],
@@ -561,7 +561,7 @@ describe('built-in-text', () => {
   });
 
   it('asks for every file of its developer list once one is there', () => {
-    const rel = 'packages/view/src/strict-read-check.ts';
+    const rel = 'packages/view/src/top-level-signal-read-check.ts';
     const root = fixture({ ...files, [rel]: "export const message = 'Read it later.';\n" });
     const result = guard('built-in-text', ['--root', root]);
     expect(result.status).toBe(1);
@@ -1064,7 +1064,7 @@ describe('docs-site-build-output', () => {
     'api/ui',
     'api/testing',
     'api/devtools',
-    'api/vite-hmr',
+    'api/vite-plugin',
   ];
   const CSP =
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'";
@@ -1862,7 +1862,10 @@ describe('size-budget', async () => {
 
   it('splits a key into its subpath and the export it names', () => {
     expect(splitBudgetKey('./view')).toEqual({ subpath: './view', name: undefined });
-    expect(splitBudgetKey('.#createStore')).toEqual({ subpath: '.', name: 'createStore' });
+    expect(splitBudgetKey('.#createSyncedStore')).toEqual({
+      subpath: '.',
+      name: 'createSyncedStore',
+    });
   });
 
   it('resolves a subpath through an exact exports key or a * pattern', () => {

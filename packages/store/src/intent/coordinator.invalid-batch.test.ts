@@ -30,7 +30,7 @@ async function setup() {
         for (const it of changes) if (it.op === 'remove') removed.push(...it.ids);
       },
     },
-    submit: { submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }) },
+    submit: { submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }) },
   });
   // The first batch leaves the coordinator owning its base map.
   await c.applySyncBatch([
@@ -85,7 +85,7 @@ describe('a batch with an invalid row', () => {
         op: 'update',
         expectedRevision: 1,
         auditLabel: 'task.status.update',
-        ts: 1,
+        createdAt: 1,
       });
       await c.flush(); // confirmed at revision 2, not synced yet
       if (observed) c.snapshot();

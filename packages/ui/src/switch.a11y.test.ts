@@ -56,7 +56,7 @@ describe('<sb-switch>, attribute form', () => {
     );
     expect(page.getByRole('switch', { exact: true, name: 'Alerts' }).elements()).toEqual([control]);
     expect(control).toHaveAttribute('aria-checked', 'true');
-    expect(control).toHaveAttribute('data-state', 'on');
+    expect(control).toHaveAttribute('data-state', 'checked');
     expect(el.getAttribute('name')).toBe('x');
     expect(entries()).toEqual([['x', 'on']]);
   });
@@ -75,7 +75,7 @@ describe('<sb-switch>, attribute form', () => {
       await userEvent.keyboard(key);
       expect(heard.slice(2)).toEqual(['input false', 'change false']);
       expect(control).toHaveAttribute('aria-checked', 'false');
-      expect(control).toHaveAttribute('data-state', 'off');
+      expect(control).toHaveAttribute('data-state', 'unchecked');
     }
   );
 

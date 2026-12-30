@@ -2,7 +2,7 @@
 // directions, opens from the keyboard each overlay it can, looks where focus is, scans the open overlay, closes
 // it with Escape and looks where focus is again. cli.ts owns the browser; this file only needs a page.
 //
-// How it finds an overlay: `dialog()` and `drawer()` open from any code, so nothing on their trigger says so.
+// How it finds an overlay: `openDialog()` and `openDrawer()` open from any code, so nothing on their trigger says so.
 // Every Tab stop that is no link, no text field and no submit button is therefore pressed, each on a page of its own
 // and with no request that writes let through (cli.ts). What opened is what is visible afterwards and was not before.
 //
@@ -388,7 +388,7 @@ async function checkOverlay(
     };
     fail(
       `${name}: focus is on ${where[overlay.focus]} while it is open`,
-      'Move focus into what opened, after `await host.updateComplete` in a defineView component. dialog(), drawer() and sb-menu do it.'
+      'Move focus into what opened, after `await host.updateComplete` in a defineView component. openDialog(), openDrawer() and sb-menu do it.'
     );
   }
   for (const inner of overlay.inner) {

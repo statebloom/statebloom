@@ -8,9 +8,9 @@ import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import type { ServerResult } from './intent/machine.js';
 import type { ProjectionDefinition } from './projection/registry.js';
 import type { StoreEvent } from './protocol.js';
-import { evictProject } from './revoke.js';
+import { revokeProject } from './revoke.js';
 import { runStoreCore } from './run-store-core.js';
-import { loadSchema } from './schema-loader.js';
+import { applySchema } from './schema-loader.js';
 import { createStoreCore } from './store-core.js';
 import { createBaseTableSink, SYNC_CHUNK_ROWS } from './sync/base-table-sink.js';
 import type { RowChange } from './sync/sync-source.js';
@@ -161,7 +161,7 @@ describe('a batch of 50,000 rows', () => {
         op: 'update',
         expectedRevision: 1,
         id: 'i1',
-        ts: 1,
+        createdAt: 1,
       },
     });
     await until('emitted');
@@ -174,7 +174,7 @@ describe('a batch of 50,000 rows', () => {
     // The old table until the last chunk.
     await vi.waitFor(() => {
       const totals = events.flatMap((it) =>
-        it.kind === 'delta' && it.delta?.type === 'patch' ? it.delta.changes.map((c) => c.row) : []
+        it.kind === 'delta' && it.delta?.kind === 'patch' ? it.delta.changes.map((c) => c.row) : []
       );
       expect(totals).toEqual([ROWS]);
     });
@@ -200,7 +200,7 @@ type Op =
   | { readonly changes: ReadonlyArray<RowChange>; readonly kind: 'batch' }
   | { readonly kind: 'answers' }
   | { readonly kind: 'dismiss' }
-  | { readonly kind: 'evict'; readonly project: string }
+  | { readonly kind: 'revoke'; readonly project: string }
   | { readonly entity: string; readonly isCreate: boolean; readonly kind: 'write' };
 
 const isUsers = (op: Op): boolean => op.kind === 'write' || op.kind === 'dismiss';
@@ -214,15 +214,15 @@ describe('every order the lanes allow', () => {
   // replaced before that, is the user's timing and not the lanes'. So is whether a write was answered
   // before a revocation, which is why the conflict names a project that nobody revokes.
   const VERDICTS: Readonly<Record<string, ServerResult<Note>>> = {
-    a: { rebaseSiblings: true, serverRevision: 2, type: 'ack' },
-    b: { type: 'reject' },
+    a: { rebaseSiblings: true, serverRevision: 2, kind: 'ack' },
+    b: { kind: 'reject' },
     c: {
-      currentRevision: 3,
-      currentValue: { project_id: 'r', title: 'theirs', workspace_id: WS },
-      type: 'conflict',
+      serverRevision: 3,
+      serverValue: { project_id: 'r', title: 'theirs', workspace_id: WS },
+      kind: 'conflict',
     },
-    d: { rebaseSiblings: true, serverRevision: 3, type: 'ack' },
-    new: { rebaseSiblings: true, serverRevision: 1, type: 'ack' },
+    d: { rebaseSiblings: true, serverRevision: 3, kind: 'ack' },
+    new: { rebaseSiblings: true, serverRevision: 1, kind: 'ack' },
   };
 
   const rowArb = fc
@@ -267,7 +267,7 @@ describe('every order the lanes allow', () => {
           {
             arbitrary: fc
               .constantFrom(...PROJECTS)
-              .map((project): Op => ({ kind: 'evict', project })),
+              .map((project): Op => ({ kind: 'revoke', project })),
             weight: 1,
           }
         ),
@@ -339,7 +339,7 @@ describe('every order the lanes allow', () => {
     places: ReadonlyArray<Place>
   ) {
     await engine.exec(
-      `DELETE FROM intents; DELETE FROM notes;
+      `DELETE FROM statebloom_intents; DELETE FROM notes;
        INSERT INTO notes (id, workspace_id, project_id, title, revision) VALUES
          ${ENTITIES.map((id, n) => `('${id}', '${WS}', '${PROJECTS[n % 2]}', '${id}1', 1)`).join(', ')};`
     );
@@ -356,12 +356,12 @@ describe('every order the lanes allow', () => {
       base: { notes: seed },
       engine,
       schema: SCHEMA,
-      submit: { submit: async (intent) => VERDICTS[intent.entityId] ?? { type: 'reject' } },
+      submit: { submit: async (intent) => VERDICTS[intent.entityId] ?? { kind: 'reject' } },
       workspaceId: WS,
     });
     const sink = createSyncBackSinks<Note>(
       createBaseTableSink(engine, [{ columns: COLUMNS, table: 'notes' }], { chunkRows: 2 }),
-      [{ coordinator, overlayTable: 'notes' }]
+      [{ coordinator, baseTable: 'notes' }]
     );
     const users = program.filter(isUsers);
     const others = program.filter((op) => !isUsers(op));
@@ -385,7 +385,7 @@ describe('every order the lanes allow', () => {
             op: op.isCreate ? 'create' : 'update',
             expectedRevision: op.isCreate ? 0 : 1,
             id: asIntentId(`write ${op.entity}`),
-            ts: 1,
+            createdAt: 1,
           });
         } else {
           if (!coordinator.hasReject()) unseen.add(op);
@@ -400,8 +400,8 @@ describe('every order the lanes allow', () => {
       if (op.kind === 'batch') {
         await sink.applyChanges('notes', op.changes, () => runUsers(step, (chunk += 1)));
       } else if (op.kind === 'answers') await coordinator.flush();
-      else if (op.kind === 'evict') {
-        await evictProject({
+      else if (op.kind === 'revoke') {
+        await revokeProject({
           coordinator,
           engine,
           projectId: asProjectId(op.project),
@@ -421,7 +421,7 @@ describe('every order the lanes allow', () => {
     const isIdle = `status = 'confirmed' AND op = 'update'
       AND NOT EXISTS (SELECT FROM notes WHERE notes.id = entity_id)`;
     const log = await engine.query<{ id: string; status: string }>(
-      `SELECT id, status, expected_revision, server_revision FROM intents
+      `SELECT id, status, expected_revision, server_revision FROM statebloom_intents
        WHERE NOT (${isIdle}) ORDER BY id`
     );
     const byId = (a: { intentId: string }, b: { intentId: string }): number =>
@@ -455,7 +455,7 @@ describe('every order the lanes allow', () => {
       ),
       { chunk: 0, step: others.length },
     ];
-    const isBarrier = (step: number): boolean => others[step]?.kind === 'evict';
+    const isBarrier = (step: number): boolean => others[step]?.kind === 'revoke';
     const users = program.filter(isUsers);
     const candidates = arrival(program).map(({ step: arrived }, user) => {
       // Not across a step that runs alone, in either direction, and before a flush that came later. A
@@ -505,7 +505,7 @@ describe('every order the lanes allow', () => {
     onTestFailed(() => console.error('the lane orders tried until the test failed:', tried));
     const engine = await openEngine();
     engines.push(engine);
-    await loadSchema(engine, SCHEMA);
+    await applySchema(engine, SCHEMA);
     await fc.assert(
       fc.asyncProperty(programArb, async (generated) => {
         tried.programs += 1;

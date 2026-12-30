@@ -3,7 +3,7 @@
 // needs a real engine with the generated stylesheet; this pins the classes that produce it.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ComboboxElement } from '../overlays/combobox.js';
-import { COMMAND_DEFAULT_TAG, CommandElement, defineCommand } from '../overlays/command-element.js';
+import { COMMAND_DEFAULT_TAG, CommandElement, defineCommand } from '../overlays/command.js';
 import { formClasses } from './form-classes.js';
 
 beforeAll(() => {

@@ -1,10 +1,10 @@
 // Development only: how a hot update swaps the implementation of a `defineView` element that is on the page.
 //
-// `defineView` and the lifecycle in `define-view-element.ts` reach every step through {@link viewHotReload} and
+// `defineView` and the lifecycle in `define-view-element.ts` reach every step through {@link viewHmr} and
 // nothing else, so a production bundle has none of this module
 // (`define-view-hmr.prod-bundle.node.test.ts`). `define-view-hmr.ts` drives the steps.
 import { resolveViewDefinition, type ViewDefinition } from './define-view-definition.js';
-import { hotReloadHook } from './define-view-hooks.js';
+import { hmrHook } from './define-view-hooks.js';
 import {
   restoreStateSignals,
   snapshotStateSignals,
@@ -16,9 +16,9 @@ import {
   type ViewInstance,
 } from './define-view-instance.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefineViewOptions,
-  HotReloadInstanceControls,
+  HmrInstanceControls,
   ViewCssStates,
   ViewEvents,
   ViewProperties,
@@ -40,15 +40,15 @@ interface HotDefinition {
 
 /** Dev-only: maps a live `DefinedView` element to its HMR controls, so `disconnectedCallback` can
  * deregister it without an instance field (which would ship in production). Read and written only
- * by the HMR steps, which a production build compiles out (see `viewHotReload`), so it goes with
+ * by the HMR steps, which a production build compiles out (see `viewHmr`), so it goes with
  * them. */
-const hotControlsByInstance = new WeakMap<object, HotReloadInstanceControls>();
+const hotControlsByInstance = new WeakMap<object, HmrInstanceControls>();
 
 /** Dev-only: each definition's live-instance HMR controls, the set its registry entry swaps
- * (`DefineViewHotReloadRegistration.instances`). Kept off `ViewDefinition` so a production
+ * (`DefineViewHmrRegistration.instances`). Kept off `ViewDefinition` so a production
  * definition carries no HMR field. Created on first use (see `hotInstancesOf`), and compiled out
  * with the HMR steps, like `hotControlsByInstance`. */
-const hotInstancesByDefinition = new WeakMap<object, Set<HotReloadInstanceControls>>();
+const hotInstancesByDefinition = new WeakMap<object, Set<HmrInstanceControls>>();
 
 /** Dev-only: the options object each element's current `viewState` was derived from. A hot swap
  * repoints `activeOptions` but refreshes only the instances connected at that moment; comparing this
@@ -120,7 +120,7 @@ function teardownGeneration(el: ViewInstance): void {
  * `state()` there instead of rendering the new template over the old state.
  */
 function refreshStaleGeneration(el: HotElement, def: HotDefinition): void {
-  if (hotReloadHook === null) return;
+  if (hmrHook === null) return;
   const derivedFrom = stateGeneration.get(el);
   if (derivedFrom === undefined || derivedFrom === def.activeOptions) return;
   const carried = snapshotStateSignals(el.viewState);
@@ -132,8 +132,8 @@ function refreshStaleGeneration(el: HotElement, def: HotDefinition): void {
 /** Register this live instance's HMR controls. A no-op until the HMR hook is installed, and for the
  * connect that ends a hot swap, whose instance is registered. `connect` is the element's connect step. */
 function registerHotControls(el: HotElement, def: HotDefinition, connect: () => void): void {
-  if (hotReloadHook === null || hotControlsByInstance.has(el)) return;
-  const controls: HotReloadInstanceControls = {
+  if (hmrHook === null || hotControlsByInstance.has(el)) return;
+  const controls: HmrInstanceControls = {
     snapshotState: () => snapshotStateSignals(el.viewState),
     stateKeys: () => stateSignalKeys(el.viewState),
     restoreState: (values) => restoreStateSignals(el.viewState, values),
@@ -154,7 +154,7 @@ function registerHotControls(el: HotElement, def: HotDefinition, connect: () => 
 /** Stop tracking a disconnected instance: it has no DOM for a hot swap to refresh. A no-op until
  * the HMR hook is installed. */
 function deregisterHotControls(el: object, def: HotDefinition): void {
-  if (hotReloadHook === null) return;
+  if (hmrHook === null) return;
   const controls = hotControlsByInstance.get(el);
   if (controls === undefined) return;
   hotInstancesByDefinition.get(def)?.delete(controls);
@@ -169,13 +169,13 @@ function recordStateGeneration(
   def: HotDefinition,
   attachedBefore: readonly ReactiveController[]
 ): void {
-  if (hotReloadHook === null) return;
+  if (hmrHook === null) return;
   stateGeneration.set(el, def.activeOptions);
   stateControllers.set(el, el.controllers.addedSince(attachedBefore));
 }
 
 /** `def`'s live-instance set, created on first use. */
-function hotInstancesOf(def: object): Set<HotReloadInstanceControls> {
+function hotInstancesOf(def: object): Set<HmrInstanceControls> {
   let instances = hotInstancesByDefinition.get(def);
   if (instances === undefined) {
     instances = new Set();
@@ -201,10 +201,10 @@ function registerHotDefinition<
 >(
   tag: string,
   def: ViewDefinition<S, P, R, E, C>,
-  stableClass: DefinedViewConstructor<P, R, E>
-): DefinedViewConstructor<P, R, E> | undefined {
-  if (hotReloadHook === null) return undefined;
-  const decision = hotReloadHook(
+  stableClass: DefinedViewClass<P, R, E>
+): DefinedViewClass<P, R, E> | undefined {
+  if (hmrHook === null) return undefined;
+  const decision = hmrHook(
     {
       tag,
       propKeys: def.propEntries.map(([key]) => key),
@@ -242,12 +242,12 @@ function registerHotDefinition<
   // has just confirmed unchanged. `reload`: the page is about to reload, discarding this module.
   // `register`: the first definition of this tag, which `defineView` registers.
   if (decision.kind === 'register') return undefined;
-  return decision.stableClass as DefinedViewConstructor<P, R, E>;
+  return decision.stableClass as DefinedViewClass<P, R, E>;
 }
 
 /** The HMR steps `defineView` and the lifecycle functions take, each a no-op until the HMR hook is
  * installed. */
-interface ViewHotReload {
+interface ViewHmr {
   /** `defineView`, before registering a tagged definition: {@link registerHotDefinition}. */
   readonly define: typeof registerHotDefinition;
   /** `disconnectView`: {@link deregisterHotControls}. */
@@ -260,7 +260,7 @@ interface ViewHotReload {
   readonly register: typeof registerHotControls;
 }
 
-const HOT_RELOAD_STEPS: ViewHotReload = {
+const HMR_STEPS: ViewHmr = {
   define: registerHotDefinition,
   deregister: deregisterHotControls,
   recordDerivation: recordStateGeneration,
@@ -276,7 +276,7 @@ const HOT_RELOAD_STEPS: ViewHotReload = {
  * The branch below is a bare `process.env.NODE_ENV` read inside a `try`, the gate this package's
  * other dev-only code uses (see `signals.ts`'s), so the one define that removes the rest of it
  * removes this too. A production bundle folds the branch away, which leaves an empty `try` that the
- * bundler drops with its `catch`; then nothing references `HOT_RELOAD_STEPS`, and the steps, the
+ * bundler drops with its `catch`; then nothing references `HMR_STEPS`, and the steps, the
  * per-instance and per-definition records only they touch, the `activeOptions` writer and the
  * hook slot they read (`define-view-hooks.ts`) are all dropped.
  * `define-view-hmr.prod-bundle.node.test.ts` shows this for esbuild and Vite.
@@ -286,14 +286,14 @@ const HOT_RELOAD_STEPS: ViewHotReload = {
  * there: with no production signal, this takes the development posture `isProductionEnvironment()`
  * takes (`environment.ts`). The steps still do nothing until the HMR hook is installed.
  */
-export let viewHotReload: ViewHotReload | undefined;
+export let viewHmr: ViewHmr | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') {
-    viewHotReload = HOT_RELOAD_STEPS;
+    viewHmr = HMR_STEPS;
   }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
     throw error;
   }
-  viewHotReload = HOT_RELOAD_STEPS;
+  viewHmr = HMR_STEPS;
 }

@@ -136,6 +136,7 @@ jobs:
       - run: pnpm run check:component-elements
       - run: pnpm run check:component-contract
       - run: pnpm run check:component-names
+      - run: pnpm run check:naming
       - run: pnpm run check:layout-animations
       - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
@@ -167,7 +168,7 @@ jobs:
     # stretched with STATEBLOOM_TIMEOUT_SCALE (vitest.config.ts: an integer 1-8, deadlines only,
     # never a timing assertion). No test reads CI, GITHUB_ACTIONS or the platform, and the browser
     # tests launch headless by default, so nothing else differs from a local run. One is not headless:
-    # packages/view/src/vlist-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
+    # packages/view/src/virtual-list-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
     # `xvfb-run` gives the job a display.
     name: Unit tests of the packages
     runs-on: ubuntu-latest

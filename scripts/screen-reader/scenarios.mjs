@@ -500,7 +500,7 @@ export const SCENARIOS = {
     }),
   ],
   'date-picker': [
-    operation('the trigger reads its label', [focus('[data-dp-trigger]|Start date')], {
+    operation('the trigger reads its label', [focus('[data-date-picker-trigger]|Start date')], {
       hear: ['Start date', say.button],
     }),
     overlay('Enter opens a named dialog on a day', [press('Enter')], {
@@ -529,7 +529,7 @@ export const SCENARIOS = {
     announcement(
       'choosing a range announces it',
       [
-        focus('[data-dp-trigger]|Report period'),
+        focus('[data-date-picker-trigger]|Report period'),
         press('Enter'),
         press('Enter'),
         press('ArrowRight'),
@@ -555,7 +555,7 @@ export const SCENARIOS = {
     overlay(
       'a day outside the allowed dates reads as unavailable',
       [
-        focus('[data-dp-trigger]|Delivery date'),
+        focus('[data-date-picker-trigger]|Delivery date'),
         press('Enter'),
         press('PageDown'),
         press('ArrowDown'),
@@ -1090,6 +1090,11 @@ export const SCENARIOS = {
       'the element says the page it goes to is current',
       [focus('sb-pagination button|Page 7'), press('Enter'), ...reread],
       { dom: stateIs('aria-current', 'page'), hear: [say.currentPage] }
+    ),
+    announcement(
+      'the page chosen is announced',
+      [focus('sb-pagination button|Next page'), press('Enter', LIVE)],
+      { fresh: true, hear: ['Page 7 of 12'] }
     ),
     // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
     operation(

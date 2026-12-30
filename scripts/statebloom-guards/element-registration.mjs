@@ -31,7 +31,7 @@ import {
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, REPO_ROOT, rootFrom, runGuard } from './lib.mjs';
 
-const RULES = join(REPO_ROOT, 'packages/statebloom-lint-preset/rules');
+const RULES = join(REPO_ROOT, 'packages/lint-preset/rules');
 const GLOBS = [
   '!**/node_modules/**',
   '!**/dist/**',

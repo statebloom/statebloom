@@ -1,5 +1,5 @@
 // PGlite persistence for the intent log: the imperative shell around the pure machine. The SQL overlay
-// reads the writes from the library's `intents` table (`table.ts`). All writes are parameterized (no
+// reads the writes from the library's `statebloom_intents` table (`table.ts`). All writes are parameterized (no
 // string interpolation of values).
 
 import type { IntentId, WorkspaceId } from '@statebloom/core';
@@ -10,7 +10,7 @@ import { entityIdColumn, type EntityTables } from '../schema-loader.js';
 import { quoteIdent } from '../store-tables.js';
 
 /**
- * The server's row of a surfaced conflict, kept in `intents.conflict_snapshot`: an eviction reads from it
+ * The server's row of a surfaced conflict, kept in `statebloom_intents.conflict_snapshot`: a revocation reads from it
  * which project the conflict belongs to.
  */
 export interface ConflictServerRow {
@@ -53,7 +53,7 @@ export interface IntentPersistence<V extends object> {
 
 /**
  * `row` as JSON that `jsonb` takes. It refuses U+0000 and half a surrogate pair, which a JavaScript server
- * can send, and a conflict that cannot be stored would hold up every write behind it. An eviction reads the
+ * can send, and a conflict that cannot be stored would hold up every write behind it. A revocation reads the
  * ids alone, and the page gets the row from memory.
  */
 function snapshotJson(row: ConflictServerRow): string {
@@ -81,13 +81,13 @@ function changeStatement<V extends object>(
       // builder can leave the column out.
       //
       // `COALESCE` with an empty read of the id column gives the entity id that column's type.
-      return `INSERT INTO intents
-           (id, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
+      return `INSERT INTO statebloom_intents
+           (id, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, created_at, entity_table)
          VALUES (${bind(intent.id)},
            COALESCE(${bind(intent.entityId)}, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
            ${bind(canonicalId(workspaceId))}, ${bind(intent.op)}, ${bind(JSON.stringify(intent.change))}::jsonb,
            ${bind(intent.expectedRevision)}, ${bind(intent.auditLabel)}, ${bind(intent.status)},
-           ${bind(intent.serverRevision ?? null)}, ${bind(intent.ts)}, ${bind(entityTable)})`;
+           ${bind(intent.serverRevision ?? null)}, ${bind(intent.createdAt)}, ${bind(entityTable)})`;
     }
     case 'update': {
       const { conflict, expectedRevision, op, serverRevision, status } = change.set;
@@ -103,15 +103,15 @@ function changeStatement<V extends object>(
       if (conflict !== undefined) {
         assignments.push(`conflict_snapshot = ${bind(snapshotJson(conflict))}::jsonb`);
       }
-      return `UPDATE intents SET ${assignments.join(', ')} WHERE id = ANY(${bind(change.ids)})`;
+      return `UPDATE statebloom_intents SET ${assignments.join(', ')} WHERE id = ANY(${bind(change.ids)})`;
     }
     case 'remove':
-      return `DELETE FROM intents WHERE id = ANY(${bind(change.ids)})`;
+      return `DELETE FROM statebloom_intents WHERE id = ANY(${bind(change.ids)})`;
   }
 }
 
 /**
- * Build the PGlite-backed {@link IntentPersistence} that writes through to the library's `intents`
+ * Build the PGlite-backed {@link IntentPersistence} that writes through to the library's `statebloom_intents`
  * table (see file header): each list is one parameterized statement, so it is atomic without a
  * transaction of its own.
  *

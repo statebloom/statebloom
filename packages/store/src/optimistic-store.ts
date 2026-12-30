@@ -1,8 +1,8 @@
-// `createStore` for a page that shows its own writes before the store worker answers.
+// `createSyncedStore` for a page that shows its own writes before the store worker answers.
 //
 // It stands between the handle and its worker. For each subscription of a declared projection it keeps the
 // worker's rows and the writes not answered yet, in the order they were made, and passes on the rows with
-// those writes applied. Everything else goes through untouched, so `createStore` knows nothing of it and a
+// those writes applied. Everything else goes through untouched, so `createSyncedStore` knows nothing of it and a
 // page that does not use it loads none of it.
 //
 // When a write stops being applied, so that no older value shows in between:
@@ -18,7 +18,7 @@
 import type { RowPatch } from '@statebloom/boundaries';
 import { asEntityId } from '@statebloom/core';
 import {
-  createStore,
+  createSyncedStore,
   nextFrame,
   type StoreHandle,
   type StoreOptions,
@@ -122,18 +122,18 @@ function received(
     window.writes = window.writes.filter((write) => !answered.includes(write));
   }
 
-  if (delta?.type === 'reset' || delta?.type === 'window') {
-    const { rows, start } = delta.type === 'reset' ? delta.result : delta;
+  if (delta?.kind === 'reset' || delta?.kind === 'window') {
+    const { rows, start } = delta.kind === 'reset' ? delta.result : delta;
     const shown = rows.map((row) => withWrites(window, row));
     window.rows = new Map(rows.map((row, index) => [start + index, row]));
     window.shown = new Map(shown.map((row, index) => [start + index, row]));
-    if (delta.type === 'window') return { ...event, delta: { ...delta, rows: shown } };
+    if (delta.kind === 'window') return { ...event, delta: { ...delta, rows: shown } };
     window.count = delta.result.count;
     return { ...event, delta: { ...delta, result: { ...delta.result, rows: shown } } };
   }
 
   const stale = new Set(positionsOf(window, new Set(answered.map((write) => write.entity))));
-  if (delta?.type === 'patch') {
+  if (delta?.kind === 'patch') {
     for (const { pos, row } of delta.changes) {
       window.rows.set(pos, row);
       stale.add(pos);
@@ -142,7 +142,7 @@ function received(
   if (delta !== undefined) window.count = delta.count;
   const changes = redraw(window, stale);
   if (delta === undefined && changes.length === 0) return undefined;
-  return { ...event, delta: { changes, count: window.count, type: 'patch' } };
+  return { ...event, delta: { changes, count: window.count, kind: 'patch' } };
 }
 
 /**
@@ -187,7 +187,7 @@ function overlay(
   ): void {
     const changes = redraw(window, positionsOf(window, new Set([entity])));
     if (changes.length === 0) return;
-    const delta = { changes, count: window.count, type: 'patch' } as const;
+    const delta = { changes, count: window.count, kind: 'patch' } as const;
     page.onmessage?.({ data: { delta, kind: 'delta', subscriptionId } });
     // Not in the next frame, which is too late for a write made in a frame's own callback. A microtask
     // runs before the paint in either case, and after the caller of `emit` is done.
@@ -278,13 +278,13 @@ function overlay(
 }
 
 /**
- * {@link createStore} for a page that shows its own writes at once. `emit` applies the change to the
+ * {@link createSyncedStore} for a page that shows its own writes at once. `emit` applies the change to the
  * rows of the projections in `optimistic` before the next paint, whether or not the store worker is busy.
  * The rows are the worker's again as soon as it has read the write, and also when `emit` rejects.
  *
  * It changes rows that a subscription already shows. A row that the write creates, moves, adds to a filter
  * or deletes does so when the worker answers, which does not wait for the server. Projections not in
- * `optimistic` behave as with `createStore`.
+ * `optimistic` behave as with `createSyncedStore`.
  *
  * The store core has to name the writes a `delta` contains, as `createStoreCore` does.
  */
@@ -293,7 +293,7 @@ export async function createOptimisticStore<Table extends string = never>(
 ): Promise<StoreHandle<Table>> {
   const { optimistic, worker, ...rest } = options;
   const { forget, ...between } = overlay(worker, optimistic, options.schedule ?? nextFrame);
-  const store = await createStore<Table>({ ...rest, ...between });
+  const store = await createSyncedStore<Table>({ ...rest, ...between });
   return {
     ...store,
     emit(spec) {

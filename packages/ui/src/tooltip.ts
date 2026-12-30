@@ -1,4 +1,4 @@
-// Tooltip: class strings for `@statebloom/view`'s headless `overlays/tooltip-element.ts`
+// Tooltip: class strings for `@statebloom/view`'s headless `overlays/tooltip.ts`
 // (`<sb-tooltip>`). The element renders nothing: the `[data-tooltip-trigger]` and the
 // `[data-tooltip-content]` bubble are markup the consumer writes. The trigger is the consumer's own
 // control (a `button()` or `buttonClass()` button, usually icon-only) and already has its look, so

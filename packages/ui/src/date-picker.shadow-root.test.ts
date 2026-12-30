@@ -28,9 +28,10 @@ function mount(parent: ParentNode): {
   const el = mountPicker({ label: 'Due', locale: 'en-US', value: '2026-06-10' }, section);
   return { before, el, root };
 }
-const dialog = (el: DatePickerElement) => el.querySelector<HTMLElement>('[data-dp-dialog]');
+const dialog = (el: DatePickerElement) =>
+  el.querySelector<HTMLElement>('[data-date-picker-dialog]');
 async function open(el: DatePickerElement): Promise<void> {
-  await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+  await userEvent.click(el.querySelector('[data-date-picker-trigger]')!);
   await taskEnd();
   expect(dialog(el)).not.toBeNull();
 }
@@ -42,12 +43,12 @@ describe.each([
   it('takes a mouse press on a day and on a month button', async () => {
     const { el, root } = mounted();
     await open(el);
-    await userEvent.click(el.querySelector('[data-dp-next-month]')!);
+    await userEvent.click(el.querySelector('[data-date-picker-next-month]')!);
     expect(dialog(el)?.querySelector('h2')?.textContent?.trim()).toBe('July 2026');
     await userEvent.click(el.querySelector('[data-date="2026-07-15"]')!);
     expect(el.value).toBe('2026-07-15');
     expect(dialog(el)).toBeNull();
-    expect(root.activeElement).toBe(el.querySelector('[data-dp-trigger]'));
+    expect(root.activeElement).toBe(el.querySelector('[data-date-picker-trigger]'));
   });
 
   it('closes on Escape', async () => {
@@ -55,7 +56,7 @@ describe.each([
     await open(el);
     await pressKeys('{Escape}');
     expect(dialog(el)).toBeNull();
-    expect(root.activeElement).toBe(el.querySelector('[data-dp-trigger]'));
+    expect(root.activeElement).toBe(el.querySelector('[data-date-picker-trigger]'));
   });
 
   it('moves through its controls with Tab and Shift+Tab', async () => {

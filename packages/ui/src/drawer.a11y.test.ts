@@ -1,26 +1,31 @@
 // a11y coverage for the Drawer/Sheet slide-in panel primitive; see packages/ui/DESIGN.md, "drawer.ts", for the
 // composition rationale this suite proves. Structured like `dialog.a11y.test.ts`: what
-// `OverlayElement` owns (focus trap + restore, Escape/backdrop dismissal, `aria-labelledby`/
-// `aria-describedby`) is re-asserted here through the `drawer()` seam, because `drawer()` composes it
-// rather than reimplementing it; what `drawer()` itself adds (the placement classes, the
+// `DialogElement` owns (focus trap + restore, Escape/backdrop dismissal, `aria-labelledby`/
+// `aria-describedby`) is re-asserted here through the `openDrawer()` seam, because `openDrawer()` composes it
+// rather than reimplementing it; what `openDrawer()` itself adds (the placement classes, the
 // direction-aware enter animation, the body shape) is asserted only here.
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { html } from '@statebloom/view';
-import { defineOverlay } from '@statebloom/view/overlays';
+import { defineDialog } from '@statebloom/view/overlays';
 import { taskEnd } from './declared.test.support.js';
-import { dialog } from './dialog.js';
-import { drawer, drawerEnterKeyframes, drawerExitKeyframes, type DrawerOptions } from './drawer.js';
+import { openDialog } from './dialog.js';
+import {
+  openDrawer,
+  drawerEnterKeyframes,
+  drawerExitKeyframes,
+  type DrawerOptions,
+} from './drawer.js';
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-const overlayOf = (): HTMLElement => document.body.querySelector<HTMLElement>('sb-overlay')!;
+const overlayOf = (): HTMLElement => document.body.querySelector<HTMLElement>('sb-dialog')!;
 const dialogOf = (): HTMLDialogElement =>
-  document.body.querySelector<HTMLDialogElement>('sb-overlay dialog')!;
+  document.body.querySelector<HTMLDialogElement>('sb-dialog dialog')!;
 const closeButtonOf = (): HTMLButtonElement =>
-  document.body.querySelector<HTMLButtonElement>('[data-overlay-close]')!;
+  document.body.querySelector<HTMLButtonElement>('[data-dialog-close]')!;
 
 /** A drawer with a cancel/apply footer — enough focusables for the Tab-wrap boundary assertions,
  * mirroring `dialog.a11y.test.ts`'s `openConfirmShape()`. */
@@ -32,7 +37,7 @@ function openDrawerShape(overrides: Partial<DrawerOptions> = {}): {
   const onCancel = vi.fn();
   const onClose = vi.fn();
   const onConfirm = vi.fn();
-  drawer({
+  openDrawer({
     actions: [
       { label: 'Cancel', onSelect: onCancel, variant: 'outline' },
       { label: 'Apply', onSelect: onConfirm, testId: 'button.confirm', variant: 'primary' },
@@ -48,11 +53,11 @@ function openDrawerShape(overrides: Partial<DrawerOptions> = {}): {
 }
 
 /**
- * `drawer()` is the one primitive that sets the overlay's `beforeClose`, so its
+ * `openDrawer()` is the one primitive that sets the overlay's `beforeClose`, so its
  * close is deferred until the exit animation finishes. Drain the microtasks that start the
  * animation, wait for it, then drain the ones that close the dialog.
  *
- * By contrast, `dialog()`'s assertions in this file and every test in `dialog.a11y.test.ts` set no
+ * By contrast, `openDialog()`'s assertions in this file and every test in `dialog.a11y.test.ts` set no
  * hook and assert synchronously.
  */
 const drainMicrotasks = async (): Promise<void> => {
@@ -107,7 +112,7 @@ describe('drawer() a11y', () => {
   });
 
   // An overlay without `placement` renders the exact centered class string and inline height cap:
-  // `dialog()` (drawer.ts's sibling), then an `<sb-overlay>` in each size.
+  // `openDialog()` (drawer.ts's sibling), then an `<sb-dialog>` in each size.
   describe('an overlay without a placement', () => {
     // The cap is the dialog's only inline property: the dynamic viewport height less the safe-area
     // insets, with no size ceiling. Matched by its parts, because jsdom re-serializes a `calc()`
@@ -140,15 +145,15 @@ describe('drawer() a11y', () => {
     };
 
     it('dialog() — the sibling primitive that never sets placement — is centered, with its height cap', () => {
-      dialog({ onClose: () => {}, heading: 'Untouched' });
+      openDialog({ onClose: () => {}, heading: 'Untouched' });
       expectCentered(dialogOf(), 'md');
       expectCenterHeightCap(dialogOf());
     });
 
     const sizes = ['sm', 'md', 'lg', 'xl'] as const;
-    it.each(sizes)('<sb-overlay size="%s"> is centered', (size) => {
-      defineOverlay('sb-overlay');
-      const element = document.createElement('sb-overlay');
+    it.each(sizes)('<sb-dialog size="%s"> is centered', (size) => {
+      defineDialog('sb-dialog');
+      const element = document.createElement('sb-dialog');
       Object.assign(element, { body: 'Text', heading: 'Parity probe', open: true, size });
       document.body.append(element);
       const rendered = element.querySelector('dialog')!;
@@ -198,19 +203,19 @@ describe('drawer() a11y', () => {
       expect(document.activeElement).toBe(document.getElementById('apply-filters'));
     });
 
-    it('focuses fallbackFocus on destroy() when the element that opened it has left the document', () => {
+    it('focuses fallbackFocus on dispose() when the element that opened it has left the document', () => {
       const trigger = document.createElement('button');
       const nextRow = document.createElement('button');
       document.body.append(trigger, nextRow);
       trigger.focus();
-      const handle = drawer({
+      const handle = openDrawer({
         fallbackFocus: () => nextRow,
         onClose: () => {},
         placement: 'inline-end',
         heading: 'Row details',
       });
       trigger.remove();
-      handle.destroy();
+      handle.dispose();
       expect(document.activeElement).toBe(nextRow);
     });
 
@@ -305,29 +310,33 @@ describe('drawer() a11y', () => {
 
     it('still closes and removes the element under prefers-reduced-motion, with no error thrown', () => {
       stubReducedMotion(true);
-      const handle = drawer({ onClose: () => {}, placement: 'block-end', heading: 'Bottom sheet' });
-      expect(() => handle.destroy()).not.toThrow();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      const handle = openDrawer({
+        onClose: () => {},
+        placement: 'block-end',
+        heading: 'Bottom sheet',
+      });
+      expect(() => handle.dispose()).not.toThrow();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
 
     it('opens and destroys the same way with motion allowed — jsdom has no WAAPI, so the real engine already short-circuits regardless', () => {
       stubReducedMotion(false);
-      const handle = drawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
+      const handle = openDrawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
       expect(dialogOf().hasAttribute('open')).toBe(true);
-      handle.destroy();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      handle.dispose();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
 
   // A fixed `h-*` on a text-bearing node clips under the SC 1.4.12 text-spacing overrides.
-  // `[data-overlay-close]` is the one documented icon-only exception (a bare "✕" glyph, not a text
-  // run) that OverlayElement itself carries and that this primitive reuses verbatim.
+  // `[data-dialog-close]` is the one documented icon-only exception (a bare "✕" glyph, not a text
+  // run) that DialogElement itself carries and that this primitive reuses verbatim.
   describe('text-bearing sizing', () => {
     it('renders no fixed h-* utility on any text-bearing node (title, message, actions)', () => {
       openDrawerShape();
       const fixedHeight = /(^|\s)(?:sb:)?h-\d/;
       for (const candidate of overlayOf().querySelectorAll<HTMLElement>('h2, p, button, div')) {
-        if (candidate.hasAttribute('data-overlay-close')) continue;
+        if (candidate.hasAttribute('data-dialog-close')) continue;
         expect(candidate.className).not.toMatch(fixedHeight);
       }
     });
@@ -337,7 +346,7 @@ describe('drawer() a11y', () => {
   // (which jsdom cannot run; see the motion describe block above). This is the RTL mirroring proof:
   // `inline-start`/`inline-end` invert under `dir=rtl` because `transform: translateX()` is a
   // physical operation the cascade cannot mirror on its own (unlike the drawer's resting position,
-  // which uses logical `start-0`/`end-0` in `overlay-element.ts` and mirrors without help);
+  // which uses logical `start-0`/`end-0` in `dialog.ts` and mirrors without help);
   // `block-end` never depends on direction, because only the inline axis is direction-sensitive
   // (design_system_authoring.md §5j rule 4).
   describe('drawerEnterKeyframes — RTL mirroring proof', () => {
@@ -375,9 +384,9 @@ describe('drawer() a11y', () => {
     });
   });
 
-  // The exit half. `OverlayElement`'s display utilities are `[open]`-gated, so a synchronous close
+  // The exit half. `DialogElement`'s display utilities are `[open]`-gated, so a synchronous close
   // makes the surface `display: none` before any outside code runs, and no exit could be seen.
-  // `drawer()` supplies a `beforeClose` hook that plays the mirror-image slide
+  // `openDrawer()` supplies a `beforeClose` hook that plays the mirror-image slide
   // the same way as the enter. What this suite can prove is the two
   // observable properties: the dialog is held open (i.e. painted) across the hook, and the keyframe
   // decision is the exact reverse of the enter's. The animation itself is unobservable under jsdom
@@ -442,13 +451,13 @@ describe('drawer() a11y', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('negative control — dialog(), which sets no hook, still closes on the SAME synchronous tick', () => {
+    it('negative control — openDialog(), which sets no hook, still closes on the SAME synchronous tick', () => {
       // The synchronous close every consumer that does not opt in relies on, asserted through a real
       // sibling primitive rather than by inspecting the element's internals. A microtask queued before
       // the dismissal cannot run until the synchronous block yields, so its absence proves no `await`
       // sits between the Escape and `onClose`.
       const order: string[] = [];
-      dialog({
+      openDialog({
         onClose: () => order.push('onClose'),
         heading: 'Synchronous control',
       });
@@ -479,30 +488,30 @@ describe('drawer() a11y', () => {
               removeEventListener: () => {},
             }) as unknown as MediaQueryList
         );
-        const handle = drawer({
-          onClose: () => handle.destroy(),
+        const handle = openDrawer({
+          onClose: () => handle.dispose(),
           placement: 'inline-end',
           heading: 'Reduced motion panel',
         });
         dialogOf().dispatchEvent(new Event('cancel'));
         await settleExit();
-        expect(document.body.querySelector('sb-overlay')).toBeNull();
+        expect(document.body.querySelector('sb-dialog')).toBeNull();
       });
     });
 
-    it('destroy() during the exit is safe, idempotent and silent', async () => {
+    it('dispose() during the exit is safe, idempotent and silent', async () => {
       const onClose = vi.fn();
-      const handle = drawer({
+      const handle = openDrawer({
         onClose,
         placement: 'block-end',
         heading: 'Torn down mid-flight',
       });
       dialogOf().dispatchEvent(new Event('cancel'));
-      expect(() => handle.destroy()).not.toThrow();
+      expect(() => handle.dispose()).not.toThrow();
       await settleExit();
-      expect(() => handle.destroy()).not.toThrow();
+      expect(() => handle.dispose()).not.toThrow();
       expect(onClose).not.toHaveBeenCalled();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
 
@@ -558,7 +567,7 @@ describe('drawer() a11y', () => {
 
     it('slides the dialog in once, with the base motion token timing', () => {
       stubMotion(false);
-      drawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
+      openDrawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
       expect(slides).toHaveLength(1);
       expect(slides[0]).toMatchObject({
         keyframes: drawerEnterKeyframes('inline-end', 'ltr'),
@@ -606,28 +615,28 @@ describe('drawer() a11y', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('destroy() cancels the slide in flight', () => {
+    it('dispose() cancels the slide in flight', () => {
       stubMotion(false);
-      const handle = drawer({ onClose: () => {}, placement: 'inline-start', heading: 'Panel' });
-      handle.destroy();
+      const handle = openDrawer({ onClose: () => {}, placement: 'inline-start', heading: 'Panel' });
+      handle.dispose();
       expect(slides[0]?.cancel).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('the handle', () => {
-    it('destroy() removes the element without firing onClose, and is idempotent', () => {
+    it('dispose() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
-      const handle = drawer({ onClose, placement: 'inline-start', heading: 'Disposable' });
-      expect(document.body.querySelector('sb-overlay')).not.toBeNull();
-      handle.destroy();
-      handle.destroy();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      const handle = openDrawer({ onClose, placement: 'inline-start', heading: 'Disposable' });
+      expect(document.body.querySelector('sb-dialog')).not.toBeNull();
+      handle.dispose();
+      handle.dispose();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
 
     it('update() shows the merged options at the end of the task', async () => {
       const onClose = vi.fn();
-      const handle = drawer({
+      const handle = openDrawer({
         message: 'Before.',
         onClose,
         placement: 'inline-start',
@@ -641,13 +650,13 @@ describe('drawer() a11y', () => {
       ).toContain('After.');
     });
 
-    it('update() after destroy() is a no-op', async () => {
+    it('update() after dispose() is a no-op', async () => {
       const onClose = vi.fn();
-      const handle = drawer({ onClose, placement: 'block-end', heading: 'Gone' });
-      handle.destroy();
+      const handle = openDrawer({ onClose, placement: 'block-end', heading: 'Gone' });
+      handle.dispose();
       handle.update({ heading: 'Still gone' });
       await taskEnd();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
 });
@@ -655,7 +664,7 @@ describe('drawer() a11y', () => {
 describe('drawer() update() preserves in-progress content', () => {
   it('setting loading on the Save action keeps the typed textarea node, value and focus', () => {
     const actions = (loading: boolean) => [{ label: 'Save', loading, onSelect: () => {} }];
-    const handle = drawer({
+    const handle = openDrawer({
       actions: actions(false),
       body: html`<textarea data-draft></textarea>`,
       onClose: () => {},

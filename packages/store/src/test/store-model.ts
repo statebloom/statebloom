@@ -1,5 +1,5 @@
 // Plays a sequence of actions against a real store core and checks the invariants of store-invariants.ts
-// after each. The core, the coordinator, the sinks, the evictions and PGlite are the real ones. The server
+// after each. The core, the coordinator, the sinks, the revocations and PGlite are the real ones. The server
 // and its feed are a model that checks revisions, and the engine is `watched`, which fails the statement the
 // sequence chooses.
 //
@@ -34,7 +34,7 @@ export const TABLES = ['tasks', 'comments'] as const;
 type Table = (typeof TABLES)[number];
 type Project = 1 | 2;
 
-/** The form of the ids. Integers are equal in different tables. A UUID is unique, as evict-conflicts.ts says. */
+/** The form of the ids. Integers are equal in different tables. A UUID is unique, as revoke-conflicts.ts says. */
 export type IdScheme = 'integer' | 'uuid';
 
 /** One action. `overlaps`: the next one starts before the store has come to rest. */
@@ -204,19 +204,19 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^DELETE FROM "comments" WHERE "id"/,
   /^DELETE FROM "tasks" WHERE "id"/,
   // The intent log.
-  /^INSERT INTO intents .*"comments"/,
-  /^INSERT INTO intents .*"tasks"/,
-  /^WITH .*INSERT INTO intents .*"comments"/,
-  /^WITH .*INSERT INTO intents .*"tasks"/,
-  /^UPDATE intents SET status = \$ WHERE/,
-  /^UPDATE intents SET status = \$, server_revision/,
-  /^UPDATE intents SET status = \$, conflict_snapshot/,
+  /^INSERT INTO statebloom_intents .*"comments"/,
+  /^INSERT INTO statebloom_intents .*"tasks"/,
+  /^WITH .*INSERT INTO statebloom_intents .*"comments"/,
+  /^WITH .*INSERT INTO statebloom_intents .*"tasks"/,
+  /^UPDATE statebloom_intents SET status = \$ WHERE/,
+  /^UPDATE statebloom_intents SET status = \$, server_revision/,
+  /^UPDATE statebloom_intents SET status = \$, conflict_snapshot/,
   /^WITH .*SET status = \$, server_revision/,
-  /^WITH change0 AS \(UPDATE intents SET status = \$ WHERE/,
-  /^DELETE FROM intents WHERE id/,
+  /^WITH change0 AS \(UPDATE statebloom_intents SET status = \$ WHERE/,
+  /^DELETE FROM statebloom_intents WHERE id/,
   // The revocation of a workspace.
   /^DELETE FROM "comments" WHERE \("workspace_id"/,
-  /^DELETE FROM "intents" WHERE \("workspace_id"/,
+  /^DELETE FROM "statebloom_intents" WHERE \("workspace_id"/,
   /^DELETE FROM "projects" WHERE \("workspace_id"/,
   /^DELETE FROM "tasks" WHERE \("workspace_id"/,
   // The revocation of a project.
@@ -235,8 +235,8 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   /^SELECT "id"::text AS id, "project_id"::text AS project/,
   /^SELECT "id"::text AS id, "id"::text AS project/,
   /^SELECT d\."id"/,
-  /^DELETE FROM intents WHERE \[entities\] RETURNING/,
-  /^DELETE FROM intents WHERE .*\(id = /,
+  /^DELETE FROM statebloom_intents WHERE \[entities\] RETURNING/,
+  /^DELETE FROM statebloom_intents WHERE .*\(id = /,
   /^DELETE FROM "comments" WHERE \("task_id" IN/,
   /^DELETE FROM "comments" WHERE \("task_id"::text IS/,
   /^DELETE FROM "projects" WHERE \("id"/,
@@ -268,7 +268,7 @@ const shapeOf = (sql: string): string =>
     )
     .replaceAll(/(?:\[entities\])+/g, '[entities]')
     .replaceAll(
-      /, change\d+ AS \(UPDATE intents SET expected_revision = \$, op = \$ WHERE id = ANY\(\$\)\)/g,
+      /, change\d+ AS \(UPDATE statebloom_intents SET expected_revision = \$, op = \$ WHERE id = ANY\(\$\)\)/g,
       ''
     )
     .trim();
@@ -335,7 +335,7 @@ class Run {
   private nextId = 0;
   /**
    * Entities of which the store holds neither a row nor a create: the feed took the row away or has not
-   * delivered it yet, the create was not stored, or the user dismissed the refused one. A project's eviction
+   * delivered it yet, the create was not stored, or the user dismissed the refused one. A project's revocation
    * cannot tell whose they are. It leaves the edits of such a task, and takes such a comment and those on such
    * a task, whichever project they are of (the README's "What it cannot see" and "A row of unknown project").
    * A row that arrives ends it.
@@ -526,9 +526,9 @@ class Run {
       const { delta, subscriptionId } = event;
       this.receiveRows(event);
       this.behind.delete(subscriptionId);
-      if (delta?.type === 'reset') {
+      if (delta?.kind === 'reset') {
         this.windows.set(subscriptionId, [...(delta.result.rows as Shown[])]);
-      } else if (delta?.type === 'patch') {
+      } else if (delta?.kind === 'patch') {
         const window = this.windows.get(subscriptionId) ?? [];
         for (const { pos, row } of delta.changes) if (row !== null) window[pos] = row as Shown;
       }
@@ -551,9 +551,9 @@ class Run {
   private receiveRows({ delta, subscriptionId }: Extract<StoreEvent, { kind: 'delta' }>): void {
     if (delta === undefined || this.revoked.size === 0) return;
     const rows =
-      delta.type === 'reset'
+      delta.kind === 'reset'
         ? delta.result.rows
-        : delta.type === 'patch'
+        : delta.kind === 'patch'
           ? delta.changes.map(({ row }) => row)
           : [];
     const ids = new Set((rows as (Shown | null)[]).map((row) => row?.id));
@@ -623,27 +623,27 @@ class Run {
     const { change, entity, op } = this.writeOf(id);
     const again = this.applied.get(id);
     if (again !== undefined)
-      return { rebaseSiblings: op !== 'delete', serverRevision: again, type: 'ack' };
-    if (this.revoking.has(entity.project)) return { type: 'reject' };
+      return { rebaseSiblings: op !== 'delete', serverRevision: again, kind: 'ack' };
+    if (this.revoking.has(entity.project)) return { kind: 'reject' };
     const row = this.server.get(keyOf(entity));
     const accept = (revision: number): ServerResult<Fields> => {
       this.applied.set(id, revision);
-      return { rebaseSiblings: op !== 'delete', serverRevision: revision, type: 'ack' };
+      return { rebaseSiblings: op !== 'delete', serverRevision: revision, kind: 'ack' };
     };
     if (op === 'create') {
       const hasParent =
         entity.task === undefined || this.server.has(keyOf({ n: entity.task, table: 'tasks' }));
-      if (row !== undefined || !hasParent) return { type: 'reject' };
+      if (row !== undefined || !hasParent) return { kind: 'reject' };
       this.save({ ...entity, note: change.note ?? null, revision: 1, title: change.title ?? '' });
       return accept(1);
     }
     if (row === undefined)
-      return op === 'delete' ? accept(expectedRevision + 1) : { type: 'reject' };
+      return op === 'delete' ? accept(expectedRevision + 1) : { kind: 'reject' };
     if (row.revision !== expectedRevision) {
       return {
-        currentRevision: row.revision,
-        currentValue: this.syncedRow(row) as Fields,
-        type: 'conflict',
+        serverRevision: row.revision,
+        serverValue: this.syncedRow(row) as Fields,
+        kind: 'conflict',
       };
     }
     if (op === 'delete') this.erase(row);
@@ -690,7 +690,7 @@ class Run {
     if (decided === undefined && (verdict === 'busy' || verdict === 'limited')) {
       resolve({
         retryAfterMs: RETRY_AFTER_MS,
-        type: 'retry',
+        kind: 'retry',
         ...(verdict === 'limited' && { rateLimited: true }),
       });
       return true;
@@ -698,14 +698,14 @@ class Run {
     if (verdict === 'overtaken') this.changeByAnother(this.server.get(keyOf(entity)), 'edit');
     const isRefused = verdict === 'refuse' && !this.applied.has(write.id);
     const judged: ServerResult<Fields> =
-      decided ?? (isRefused ? { type: 'reject' } : this.judge(write, write.expectedRevision));
+      decided ?? (isRefused ? { kind: 'reject' } : this.judge(write, write.expectedRevision));
     const given = this.defect.tamper?.(judged, write) ?? judged;
     if (given === 'none') {
       this.unanswerable.push(request);
       return true;
     }
-    if (judged.type === 'conflict' || judged.type === 'reject') {
-      this.answered.set(write.id, judged.type);
+    if (judged.kind === 'conflict' || judged.kind === 'reject') {
+      this.answered.set(write.id, judged.kind);
     } else this.answered.delete(write.id);
     resolve(given);
     return true;
@@ -875,7 +875,7 @@ class Run {
         expectedRevision,
         id,
         op,
-        ts: this.nextId,
+        createdAt: this.nextId,
       },
     });
     if (op === 'create') {
@@ -947,7 +947,7 @@ class Run {
         ? 'discardUnanswered'
         : conflict === undefined
           ? 'acknowledgeReject'
-          : 'resolveConflict';
+          : 'clearConflict';
       if (!(await this.ask({ intentId, kind }))) return;
       written.removed ??= 'dropped';
       if (op === 'create' && !this.isShown(entity)) this.orphans.add(keyOf(entity));
@@ -968,9 +968,9 @@ class Run {
     this.chore(async () => {
       const isDone = await this.ask(
         scope === 'workspace'
-          ? { kind: 'evict', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
+          ? { kind: 'revokeWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
           : {
-              kind: 'evict-project',
+              kind: 'revokeProject',
               scope: { projectId: asProjectId(String(this.idOf('projects', scope))) },
             }
       );
@@ -1020,7 +1020,7 @@ class Run {
     const held = new Set(tasks.map(({ id }) => id));
     const { rows: comments } = await this.engine.query<{ id: string }>(
       `SELECT id::text AS id FROM comments
-       UNION SELECT entity_id FROM intents WHERE entity_table = 'comments' AND op = 'create'`
+       UNION SELECT entity_id FROM statebloom_intents WHERE entity_table = 'comments' AND op = 'create'`
     );
     const known = new Set(comments.map(({ id }) => id));
     // A comment without its task here cannot be told to be another project's, so it may go too. Nor can
@@ -1041,7 +1041,7 @@ class Run {
       found.push(rows.filter(({ id }) => isMine(table, id)));
     }
     const { rows } = await this.engine.query<{ entity_id: string; entity_table: string }>(
-      'SELECT id, entity_table, entity_id, op, change, expected_revision, status FROM intents ORDER BY id'
+      'SELECT id, entity_table, entity_id, op, change, expected_revision, status FROM statebloom_intents ORDER BY id'
     );
     found.push(rows.filter((it) => isMine(it.entity_table, it.entity_id)));
     for (const list of [conflicts, intents, rejects]) {
@@ -1084,7 +1084,7 @@ class Run {
       id: IntentId;
       status: string;
     }>(
-      'SELECT id, entity_table, entity_id, status, conflict_snapshot IS NOT NULL AS has_conflict FROM intents'
+      'SELECT id, entity_table, entity_id, status, conflict_snapshot IS NOT NULL AS has_conflict FROM statebloom_intents'
     );
     const rowOf = new Map(stored.map((it) => [it.id, it]));
     const inLog = new Map(log.intents.map((it) => [it.id, it]));
@@ -1100,7 +1100,8 @@ class Run {
         continue;
       }
       if (!inLog.has(id)) fail('stored means kept', `${id} is not in the log`);
-      if (!rowOf.has(id)) fail('stored means kept', `${id} is in the log and not in \`intents\``);
+      if (!rowOf.has(id))
+        fail('stored means kept', `${id} is in the log and not in \`statebloom_intents\``);
     }
 
     const shown = { comments: new Map<string, Shown>(), tasks: new Map<string, Shown>() };
@@ -1151,18 +1152,18 @@ class Run {
     };
     const open = (status: string): string => (status === 'queued' ? 'pending' : status);
     differ(
-      'the log and `intents`',
+      'the log and `statebloom_intents`',
       sorted(log.intents.map((it) => `${it.id} ${open(it.status)}`)),
       sorted(stored.map((it) => `${it.id} ${open(it.status)}`))
     );
     const rejected = stored.filter((it) => it.status === 'rejected');
     differ(
-      '`listConflicts` and `intents`',
+      '`listConflicts` and `statebloom_intents`',
       sorted(conflicts),
       sorted(rejected.filter((it) => it.has_conflict).map((it) => it.id))
     );
     differ(
-      '`listRejects` and `intents`',
+      '`listRejects` and `statebloom_intents`',
       sorted(refused),
       sorted(rejected.filter((it) => !it.has_conflict).map((it) => it.id))
     );

@@ -12,10 +12,10 @@ import { devSnapshot } from '@statebloom/view/dev';
 import { installStatebloomDevtools, type InstallStatebloomDevtoolsOptions } from './install.js';
 import { resetRuntimeProfilers } from './install.test.support.js';
 import {
-  localStoreIntentLogSource,
-  syncedStoreIntentLogSourceFromHandle,
+  createLocalStoreIntentLogSource,
+  createSyncedStoreIntentLogSourceFromHandle,
 } from './intent-log-source.js';
-import { storeSourceFromHandle } from './store-source.js';
+import { createStoreSource } from './store-source.js';
 
 function install(options: InstallStatebloomDevtoolsOptions): () => void {
   const remove = installStatebloomDevtools(options);
@@ -32,7 +32,7 @@ const INTENT = {
   entityId: '‹entity 1›',
   id: '‹intent 1›',
   status: 'pending',
-  ts: 1,
+  createdAt: 1,
 } as unknown as InspectionSnapshot['intents'][number];
 const handleOf = (inspect: () => Promise<InspectionSnapshot>): StoreHandle =>
   ({ inspect }) as unknown as StoreHandle;
@@ -51,7 +51,7 @@ it('redacts the log of a local store, which holds the values', async () => {
   });
   store.update(id, { phone: 4_155_551_234 }, { auditLabel: 'contact.changed' });
   store.update(id, { title: 'Call Ada' });
-  install({ label: 'left', timeTravel: localStoreIntentLogSource(store) });
+  install({ label: 'left', timeTravel: createLocalStoreIntentLogSource(store) });
 
   const { stores } = await devSnapshot();
   expect(stores).toHaveLength(1);
@@ -67,13 +67,13 @@ it('redacts the log of a local store, which holds the values', async () => {
 
 it('has what the inspector gets from a synced store, without its traces', async () => {
   const handle = handleOf(async () => ANSWER);
-  install({ store: storeSourceFromHandle(handle) });
+  install({ store: createStoreSource(handle) });
   expect((await devSnapshot()).stores).toEqual([{ conflicts: [], intents: [INTENT] }]);
 });
 
 it('reads a synced store that was only given for time travel, and stops', async () => {
   const inspect = vi.fn(async () => ANSWER);
-  const source = syncedStoreIntentLogSourceFromHandle(handleOf(inspect));
+  const source = createSyncedStoreIntentLogSourceFromHandle(handleOf(inspect));
   install({ timeTravel: source });
   expect((await devSnapshot()).stores).toEqual([{ conflicts: [], intents: [INTENT] }]);
   await Promise.resolve();
@@ -83,7 +83,7 @@ it('reads a synced store that was only given for time travel, and stops', async 
 
 it('says that a store did not answer, and forgets it with its installation', async () => {
   const remove = install({
-    store: storeSourceFromHandle(handleOf(() => Promise.reject(new Error('closed for ada')))),
+    store: createStoreSource(handleOf(() => Promise.reject(new Error('closed for ada')))),
   });
   expect((await devSnapshot()).stores).toEqual([{ conflicts: [], intents: [], unavailable: true }]);
   remove();

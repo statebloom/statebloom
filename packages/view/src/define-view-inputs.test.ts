@@ -5,7 +5,7 @@ import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@stateblo
 import { html } from 'lit-html';
 import { effect, signal, untrack } from './signals.js';
 import {
-  DefineViewInvalidAttributeError,
+  InvalidAttributeValueError,
   defineView,
   enumProp,
   setDefineViewInstrumentationHook,
@@ -176,7 +176,7 @@ describe('defineView — validated attribute-backed inputs', () => {
     expect(el.querySelector('.v')?.textContent).toBe('active');
 
     expect(() => surfaceReactionErrors(() => el.setAttribute('status', 'bogus'))).toThrow(
-      DefineViewInvalidAttributeError
+      InvalidAttributeValueError
     );
     expect(el.querySelector('.v')?.textContent).toBe('active'); // rejected write never lands
 
@@ -195,7 +195,7 @@ describe('defineView — validated attribute-backed inputs', () => {
     const el = document.createElement(tag);
     mountElement(el, { parent: document.body });
     expect(() => surfaceReactionErrors(() => el.setAttribute('volume', 'not-a-number'))).toThrow(
-      DefineViewInvalidAttributeError
+      InvalidAttributeValueError
     );
     expect(el.querySelector('.v')?.textContent).toBe('50'); // unchanged, never NaN
   });
@@ -211,7 +211,7 @@ describe('defineView — validated attribute-backed inputs', () => {
     const el = document.createElement(tag);
     mountElement(el, { parent: document.body });
     expect(() => surfaceReactionErrors(() => el.setAttribute('count', 'nope'))).toThrow(
-      DefineViewInvalidAttributeError
+      InvalidAttributeValueError
     );
     expect(el.querySelector('.v')?.textContent).toBe('0');
   });
@@ -235,7 +235,7 @@ describe('defineView — validated attribute-backed inputs', () => {
     const el = document.createElement(tag);
     mountElement(el, { parent: document.body });
     expect(() => surfaceReactionErrors(() => el.setAttribute('csv', 'bad'))).toThrow(
-      DefineViewInvalidAttributeError
+      InvalidAttributeValueError
     );
 
     el.setAttribute('csv', 'a,b,c');
@@ -554,7 +554,7 @@ describe('defineView — validated attribute-backed inputs', () => {
         String(value),
       ]);
       expect(() => surfaceReactionErrors(() => el.setAttribute('limit', String(value)))).toThrow(
-        DefineViewInvalidAttributeError
+        InvalidAttributeValueError
       );
     }
   );

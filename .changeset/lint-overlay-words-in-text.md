@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 ---
 
 The `hand-built-overlay` rule reports `role`, `aria-modal` and `popover` only inside a tag. It also

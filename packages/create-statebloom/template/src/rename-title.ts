@@ -16,7 +16,7 @@
 //     reports it. Never add a component-local aria-live element for a message like this.
 //
 // The `defineView` call is at the top level, so importing this module registers the element and
-// `@statebloom/vite-hmr` lets the module accept its own hot updates (see hello-counter.ts).
+// `@statebloom/vite-plugin` lets the module accept its own hot updates (see hello-counter.ts).
 import { announce, createRef, defineView, html, ref, signal } from '@statebloom/view';
 
 /** Tag the rename example registers under. */

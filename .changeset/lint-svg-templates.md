@@ -1,5 +1,5 @@
 ---
-'statebloom-lint-preset': patch
+'@statebloom/lint-preset': patch
 ---
 
 The `bare-signal-read`, `inert-key-attribute`, `click-on-non-interactive` and `hand-built-overlay`

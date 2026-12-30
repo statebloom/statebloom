@@ -23,7 +23,7 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 /** Options for `radioGroupCard()`. */
-export interface RadioGroupCardOptions {
+export interface RadioGroupCardClassOptions {
   /**
    * Escape-hatch extra classes on the group's layout wrapper: the override contract (§2/§9). Merged
    * last through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
@@ -33,7 +33,7 @@ export interface RadioGroupCardOptions {
 }
 
 /** Options for `radioCard()`. */
-export interface RadioCardOptions {
+export interface RadioCardClassOptions {
   /**
    * Escape-hatch extra classes on each card: the override contract (§2/§9). Merged last through
    * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
@@ -49,7 +49,7 @@ export interface RadioCardOptions {
  * reflows instead of overflowing at narrow widths (SC 1.4.10). No container query: the group
  * element is the class target, and a container query never matches its own container.
  */
-export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string {
+export function radioGroupCardClass(options: RadioGroupCardClassOptions = {}): string {
   return cn(
     'sb:grid sb:grid-cols-[repeat(auto-fit,minmax(max(12rem,calc((100%-0.75rem)/2)),1fr))] sb:gap-3',
     options.class
@@ -68,7 +68,7 @@ export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string
  * </sb-radio-group>`
  * ```
  */
-export function radioCardClass(options: RadioCardOptions = {}): string {
+export function radioCardClass(options: RadioCardClassOptions = {}): string {
   return cn(
     `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:w-full sb:min-w-0 sb:cursor-pointer sb:items-start sb:rounded-surface sb:border sb:border-border sb:bg-surface sb:p-3 sb:text-start sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-checked:border-[color:var(--sb-accent-strong)] sb:state-checked:inset-ring sb:state-checked:inset-ring-[color:var(--sb-accent-strong)] sb:state-checked:bg-accent-soft sb:state-checked:font-medium sb:state-disabled:cursor-not-allowed sb:state-disabled:border-dashed sb:state-disabled:text-text-muted sb:forced-colors:state-checked:border-2 sb:forced-colors:state-checked:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText]`,
     options.class

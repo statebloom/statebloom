@@ -239,12 +239,19 @@ function renderExport(id, specifier, name) {
   return out;
 }
 
+/** The factories whose name is not the section's id in camel case. */
+const FACTORY_NAMES = {
+  dialog: 'openDialog',
+  drawer: 'openDrawer',
+  // `switch` is a reserved word.
+  switch: 'switchControl',
+};
+
 /** The typed factory of section `id`, when one of its modules exports it. */
 function factoryOf(id, exportsBySpecifier) {
   // `toast()` raises a notice; it renders no element.
   if (id === 'toast') return;
-  // `switch` is a reserved word.
-  const name = id === 'switch' ? 'switchControl' : id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+  const name = FACTORY_NAMES[id] ?? id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
   for (const specifier of Object.keys(exportsBySpecifier)) {
     const entry = exportsOf(specifier).find((candidate) => candidate.name === name && candidate.kind !== 'class');
     if (entry !== undefined) return entry;

@@ -17,7 +17,7 @@
  * apart.
  */
 const MIDDLE_DAY =
-  '[data-dp-day]:is([data-date$="-15"], [data-date$="-16"], [data-date$="-17"]):not([data-selected], [data-in-range], [data-today])';
+  '[data-date-picker-day]:is([data-date$="-15"], [data-date$="-16"], [data-date$="-17"]):not([data-selected], [data-in-range], [data-today])';
 
 /**
  * One state: `on` selects the elements that show it, `state` names it in a failure, `change` says how
@@ -43,7 +43,7 @@ export const STATES = [
   {
     state: 'its "on" state',
     on: 'sb-switch [role="switch"][aria-checked="true"]',
-    change: { attribute: 'data-state', to: 'off' },
+    change: { attribute: 'data-state', to: 'unchecked' },
   },
   { state: 'its thumb', on: 'sb-switch button[role="switch"]', change: { hide: ':scope > *' } },
   // A checkbox the author wrote: `checked` is a property, and the thumb is its `::before` box.
@@ -131,36 +131,36 @@ export const STATES = [
   },
   {
     state: "today's mark",
-    on: '[data-dp-day][data-today]',
+    on: '[data-date-picker-day][data-today]',
     change: { attribute: 'data-today', to: null },
   },
   {
     state: 'the selected state',
-    on: '[data-dp-day]:not([data-selected], [data-today], [data-disabled])',
+    on: '[data-date-picker-day]:not([data-selected], [data-today], [data-disabled])',
     first: true,
     change: { attribute: 'data-selected', to: '' },
   },
   {
     state: 'the in-range state',
-    on: '[data-dp-day]:not([data-in-range], [data-today], [data-disabled])',
+    on: '[data-date-picker-day]:not([data-in-range], [data-today], [data-disabled])',
     first: true,
     change: { attribute: 'data-in-range', to: '' },
   },
   {
     state: 'the cursor',
-    on: '[data-vlist] [role="row"]:not([data-cursor]):has([role="gridcell"])',
+    on: '[data-virtual-list] [role="row"]:not([data-cursor]):has([role="gridcell"])',
     first: true,
     change: { attribute: 'data-cursor', to: '' },
   },
   {
     state: 'the selected state',
-    on: '[data-vlist] [role="row"]:not([data-selected]):has([role="gridcell"])',
+    on: '[data-virtual-list] [role="row"]:not([data-selected]):has([role="gridcell"])',
     first: true,
     change: { attribute: 'data-selected', to: '' },
   },
   {
     state: 'the active cell',
-    on: '[data-vlist] [role="gridcell"]:not([data-active-cell])',
+    on: '[data-virtual-list] [role="gridcell"]:not([data-active-cell])',
     first: true,
     change: { attribute: 'data-active-cell', to: '' },
   },
@@ -256,7 +256,7 @@ const STATEFUL = [
   ':disabled',
   // A busy button shows its ring instead, an open panel that cannot be closed is not disabled, and one
   // day stands for the other days.
-  '[aria-disabled="true"]:not([aria-busy="true"], [aria-expanded="true"], [data-dp-day])',
+  '[aria-disabled="true"]:not([aria-busy="true"], [aria-expanded="true"], [data-date-picker-day])',
 ].join(', ');
 
 /**

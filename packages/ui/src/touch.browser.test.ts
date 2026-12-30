@@ -64,11 +64,11 @@ const fixtures: Record<string, string> = {
   button: '<div id="button"></div>',
   checkbox: '<div id="checkboxes"></div>',
   accordion:
-    '<sb-accordion type="single" collapsible><sb-accordion-item value="a"><h4><sb-accordion-trigger>More</sb-accordion-trigger></h4><sb-accordion-panel>Body</sb-accordion-panel></sb-accordion-item></sb-accordion>',
+    '<sb-accordion collapsible><sb-accordion-item value="a"><h4><sb-accordion-trigger>More</sb-accordion-trigger></h4><sb-accordion-panel>Body</sb-accordion-panel></sb-accordion-item></sb-accordion>',
   radio:
     '<sb-radio-group aria-label="Conflict"><sb-radio value="server">Server</sb-radio></sb-radio-group>',
   toggle:
-    '<sb-toggle-group aria-label="Range" type="single"><sb-toggle value="day">Day</sb-toggle></sb-toggle-group>',
+    '<sb-toggle-group aria-label="Range"><sb-toggle value="day">Day</sb-toggle></sb-toggle-group>',
   select:
     '<sb-select><sb-select-trigger aria-label="Country">Choose</sb-select-trigger><sb-select-content aria-label="Country"><sb-select-item value="de">Germany</sb-select-item></sb-select-content></sb-select>',
   menu: '<sb-menu><button type="button" data-menu-trigger>Actions</button><div data-menu-content><button type="button" data-menu-item>Rename</button></div></sb-menu>',

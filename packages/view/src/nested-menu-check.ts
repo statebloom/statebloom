@@ -3,7 +3,7 @@
 // menu's arrow-key order or, marked as an item, has its popup claimed by both menus, since an item
 // owns its next sibling popup. A submenu covers the use.
 //
-// Dev-only and absent from production: `menu-element.ts` reaches this module only inside a bare
+// Dev-only and absent from production: `menu.ts` reaches this module only inside a bare
 // `process.env.NODE_ENV !== 'production'` branch, so a production bundle folds it away
 // (`nested-menu-check.prod-bundle.node.test.ts`). Nothing here is exported from any package entry
 // point: no public surface.

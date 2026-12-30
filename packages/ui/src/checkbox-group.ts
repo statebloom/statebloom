@@ -262,7 +262,7 @@ export class CheckboxGroupElement
           label: this.selectAllLabel ?? this.text.selectAll,
           onToggle: this.#toggleAll,
           state: this.#summary(checked),
-          testId: testId === undefined ? undefined : `${testId}.select-all`,
+          testId: testId === undefined ? undefined : `${testId}.selectAll`,
         })}
       </div>
       ${keyedRepeat(

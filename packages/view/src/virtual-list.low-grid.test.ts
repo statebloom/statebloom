@@ -42,7 +42,7 @@ function mount(
     rowId,
     ...options,
   });
-  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, type: 'reset' });
+  list.apply({ result: { count: rows.length, rows: [...rows], start: 0 }, kind: 'reset' });
   return list;
 }
 async function mountTable(header: string, height: number): Promise<TableElement<Task>> {
@@ -124,7 +124,7 @@ beforeEach(() => {
   document.head.append(style);
 });
 afterEach(() => {
-  list?.destroy();
+  list?.dispose();
   list = undefined;
   document.body.replaceChildren();
   document.documentElement.style.removeProperty('font-size');
@@ -385,7 +385,7 @@ it('draws the header above the first of more rows than a browser can lay out', a
   const show = (start: number): void =>
     made.apply({
       result: { count: COUNT, rows: Array.from({ length: 8 }, (_, i) => task(start + i)), start },
-      type: 'reset',
+      kind: 'reset',
     });
   show(COUNT / 2 - 2);
   made.selectIndex(COUNT / 2);

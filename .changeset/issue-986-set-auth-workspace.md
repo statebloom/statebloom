@@ -8,5 +8,5 @@ it refuses those of another user. The store keeps the credentials it had, and `o
 store's writes were sent with them. Two spellings of one UUID are one workspace. When the user differs too,
 the failure is still `'store-owner'`.
 
-Migration: pass `setAuth` the `userId` and `workspaceId` you gave to `createStore`. A store core of your own
+Migration: pass `setAuth` the `userId` and `workspaceId` you gave to `createSyncedStore`. A store core of your own
 compares both.

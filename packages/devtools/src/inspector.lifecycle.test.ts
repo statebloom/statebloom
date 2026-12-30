@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineElement, tag } from '@statebloom/view';
 import type { InspectionSnapshot, StoreHandle } from '@statebloom/store';
-import { storeSourceFromHandle } from './store-source.js';
+import { createStoreSource } from './store-source.js';
 import { InspectorElement } from './inspector.js';
 
 defineElement(tag('inspector'), InspectorElement);
@@ -18,7 +18,7 @@ function spyStore() {
 
 function mount(handle: StoreHandle): InspectorElement {
   const el = document.createElement(tag('inspector')) as InspectorElement;
-  el.storeSource = storeSourceFromHandle(handle);
+  el.storeSource = createStoreSource(handle);
   document.body.append(el);
   return el;
 }
@@ -92,7 +92,7 @@ describe('InspectorElement when its store goes away or changes', () => {
         entityId: 'todo-1',
         auditLabel: 'todo.rename',
         status: 'pending',
-        ts: 1,
+        createdAt: 1,
         change: {} as never,
       },
     ],

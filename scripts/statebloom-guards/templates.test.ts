@@ -206,7 +206,7 @@ export class View {
     const overlays = "import '@statebloom/view/overlays';\n";
     expect(
       rulesOf(
-        "<sb-menu .placement=${'top-end'}></sb-menu><sb-context-menu .placement=${'top'}></sb-context-menu><sb-tooltip .placement=${'left'}></sb-tooltip><sb-popover .align=${'end'}></sb-popover><sb-toaster .duration=${'off'}></sb-toaster><sb-resizable .decreaseLabel=${'Less'} .increaseLabel=${'More'}></sb-resizable>",
+        "<sb-menu .placement=${'top-end'}></sb-menu><sb-context-menu .placement=${'top'}></sb-context-menu><sb-tooltip .placement=${'left'}></sb-tooltip><sb-popover .placement=${'bottom-end'}></sb-popover><sb-toaster .duration=${'off'}></sb-toaster><sb-resizable .decreaseLabel=${'Less'} .increaseLabel=${'More'}></sb-resizable>",
         overlays
       )
     ).toEqual([]);

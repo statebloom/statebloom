@@ -5,16 +5,16 @@
 // Contracts:
 //   - Two severities only, `error` and `success`. Persistence is a separate axis
 //     (`ToastOptions.persistent`), never a third `ToastType`.
-//   - A `persistent: true` toast never starts an auto-dismiss timer (`toaster-element.ts`'s
+//   - A `persistent: true` toast never starts an auto-dismiss timer (`toaster.ts`'s
 //     `startTimer`); it stays until the user dismisses it or the emitter calls
 //     {@link toast.retract} with the id `emit()` returned. `persistent` defaults to off.
 //   - An `error` toast and a toast with an `action` also have no timer unless the call sets an
 //     explicit `duration`: a user needs time to read an error or reach an action, and the toaster's
-//     F6 key (see `toaster-element.ts`) reaches the stack from anywhere on the page.
+//     F6 key (see `toaster.ts`) reaches the stack from anywhere on the page.
 //   - `toast.critical(message, options?)` is sugar for
 //     `toast.error(message, { ...options, persistent: true })`, a named entry point so persistence
 //     is a deliberate choice. Use it only when the failure also has, or should have, a durable
-//     inline/page/dialog surface; the toast supplements that surface. `toaster-element.ts`'s header
+//     inline/page/dialog surface; the toast supplements that surface. `toaster.ts`'s header
 // says how its speech is routed; guides/design_system_authoring.md has the policy.
 //   - Retractions travel on a second channel, `subscribeToastRetractions`, so this module stays
 //     import-free.
@@ -22,6 +22,8 @@
 //     connects. The buffer holds at most {@link MAX_BUFFERED_TOASTS} entries (oldest dropped first)
 //     and drops entries older than {@link MAX_BUFFERED_AGE_MS}. Retracting a buffered toast removes
 //     it.
+
+import type { Dispose } from '../signals.js';
 
 /** The two toast severities this API exposes; see packages/view/DESIGN.md for why only these two. Persistence
  * is a separate axis (`ToastOptions.persistent`) and adds no third value here. */
@@ -123,7 +125,7 @@ function retract(id: number): void {
  * Subscribe to emitted toasts. Returns an unsubscribe disposer. The headless toaster element is the
  * sole subscriber in the app, but the contract is open so tests can observe emissions directly.
  */
-export function subscribeToasts(listener: ToastListener): () => void {
+export function subscribeToasts(listener: ToastListener): Dispose {
   const wasEmpty = listeners.size === 0;
   listeners.add(listener);
   if (wasEmpty && buffered.length > 0) {
@@ -145,7 +147,7 @@ export function subscribeToasts(listener: ToastListener): () => void {
  * Returns an unsubscribe disposer. The headless toaster element is the sole subscriber in the app; a
  * retraction for an id it isn't currently showing (already dismissed, or never shown) is a no-op.
  */
-export function subscribeToastRetractions(listener: ToastRetractListener): () => void {
+export function subscribeToastRetractions(listener: ToastRetractListener): Dispose {
   retractListeners.add(listener);
   return () => {
     retractListeners.delete(listener);
