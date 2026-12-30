@@ -1,6 +1,6 @@
 // Loads a caller-injected client DDL into the engine. The DDL is a parameter: this loader carries no
 // app-specific schema; the consumer supplies it.
-import { readTables } from './catalog.js';
+import { readTables, type TableFacts } from './catalog.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
 import { CREATE_INTENTS_TABLE } from './intent/table.js';
@@ -194,12 +194,10 @@ function checkSchema(schema: ClientSchema): void {
   }
 }
 
+type Tables = ReadonlyMap<string, TableFacts>;
+
 /** Throws `ClientSchemaError` when `entities` name a column that its table does not have. */
-async function checkEntityColumns(
-  tx: PgliteTransaction,
-  { entities }: ClientSchema
-): Promise<void> {
-  const tables = await readTables(tx);
+function checkEntityColumns({ entities }: ClientSchema, tables: Tables): void {
   for (const [table, entity] of Object.entries(entities)) {
     const named = typeof entity === 'object' ? [entity.id, entity.parent?.column] : [entity];
     const missing = named.find(
@@ -211,6 +209,35 @@ async function checkEntityColumns(
           'not have: correct the name, or add the column'
       );
     }
+  }
+}
+
+/**
+ * Throws `ClientSchemaError` when one of `tables`, which the engine held before the boot, lacks a column that
+ * `schema` gives it: `guardDdl` leaves such a table as it is. Postgres reads the schema: it creates the tables
+ * once more, beside the others, and the rollback removes them.
+ */
+async function checkRestored(
+  tx: PgliteTransaction,
+  schema: ClientSchema,
+  tables: Tables
+): Promise<void> {
+  await tx.exec(`SAVEPOINT restored;
+    CREATE SCHEMA statebloom_fresh;
+    SELECT set_config('search_path', 'statebloom_fresh, ' || current_setting('search_path'), true);`);
+  await applyBootSchema(tx, schema);
+  const fresh = await readTables(tx);
+  await tx.exec('ROLLBACK TO restored');
+  const missing = [...fresh].flatMap(([table, { columns }]) =>
+    columns
+      .filter((column) => !tables.get(table)?.columns.includes(column))
+      .map((column) => `${table}.${column}`)
+  );
+  if (missing.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the database was opened with tables that lack ${missing.join(', ')}, which the schema ` +
+        'defines: open a dump made with this schema, or an empty database'
+    );
   }
 }
 
@@ -291,12 +318,18 @@ export async function createDeferredIndexes(
 
 /**
  * Load the full client schema: the boot-critical part in one transaction, then the deferred indexes.
- * A mistake in the schema throws `ClientSchemaError`, and nothing is created.
+ * A mistake in the schema throws `ClientSchemaError`, and nothing is created. So does a table that `engine`
+ * holds already and that lacks a column of the schema.
  */
 export async function applySchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   const deferred = await engine.transaction(async (tx) => {
+    const before = await readTables(tx);
     const indexes = await applyBootSchema(tx, schema);
-    await checkEntityColumns(tx, schema);
+    const tables = await readTables(tx);
+    if (definedTables(schema).some((table) => before.has(table))) {
+      await checkRestored(tx, schema, tables);
+    }
+    checkEntityColumns(schema, tables);
     return indexes;
   });
   await createDeferredIndexes(engine, deferred);

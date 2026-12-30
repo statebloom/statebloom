@@ -1,5 +1,6 @@
 // The default store core over a real engine: what it answers, which queries it runs again, and what it
 // derives from its map of tables.
+import { PGlite } from '@electric-sql/pglite';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { expectStoreCore, scriptedSubmitPort } from '@statebloom/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { createQueryBuilder } from './client-db.js';
 import { compileTables, type StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
+import { CREATE_INTENTS_TABLE } from './intent/table.js';
 import type { ServerResult } from './intent/machine.js';
 import { optimisticEntity, type EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type {
@@ -856,6 +858,68 @@ describe('createStoreCore', () => {
     );
     expect(subscriptions).toMatchObject([{ count: 1, projection: 'notes' }]);
     await it.core.dispose();
+  });
+});
+
+describe('an engine that openEngine took from a dump', () => {
+  const intent = `INSERT INTO statebloom_intents VALUES
+    ('w1', 'notes', '1', '${WS}', 'update', '{"title":"left"}', 1, 'note.edit', 'queued', NULL, NULL, 1);`;
+  const synced = `INSERT INTO notes (id, workspace_id, title, revision) VALUES (1, '${WS}', 'synced', 1);`;
+
+  /** A store over the dump of a database with the tables of `sql` and what `rows` inserts. */
+  async function restored(rows: string, sql = SCHEMA.sql, schema = SCHEMA) {
+    const db = await PGlite.create();
+    await db.exec(CREATE_INTENTS_TABLE + sql + rows);
+    const loadDataDir = await db.dumpDataDir('none');
+    await db.close();
+    const engine = await openEngine({ loadDataDir });
+    engines.push(engine);
+    // The core closes the engine of a boot that fails, and the test reads it afterwards.
+    const openIt = async () => ({ ...engine, close: async () => {} });
+    return { ...setup({ openEngine: openIt, schema }), engine };
+  }
+
+  it('boots with its rows, which a sync replaces', async () => {
+    const { core, ofKind } = await restored(synced);
+    await core.handle(BOOT);
+    await core.handle(subscribe('notes'));
+    expect(ofKind('delta').at(-1)?.delta).toMatchObject({
+      result: { rows: [{ id: 1, text: 'synced' }] },
+    });
+    await core.handle(sync(row(1, 'newer', 2)));
+    expect(ofKind('synced')).toEqual([{ kind: 'synced', requestId: 'sync' }]);
+  });
+
+  it('fails the boot for a write in its log, and leaves the write there', async () => {
+    const { core, engine, ofKind } = await restored(synced + intent);
+    await expect(core.handle(BOOT)).rejects.toMatchObject({
+      failure: 'client-schema',
+      message: expect.stringContaining('writes in statebloom_intents'),
+    });
+    expect(ofKind('ready')).toEqual([]);
+    expect((await engine.query('SELECT id FROM statebloom_intents')).rows).toEqual([{ id: 'w1' }]);
+  });
+
+  it.each([
+    ['that the map names', 'title text NOT NULL,', '', 'title'],
+    [
+      'that only the schema has',
+      'title text',
+      'pinned boolean DEFAULT false, title text',
+      'pinned',
+    ],
+  ])('fails the boot for a table without a column %s', async (_name, from, to, missing) => {
+    const other = { ...SCHEMA, sql: SCHEMA.sql.replace(from, to) };
+    const [older, newer] = to === '' ? [other, SCHEMA] : [SCHEMA, other];
+    const { core, engine } = await restored('', older.sql, newer);
+    await expect(core.handle(BOOT)).rejects.toMatchObject({
+      failure: 'client-schema',
+      message: expect.stringContaining(`lack notes.${missing},`),
+    });
+    const { rows } = await engine.query(
+      "SELECT FROM pg_namespace WHERE nspname LIKE 'statebloom%'"
+    );
+    expect(rows).toEqual([]);
   });
 });
 

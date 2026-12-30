@@ -40,9 +40,11 @@ import {
   type SyncedBatch,
   type WritePathCoordinator,
 } from './coordinator.js';
+import { ClientSchemaError } from '../client-schema-error.js';
 import { applySchema, type ClientSchema } from '../schema-loader.js';
 import { idKey } from '../id-key.js';
 import { createPgliteIntentPersistence } from './store.js';
+import { INTENTS_TABLE } from './table.js';
 
 /** A transport-agnostic HTTP response the submit port maps to a ServerResult. */
 export interface MutationResponse {
@@ -704,7 +706,9 @@ export interface BootCoordinatorOptions<
 }
 
 /**
- * Load `schema` into `engine` and build the write-path coordinator over it, with an empty log.
+ * Load `schema` into `engine` and build the write-path coordinator over it, with an empty log. Throws
+ * `ClientSchemaError` when `engine` holds writes already, in `statebloom_intents`: the overlay would show them, and
+ * the coordinator would never send them. They are neither loaded nor deleted.
  *
  * `Table` is the tables the coordinator's `emit` takes: the names in the schema's `entities`, unless given.
  */
@@ -713,6 +717,13 @@ export async function bootCoordinator<V extends object, Table extends string = n
 ): Promise<WritePathCoordinator<V, Table>> {
   const { base, engine, schema, ...rest } = options;
   await applySchema(engine, schema);
+  const { rows } = await engine.query(`SELECT id FROM ${INTENTS_TABLE} LIMIT 1`);
+  if (rows.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the database was opened with writes in ${INTENTS_TABLE}, which no store can settle: open ` +
+        'a dump in which that table is empty, or an empty database'
+    );
+  }
   const { entities } = schema;
   return createWritePathCoordinator<V, Table>({
     ...rest,

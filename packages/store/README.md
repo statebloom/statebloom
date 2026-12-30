@@ -508,7 +508,10 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `setAuth` for another user or workspace than the store's is refused (see "Users and sign-out").
 - `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
-  your own beside the core.
+  your own beside the core. The boot fails with `ClientSchemaError` when the dump holds a write in
+  `statebloom_intents`: nothing could settle it, so it is neither loaded nor deleted. Make the dump while that
+  table is empty: every write is answered and its row synced, and no conflict or refusal waits. The boot also fails when a table of the dump lacks a column
+  of your schema, or when the dump has a table that `tables` does not list.
 - `onSubmitError`, `retryAttemptCap`, `scheduleRetry` and `submitTimeoutMs` are passed to
   `bootCoordinator`. `createStoreCore` throws a `RangeError` for a `submitTimeoutMs` that is not above 0 and
   at most 2,147,483,647 ms, and for a `retryAttemptCap` that is neither a whole number from 1 nor

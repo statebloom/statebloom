@@ -85,7 +85,9 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
 > {
   /**
    * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, or to keep
-   * the engine for a query of the application's own.
+   * the engine for a query of the application's own. The boot fails with `ClientSchemaError`, and changes no
+   * row, when the engine holds a write in `statebloom_intents`, a table that lacks a column of the schema, or a table
+   * that `tables` does not list.
    */
   openEngine?: () => Promise<PgliteEngine>;
   /**
