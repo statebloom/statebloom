@@ -1,15 +1,9 @@
-// scripts/lib/statebloom-prose.mjs: which text of a page counts as prose, and the `x-not-y` rule.
+// scripts/lib/prose.mjs: which text of a page counts as prose, and the `x-not-y` rule.
 // The docs site prints code with `<CodeBlock code={...} />`; that code must not count toward the
 // em-dash and pattern limits, as the `<pre>` it replaced did not.
 
 import { describe, expect, it } from 'vitest';
-import {
-  baselineFrom,
-  CONTRAST_RULES,
-  evaluate,
-  measure,
-  proseOf,
-} from '../lib/statebloom-prose.mjs';
+import { baselineFrom, CONTRAST_RULES, evaluate, measure, proseOf } from '../lib/prose.mjs';
 
 describe('proseOf an Astro page', () => {
   it('blanks a CodeBlock whose code holds a self-closing tag, an arrow, quotes and braces', () => {

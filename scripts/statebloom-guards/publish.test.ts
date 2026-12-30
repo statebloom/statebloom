@@ -1,4 +1,4 @@
-// The release guards in scripts/lib/statebloom-publish.mjs: each rule over planted manifests (it
+// The release guards in scripts/lib/publish.mjs: each rule over planted manifests (it
 // must report the violation and pass without it), then the rules that must hold on this
 // repository's own manifests. Lives here because this directory's config (`pnpm run test:guards`)
 // is the one that runs tests under scripts/.
@@ -34,7 +34,7 @@ import {
   repositoryFinding,
   scaffoldDifferences,
   stampWebTypesVersion,
-} from '../lib/statebloom-publish.mjs';
+} from '../lib/publish.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -504,7 +504,7 @@ describe('this repository', () => {
     ]);
     for (const pkg of shipping) {
       expect(pkg.manifest.scripts?.prepack).toMatch(
-        /&& node \.\.\/\.\.\/scripts\/statebloom-package-lifecycle\.mjs stamp-web-types$/
+        /&& node \.\.\/\.\.\/scripts\/package-lifecycle\.mjs stamp-web-types$/
       );
     }
   });
@@ -515,7 +515,7 @@ describe('this repository', () => {
       if (pkg === undefined || generatedDocsFor(pkg.dir).length === 0) continue;
       expect([name, pkg.manifest.scripts?.prepublishOnly]).toEqual([
         name,
-        'node ../../scripts/statebloom-package-lifecycle.mjs require-docs',
+        'node ../../scripts/package-lifecycle.mjs require-docs',
       ]);
     }
   });
@@ -538,7 +538,7 @@ const WORKSPACE_YAML = [
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
 
-describe('pack-check installs', () => {
+describe('check:pack installs', () => {
   it('run no dependency lifecycle scripts', () => {
     const args = packCheckInstallArgs(WORKSPACE_YAML, NOW);
     expect(args[0]).toBe('install');

@@ -35,7 +35,7 @@
       process.env.NODE_ENV exists, which it does not on this page. The closure is counted from the
       package manifests, so it still lists motion and @floating-ui/* (the /overlays entry
       reaches @floating-ui/dom); this page never loads them, and an unused key costs no request.
-      scripts/check-statebloom-island-conformance.mjs fails, naming the specifier, when they differ.
+      scripts/check-island-conformance.mjs fails, naming the specifier, when they differ.
       The CDN URLs/versions here are for local dev convenience only and are not the verified path:
       the check proves the island against a packed tarball with its own rewritten import map. See
       this directory's README for that distinction. The third-party pins must still sit inside the

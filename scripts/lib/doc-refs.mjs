@@ -1,4 +1,4 @@
-// scripts/lib/statebloom-doc-refs.mjs: find the files and `just` recipes that shipped docs name and
+// scripts/lib/doc-refs.mjs: find the files and `just` recipes that shipped docs name and
 // the repository does not have.
 //
 // What is checked, in code spans (`…`, `<code>…</code>`) and, for recipes, fenced blocks:
@@ -10,13 +10,13 @@
 //     `design_system_custom_theme_recipe.md`) must be the name of some file in the repository.
 //   - just: `just <recipe>` must name a recipe or alias in the root `justfile`.
 // Existing misses are recorded per file in a baseline that only shrinks, the same way the
-// prose ceilings are (`scripts/check-statebloom-prose.mjs`).
+// prose ceilings are (`scripts/check-prose.mjs`).
 //
 // Pure Node stdlib: the standalone StateBloom repository runs this file too.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { GENERATED_ARTIFACTS } from './statebloom-generated.mjs';
+import { GENERATED_ARTIFACTS } from './generated.mjs';
 
 const TOP_DIRS = ['scripts', 'packages', 'guides', 'adrs', 'examples', 'site', '.github'];
 const PATH_START = new RegExp(
@@ -207,7 +207,7 @@ export function referenceKeys(missesByFile) {
 /**
  * Violations of `missesByFile` (`Map<path, miss[]>`) against `baseline` (`{ [path]: keys }`): a miss
  * the baseline does not list, and a baseline entry that no longer matches a miss (fix the entry:
- * `--update-baseline` drops it).
+ * `--write` drops it).
  */
 export function evaluateReferences(missesByFile, baseline) {
   const violations = [];
@@ -249,7 +249,7 @@ export function lowerReferenceBaseline(missesByFile, baseline) {
 /** One line per violation, in `file:line: message` form. */
 export function describeViolation({ path, line, kind, ref, stale }) {
   if (stale) {
-    return `${path}: baseline lists ${kind} \`${ref}\`, which is no longer missing; run --update-baseline`;
+    return `${path}: the exceptions list ${kind} \`${ref}\`, which is no longer missing; run --write`;
   }
   const what =
     kind === 'just'

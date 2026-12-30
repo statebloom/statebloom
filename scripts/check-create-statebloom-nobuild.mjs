@@ -86,7 +86,7 @@ async function checkPage(name, origin) {
 async function main() {
   const engines = requestedEngines();
   runInherit('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], repoRoot);
-  const scratchRoot = await mkdtemp(join(tmpdir(), 'create-statebloom-nobuild-check-'));
+  const scratchRoot = await mkdtemp(join(tmpdir(), 'check-create-statebloom-nobuild-'));
   console.log(`[nobuild] scratch: ${scratchRoot}`);
   const appDir = await scaffoldFromPack(scratchRoot);
   await assertVendorMatchesBuild(appDir);

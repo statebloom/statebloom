@@ -506,7 +506,7 @@ not exist would freeze dead public API. These declarations are not emitted into
 
 The elements this package registers (`defineSelect()`, `defineAccordion()` and the rest) are
 described the same way. The table is generated from their sources
-(`node scripts/check-statebloom-generated.mjs --write`), and `custom-elements.json` carries the same
+(`node scripts/check-generated.mjs --write`), and `custom-elements.json` carries the same
 `:state()` names (`cssStates`) and events. `cssProperties` there lists the theme tokens
 (`var(--sb-surface)`) an element's module reads: inputs from your theme, which the element does not
 declare. `data-*` lists every `data-` attribute the element's module writes or selects on. The

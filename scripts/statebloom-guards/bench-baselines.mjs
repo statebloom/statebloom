@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// scripts/statebloom-guards/benchmark-baselines.mjs — fail when a benchmark baseline
+// scripts/statebloom-guards/bench-baselines.mjs — fail when a benchmark baseline
 // (benchmarks/baselines/counts.json, timing.json, interactions.json) is not the one its last update record describes,
 // when the results file behind one of the last two was edited, or when an update record that the base
 // commit has was edited or removed. Every update therefore shows up in a review as a new file with a
 // reason (benchmarks/baselines/updates/).
 //
-// Usage: node scripts/statebloom-guards/benchmark-baselines.mjs [--root <dir>] [--base <commit>]
-//   (pnpm run check:benchmark-baselines)
+// Usage: node scripts/statebloom-guards/bench-baselines.mjs [--root <dir>] [--base <commit>]
+//   (pnpm run check:bench-baselines)
 //   --base  the commit whose records may not change. CI passes the base of the pull request. Default:
 //           origin/main, else main, as this clone last saw it; nothing is fetched. The working tree is
 //           compared with the point where HEAD left that commit, so a record this branch added may
@@ -71,7 +71,7 @@ function main(argv) {
     }
   }
   if (problems.length > 0) {
-    for (const problem of problems) console.error(`benchmark-baselines: ${problem}`);
+    for (const problem of problems) console.error(`bench-baselines: ${problem}`);
     console.error(
       'Restore the file, then update it with: pnpm bench:baseline <counts|timing|interactions> --reason "<why>"'
     );
@@ -79,16 +79,14 @@ function main(argv) {
   }
   for (const name of BASELINES) {
     const count = readUpdates(root, name).length;
-    console.log(
-      `benchmark-baselines: ${baselinePath(name)}: ${count} recorded update(s), current.`
-    );
+    console.log(`bench-baselines: ${baselinePath(name)}: ${count} recorded update(s), current.`);
   }
   console.log(
     compared === null
-      ? 'benchmark-baselines: no base commit found, so the records were not compared with an earlier state.'
-      : `benchmark-baselines: every record of ${compared.slice(0, 9)} is unchanged.`
+      ? 'bench-baselines: no base commit found, so the records were not compared with an earlier state.'
+      : `bench-baselines: every record of ${compared.slice(0, 9)} is unchanged.`
   );
   return 0;
 }
 
-await runGuard('benchmark-baselines', () => main(process.argv.slice(2)));
+await runGuard('bench-baselines', () => main(process.argv.slice(2)));

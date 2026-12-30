@@ -7,7 +7,7 @@
 > blocks between `site:omit` markers. `packages/ui/tokens.json` is the hand-edited source and
 > `packages/ui/tokens.css` is generated from it by `scripts/gen-ui-tokens.mjs`. A token change edits
 > `tokens.json` and then runs `node scripts/gen-ui-tokens.mjs`.
-> `node scripts/check-statebloom-generated.mjs` fails when the stylesheet is stale.
+> `node scripts/check-generated.mjs` fails when the stylesheet is stale.
 
 <!-- /site:omit -->
 

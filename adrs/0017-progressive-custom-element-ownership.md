@@ -510,13 +510,13 @@ callback calls. It is **not** accepted as proof of the following:
 Two real-browser suites cover what a unit test cannot set up. CI runs both in Chromium, Firefox and
 WebKit on every pull request:
 
-- **`pnpm check:native-upgrade`** (`scripts/check-native-upgrade-conformance.mjs`) loads a static page
+- **`pnpm check:native-upgrade-conformance`** (`scripts/check-native-upgrade-conformance.mjs`) loads a static page
   whose elements the HTML parser created, and imports the defining module after a delay. It checks
   that the upgrade keeps the element, its properties and its projected children, that cleanup runs
   once, and that a focused child keeps its focus through the capture and still responds to a real
   Enter key. It also records that a nested, already connected custom element runs `connectedCallback`
   a second time when it is captured and rendered.
-- **`pnpm check:framework-interop`** (`scripts/check-framework-interop-conformance.mjs`) runs the
+- **`pnpm check:framework-interop-conformance`** (`scripts/check-framework-interop-conformance.mjs`) runs the
   specification in `examples/framework-interop-conformance/src/spec/conformance-spec.ts` against React
   19, Vue 3, Svelte 5, Solid 1.9, Angular 22, Lit 3 and Preact 11, with plain DOM as the control. The
   cases include a host rerender that must not reset the element's own state, a changed key that must

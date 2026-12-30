@@ -10,7 +10,7 @@
 // Usage: node scripts/statebloom-guards/dependency-audit.mjs --project workspace|site
 //          [--level info|low|moderate|high|critical] [--root <dir>] [--ledger <file>]
 //          [--today YYYY-MM-DD] [--report <file>]
-//   (pnpm run check:audit, pnpm run check:audit:site)
+//   (pnpm run check:dependency-audit, pnpm run check:dependency-audit:site)
 //   --project  which project to audit (required)
 //   --level    lowest severity that fails (default: high)
 //   --root     the repository root (default: this repository)

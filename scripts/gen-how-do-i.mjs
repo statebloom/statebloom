@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/gen-statebloom-how-do-i.mjs: keep the "What the framework handles for you" table of both
+// scripts/gen-how-do-i.mjs: keep the "What the framework handles for you" table of both
 // StateBloom skill copies identical to the rows the "How do I…?" page renders
 // (site/scripts/lib/how-do-i.mjs says where they live).
 //
@@ -12,7 +12,7 @@
 // (site/src/pages/how-do-i.astro) renders `HOW_DO_I` from the module, so it cannot hold other rows;
 // this script fails when it no longer imports and uses them.
 //
-// `node scripts/check-statebloom-generated.mjs` runs this and fails when a skill copy changed;
+// `node scripts/check-generated.mjs` runs this and fails when a skill copy changed;
 // `--write` (or running this script) restamps them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,7 +21,7 @@ import { hostExamples } from '../site/scripts/lib/host-examples.mjs';
 import { howDoITable } from '../site/scripts/lib/how-do-i.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 /** Tracked files this generator stamps, relative to the repository root. */
 export const HOW_DO_I_ARTIFACTS = [
@@ -67,7 +67,7 @@ export function generateHowDoI({ root }) {
 }
 
 if (isEntryPoint(import.meta.url)) {
-  parseCliArgsOrExit({}, { usage: 'Usage: node scripts/gen-statebloom-how-do-i.mjs' });
+  parseCliArgsOrExit({}, { usage: 'Usage: node scripts/gen-how-do-i.mjs' });
   generateHowDoI({ root: join(dirname(fileURLToPath(import.meta.url)), '..') });
-  console.error(`[gen-statebloom-how-do-i] stamped ${HOW_DO_I_ARTIFACTS.join(', ')}`);
+  console.error(`[gen-how-do-i] stamped ${HOW_DO_I_ARTIFACTS.join(', ')}`);
 }

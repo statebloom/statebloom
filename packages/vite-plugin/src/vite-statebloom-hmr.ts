@@ -13,7 +13,7 @@
 // state-preserving path is a dev convenience with zero production footprint (matching the runtime's
 // own tree-shaking guarantee for the hook it installs). The proof is twofold: this file's `apply`
 // field (asserted directly in `vite-statebloom-hmr.test.ts`) and a production-build grep for the marker
-// string in `scripts/create-statebloom-smoke.mjs`'s scaffolded-project build step.
+// string in `scripts/check-create-statebloom-smoke.mjs`'s scaffolded-project build step.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseSync, transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';

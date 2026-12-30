@@ -5,7 +5,7 @@
 //
 // The page has no framework and nothing a bundler provides. Its module imports the packages by name,
 // which a browser cannot resolve, so esbuild joins the built `dist/` files into one script, without
-// minification and therefore with the development checks. `check:island` covers import maps.
+// minification and therefore with the development checks. `check:island-conformance` covers import maps.
 //
 // That every element has a row, in both forms, is `pnpm check:component-contract`, which needs no
 // browser. Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`) and on demand as

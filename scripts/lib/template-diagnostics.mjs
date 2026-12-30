@@ -1,5 +1,5 @@
 // template-diagnostics.mjs: the fixtures that prove `statebloom-template-check` works, for two callers:
-//   - `create-statebloom-smoke`'s `template-diagnostics` step, in a real install outside this workspace;
+//   - `check-create-statebloom-smoke`'s `template-diagnostics` step, in a real install outside this workspace;
 //   - scripts/statebloom-guards/templates.test.ts, against the package sources, in seconds.
 //
 // A green check is equally consistent with "the templates are right" and "nothing was looked at". So

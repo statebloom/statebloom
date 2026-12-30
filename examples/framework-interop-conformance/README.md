@@ -60,10 +60,10 @@ Engines for the real-browser leg: chromium, webkit and firefox, the same three
 
 ## The two legs
 
-| Leg                | Command                        | Coverage                                                          |
-| ------------------ | ------------------------------ | ----------------------------------------------------------------- |
-| happy-dom (vitest) | `pnpm test` here               | 16 of the 18 fixture cases × 8 hosts                              |
-| real browser       | `pnpm check:framework-interop` | the 18 fixture cases and 42 component cases × 8 hosts × 3 engines |
+| Leg                | Command                                    | Coverage                                                          |
+| ------------------ | ------------------------------------------ | ----------------------------------------------------------------- |
+| happy-dom (vitest) | `pnpm test` here                           | 16 of the 18 fixture cases × 8 hosts                              |
+| real browser       | `pnpm check:framework-interop-conformance` | the 18 fixture cases and 42 component cases × 8 hosts × 3 engines |
 
 Both legs run **the same file** — `src/spec/conformance-spec.ts`. Neither leg has assertions of its
 own; `src/conformance.test.ts` and `src/browser/run-in-page.ts` are drivers. That is what makes this
@@ -79,7 +79,7 @@ Two cases are real-browser only, for measured reasons:
   button's default activation identically across engines, so the press has to come from outside the
   page. The harness and the page hand off through `window.__conformance.keyboardRequests`.
 
-`pnpm check:framework-interop --browser chromium` runs one engine.
+`pnpm check:framework-interop-conformance --browser chromium` runs one engine.
 
 ## The component cases
 

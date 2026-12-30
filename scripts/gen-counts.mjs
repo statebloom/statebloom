@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/gen-statebloom-counts.mjs — stamp the numbers StateBloom's docs quote into their
+// scripts/gen-counts.mjs — stamp the numbers StateBloom's docs quote into their
 // `<!-- generated:NAME -->…<!-- /generated:NAME -->` regions, from the sources of those numbers:
 //   - `exports`: the documented export count (total and per package), from
 //     `packages/view/help-exports.json`, the index `site/scripts/gen-api-reference.mjs` writes from
@@ -9,13 +9,13 @@
 //   - `view-entry-budget`: the gzip budget in bytes of the `@statebloom/view` root entry, from the `.`
 //     entry of `packages/view/size-budget.json`, the budget the README's "Size budget" section quotes
 //     (`pnpm check:size-budget` measures the bundle against it; this script only copies the number). Stamped into `packages/view/README.md`.
-// Run as `gen:counts` in `site/` (so `node scripts/check-statebloom-generated.mjs --write` covers it
-// and `check-statebloom-generated` compares the result to the committed files). A region the file
+// Run as `gen:counts` in `site/` (so `node scripts/check-generated.mjs --write` covers it
+// and `check-generated` compares the result to the committed files). A region the file
 // lacks is an error; a number is never edited by hand.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));

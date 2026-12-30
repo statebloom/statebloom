@@ -1,4 +1,4 @@
-// scripts/gen-statebloom-intro.mjs under `check-statebloom-generated`: the definition of
+// scripts/gen-intro.mjs under `check-generated`: the definition of
 // StateBloom is the same text in five places, so a copy reworded by hand fails the check, and so
 // does a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the
 // files involved.
@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFINITION_PAGES, generateIntro, INTRO_ARTIFACTS } from '../gen-statebloom-intro.mjs';
-import { checkGenerated } from '../lib/statebloom-generated.mjs';
+import { DEFINITION_PAGES, generateIntro, INTRO_ARTIFACTS } from '../gen-intro.mjs';
+import { checkGenerated } from '../lib/generated.mjs';
 import { COUNTER_SOURCE, DEFINITION, SIZE_BUDGET } from '../../site/scripts/lib/intro.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');

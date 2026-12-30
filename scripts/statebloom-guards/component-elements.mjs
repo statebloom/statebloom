@@ -8,7 +8,7 @@
 // Reads five committed files and the gallery's section directory:
 //   packages/{ui,view}/custom-elements.json              the shipped elements and their events
 //   site/scripts/lib/component-pages.mjs, COMPONENT_MAP   which elements a gallery section shows
-//   scripts/component-element-exclusions.json             the sections that have no element: `section`,
+//   scripts/component-elements-exceptions.json             the sections that have no element: `section`,
 //     `reason`, and `approval`, a link to where the owner approved it
 //   scripts/component-element-aliases.json                the sections whose element has another name:
 //     `section`, `element` and `reason`
@@ -22,7 +22,7 @@
 // section, names one that has an element, or gives no reason or approval; when an alias names no
 // section or an element COMPONENT_MAP does not list for it, or is not needed; and when a shipped element,
 // or an event it declares, is missing from the component cases, or the cases name one that is not
-// shipped. That the cases run and pass is `pnpm check:framework-interop`. An element that declares no
+// shipped. That the cases run and pass is `pnpm check:framework-interop-conformance`. An element that declares no
 // event needs no trigger here; `check:component-contract` holds the declared events to what the source
 // fires, so it cannot pass by leaving one out.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ import { pathToFileURL } from 'node:url';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
-const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+const EXCLUSIONS = 'scripts/component-elements-exceptions.json';
 const ALIASES = 'scripts/component-element-aliases.json';
 const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
 const MAP = 'site/scripts/lib/component-pages.mjs';

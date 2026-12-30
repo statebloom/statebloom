@@ -232,14 +232,22 @@ short form.
   promise a file, and `exports` promises a module. The oxlint config is
   `@statebloom/lint-preset/oxlint` (#843). A stylesheet or a JSON file keeps its extension
   (`@statebloom/ui/tokens.css`), because the bundler and the reader both go by it.
-- **A script of the repository** is `check:*`, `gen:*`, `test:*` or `bench:*`: `check:component-names`. A flag is
-  kebab-case, as npm's and pnpm's are, and `--write` writes what the script otherwise compares.
+- **A script of the repository** is `check:*`, `gen:*`, `test:*` or `bench:*`: `check:component-names`. One that
+  verifies is `check:<what>`, and the file it runs has the same words: `check-pack.mjs` for `check:pack`, or
+  `component-names.mjs` in the guards' directory. `gen:generated` writes what `check:generated` compares. A file
+  name does not say `statebloom-`, since every file here is StateBloom's; `create-statebloom-*` names the package,
+  and `scripts/statebloom-guards/` keeps its name. A flag is kebab-case, as npm's and pnpm's are, and `--write`
+  writes what the script otherwise compares.
+- **A list of accepted findings** is `<check>-exceptions.*`: `prose-exceptions.json`. "Baseline" stays for the
+  web-platform Baseline and the benchmark numbers.
+- **A changeset** is `issue-<n>-<topic>.md`, with the pull request's number when there is no issue.
 - **A diagnostic** has a code of `SB` and three digits: `SB101`. A code can be searched for, and its message can
   still be reworded. It has one name, the anchor of its section: the exported constant is the anchor in capitals
   (`TOP_LEVEL_SIGNAL_READ`), there is no `name` field, and the file of its check and its error class take the same
   stem where they are its own (`top-level-signal-read-check.ts`, `BareSignalReadError`). A lint rule's id is that
   anchor too. A rule without a code is listed as advisory in the registry, and no rule id starts with `no-` (#841).
-- **An environment variable** starts with `STATEBLOOM_`: `STATEBLOOM_ENGINES`.
+- **An environment variable** starts with `STATEBLOOM_`: `STATEBLOOM_ENGINES`. `FORBIDDEN_PATTERNS` is the
+  exception, since it has the name of the repository secret it is read from.
 - **A table the library creates** in the application's database is `statebloom_*`: `statebloom_intents`,
   `statebloom_staged_rows`. The other table names belong to the application, `intents` too. A name in any other
   store that a page shares carries the brand too.

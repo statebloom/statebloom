@@ -16,7 +16,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "check:types": "tsc --noEmit",
     "lint": "oxlint . && statebloom-template-check && ast-grep scan src",
     "lint:fix": "ast-grep scan --update-all src",
     "test": "vitest run",

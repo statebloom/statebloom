@@ -8,7 +8,7 @@
 //
 // `PUBLIC_REPO` lives here, a module with no imports, because both the docs site (Astro pages and
 // site/scripts) and the release tooling under scripts/ import it by relative path without pulling
-// in anything else. scripts/lib/statebloom-publish.mjs derives every manifest's `repository.url`
+// in anything else. scripts/lib/publish.mjs derives every manifest's `repository.url`
 // from it. packages/create-statebloom/src/publish-readiness.test.ts checks that every
 // `packages/*/package.json` names it and that no shipped file or site page links another GitHub
 // repository outside its upstream allow-list.

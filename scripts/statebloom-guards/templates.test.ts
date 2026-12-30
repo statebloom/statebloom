@@ -1,5 +1,5 @@
 // `statebloom-template-check` against the package sources: what the docs teach gives no finding, and each
-// planted mistake gives one. The same fixtures run in a real install in create-statebloom-smoke.
+// planted mistake gives one. The same fixtures run in a real install in check-create-statebloom-smoke.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';

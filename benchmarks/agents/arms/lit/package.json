@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "check:types": "tsc --noEmit",
     "verify": "tsc --noEmit && vite build"
   },
   "dependencies": {

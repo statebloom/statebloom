@@ -5,7 +5,7 @@
 // Chromium: the field has to upgrade, be styled and take text, with nothing on the console. A second
 // `--add` has to change nothing. A wrong type on the tag has to fail the React type check.
 //
-// `pnpm smoke:create-statebloom-add`. Needs `pnpm build`, the registry and Playwright's Chromium.
+// `pnpm check:create-statebloom-add-smoke`. Needs `pnpm build`, the registry and Playwright's Chromium.
 // Scratch content lives under `os.tmpdir()` and is kept when a step fails.
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';

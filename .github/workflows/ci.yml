@@ -37,7 +37,7 @@ jobs:
     # Regenerates packages/ui/tokens.css from tokens.json, API.md (five packages), the API pages,
     # help-exports.json and the counts stamped into llms.txt, both skill copies and the view README,
     # and fails when a committed file differs from its regenerated content. Remedy:
-    # `node scripts/check-statebloom-generated.mjs --write`, then commit.
+    # `node scripts/check-generated.mjs --write`, then commit.
     name: Generated files match their sources
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,7 +55,7 @@ jobs:
     # bundled docs and manifests, and installs the closure into a clean project. Then the bundle-size
     # budget (check:size-budget) bundles each entry point, or single export, budgeted in the
     # size-budget.json of packages/view, packages/ui and packages/store and fails when one's
-    # minified gzip size is over its budget, or its budget is more than 10% above it. `pack:check`
+    # minified gzip size is over its budget, or its budget is more than 10% above it. `check:pack`
     # builds these packages in place (`prepack`), so their `dist/` survives for it; no Playwright
     # engine is needed. A failure names the entry over budget or what it could not measure. Remedy:
     # cut the bytes, or raise the budget in the same change and say why.
@@ -67,16 +67,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm run pack:check
+      - run: pnpm run check:pack
       - run: pnpm run check:size-budget
 
   prose:
     # Em-dash density and boilerplate constructions in the published prose (package READMEs, site
-    # pages, guides, ADRs, this README and CONTRIBUTING), against scripts/statebloom-prose-baseline.json,
+    # pages, guides, ADRs, this README and CONTRIBUTING), against scripts/prose-exceptions.json,
     # and the "X, not Y" contrast, also in doc comments, skills and llms.txt, at zero.
     # A file may not get worse than its ceiling and a new file is held to the limit in the script.
-    # Remedy: reword the lines listed; after improving a file, `node scripts/check-statebloom-prose.mjs
-    # --update-baseline` lowers its ceiling (it never raises one).
+    # Remedy: reword the lines listed; after improving a file, `node scripts/check-prose.mjs
+    # --write` lowers its ceiling (it never raises one).
     name: Prose reads plainly
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -87,14 +87,14 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: none
-      - run: node scripts/check-statebloom-prose.mjs
+      - run: node scripts/check-prose.mjs
 
   guards:
     # Formatting (oxfmt; remedy: `pnpm fmt:fix`), lint (oxlint with the repository config; warnings do
     # not fail it), then StateBloom's own
     # invariants, each a script in scripts/statebloom-guards/ (header comment: what it checks and the
     # remedy), then the guards' negative controls: every guard must fail on a planted violation and
-    # pass without it. `check:audit` runs `pnpm audit` and fails on an advisory at `high` or above
+    # pass without it. `check:dependency-audit` runs `pnpm audit` and fails on an advisory at `high` or above
     # that scripts/statebloom-guards/dependency-audit-exceptions.tsv does not list (CONTRIBUTING.md,
     # "Dependency advisories"); it reads the registry, so an outage fails the job. On a pull request
     # it first checks that every non-merge commit carries a `Signed-off-by` line (CONTRIBUTING.md,
@@ -129,7 +129,7 @@ jobs:
       - run: pnpm run check:types:scripts
       - run: pnpm run check:baseline-expiries
       - run: pnpm run check:baseline-usage
-      - run: pnpm run check:audit
+      - run: pnpm run check:dependency-audit
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
@@ -147,10 +147,10 @@ jobs:
       - run: pnpm run check:agent-guidance
       - run: pnpm run check:removed-exports
       # On a pull request, the update records of its base commit must be unchanged too.
-      - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
+      - run: pnpm run check:bench-baselines ${BASE:+--base "$BASE"}
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-      - run: pnpm run check:benchmark-published
+      - run: pnpm run check:bench-published
       - run: pnpm run check:conformance
       - run: pnpm run check:accessibility-claims
       - run: pnpm run check:starter-release
@@ -277,8 +277,8 @@ jobs:
     # needs all three engines.
     # `check:docs-reflow` loads every page of site/dist/ in headless Chromium and fails when one
     # scrolls sideways at 320px or has an axe target-size or scrollable-region-focusable violation.
-    # `check:audit:site` runs `npm audit` on site/package-lock.json with the same severity and
-    # exceptions as the guards job's `check:audit`.
+    # `check:dependency-audit:site` runs `npm audit` on site/package-lock.json with the same severity and
+    # exceptions as the guards job's `check:dependency-audit`.
     name: Docs site builds with its agent-readiness files
     needs: docs-build
     if: ${{ always() }}
@@ -301,12 +301,12 @@ jobs:
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
       - run: pnpm run check:docs-playground
-      - run: pnpm run check:audit:site
+      - run: pnpm run check:dependency-audit:site
 
   browser-checks:
     # Builds the runtime with its workspace dependencies and runs eight real-browser checks, one step
     # each, after one install of the Playwright engines:
-    #   - check:native-upgrade serves the built files unbundled and loads
+    #   - check:native-upgrade-conformance serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
@@ -317,17 +317,17 @@ jobs:
     #     the recipes page in Chromium, and fails on an element that is not upgraded, a coded
     #     diagnostic or a console error; a block that is not complete code is listed. It runs the code
     #     of the samples whose classes and templates `check:doc-examples` and `check:templates` read.
-    #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
+    #   - check:framework-interop-conformance runs the shared interop specification (18 cases on a fixture
     #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
     #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
-    #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
+    #   - check:island-conformance packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
     #   - check:create-statebloom-nobuild packs create-statebloom, scaffolds a project and loads its
     #     no-build page (no build step, one vendored bundle of `@statebloom/view`) in the three
     #     engines under the page policy. It checks that the counter renders and increments, that the
     #     page asks nothing of another origin, and that the vendored file matches the build.
-    #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
+    #   - check:bench-counts runs StateBloom's js-framework-benchmark implementation in Chromium
     #     and compares its DOM calls, document changes, signal recomputations, template evaluations
     #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
     #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
@@ -353,15 +353,15 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm run check:native-upgrade
+      - run: pnpm run check:native-upgrade-conformance
       - run: pnpm run check:element-conformance
       - run: pnpm run check:usage-samples
-      - run: pnpm run check:framework-interop
-      # Next and Astro pages; check:framework-interop has built the packages they load.
-      - run: pnpm run check:ssr-interop
-      - run: pnpm run check:island
+      - run: pnpm run check:framework-interop-conformance
+      # Next and Astro pages; check:framework-interop-conformance has built the packages they load.
+      - run: pnpm run check:ssr-interop-conformance
+      - run: pnpm run check:island-conformance
       - run: pnpm run check:create-statebloom-nobuild
-      - run: pnpm run check:benchmark-counts
+      - run: pnpm run check:bench-counts
       - run: pnpm run bench:interactions --smoke
 
   changes:
@@ -494,7 +494,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
-      - run: pnpm run smoke:create-statebloom
+      - run: pnpm run check:create-statebloom-smoke
 
   browser-conformance:
     # The one check the repository's ruleset requires for the browser work. Its name is that
@@ -624,6 +624,6 @@ jobs:
       # steps. Build the whole workspace first.
       - run: pnpm run build
       # The previewed page runs in every engine in the `smoke` job.
-      - run: pnpm run smoke:create-statebloom
+      - run: pnpm run check:create-statebloom-smoke
         env:
           STATEBLOOM_ENGINES: chromium

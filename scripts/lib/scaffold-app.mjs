@@ -1,5 +1,5 @@
 // Uses the application `create-statebloom` writes in real browsers, the way its user does. The smoke
-// (scripts/create-statebloom-smoke.mjs) runs it against the application's `vite preview`, in full, and
+// (scripts/check-create-statebloom-smoke.mjs) runs it against the application's `vite preview`, in full, and
 // against its dev server, where the policy and the module graph differ, in a short form.
 //
 // In each engine it requires that

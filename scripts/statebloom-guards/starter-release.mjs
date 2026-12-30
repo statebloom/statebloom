@@ -21,7 +21,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntryPoint } from '../lib/entry-point.mjs';
-import { readWorkspaceManifests } from '../lib/statebloom-publish.mjs';
+import { readWorkspaceManifests } from '../lib/publish.mjs';
 
 export const STARTER = 'create-statebloom';
 
@@ -39,7 +39,7 @@ const PIN = /(@[a-z0-9-]+\/[a-z0-9-]+|[a-z0-9-]+)@(\d+\.\d+\.\d+)/g;
 export const RANGE_FIELDS = ['dependencies', 'devDependencies'];
 
 /**
- * @typedef {import('../lib/statebloom-publish.mjs').Workspace} Workspace
+ * @typedef {import('../lib/publish.mjs').Workspace} Workspace
  * @typedef {{ path: string, manifest: Record<string, any> }} Template
  * @typedef {{ file: string, releases: { name: string, bump: string }[] }} Changeset
  */

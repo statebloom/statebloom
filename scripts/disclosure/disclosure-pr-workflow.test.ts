@@ -51,13 +51,14 @@ function runnerTemp(baseRows: { allow: string; imports: string }): string {
   fixtureCount += 1;
   const temp = join(scratch, `r${fixtureCount}`);
   const files: Record<string, string> = {
-    'base/scripts/disclosure/allow.tsv': `# base\n${baseRows.allow}`,
-    'base/scripts/disclosure/imports-allow.tsv': `# base\n${baseRows.imports}`,
+    'base/scripts/disclosure/disclosure-exceptions.tsv': `# base\n${baseRows.allow}`,
+    'base/scripts/disclosure/imports-exceptions.tsv': `# base\n${baseRows.imports}`,
     'head/package.json': '{ "name": "head", "private": true }\n',
     'head/docs/a.md': `Contact ${EMAIL}.\n`,
     'head/src/main.ts': "import pad from 'left-pad';\n",
-    'head/scripts/disclosure/allow.tsv': 'docs/a.md\temail\tSelf-accepted by the head.\n',
-    'head/scripts/disclosure/imports-allow.tsv': 'src/main.ts\tleft-pad\tSelf-accepted.\n',
+    'head/scripts/disclosure/disclosure-exceptions.tsv':
+      'docs/a.md\temail\tSelf-accepted by the head.\n',
+    'head/scripts/disclosure/imports-exceptions.tsv': 'src/main.ts\tleft-pad\tSelf-accepted.\n',
   };
   for (const [rel, content] of Object.entries(files)) {
     mkdirSync(dirname(join(temp, rel)), { recursive: true });
@@ -87,7 +88,9 @@ describe('disclosure-pr.yml', () => {
     ).toEqual(['scan-forbidden.mjs', 'scan-forbidden.mjs', 'check-imports.mjs']);
     for (const command of scriptRuns) {
       expect(command).toMatch(/^node base\/scripts\/disclosure\/[\w-]+\.mjs /);
-      expect(command).toMatch(/--allow base\/scripts\/disclosure\/(?:allow|imports-allow)\.tsv /);
+      expect(command).toMatch(
+        /--allow base\/scripts\/disclosure\/(?:disclosure|imports)-exceptions\.tsv /
+      );
     }
   });
 

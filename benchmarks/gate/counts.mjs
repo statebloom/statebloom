@@ -8,7 +8,7 @@
 // are counted as well. None of these depends on how fast or busy the machine is, so this runs on
 // every pull request, in Playwright's Chromium (pinned by the lockfile).
 //
-// Usage: node benchmarks/gate/counts.mjs   (pnpm run check:benchmark-counts)
+// Usage: node benchmarks/gate/counts.mjs   (pnpm run check:bench-counts)
 // Exit: 0 the counts equal benchmarks/baselines/counts.json and the size is within its tolerance;
 //       1 they differ; 2 the check could not run, repeated runs disagreed, or a planted
 //       regression passed.

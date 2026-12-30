@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readEvidence } from '../conformance/evidence.mjs';
 import { buildReport, REPORT_SOURCE, reportSource } from '../conformance/report.mjs';
-import { PUBLIC_PACKAGES, readWorkspaceManifests } from '../lib/statebloom-publish.mjs';
+import { PUBLIC_PACKAGES, readWorkspaceManifests } from '../lib/publish.mjs';
 import {
   record,
   removeRepositories,
@@ -28,7 +28,7 @@ function prepare(root: string): void {
     'lib',
     'screen-reader',
     'statebloom-guards/starter-release.mjs',
-    'statebloom-release.mjs',
+    'release.mjs',
   ]) {
     cpSync(join(REPO_ROOT, 'scripts', dir), join(root, 'scripts', dir), { recursive: true });
   }
@@ -62,7 +62,7 @@ function runRelease(root: string, ...args: string[]) {
   const { GITHUB_ACTIONS: _ci, ...env } = process.env;
   const { status, stderr, stdout } = spawnSync(
     process.execPath,
-    [join(root, 'scripts/statebloom-release.mjs'), ...args],
+    [join(root, 'scripts/release.mjs'), ...args],
     { encoding: 'utf8', env: { ...env, PATH: `${join(root, 'bin')}${delimiter}${env.PATH}` } }
   );
   return { out: stdout + stderr, status };
@@ -85,7 +85,7 @@ describe('the conformance step of a release', () => {
       const result = release(withRecord(true), ...args.filter((arg) => arg !== 'a publish'));
       expect(result).toMatchObject({ out: expect.stringContaining(FINDING), status: 1 });
       expect(result.out).toContain('FAILED at step "conformance"');
-      expect(result.out).not.toContain('pack:check');
+      expect(result.out).not.toContain('check:pack');
     }
   );
 
@@ -137,7 +137,7 @@ describe('the changesets step of a release', () => {
       expect(status).toBe(1);
       expect(out).toContain('FAILED at step "changesets"');
       expect(out).toContain('1 changeset is pending in .changeset/ (tone.md)');
-      expect(out).not.toContain('pack:check');
+      expect(out).not.toContain('check:pack');
     }
   );
 

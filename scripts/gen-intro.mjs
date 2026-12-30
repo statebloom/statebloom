@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/gen-statebloom-intro.mjs: keep the definition of StateBloom, and the README's copy of the
+// scripts/gen-intro.mjs: keep the definition of StateBloom, and the README's copy of the
 // docs home page's examples, identical to their sources (site/scripts/lib/intro.mjs says which).
 //
 // It stamps these `<!-- generated:NAME -->…<!-- /generated:NAME -->` regions:
@@ -15,7 +15,7 @@
 // so they cannot hold another wording; this script fails when one of them no longer imports and uses
 // it.
 //
-// `node scripts/check-statebloom-generated.mjs` runs this and fails when a stamped file changed;
+// `node scripts/check-generated.mjs` runs this and fails when a stamped file changed;
 // `--write` (or running this script) restamps them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,7 +30,7 @@ import {
 import { COPYRIGHT_MARKDOWN } from '../site/scripts/lib/copyright.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 /** Tracked files this generator stamps, relative to the repository root. */
 export const INTRO_ARTIFACTS = ['README.md', 'site/public/llms.txt', 'packages/view/README.md'];
@@ -87,7 +87,7 @@ export function generateIntro({ root }) {
 }
 
 if (isEntryPoint(import.meta.url)) {
-  parseCliArgsOrExit({}, { usage: 'Usage: node scripts/gen-statebloom-intro.mjs' });
+  parseCliArgsOrExit({}, { usage: 'Usage: node scripts/gen-intro.mjs' });
   generateIntro({ root: join(dirname(fileURLToPath(import.meta.url)), '..') });
-  console.error(`[gen-statebloom-intro] stamped ${INTRO_ARTIFACTS.join(', ')}`);
+  console.error(`[gen-intro] stamped ${INTRO_ARTIFACTS.join(', ')}`);
 }

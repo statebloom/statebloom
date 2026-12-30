@@ -1,5 +1,5 @@
 // How statebloom-verify reads each rung's tool. Every fixture is output captured from the real tool
-// against a scaffolded app with one planted mistake (the same mistakes create-statebloom-smoke
+// against a scaffolded app with one planted mistake (the same mistakes check-create-statebloom-smoke
 // plants in its `verify` step); the ast-grep and axe captures keep only the fields the reader uses.
 import { describe, expect, it } from 'vitest';
 import { parseVerifyArgs } from './cli.js';

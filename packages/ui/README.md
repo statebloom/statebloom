@@ -215,7 +215,7 @@ model (`guides/design-system-authoring.md`):
 ### Styling hooks
 
 What a stylesheet can target on each custom element this package registers. The table is generated
-from the element sources (`node scripts/check-statebloom-generated.mjs --write`), and
+from the element sources (`node scripts/check-generated.mjs --write`), and
 `custom-elements.json` carries the same `:state()` names (`cssStates`) and custom properties
 (`cssProperties`) for tools that read the manifest.
 
@@ -905,8 +905,8 @@ natively). `tokens.css` carries the same tokens as CSS custom properties.
 
 `scripts/gen-ui-tokens.mjs` writes `tokens.css` from `tokens.json`; nobody edits `tokens.css` by
 hand. To change a token, edit `tokens.json` and run `node scripts/gen-ui-tokens.mjs` (or
-`node scripts/check-statebloom-generated.mjs --write`, which runs it with the other generators).
-`node scripts/check-statebloom-generated.mjs`, which CI runs, regenerates the file and fails when
+`node scripts/check-generated.mjs --write`, which runs it with the other generators).
+`node scripts/check-generated.mjs`, which CI runs, regenerates the file and fails when
 the committed copy differs. The script has no dependencies and reads only the DTCG types
 `tokens.json` uses; anything else fails the run.
 

@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 // The Preact sample of the StateBloom skill (packages/view/skills/statebloom/SKILL.md, stamped by
-// scripts/gen-statebloom-how-do-i.mjs), and samples.test.ts runs it.
+// scripts/gen-how-do-i.mjs), and samples.test.ts runs it.
 import type {} from '@statebloom/ui/jsx/preact';
 import type {} from '@statebloom/view/jsx/preact';
 import { useState } from 'preact/hooks';

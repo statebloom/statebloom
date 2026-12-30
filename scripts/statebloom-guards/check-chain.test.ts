@@ -13,30 +13,34 @@ const { scripts } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'ut
 
 /** What CI runs and `pnpm check` does not, with what it needs. */
 const NOT_LOCAL: Readonly<Record<string, string>> = {
-  'check:benchmark-counts': 'a browser',
+  'check:bench-counts': 'a browser',
   'check:create-statebloom-nobuild': 'a browser',
+  'check:create-statebloom-smoke': 'a browser and the registry',
   'check:docs-playground': 'a browser and the built docs site',
   'check:docs-reflow': 'a browser and the built docs site',
   'check:docs-search': 'a browser and the built docs site',
   'check:docs-site-build-output': 'the built docs site',
   'check:element-conformance': 'a browser',
-  'check:framework-interop': 'a browser',
+  'check:framework-interop-conformance': 'a browser',
   'check:gallery': 'a browser',
-  'check:island': 'a browser',
-  'check:native-upgrade': 'a browser',
-  'check:ssr-interop': 'a browser',
+  'check:island-conformance': 'a browser',
+  'check:native-upgrade-conformance': 'a browser',
+  'check:ssr-interop-conformance': 'a browser',
   'check:types:site': 'the dependencies and generated pages of the docs site',
   'check:usage-samples': 'a browser',
 };
 
-const CHECK_SCRIPT = /^(?:check:|pack:check$|pack:check:)/;
+/** Checks that neither CI nor `pnpm check` runs, with when to run them. */
+const ON_DEMAND: Readonly<Record<string, string>> = {
+  'check:create-statebloom-add-smoke': 'after a change to `create-statebloom --add`',
+};
+
+const CHECK_SCRIPT = /^check:/;
 
 /** The check scripts that the commands in `text` run, by name or by the command behind the name. */
 function checksIn(text: string): Set<string> {
   const code = text.replaceAll(/^\s*#.*$/gm, '');
-  const named = [...code.matchAll(/\bpnpm (?:run )?((?:pack:)?check(?::[\w-]+)*)/g)].map(
-    ([, name]) => name
-  );
+  const named = [...code.matchAll(/\bpnpm (?:run )?(check(?::[\w-]+)*)/g)].map(([, name]) => name);
   const direct = Object.entries(scripts)
     .filter(
       ([name, command]) => CHECK_SCRIPT.test(name) && code.includes(command.replace(/ \.$/, ''))
@@ -62,7 +66,7 @@ describe('`pnpm check` and the workflows', () => {
     expect(missingLocally(step, 'pnpm run lint')).toEqual(['check:new-rule']);
     expect(missingLocally(step, 'pnpm run lint && pnpm run check:new-rule')).toEqual([]);
     expect(missingLocally(`      # ${step.trim()}\n`, '')).toEqual([]);
-    expect(missingLocally('      - run: node scripts/check-statebloom-prose.mjs\n', '')).toEqual([
+    expect(missingLocally('      - run: node scripts/check-prose.mjs\n', '')).toEqual([
       'check:prose',
     ]);
   });
@@ -73,7 +77,9 @@ describe('`pnpm check` and the workflows', () => {
 
   it('leave no check script that nothing runs', () => {
     const run = new Set([...checksIn(WORKFLOWS), ...checksIn(scripts.check ?? '')]);
-    const idle = Object.keys(scripts).filter((name) => CHECK_SCRIPT.test(name) && !run.has(name));
+    const idle = Object.keys(scripts).filter(
+      (name) => CHECK_SCRIPT.test(name) && !run.has(name) && !(name in ON_DEMAND)
+    );
     expect(idle).toEqual([]);
   });
 

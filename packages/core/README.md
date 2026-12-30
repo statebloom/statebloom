@@ -70,5 +70,5 @@ until the package is actually published under `@statebloom/*`.
 pnpm exec vitest run packages/core/src/ids.test.ts   # one module's tests (any file under src/)
 pnpm --filter @statebloom/core build              # tsc, also the typecheck
 cd site && npm ci && npm run gen:api              # regenerates the gitignored API.md
-pnpm pack:check                                   # packs the closure and installs it outside the workspace
+pnpm check:pack                                   # packs the closure and installs it outside the workspace
 ```

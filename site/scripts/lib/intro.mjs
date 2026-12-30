@@ -6,9 +6,9 @@
 //   - rendered from this module: the docs home page (src/pages/index.astro, as its opening
 //     paragraph, with `HOME_TITLE` as its title) and the Getting Started opener
 //     (src/pages/getting-started.astro);
-//   - stamped into a `<!-- generated:definition -->` region by scripts/gen-statebloom-intro.mjs:
+//   - stamped into a `<!-- generated:definition -->` region by scripts/gen-intro.mjs:
 //     the repository README.md, site/public/llms.txt and packages/view/README.md.
-// `node scripts/check-statebloom-generated.mjs` fails when a stamped copy differs or one of the
+// `node scripts/check-generated.mjs` fails when a stamped copy differs or one of the
 // two pages stops rendering `DEFINITION`. Change the wording here, then run it with `--write`.
 //
 // The other helpers turn tested files into the code sample of the home page and the README (which

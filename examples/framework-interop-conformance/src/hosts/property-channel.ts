@@ -58,7 +58,7 @@ export function assignHostOwnedProperties(
 // as the control. The live values are `EventSubscriptionForm.reaches` on each host adapter, and
 // `conformance-spec.ts`'s `event-name-shapes-3647` case pins every one of them, including every
 // negative, so this table cannot drift from what the code asserts. Reproduce with `pnpm test`
-// here, or `pnpm check:framework-interop` for the real-browser leg.
+// here, or `pnpm check:framework-interop-conformance` for the real-browser leg.
 //
 // The derivation rules:
 //

@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkDocExamples } from '../check-doc-examples.mjs';
 import { exampleFromText } from '../../site/scripts/lib/doc-examples.mjs';
-import { documentedClasses, isCheckedClass, utilityOf } from '../lib/statebloom-doc-examples.mjs';
+import { documentedClasses, isCheckedClass, utilityOf } from '../lib/doc-examples.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = readFileSync(join(ROOT, 'packages/ui/tokens.css'), 'utf8');
 const variants = readFileSync(join(ROOT, 'packages/ui/variants.css'), 'utf8');
 const layout = readFileSync(join(ROOT, 'packages/ui/layout.css'), 'utf8');
 const stylesheets = [tokens, variants, layout];
-const scratch = mkdtempSync(join(tmpdir(), 'statebloom-doc-examples-'));
+const scratch = mkdtempSync(join(tmpdir(), 'doc-examples-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe('documentedClasses', () => {

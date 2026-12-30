@@ -26,7 +26,7 @@ import { claimsIn } from '../conformance/claims.mjs';
 import { readEvidence } from '../conformance/evidence.mjs';
 import { featureSection, readFeatureSources } from '../conformance/features.mjs';
 import { readReport, REPORT_HTML } from '../conformance/report.mjs';
-import { contrastCorpusOf, corpusOf, proseOf } from '../lib/statebloom-prose.mjs';
+import { contrastCorpusOf, corpusOf, proseOf } from '../lib/prose.mjs';
 import { listFiles, parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
 const REVIEWED = 'scripts/conformance/reviewed-wording.json';

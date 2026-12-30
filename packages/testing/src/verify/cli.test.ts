@@ -369,7 +369,7 @@ describe("resolving the app's own packages", () => {
       NODE_SCRIPT,
       "const { writeFileSync } = require('node:fs');",
       'const nodePath = Object.keys(process.env).filter((key) => /^node_path$/i.test(key));',
-      "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.SB_VERIFY_MARKER ?? null }));",
+      "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.STATEBLOOM_VERIFY_MARKER ?? null }));",
       "console.log('{}'); // what `tsc --showConfig` prints for an empty config",
       '',
     ].join('\n');
@@ -380,14 +380,17 @@ describe("resolving the app's own packages", () => {
         { name: 'typescript', bin: { tsc: './bin/tsc' } },
         { 'bin/tsc': RECORD_ENV }
       );
-      const saved = { marker: process.env.SB_VERIFY_MARKER, nodePath: process.env.NODE_PATH };
-      process.env.SB_VERIFY_MARKER = 'kept';
+      const saved = {
+        marker: process.env.STATEBLOOM_VERIFY_MARKER,
+        nodePath: process.env.NODE_PATH,
+      };
+      process.env.STATEBLOOM_VERIFY_MARKER = 'kept';
       process.env.NODE_PATH = join(tmp, 'outside');
       try {
         await verifyOutput(root, false);
       } finally {
-        if (saved.marker === undefined) delete process.env.SB_VERIFY_MARKER;
-        else process.env.SB_VERIFY_MARKER = saved.marker;
+        if (saved.marker === undefined) delete process.env.STATEBLOOM_VERIFY_MARKER;
+        else process.env.STATEBLOOM_VERIFY_MARKER = saved.marker;
         if (saved.nodePath === undefined) delete process.env.NODE_PATH;
         else process.env.NODE_PATH = saved.nodePath;
       }

@@ -8,7 +8,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // a claim with no named test does not belong here. Test names are quoted verbatim; if you rename one, update this page.
 //
 // The worked example is the create-statebloom scaffold's src/rename-title.ts and its
-// src/rename-title.a11y.test.ts, run against packed tarballs by `pnpm smoke:create-statebloom`'s
+// src/rename-title.a11y.test.ts, run against packed tarballs by `pnpm check:create-statebloom-smoke`'s
 // `test` step. No automated check in this repository renders this page in a browser.
 const repo = 'https://github.com/statebloom/statebloom/blob/main';
 const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-title.a11y.test.ts`;

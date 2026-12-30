@@ -9,7 +9,7 @@
 //   - the `<!-- generated:ui-styling-hooks -->` region of packages/ui/README.md, the per-element
 //     table of tag, `:state()`, `data-*`, tokens and sizes
 //   - packages/{view,ui}/jsx/{react,preact,solid}.d.ts  the JSX types (scripts/lib/element-jsx-types.mjs)
-// `node scripts/check-statebloom-generated.mjs --write` runs this; without `--write` it regenerates
+// `node scripts/check-generated.mjs --write` runs this; without `--write` it regenerates
 // and fails when a committed file differs, so CI rejects a change to an element that left its
 // metadata behind.
 //
@@ -68,7 +68,7 @@ import {
 } from '../packages/testing/lib/declaration-reader.mjs';
 import { jsxTypeArtifacts, renderJsxTypes } from './lib/element-jsx-types.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 /** Packages whose elements are described, and the manifests written next to their package.json. */
 export const ELEMENT_PACKAGES = ['view', 'ui'];

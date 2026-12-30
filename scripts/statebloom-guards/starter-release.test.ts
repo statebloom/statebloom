@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readWorkspaceManifests } from '../lib/statebloom-publish.mjs';
+import { readWorkspaceManifests } from '../lib/publish.mjs';
 import { caretAccepts, readTemplates, starterPackages } from './starter-release.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

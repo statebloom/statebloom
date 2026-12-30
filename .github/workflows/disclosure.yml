@@ -60,7 +60,7 @@ jobs:
     # publishes may use only that package's own runtime dependencies. No relative import leaves the
     # repository, and no `workspace:`, `file:` or `link:` range points outside it. Remedy: declare
     # the dependency in the package.json the message names, or remove the import; an import that is
-    # right as it is gets a row with its reason in scripts/disclosure/imports-allow.tsv.
+    # right as it is gets a row with its reason in scripts/disclosure/imports-exceptions.tsv.
     name: Imports stay inside the repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -80,7 +80,7 @@ jobs:
     # of a built-in rule prints the file, line, rule id and the line's text; for a private rule the log
     # says only that one matched (`--show-private` shows the place, locally). A missing secret fails
     # the job (exit 2). Remedy: remove the text in a follow-up commit; the pushed commit stays in
-    # history. Text that is meant to be public gets a row in scripts/disclosure/allow.tsv.
+    # history. Text that is meant to be public gets a row in scripts/disclosure/disclosure-exceptions.tsv.
     name: No forbidden text on main
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

@@ -118,7 +118,7 @@ describe('statebloom', () => {
     const plugin = statebloom();
     // `apply: 'serve'` is the whole production-safety argument — a `vite build` never invokes
     // this plugin's transform, so no HMR/mutable-registration code reaches a production bundle. See
-    // scripts/create-statebloom-smoke.mjs for the complementary end-to-end proof (grepping real built
+    // scripts/check-create-statebloom-smoke.mjs for the complementary end-to-end proof (grepping real built
     // output for the injected marker string).
     expect(plugin.apply).toBe('serve');
     expect(plugin.name).toBe('statebloom:define-view-hmr');

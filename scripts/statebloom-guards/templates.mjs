@@ -20,7 +20,7 @@ import { transformSync } from 'esbuild';
 import { checkTemplates } from '../../packages/template-check/lib/check.mjs';
 import { codeBlocks } from '../lib/doc-code.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
-import { corpusOf } from '../lib/statebloom-prose.mjs';
+import { corpusOf } from '../lib/prose.mjs';
 import { isTestFile, listFiles, parseOptions, REPO_ROOT, runGuard } from './lib.mjs';
 
 const CONFIG = 'scripts/statebloom-guards/templates/tsconfig.json';

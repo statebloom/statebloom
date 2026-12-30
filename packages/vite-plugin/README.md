@@ -137,7 +137,7 @@ general plugin/runtime negotiation protocol.
 production `vite build` never calls it, so the built output contains no `import.meta.hot` and no
 install-hook call. This is asserted directly
 (`statebloom()`'s returned `Plugin` object has `apply === 'serve'`, tested in
-`src/vite-statebloom-hmr.test.ts`) and proven end-to-end by `scripts/create-statebloom-smoke.mjs`, which
+`src/vite-statebloom-hmr.test.ts`) and proven end-to-end by `scripts/check-create-statebloom-smoke.mjs`, which
 greps a real scaffolded project's production build output for the plugin's injection marker and
 asserts zero matches.
 
@@ -156,7 +156,7 @@ when a hot update reaches `@statebloom/view` — are `applyDefineViewHmrUpdate`'
 string-transform correctness (which modules get wrapped, injection ordering, idempotency, multiple
 modules in one project), the protocol-compatibility check above, and a real Vite module-graph/HMR
 run (`src/vite-hmr-boundary.test.ts`) proving an edit sends an `update` rather than a `full-reload`.
-The browser-level proof lives in `scripts/create-statebloom-smoke.mjs`'s `hmr-browser` step: in a
+The browser-level proof lives in `scripts/check-create-statebloom-smoke.mjs`'s `hmr-browser` step: in a
 scaffolded project, editing `src/hello-counter.ts`'s template in a headless browser must produce a
 Vite `update` (no `full-reload`), the edited markup, and the count kept from before the edit.
 
@@ -168,6 +168,6 @@ pnpm run build   # tsc — also type-checks the test files (this package's own b
 pnpm run test    # vitest
 ```
 
-`scripts/create-statebloom-smoke.mjs` additionally packs this package with `pnpm pack` and installs it
+`scripts/check-create-statebloom-smoke.mjs` additionally packs this package with `pnpm pack` and installs it
 into a scaffolded project with pnpm's strict layout, as an external consumer would (see that
 script's own header comment) — the proof that the plugin works outside the monorepo.

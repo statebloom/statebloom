@@ -1,4 +1,4 @@
-// scripts/lib/statebloom-doc-refs.mjs and its use in scripts/check-statebloom-prose.mjs: a shipped
+// scripts/lib/doc-refs.mjs and its use in scripts/check-prose.mjs: a shipped
 // doc that names a file or a `just` recipe the repository lacks must fail, and a doc that names
 // real ones must pass.
 
@@ -14,11 +14,11 @@ import {
   justRecipes,
   lowerReferenceBaseline,
   missingReferences,
-} from '../lib/statebloom-doc-refs.mjs';
+} from '../lib/doc-refs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CHECK = resolve(HERE, '../check-statebloom-prose.mjs');
-const scratch = mkdtempSync(join(tmpdir(), 'statebloom-doc-refs-'));
+const CHECK = resolve(HERE, '../check-prose.mjs');
+const scratch = mkdtempSync(join(tmpdir(), 'doc-refs-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 let count = 0;
@@ -40,10 +40,10 @@ const run = (root: string) => {
       CHECK,
       '--root',
       root,
-      '--baseline',
-      join(root, 'prose-baseline.json'),
-      '--refs-baseline',
-      join(root, 'refs-baseline.json'),
+      '--exceptions',
+      join(root, 'prose-exceptions.json'),
+      '--refs-exceptions',
+      join(root, 'refs-exceptions.json'),
     ],
     { encoding: 'utf8' }
   );
@@ -121,12 +121,12 @@ describe('baseline', () => {
   });
 });
 
-describe('check-statebloom-prose', () => {
+describe('check-prose', () => {
   it('fails a README that names a recipe and a file the repository does not have', () => {
     const root = fixture({
       justfile: JUSTFILE,
-      'prose-baseline.json': '{"files":{}}',
-      'refs-baseline.json': '{"references":{}}',
+      'prose-exceptions.json': '{"files":{}}',
+      'refs-exceptions.json': '{"references":{}}',
       'README.md': 'Run `just create-nobuild`, see `scripts/gone.mjs` and `hello-view.ts`.\n',
     });
     const { status, out } = run(root);
@@ -141,8 +141,8 @@ describe('check-statebloom-prose', () => {
       justfile: JUSTFILE,
       'scripts/real.mjs': '',
       'src/real-file.ts': '',
-      'prose-baseline.json': '{"files":{}}',
-      'refs-baseline.json': '{"references":{}}',
+      'prose-exceptions.json': '{"files":{}}',
+      'refs-exceptions.json': '{"references":{}}',
       'README.md': 'Run `just build`, see `scripts/real.mjs` and `real-file.ts`.\n',
     });
     expect(run(root).status).toBe(0);

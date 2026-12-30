@@ -164,7 +164,7 @@ describe('scan-forbidden private rules', () => {
     const root = fixture({
       [`${PRIVATE_TERM}/a.md`]: `${EMAIL}\n`,
       'b.md': `${EMAIL}\n`,
-      'scripts/disclosure/allow.tsv': `b.md\temail\t${PRIVATE_TERM} asked for it\n${PRIVATE_TERM}/gone.md\temail\tgone\n`,
+      'scripts/disclosure/disclosure-exceptions.tsv': `b.md\temail\t${PRIVATE_TERM} asked for it\n${PRIVATE_TERM}/gone.md\temail\tgone\n`,
     });
     const result = scan([root], PATTERNS);
     expect(result.status).toBe(1);
@@ -235,7 +235,7 @@ describe('scan-forbidden private rules', () => {
 });
 
 describe('scan-forbidden allowlist', () => {
-  const ALLOW = 'scripts/disclosure/allow.tsv';
+  const ALLOW = 'scripts/disclosure/disclosure-exceptions.tsv';
 
   it('accepts a listed finding', () => {
     const root = fixture({

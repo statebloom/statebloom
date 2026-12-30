@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// scripts/statebloom-guards/benchmark-published.mjs — fail when published text states a benchmark
+// scripts/statebloom-guards/bench-published.mjs — fail when published text states a benchmark
 // number that is not the current timing baseline's.
 //
-// Usage: node scripts/statebloom-guards/benchmark-published.mjs [--root <dir>] [--write]
-//   (pnpm run check:benchmark-published)
+// Usage: node scripts/statebloom-guards/bench-published.mjs [--root <dir>] [--write]
+//   (pnpm run check:bench-published)
 //   --write  restamp every region from the baseline
 // Exit: 0 every published number is current; 1 one is not; 2 the check could not run.
 //
@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { readResultsBaseline } from '../../benchmarks/baselines.mjs';
 import { summarize } from '../../benchmarks/harness/summary.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
-import { stampRegions } from '../lib/statebloom-generated.mjs';
+import { stampRegions } from '../lib/generated.mjs';
 import { lineOf, listFiles, parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
 const DIRS = ['adrs', 'examples', 'guides', 'packages', 'site/public', 'site/src'];
@@ -136,20 +136,20 @@ function main(argv) {
     }
     for (const problem of auditText(text, values)) {
       failed += 1;
-      console.error(`benchmark-published: ${rel}:${problem}`);
+      console.error(`bench-published: ${rel}:${problem}`);
     }
   }
   if (failed > 0) {
     console.error(
-      'State a number only in a region, and restamp with: node scripts/statebloom-guards/benchmark-published.mjs --write'
+      'State a number only in a region, and restamp with: node scripts/statebloom-guards/bench-published.mjs --write'
     );
     return 1;
   }
   console.log(
-    `benchmark-published: ${published} published number(s) in ${files.length} files, ${baseline === null ? 'no timing baseline yet' : `all from ${baseline.path}`}.`
+    `bench-published: ${published} published number(s) in ${files.length} files, ${baseline === null ? 'no timing baseline yet' : `all from ${baseline.path}`}.`
   );
   return 0;
 }
 
 if (isEntryPoint(import.meta.url))
-  await runGuard('benchmark-published', () => main(process.argv.slice(2)));
+  await runGuard('bench-published', () => main(process.argv.slice(2)));

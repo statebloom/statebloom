@@ -21,10 +21,10 @@
 #   - gives the secret to one scan step, which a fork's pull request skips, and the job's token only
 #     `contents: read`, with `persist-credentials: false` so the token is not left in the clone's
 #     git config.
-#   - reads both allowlists, scripts/disclosure/allow.tsv and imports-allow.tsv, from the BASE
-#     checkout (`--allow base/…`), never from the head, so a pull request cannot accept its own
-#     finding. A base row the head no longer needs is reported, not failed (`--allow-stale`); the
-#     push to main fails on it once the change lands.
+#   - reads both allowlists, scripts/disclosure/disclosure-exceptions.tsv and
+#     imports-exceptions.tsv, from the BASE checkout (`--allow base/…`), never from the head, so a
+#     pull request cannot accept its own finding. A base row the head no longer needs is reported,
+#     not failed (`--allow-stale`); the push to main fails on it once the change lands.
 # The scan prints the rule id and the line's text for a finding of a built-in rule. For a private rule
 # it says only that one matched; a maintainer runs it locally with `--show-private` for the place.
 #
@@ -105,19 +105,19 @@ jobs:
         if: github.event.pull_request.head.repo.full_name != github.repository
         run: >-
           node base/scripts/disclosure/scan-forbidden.mjs --public-only
-          --allow base/scripts/disclosure/allow.tsv
+          --allow base/scripts/disclosure/disclosure-exceptions.tsv
           --allow-stale --files "$RUNNER_TEMP/head-files" "$RUNNER_TEMP/head"
       - name: Scan the head commit of a branch in this repository
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
         run: >-
-          node base/scripts/disclosure/scan-forbidden.mjs --allow base/scripts/disclosure/allow.tsv
+          node base/scripts/disclosure/scan-forbidden.mjs --allow base/scripts/disclosure/disclosure-exceptions.tsv
           --allow-stale --files "$RUNNER_TEMP/head-files" "$RUNNER_TEMP/head"
       - name: Check the head commit's imports
         # Also after a failed scan, so one run reports both; never without the extracted tree.
         if: ${{ !cancelled() && steps.extract.outcome == 'success' }}
         run: >-
           node base/scripts/disclosure/check-imports.mjs --allow
-          base/scripts/disclosure/imports-allow.tsv --allow-stale --files "$RUNNER_TEMP/head-files"
+          base/scripts/disclosure/imports-exceptions.tsv --allow-stale --files "$RUNNER_TEMP/head-files"
           "$RUNNER_TEMP/head"

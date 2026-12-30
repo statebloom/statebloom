@@ -2,20 +2,20 @@
 // `pnpm-workspace.yaml` ships (the create-statebloom smoke installs with it), and the check that
 // every version `site/package-lock.json` locks is old enough when `npm ci` installs it. Both read
 // this repository's `pnpm-workspace.yaml`, the one place the cooldown and its exclusions are
-// written, through scripts/lib/statebloom-publish.mjs.
+// written, through scripts/lib/publish.mjs.
 
 import { type PathLike, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { generateDocs } from '../lib/statebloom-generated.mjs';
+import { generateDocs } from '../lib/generated.mjs';
 import {
   lockedRegistryPackages,
   lockReleaseAgeFailure,
   releaseCooldownExclusions,
   releaseCooldownMinutes,
   tooFreshLockedVersions,
-} from '../lib/statebloom-publish.mjs';
+} from '../lib/publish.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 

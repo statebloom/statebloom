@@ -1,6 +1,6 @@
 // Loads a scaffolded app in real browsers and fails when the server sends no Content-Security-Policy,
 // when the page breaks it, or when the page does not work under it. The smoke
-// (scripts/create-statebloom-smoke.mjs) runs it against the app's `vite preview`.
+// (scripts/check-create-statebloom-smoke.mjs) runs it against the app's `vite preview`.
 import { chromium, firefox, webkit } from '@playwright/test';
 
 export const ENGINES = { chromium, firefox, webkit };

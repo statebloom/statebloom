@@ -23,7 +23,7 @@ import {
   prepackFinding,
   PUBLIC_PACKAGES,
   readWorkspaceManifests,
-} from '../../../scripts/lib/statebloom-publish.mjs';
+} from '../../../scripts/lib/publish.mjs';
 import { PUBLIC_REPO } from '../../../site/scripts/lib/public-repo.mjs';
 import { SITE_URL } from '../../../site/scripts/lib/site-url.mjs';
 import { detectPackageManager, nextSteps, run } from './create-statebloom.mjs';
@@ -194,7 +194,7 @@ describe('create-statebloom publish readiness', () => {
     expect(packageJson.engines?.node).toBeTruthy();
   });
 
-  // `PUBLIC_PACKAGES` is the intended-public list `pnpm release` and `pnpm pack:check` share. The
+  // `PUBLIC_PACKAGES` is the intended-public list `pnpm release` and `pnpm check:pack` share. The
   // packages are still `"private": true` before the first release; `pnpm release` refuses to
   // publish until none is, so these two tests hold the rules that are true today.
   const workspace = readWorkspaceManifests(REPO_ROOT);

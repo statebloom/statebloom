@@ -111,7 +111,7 @@ function extractMarkedBlocks(text, repoRelativePath, fail) {
 /**
  * The dedented code of the `<id>` block in `text`, the contents of the registered file
  * `repoRelativePath`, for a caller that already has the file's text (an Astro page's `?raw` import,
- * scripts/gen-statebloom-intro.mjs). Throws on a malformed marker pair or a missing block.
+ * scripts/gen-intro.mjs). Throws on a malformed marker pair or a missing block.
  */
 export function exampleFromText(text, repoRelativePath, id) {
   const fail = (message) => {
