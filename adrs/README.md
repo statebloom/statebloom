@@ -17,6 +17,7 @@ An ADR records a decision, the reasons for it and the alternatives that were rej
 | [0045](0045-rendering-and-reactivity.md)                          | Signals, templates and when the DOM changes                  |
 | [0046](0046-design-tokens.md)                                     | How design tokens are named and what they promise            |
 | [0047](0047-license-and-contributions.md)                         | License, contribution terms and the name                     |
+| [0048](0048-naming.md)                                            | How exports, elements, files, packages and scripts are named |
 
 The numbers are identifiers and are not consecutive: only the records that apply to this repository
 are published here.

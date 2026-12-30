@@ -278,6 +278,11 @@ factory is the tag in camel case (`otpInput()`). `pnpm check:component-names` ho
 factories of both manifests to this (ADR-0041 §7). A head noun or a part word that is new goes into
 `scripts/statebloom-guards/component-name-words.mjs` with its reason, in the same change.
 
+[ADR-0048](adrs/0048-naming.md) has the rule for every other name the element brings: its exports, events
+and their detail types, hooks, custom properties, ids and files. `pnpm check:naming` holds what a script can
+read of it, for all packages. Rename what it reports, or add the name with a reason to
+`scripts/naming-exceptions.json`. An entry there with an `issue` goes when that issue renames the thing.
+
 A new module of `@statebloom/ui` that an application imports by subpath gets its own entry in
 `exports` of `packages/ui/package.json` and a row in the module table of its README. The map has no
 `./*` pattern, so every other module stays internal.

@@ -1,0 +1,197 @@
+# ADR-0048: Each kind of thing is named by one rule
+
+- Status: Proposed
+- Date: 2026-12-29
+- Scope: the names of TypeScript exports, elements and what belongs to them, files, packages, scripts and
+  stored data.
+- Related: [ADR-0041](0041-component-contract.md) (attributes, events, factories and tags),
+  [ADR-0008](0008-headless-state-exposure-styling-contract.md) (`data-*` hooks and custom states),
+  [ADR-0044](0044-what-enters-the-public-api.md) (which names exist, and that each has one address),
+  [ADR-0046](0046-design-tokens.md) (design tokens) and issues #832 and #833 (the audit these rules were read
+  from).
+
+> **One-line rule.** A name is guessable from the names beside it. A thing that HTML, ARIA or a library our
+> users know already names keeps that name.
+
+## Context
+
+An audit of the packages, the element manifests, the scripts and the docs on 2026-12-28 found that most
+conventions were held by a clear majority and that none of them was written down. Each new name was a guess,
+and some guesses went another way: eight handles had `dispose()` and five had `destroy()`.
+
+Nothing is published yet, so a rename costs no alias (ADR-0040). After the release it costs every user a
+change.
+
+## Decision
+
+A rule here states what a new name looks like. A rule that another record owns is only pointed to. Each later
+task of #832 adds its rule here in the change that carries it out.
+
+### 1. TypeScript exports
+
+**An element's exports lead with its name.** For `sb-callout` they are `calloutDeclaration`, `CalloutElement`,
+`defineCallout(tag)`, the factory `callout()`, `CALLOUT_DEFAULT_TAG`, `CalloutOptions` and, since it has
+built-in text, `CalloutMessages`. Whoever knows one element can import any other. The factory follows ADR-0041
+§7, with `switchControl()` as its one exception.
+
+**`DEFAULT` goes last for a tag and first for anything else.** An element's constant is
+`<ELEMENT>_DEFAULT_TAG` (`CALLOUT_DEFAULT_TAG`), because an element's exports lead with the element. Any other
+default is `DEFAULT_<WHAT>` (`DEFAULT_DEBOUNCE_MS`).
+
+**A class helper is `<part>Class()`** and returns a string of classes. One for a part takes
+`<Part>ClassOptions`: `accordionTriggerClass(options: AccordionTriggerClassOptions)`. One for the root of an
+element may take the options of the element, as `badgeClass(options: BadgeOptions)` does. `<Name>Options` alone
+is what a factory takes.
+
+**Reactive primitives and template helpers are bare words:** `signal`, `computed`, `effect`, `batch`,
+`untrack`, `onCleanup`, `html`, `svg`, `nothing`, `ref`, `createRef`, `ifDefined`, `live`. They are written on
+every line of a view, and they are the words of Preact Signals, Solid and Lit.
+
+**Context and controllers use the names of the community protocol and of Lit:** `createContext`,
+`ContextProvider`, `ContextConsumer`, `ContextRequestEvent`, `ReactiveController`, `ReactiveControllerHost`,
+`updateComplete` and the attribute `defer-hydration`. Code written for the protocol works with ours only when
+the names agree.
+
+**`create<Thing>` makes something that holds state or has to be released.** Its result has `dispose` or
+`subscribe`, or keeps a cache or a timer: `createAsyncResource()`, `createMemoryNavigator()`. The verb tells the
+caller that there is something to keep and to let go of. A function that shows something at once starts with
+`open` or `mount` (`mountCommand()`). A bare noun is for a result that is a value passed to something else, such
+as a declaration, a codec, a parser or an option: `urlCodec`, `zodParser`, `shadowRoot`, `formValue`,
+`springTransition`, `enumProp`, `eventType`, `messageSource`. A name taken from another library keeps its
+spelling (`createContext`, `createRef`, `createPath`), and the reactive primitives stay bare.
+
+**Other verbs each have one meaning.**
+
+| Name               | Meaning                                                      | Example                      |
+| ------------------ | ------------------------------------------------------------ | ---------------------------- |
+| `get<X>`, `set<X>` | Read and write a setting of the whole module                 | `getBudgetMode`              |
+| `subscribe<X>`     | Call the listener on each change; returns what ends it       | `subscribeToasts`            |
+| `install<X>`       | Hook into something global                                   | `installStatebloomDevtools`  |
+| `register<X>`      | Add to a registry                                            | `registerIcons`              |
+| `observe<X>`       | Measure what the platform reports, until the result is ended | `observeMainThread`          |
+| `dispose()`        | Release what a handle holds and end its use                  | `dispose()` on `AbortHandle` |
+
+`dispose` is also the word of TC39's explicit resource management (`Symbol.dispose`). A handle has no
+`destroy()`; the ones that still do are exceptions until #835.
+
+**A type's suffix says what it is for.**
+
+| Suffix        | What it is                               | Example               |
+| ------------- | ---------------------------------------- | --------------------- |
+| `…Options`    | An options object                        | `SkipLinkOptions`     |
+| `…Handle`     | What an imperative call returns          | `MountHandle`         |
+| `…Detail`     | The `detail` of an event                 | `TabsTabChangeDetail` |
+| `…Messages`   | Built-in text                            | `DatePickerMessages`  |
+| `…Controller` | A reactive controller, as in Lit         | `AnchorController`    |
+| `…Error`      | A class that is thrown, as in JavaScript | `ReactiveCycleError`  |
+| `…Like`       | The part of another type that is needed  | `WorkerLike`          |
+
+**An acronym is written as a word:** `safeUrl`, `trustedHtml`, `isUuid`. Two in a row stay readable that way,
+and Google's TypeScript style guide asks for the same. A name of the platform keeps the platform's
+spelling (`HTMLElementBase`), and a constant is in capitals throughout. The brand inside an identifier is
+`Statebloom`, as in `installStatebloomDevtools`.
+
+**A number that is a time says which kind.** A duration ends in `Ms` (`durationMs`) and a point in time in `At`
+(`enqueuedAt`), because the type of both is `number`.
+
+**The router and the test helpers keep the names their users know.** `@statebloom/router` has react-router's
+`RouteObject`, `RouteMatch`, `Location`, `To`, `matchRoutes`, `parsePath` and `createPath`.
+`@statebloom/testing` has `cleanup` from Testing Library.
+
+### 2. Elements
+
+The tag, its attributes, its events and its factory follow ADR-0041, and its hooks follow ADR-0008. This is the
+short form.
+
+- **A tag** is a noun phrase with the head noun last: `sb-number-input` (ADR-0041 §7).
+- **An attribute** is kebab-case: `error-message`. One that HTML has keeps HTML's spelling (`maxlength`,
+  `readonly`, `inputmode`, `enterkeyhint`), so that what an author knows of `<input>` holds. `labelledby` and
+  `describedby` are one word, as in ARIA. A boolean is false by default, as in HTML, and `hide-label` is how an
+  author opts out (ADR-0041 §2).
+- **An event** of a value control is the native `input` or `change`. A custom event is lowercase `noun-verb` in
+  the present tense, without `sb-`: `page-change`. The hyphen keeps it clear of native events (ADR-0041 §5,
+  which has the one exception, `dismiss`). The factory's callback is `on` and the event: `onPageChange`.
+- **The type of an event's detail** is `<Element><Event>Detail`: `PaginationPageChangeDetail` for `page-change`
+  of `sb-pagination`. An event that the table and the virtual list share has one type, named after the event:
+  `RowActivateDetail`.
+- **A custom state** is an adjective for the true side alone, `:state(open)`, since a state is present or absent
+  (ADR-0008 §6). There is no `closed`.
+- **A `data-*` hook** is an attribute without a value for a flag (`data-disabled`, `data-invalid`), and
+  `data-state` for `open|closed` and `checked|unchecked|indeterminate`, as in Radix. A hook for a part is
+  `data-<component>-<part>`: `data-app-shell-toggle`.
+- **A custom property** is `--sb-<family>-<variant>`: `--sb-danger-strong`. It inherits through the page of
+  somebody else, so it needs the prefix (ADR-0046 §2). A key of Tailwind's theme has the name Tailwind reads
+  (`--color-surface`).
+- **A size** is `sm`, `md` or `lg`, as in Tailwind: `SelectSize`. A component with more steps adds `xs` or
+  `xl`.
+- **A generated id** is `sb-<component>-<n>`, with `-<part>` after it for a part: `sb-date-picker-1`. An `id` is
+  one namespace for the page, so it has the prefix.
+- **A test id that the library derives** from the author's is `<id>.<part>`, the part in camelCase, as devtools
+  writes `dev.timeTravel.slider`. Authors mostly write kebab-case ids, so a hyphen would not show where the
+  author's id ends. A derived form name keeps its hyphen (`{name}-start`), since it is sent to a server and
+  matches the attribute `value-start`.
+
+### 3. Files, packages and tooling
+
+- **A source file** is kebab-case: `roving-tabindex-controller.ts`. File systems differ in whether case
+  counts, and a public subpath is often the name of its file.
+- **An element's module** is its tag without the prefix: `date-picker.ts`. A module that registers the parts of
+  a compound too is named after the compound: `accordion.ts`. `<name>-element.ts` is only for a module beside a
+  `<name>.ts` that holds the imperative API of the same component: `table-element.ts` beside `table.ts`, which
+  has `createTable`. The rule is also what the subpaths of `@statebloom/ui` are made from.
+- **A test** is `<module>[.<aspect>].test.ts` beside its module (`date-picker.disabled.test.ts`), and a helper
+  that tests share is `*.test.support.ts`. CONTRIBUTING.md says which aspects choose the environment.
+- **A library** is `@statebloom/<name>`: `@statebloom/router`. Only `create-statebloom` has no scope, because
+  `npm create statebloom` looks for that name.
+- **A command** is `statebloom-<topic>`: `statebloom-help`. All commands of a project share one directory, so
+  each has the brand.
+- **A subpath that is a module** has no file extension: `@statebloom/view/overlays`. The extension would
+  promise a file, and `exports` promises a module. A stylesheet or a JSON file keeps its extension
+  (`@statebloom/ui/tokens.css`), because the bundler and the reader both go by it.
+- **A script of the repository** is `check:*`, `gen:*`, `test:*` or `bench:*`: `check:component-names`. A flag is
+  kebab-case, as npm's and pnpm's are, and `--write` writes what the script otherwise compares.
+- **A diagnostic** has a code of `SB` and three digits: `SB101`. A code can be searched for, and its message can
+  still be reworded.
+- **An environment variable** starts with `STATEBLOOM_`: `STATEBLOOM_ENGINES`.
+- **A table the library creates** in the application's database is `statebloom_*`: `statebloom_staged_rows`. The
+  other table names belong to the application. A name in any other store that a page shares carries the
+  brand too.
+
+### 4. What holds the rules
+
+`pnpm check:naming` reads seven of them from the code: file names, custom properties, events and their detail
+types, `destroy`, subpaths, element modules, and the `create` rule. Its header says how each is read.
+`pnpm check:component-names` and `pnpm check:component-contract` hold ADR-0041. A reviewer holds the rest, and
+the half of the `create` rule that a type does not show: a cache or a timer inside the result.
+
+What does not follow a rule is listed in `scripts/naming-exceptions.json` with its reason. An entry with an
+`issue` is a name that the issue changes, and the entry goes in the same change. One without an `issue` stays.
+An entry that matches nothing fails the check, so the list cannot outlive what it excuses.
+
+## Consequences
+
+- A reader who has used one element, handle or script can guess the next.
+- A name that follows another library's convention can break a rule here. The other library wins, and the
+  exception says so.
+- Until the tasks of #832 have landed, the tree has names that break these rules. The list of exceptions shows
+  the ones a script can find; the issues have the rest.
+- A new rule needs an example in the code and a change to this record.
+
+## Rejected alternatives
+
+- **Test ids as `<id>-<part>`.** An author's own ids have hyphens, so the two could not be told apart.
+- **A `testIds` option with an entry for each part.** More to write and to document, for ids that follow from
+  one.
+- **`DEFAULT_` first in every constant.** The tag would be the one export of an element that does not lead with
+  the element.
+- **`<ELEMENT>_TAG`.** It stops saying that the tag is only a default, which a configured prefix changes.
+- **`-element.ts` on every element module of `@statebloom/view` and `@statebloom/devtools`.** Two conventions,
+  one for each package, and most modules already went without.
+- **No rule for element modules.** The public subpaths of `@statebloom/ui` need one.
+- **`create` on every factory.** `createUrlCodec` and `createEnumProp` would suggest something to release where
+  there is only a value.
+- **A list of the functions that start with `create`, without a rule.** It answers for the names on it and for
+  no new one.
+- **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
+  one act have to be looked up each time.
+- **Rules in CONTRIBUTING.md alone.** It says what to do. The reasons and the rejected names need a record.

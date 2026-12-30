@@ -136,6 +136,7 @@ jobs:
       - run: pnpm run check:component-elements
       - run: pnpm run check:component-contract
       - run: pnpm run check:component-names
+      - run: pnpm run check:naming
       - run: pnpm run check:layout-animations
       - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
