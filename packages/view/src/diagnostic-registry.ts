@@ -9,9 +9,10 @@
 //   - `statebloom-help <code>` (help-cli.ts), which prints an entry offline,
 //   - the doc anchors on the diagnostics page, which this list is the source of.
 //
-// Public contract, like the anchors: a code is never renumbered, reused or removed, and an anchor is
-// never renamed, so a message copied from a log keeps resolving. `diagnostic-registry.node.test.ts` pins
-// the frozen list. Add new diagnostics at the end of their area. A diagnostic has one name: its constant
+// Public contract, like the anchors: a code is never renumbered or reused, no released one is removed, and an
+// anchor is never renamed, so a message copied from a log keeps resolving. `diagnostic-registry.node.test.ts`
+// pins the frozen list, and the codes retired before the first release, whose numbers stay unused (SB215). Add
+// new diagnostics at the end of their area. A diagnostic has one name: its constant
 // is its anchor in capitals (ADR-0048 §3).
 //
 // Areas: SB1xx elements and registration, SB2xx reactivity and templates, SB3xx component
@@ -270,20 +271,6 @@ export const RENDERS_BETWEEN_FRAMES = {
   sources: ['packages/view/src/frame-commit-check.ts'],
   title: 'Many renders between two frames',
   url: 'https://docs.statebloom.dev/diagnostics/#renders-between-frames',
-} as const satisfies DiagnosticEntry;
-
-/** SB215: an effect of `state()` that still runs after its element was removed. */
-export const EFFECT_OUTLIVES_ELEMENT = {
-  anchor: 'effect-outlives-element',
-  code: 'SB215',
-  rewrite:
-    "Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.",
-  sources: [
-    'packages/view/src/state-effects-check.ts',
-    'packages/lint-preset/rules/effect-outlives-element.yml',
-  ],
-  title: 'Effect that outlives its element',
-  url: 'https://docs.statebloom.dev/diagnostics/#effect-outlives-element',
 } as const satisfies DiagnosticEntry;
 
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
@@ -634,7 +621,6 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNMARKED_SCRIPT_ADDRESS,
   UNSAFE_DIRECTIVE_IMPORT,
   RENDERS_BETWEEN_FRAMES,
-  EFFECT_OUTLIVES_ELEMENT,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,

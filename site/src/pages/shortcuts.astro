@@ -40,9 +40,10 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   </p>
   <CodeBlock lang="ts" code={sample('toolbar')} />
   <p>
-    <code>bindShortcuts()</code> returns a function that ends it. In <code>state()</code>, give that to
-    <code>host.addDisposer()</code>. For shortcuts of the whole application, call it once where the application
-    starts. The page has one listener for all shortcuts, and none while there are no shortcuts.
+    <code>bindShortcuts()</code> returns a function that ends it. Called in <code>state()</code>, it also ends
+    when the component is removed. For shortcuts of the whole application, call it once where the application
+    starts, outside of any component. The page has one listener for all shortcuts, and none while there are no
+    shortcuts.
   </p>
 
   <h2 id="keys">How to write the keys</h2>

@@ -49,7 +49,7 @@ export const GLOSSARY = [
     id: 'effect',
     term: 'effect',
     definition:
-      'A function that runs once immediately, tracks the signals it reads and runs again when any of them changes. A function the body returns is its cleanup: it runs before the next run and when the effect is disposed.',
+      'A function that runs once immediately, tracks the signals it reads and runs again when any of them changes. A function the body returns is its cleanup: it runs before the next run and when the effect is disposed. A component disposes the effects its `state()` created when it is removed.',
     see: { title: 'Signals: effects and cleanup', path: '/signals/#effects' },
   },
   {

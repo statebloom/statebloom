@@ -84,9 +84,10 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   <h2 id="add-disposer">Work that ends with the component</h2>
 
   <p>
-    For something that should stop once, when the component goes away, register its stop function
-    with <code>host.addDisposer()</code>. An <a href="/glossary/#effect">effect</a> created in
-    <code>state()</code> is the common case: nothing else stops it.
+    For something that should stop once, when the component goes away, such as a timer or a resource,
+    register its stop function with <code>host.addDisposer()</code>. An
+    <a href="/glossary/#effect">effect</a> created in <code>state()</code> needs no registration: the
+    component owns it and <a href="/signals/#effects-in-state">stops it at the same moment</a>.
   </p>
 
   <CodeBlock lang="ts" code={sample('add-disposer')} />

@@ -236,7 +236,8 @@ function onKeydown(event: KeyboardEvent): void {
  * composition of an input method, for a key that a component handled, or on the repeats of a held key. WCAG
  * 2.1.4 asks that the user can switch off or change a shortcut of characters alone, unless it has a `scope`.
  *
- * Returns a function that ends it. In `state()` of a component, give that to `host.addDisposer()`.
+ * Returns a function that ends it. Called while the `state()` of a component runs, it also ends when the
+ * component is removed. Call it outside of components for the shortcuts of the whole application.
  */
 export function bindShortcuts(
   shortcuts: () => readonly Shortcut[],

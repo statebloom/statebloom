@@ -290,7 +290,7 @@ export function ProfileForm({ user, save }: Props) {
 Before writing code, write a short plan and check it against the table below:
 
 1. Name each element you will define: its tag, the attributes and properties it accepts, and the events it emits.
-2. For each element, list its state as signals, what derives from that state (computed values), and which effects touch the outside world and how each is cleaned up.
+2. For each element, list its state as signals, what derives from that state (computed values), and which effects touch the outside world and how each is cleaned up. An effect created in `state()` stops when the element is removed; shared code that may first run there creates its effects in `unowned()` from `@statebloom/view/signals`.
 3. Say where data comes from: component state, an async resource, or a data store. Say which lists need stable identity and what the key is.
 4. Map every need to a row of the table, and use that row's exports and guide instead of inventing an equivalent. A need no row covers is a question for the docs or for `statebloom-help`; do not reach for another framework instead.
 5. Name the test that will prove each behavior, keyboard and focus behavior included.
@@ -387,7 +387,6 @@ Each `No SBnnn` line is a diagnostic to clear; `npx --no statebloom-help SBnnn` 
 - [ ] No SB206 (onCleanup() outside a tracked scope): Call onCleanup() while an effect or computed is running, synchronously in its body or in a helper it calls.
 - [ ] No SB207 (styleProperties outside element position): Bind styleProperties() on the element itself, <div ${styleProperties(...)}>, never as an attribute value or child.
 - [ ] No SB208 (Script URL refused): Link to a URL with another scheme, or use a <button> for an action; safeUrl() refuses javascript:, vbscript: and data: URLs.
-- [ ] No SB215 (Effect that outlives its element): Register the effect with the element, host.addDisposer(effect(...)), or start it in a controller's hostConnected() when it has to run again after a reconnect.
 - [ ] No SB301 (Callback prop taken for an event listener): Assign the callback as a DOM property (a ref in React and Svelte, .onX= in Vue, prop:onX= in Solid) instead of an event binding.
 - [ ] No SB302 (Invalid attribute value): Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.
 - [ ] No SB303 (Emitting an undeclared event): Declare the event in the definition's events option, or emit a name that is declared.

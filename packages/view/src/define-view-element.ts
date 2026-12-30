@@ -49,9 +49,9 @@ import type { ReactiveController } from './reactive-controller.js';
 // element's own render effect gets the same auto-batched `@event=` handlers every consumer does.
 import { render } from './render.js';
 import { reportRenderError } from './render-errors.js';
-import { runStateChecked } from './state-effects-check.js';
 import {
   effect,
+  ownEffects,
   signal,
   unowned,
   untrack,
@@ -59,6 +59,7 @@ import {
   type RenderEffectOptions,
   type Signal,
 } from './signals.js';
+import { openTopLevelReadWindow } from './top-level-signal-read-check.js';
 
 /** Caps the pathological re-entrant render drain: a controller whose `hostUpdate`/
  * `hostUpdated` unconditionally calls `requestUpdate()`, so every drained render immediately dirties
@@ -601,14 +602,14 @@ function restoreFocus(el: HTMLElement): void {
   if (el.contains(child) && (activeElement ?? body) === body) child.focus();
 }
 
-// Dev-only: run `state()` under the checks for it (`state-effects-check.ts`, `top-level-signal-read-check.ts`). The branch is a
+// Dev-only: run `state()` inside a top-level read window (`top-level-signal-read-check.ts`). The branch is a
 // bare `process.env.NODE_ENV` read inside a `try`, for the reasons given at `signals.ts`'s
 // production gate: only the bare expression folds in a production bundle, which then drops the
 // module.
-let checkedState: typeof runStateChecked | undefined;
+let topLevelReadWindow: typeof openTopLevelReadWindow | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') {
-    checkedState = runStateChecked;
+    topLevelReadWindow = openTopLevelReadWindow;
   }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
@@ -629,8 +630,10 @@ try {
 }
 
 /**
- * Runs `activeOptions.state(...)`, tearing down (via `runDisposers`) any disposer it registered
- * before throwing, then re-throwing. This matches `effect()`'s own first-run-throws teardown in
+ * Runs `activeOptions.state(...)` as the owner of the effects it creates: their disposers join those of
+ * `addDisposer`, in the order of creation and registration, and end with them. When `state()` throws, tears
+ * down (via `runDisposers`) what it registered or created before, then re-throws. This matches
+ * `effect()`'s own first-run-throws teardown in
  * signals.ts (a reaction that throws on its first run is fully disposed before the throw reaches
  * the caller), for the same reason: a failed setup must not leak. The element stays out of
  * `stateDerived` on a throw here, so a later reconnect retries `state()` from scratch, registering
@@ -646,7 +649,9 @@ function deriveViewState<
   const attachedBefore = el.controllers.snapshot();
   try {
     const runState = (): S => def.activeOptions.state(el.inputAccessors, el);
-    const state = checkedState === undefined ? runState() : checkedState(el, runState);
+    const state = ownEffects(el.disposers, () =>
+      topLevelReadWindow === undefined ? runState() : topLevelReadWindow(el.localName, runState)
+    );
     stateDerived.add(el);
     viewHmr?.recordDerivation(el, def, attachedBefore);
     return state;
@@ -975,6 +980,7 @@ function requestViewUpdate(el: ViewInstance): void {
 // live instance and `refreshStaleGeneration` for one a swap skipped while detached). A
 // disposable registered inside `state()` therefore has no "reacquire on reconnect" mechanism to
 // hook into: nothing re-runs `state()` on an ordinary reconnect, so nothing could re-register it.
+// The effects `state()` creates are registered the same way, without a call (ADR-0045 §7).
 // `addDisposer`-registered work is accordingly scoped to the element's overall lifetime, not to
 // each connect/disconnect cycle. It runs once the element has been disconnected and is still
 // disconnected at the end of that microtask, and that is terminal: a later reconnect does not get

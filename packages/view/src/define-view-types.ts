@@ -525,8 +525,9 @@ export interface DefineViewInstrumentationTarget {
 
 /**
  * The host object `state()` receives: the element itself (`ReactiveControllerHost & HTMLElement`)
- * plus `addDisposer`, a component-lifetime-scoped teardown registration for raw disposables (an
- * `effect()` call, a `setInterval`, an `AsyncResource.dispose`) created directly inside `state()`.
+ * plus `addDisposer`, a component-lifetime-scoped teardown registration for raw disposables (a
+ * `setInterval`, an `AsyncResource.dispose`) created directly inside `state()`. An `effect()` created
+ * while `state()` runs needs no registration: the element owns it and disposes it at the same time.
  * Ownership interval: `state()` runs once per element, so a registered disposer is scoped to the
  * element's whole lifetime and survives every connect/disconnect cycle. It runs when the element is
  * disconnected and still disconnected at the end of that microtask (a move, which reconnects within
@@ -541,7 +542,8 @@ export interface DefineViewHost<
   extends HTMLElement, ReactiveControllerHost {
   /**
    * Register a disposer to run exactly once (terminally, never re-armed) when this element is
-   * removed: it runs at the end of the microtask in which the element was disconnected, unless the
+   * removed. Not needed for an `effect()` created while `state()` runs, which the element already owns.
+   * It runs at the end of the microtask in which the element was disconnected, unless the
    * element was connected again by then. A DOM move (re-parent, keyed reorder) is a disconnect
    * immediately followed by a reconnect, so it does not end the registration. A disposer registered
    * after that terminal teardown has already run (e.g. an async resource's `.then` resolving
@@ -704,6 +706,12 @@ export interface DefineViewOptions<
    * prop accessors so internal state can be seeded from an input (a factory ignoring them stays
    * valid). A derived `computed` needs no `addDisposer`, even over a longer-lived signal: once the
    * element disconnects and its render stops reading it, its sources release it.
+   *
+   * The element owns every `effect()` created while the factory runs: each stops when the element is
+   * removed (a move does not stop it) and does not start again when the element comes back; use a
+   * controller for work that has to. An effect created later, in an event handler or after an `await`,
+   * is not owned. Shared code that may first run inside a `state()`, such as a store created on first use,
+   * must create its effects in `unowned()` from `@statebloom/view/signals`, or they stop with that element.
    *
    * Also receives `host`, the element itself, typed {@link DefineViewHost} (`ReactiveControllerHost
    * & HTMLElement`, plus `addDisposer`), so a self-contained primitive (e.g. a combobox or tooltip)

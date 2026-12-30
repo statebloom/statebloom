@@ -392,6 +392,11 @@ promise the deferred commit resolves, like `MountHost`'s own `resolveUpdate` pat
 settle-false on disconnect. The demo counter does not use a scheduler because it has no per-keystroke
 or per-frame cost to coalesce; a combobox- or grid-like `defineView` primitive is where it pays off.
 
+`state()` owns the effects it creates (ADR-0045 §7). `ownEffects` in `signals.ts` puts the list of disposers of
+the element in the place where a running effect would be, so the dispose of each new effect lands in that list
+beside what `host.addDisposer()` registers. There is no second teardown path: a removal, a hot update and a
+`state()` that throws all run that one list.
+
 `state(props, host)` receives the host so a floating-primitive factory can create its own
 controller, for example `new AnchorController(host, {...})`, and the whole primitive stays behind one
 `defineView({...})` call with no controller wiring at the call site that constructs the element.

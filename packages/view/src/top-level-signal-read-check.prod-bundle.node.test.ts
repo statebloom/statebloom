@@ -86,13 +86,6 @@ describe('production bundle drops the top-level read check', () => {
     expect(output).not.toContain('createTopLevelReadGuard');
   });
 
-  it('NODE_ENV=production: the check for effects that outlive their element is absent', async () => {
-    const output = await bundleView('production');
-    for (const token of ['SB215', 'runStateChecked', 'collectEffects']) {
-      expect(output).not.toContain(token);
-    }
-  });
-
   it('NODE_ENV=production: the signal read path is the bare subscribe-and-return', async () => {
     const output = await bundleView('production');
     // The accessor is returned as built: no wrapper, no top-level read branch on the read path.
@@ -106,6 +99,5 @@ describe('production bundle drops the top-level read check', () => {
     expect(output).toContain(WARN_FRAGMENT);
     expect(output).toContain(INSTALLER_IDENT);
     expect(output).toContain('SB203');
-    expect(output).toContain('SB215');
   });
 });

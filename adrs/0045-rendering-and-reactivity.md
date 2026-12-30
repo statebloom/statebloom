@@ -91,6 +91,29 @@ An error of a controller during an update is contained in the same way, since it
 
 A contained error may never be silent. `mount()` of `@statebloom/testing` and `statebloom-verify` fail on one.
 
+### 7. `state()` owns the effects it creates
+
+An `effect()` created while the `state()` of an element runs belongs to that element (owner, 2026-12-30, #995). It
+stops at the terminal teardown, together with what `host.addDisposer()` holds: at the end of the microtask in which
+the element was removed. A move is a removal and an insertion within one microtask, so it stops nothing. A
+`state()` that throws stops the effects it had created. Development and production do the same.
+
+An effect is owned by what runs when it is created. That was already the rule for an effect inside another effect,
+and `state()` was the exception: there, an effect ran until somebody stopped it. Over a signal that outlives the
+element, such as a shared store, each element that came and went left one more effect behind, and nothing on the
+page showed it. The common case now needs no code.
+
+`unowned()` is the way out. An effect inside another effect, or in a controller's `hostConnected`, keeps its own
+rule. An effect created after `state()` returned, in an event handler or after an `await`, has no owner.
+`host.addDisposer()` stays for everything that is not an effect, such as a timer.
+
+Two costs are accepted:
+
+- Shared code that is first run inside a `state()`, such as a store created on first use, must create its effects in
+  `unowned()`. Otherwise they stop with the element that happened to be first.
+- An element that is removed and inserted again later does not start them again, because `state()` runs once. That is
+  how `host.addDisposer()` works too. Work that has to resume belongs in a controller.
+
 ## Consequences
 
 - StateBloom maintains a reactive core, with the property tests that takes.
@@ -111,5 +134,8 @@ A contained error may never be silent. `mount()` of `@statebloom/testing` and `s
 - **A template language of our own.** The largest part of the work, for the least gain.
 - **Errors that leave through `set()`.** The writer learns of the error, and seldom knows anything about the element
   that threw. A setting to choose between the two would make every component author plan for both.
+- **Only reporting an effect that outlives its element.** A development check (SB215) and a lint rule did this for a
+  day, before the first release. Every author still had to write `host.addDisposer(effect(...))`, and the message came
+  only after an element was removed in development. The code SB215 is retired and is not used again.
 - **Updates on a microtask.** It groups writes without `batch()`. In exchange, code that measures or moves the
   focus after a write has to wait, and a mistake there shows up as a flicker.
