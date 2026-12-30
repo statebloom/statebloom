@@ -86,13 +86,13 @@ export * from './resizable.js';
 // drawn check mark) without any change to that primitive; see `select.ts`'s file header.
 export * from './select.js';
 // `menuTriggerClass()`, `contextMenuTriggerClass()`, `menubarClass()` and the shared popup and item
-// functions: pure class-string functions for `@statebloom/view`'s headless `overlays/menu-element.js`,
-// `context-menu-element.js` and `menubar-element.js` without any change to them; see `menu.ts`'s
+// functions: pure class-string functions for `@statebloom/view`'s headless `overlays/menu.js`,
+// `context-menu.js` and `menubar.js` without any change to them; see `menu.ts`'s
 // file header.
 export * from './menu.js';
 // `popoverTriggerClass()`/`popoverContentClass()` and `tooltipContentClass()`: pure class-string
-// functions for `@statebloom/view`'s headless `overlays/popover-element.js` and
-// `overlays/tooltip-element.js` (an outline trigger and a popup panel; an inverted bubble) without any
+// functions for `@statebloom/view`'s headless `overlays/popover.js` and
+// `overlays/tooltip.js` (an outline trigger and a popup panel; an inverted bubble) without any
 // change to them; see `popover.ts`'s and `tooltip.ts`'s file headers.
 export * from './popover.js';
 export * from './tooltip.js';

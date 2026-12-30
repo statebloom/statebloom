@@ -15,4 +15,4 @@ export {
   DeclarativeFormElement,
   defineDeclarativeForm,
   type DeclarativeField,
-} from './declarative-form-element.js';
+} from './declarative-form.js';

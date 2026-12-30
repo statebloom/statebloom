@@ -2,7 +2,7 @@
 // the `popover.ts` class functions applied through `class`, and checks that the composition leaves
 // the element's ARIA wiring, dismissal and focus behaviour untouched, and that `data-state`, the
 // hook the trigger class selects, is written by the element. The module is styling only (see
-// `popover.ts`'s file header); `packages/view/src/overlays/popover-element.a11y.test.ts` covers the
+// `popover.ts`'s file header); `packages/view/src/overlays/popover.a11y.test.ts` covers the
 // element itself.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { definePopover } from '@statebloom/view/overlays';

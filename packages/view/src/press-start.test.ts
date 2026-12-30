@@ -4,9 +4,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineCombobox } from './overlays/combobox.js';
-import { defineContextMenu } from './overlays/context-menu-element.js';
-import { defineMenu } from './overlays/menu-element.js';
-import { defineMenubar } from './overlays/menubar-element.js';
+import { defineContextMenu } from './overlays/context-menu.js';
+import { defineMenu } from './overlays/menu.js';
+import { defineMenubar } from './overlays/menubar.js';
 import { defineDialog } from './overlays/dialog.js';
 import { defineSelect } from './overlays/select.js';
 import { listenPress } from './press-start.js';

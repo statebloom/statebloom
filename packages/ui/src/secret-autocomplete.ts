@@ -2,7 +2,7 @@
 // card number or its security code). A form control carrying one never offers its value to the
 // browser as restorable form state and ignores a restored one, the same exclusion browsers apply to
 // a native `<input type="password">`. Shared by `input.ts`, `textarea.ts`, `date-picker.ts` and
-// `forms/declarative-form-element.ts`; not part of the package's public exports.
+// `forms/declarative-form.ts`; not part of the package's public exports.
 
 // A token anywhere in the list, so `section-*`, `shipping`/`billing` and `webauthn` forms count.
 const SECRET_TOKEN =

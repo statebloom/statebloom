@@ -34,7 +34,7 @@ import { html, registerIcons } from ${viewPath};
 import { defineInput } from ${path('input.ts')};
 import { defineSlider } from ${path('slider.ts')};
 import { defineDatePicker } from ${path('date-picker.ts')};
-import { defineDeclarativeForm } from ${path('forms/declarative-form-element.ts')};
+import { defineDeclarativeForm } from ${path('forms/declarative-form.ts')};
 // The date picker renders these icons; a host registers its own catalog at boot.
 registerIcons({
   ArrowLeft: { directional: true, fragment: html\`<path d="M15 18l-6-6 6-6" />\` },

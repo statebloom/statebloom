@@ -37,7 +37,7 @@ export type { Placement } from '@floating-ui/dom';
 // element": a plain object exposing `getBoundingClientRect()` (see
 // https://floating-ui.com/docs/virtual-elements). `reference` below accepts one; element callers
 // (tooltip/menu/combobox/select/date-picker) pass an `HTMLElement | null`, a subtype of the union,
-// and nothing in this file branches on which kind it got. See `overlays/context-menu-element.ts`'s
+// and nothing in this file branches on which kind it got. See `overlays/context-menu.ts`'s
 // module header for the reference-selection reasoning (pointer point vs. trigger box) and why it
 // uses AnchorController rather than a hand-rolled `position:fixed` (§5b forbids the latter).
 export type { VirtualElement } from '@floating-ui/dom';

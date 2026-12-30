@@ -24,7 +24,7 @@ import { badge } from ${source('badge.ts')};
 import { button } from ${source('button.ts')};
 import { card } from ${source('card.ts')};
 import { openDialog } from ${source('dialog.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { progress } from ${source('progress.ts')};
 import { defineInput } from ${source('input.ts')};
 import { defineSlider } from ${source('slider.ts')};

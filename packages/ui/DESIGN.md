@@ -673,7 +673,7 @@ explains why. The README describes [the value and `length`](./README.md#otp-inpu
 The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
 would mean moving the author's node.
 
-## forms/declarative-form-element.ts
+## forms/declarative-form.ts
 
 The form is the one element of the package on `FormAssociatedElement`, which has the draft, the errors and
 the commit. Its options come from `declaredOptions()`, which adds a declaration to a base class of its own;
@@ -724,7 +724,7 @@ as `card.ts` does.
 
 ## menu.ts
 
-`menu-element.ts`, `context-menu-element.ts` and `menubar-element.ts` in `@statebloom/view` render
+`menu.ts`, `context-menu.ts` and `menubar.ts` in `@statebloom/view` render
 nothing and emit no classes: every part is markup the consumer writes. They share `menu-tree.ts`
 for the keyboard model, submenus, the roving highlight and the disabled-item guard, and they write the same
 attributes on the same kinds of node, so their popups and items cannot look different without a
@@ -868,7 +868,7 @@ operated.
 
 ## popover.ts
 
-`popover-element.ts` in `@statebloom/view` renders nothing and emits no classes: the trigger button
+`popover.ts` in `@statebloom/view` renders nothing and emits no classes: the trigger button
 and the panel are markup the consumer writes. So this module follows `radio-card.ts` and `menu.ts`,
 one class function per part, with no option on the element and no change to it. The toaster, by
 contrast, renders and classes every part of its toasts itself, so it gets no module.
@@ -1212,7 +1212,7 @@ idiom of `slider.ts`'s `data-[dragging]:…`.
 
 ## tooltip.ts
 
-`tooltip-element.ts` in `@statebloom/view` renders nothing: the trigger and the bubble are markup
+`tooltip.ts` in `@statebloom/view` renders nothing: the trigger and the bubble are markup
 the consumer writes. The trigger is the consumer's own control, normally a `button()` or
 `buttonClass()` button, so it already has a look, and the module has one function, for the bubble.
 

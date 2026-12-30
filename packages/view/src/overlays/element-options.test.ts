@@ -5,12 +5,12 @@ import { defineAccordion } from '../accordion.js';
 import { capture } from '../diagnostics.js';
 import { defineResizable } from '../resizable.js';
 import { defineToggleGroup } from '../toggle-group.js';
-import { defineContextMenu } from './context-menu-element.js';
-import { defineMenu, type MenuElement } from './menu-element.js';
-import { definePopover, type PopoverElement } from './popover-element.js';
+import { defineContextMenu } from './context-menu.js';
+import { defineMenu, type MenuElement } from './menu.js';
+import { definePopover, type PopoverElement } from './popover.js';
 import { toast } from './toast.js';
-import { defineToaster } from './toaster-element.js';
-import { defineTooltip, type TooltipElement } from './tooltip-element.js';
+import { defineToaster } from './toaster.js';
+import { defineTooltip, type TooltipElement } from './tooltip.js';
 
 beforeAll(() => {
   defineAccordion();

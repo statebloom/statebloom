@@ -2,11 +2,11 @@
 // closes one of them, and focus goes back where that one was opened from.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { defineContextMenu } from './context-menu-element.js';
-import { defineMenu } from './menu-element.js';
-import { defineMenubar } from './menubar-element.js';
-import { definePopover } from './popover-element.js';
-import { defineTooltip } from './tooltip-element.js';
+import { defineContextMenu } from './context-menu.js';
+import { defineMenu } from './menu.js';
+import { defineMenubar } from './menubar.js';
+import { definePopover } from './popover.js';
+import { defineTooltip } from './tooltip.js';
 
 beforeAll(() => {
   defineContextMenu();

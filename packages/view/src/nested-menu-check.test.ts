@@ -1,9 +1,9 @@
 // SB404: an `sb-menu` in a menu popup is reported; submenus and a menu on its own are not.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { capture } from './diagnostics.js';
-import { defineContextMenu } from './overlays/context-menu-element.js';
-import { defineMenu } from './overlays/menu-element.js';
-import { defineMenubar } from './overlays/menubar-element.js';
+import { defineContextMenu } from './overlays/context-menu.js';
+import { defineMenu } from './overlays/menu.js';
+import { defineMenubar } from './overlays/menubar.js';
 
 let diagnostics: ReturnType<typeof capture>;
 

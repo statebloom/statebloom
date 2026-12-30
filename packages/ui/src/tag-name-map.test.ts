@@ -26,7 +26,7 @@ import type { SpinnerElement } from './spinner.js';
 import type { SyncStatusElement } from './sync-status.js';
 import { CheckboxElement, defineCheckbox } from './checkbox.js';
 import type { DatePickerElement } from './date-picker.js';
-import type { DeclarativeFormElement } from './forms/declarative-form-element.js';
+import type { DeclarativeFormElement } from './forms/declarative-form.js';
 import type { FileInputElement } from './file-input.js';
 import type { NumberInputElement } from './number-input.js';
 import type { OtpInputElement } from './otp-input.js';

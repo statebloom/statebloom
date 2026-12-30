@@ -1,4 +1,4 @@
-// Popover: class strings for `@statebloom/view`'s headless `overlays/popover-element.ts`
+// Popover: class strings for `@statebloom/view`'s headless `overlays/popover.ts`
 // (`<sb-popover>`). The element renders nothing: the `[data-popover-trigger]` button and the
 // `[data-popover-content]` panel are markup the consumer writes. `popoverTriggerClass()` styles the
 // trigger and `popoverContentClass()` the panel; a consumer applies them through `class`. Same shape

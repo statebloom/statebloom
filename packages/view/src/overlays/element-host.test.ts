@@ -4,10 +4,10 @@ import { html } from 'lit-html';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineResizable } from '../resizable.js';
 import { defineCombobox } from './combobox.js';
-import { defineCommand } from './command-element.js';
+import { defineCommand } from './command.js';
 import { defineDialog } from './dialog.js';
-import { definePopover } from './popover-element.js';
-import { defineTooltip } from './tooltip-element.js';
+import { definePopover } from './popover.js';
+import { defineTooltip } from './tooltip.js';
 
 const noop = (): void => {};
 const early = new Map<string, HTMLElement>();

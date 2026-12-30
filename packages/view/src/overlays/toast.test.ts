@@ -1,6 +1,6 @@
 // Bus-level unit tests for the persistence/severity behavior of the framework-free toast pub/sub
 // (`toast.ts`). Element-level (rendering, timers, announce() routing) behavior is covered by
-// `toaster-element.persistence.test.ts`; this file only exercises the bus contract itself: no DOM,
+// `toaster.persistence.test.ts`; this file only exercises the bus contract itself: no DOM,
 // no jsdom environment needed.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { subscribeToastRetractions, subscribeToasts, toast } from './toast.js';

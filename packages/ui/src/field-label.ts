@@ -1,5 +1,5 @@
 // Shared label and error markup for the form primitives (`input.ts`, `textarea.ts`, `otp-input.ts`,
-// `checkbox.ts`, `switch.ts`, `forms/declarative-form-element.ts`). A control with `required` set tells assistive tech through the native
+// `checkbox.ts`, `switch.ts`, `forms/declarative-form.ts`). A control with `required` set tells assistive tech through the native
 // attribute or `aria-required`, but sighted users get no cue until a failed submit (WCAG 3.3.2), so
 // the label carries a visible asterisk. It is the marker `field()` in `@statebloom/view/forms`
 // renders: an `aria-hidden` ` *` inside the label, so a screen reader hears "required" once, from

@@ -4,9 +4,9 @@
 // on `display:none`, so focus would fall to <body>).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { ContextMenuElement } from './context-menu-element.js';
-import { MenuElement } from './menu-element.js';
-import { MenubarElement } from './menubar-element.js';
+import { ContextMenuElement } from './context-menu.js';
+import { MenuElement } from './menu.js';
+import { MenubarElement } from './menubar.js';
 import { DialogElement } from './dialog.js';
 
 beforeAll(() => {
