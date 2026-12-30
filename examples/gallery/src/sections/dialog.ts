@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { alertDialog, dialog } from '@statebloom/ui/dialog';
+import { openAlertDialog, openDialog } from '@statebloom/ui/dialog';
 import { input } from '@statebloom/ui/input';
 import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
@@ -26,7 +26,7 @@ export const section: GallerySection = {
 
     function openRename(): void {
       let draft = projectName();
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Rename project',
         description: 'Pick a name your team will recognise.',
         message: 'The new name shows in every list that mentions the project.',
@@ -54,7 +54,7 @@ export const section: GallerySection = {
     }
 
     function openDelete(): void {
-      const handle = alertDialog({
+      const handle = openAlertDialog({
         heading: 'Delete project?',
         description: 'This removes the project and its 12 tasks. You cannot undo it.',
         actions: [
@@ -73,7 +73,7 @@ export const section: GallerySection = {
     }
 
     function openTerms(): void {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Terms of use',
         body: html`${Array.from(
           { length: 20 },

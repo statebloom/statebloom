@@ -112,7 +112,7 @@ These cases need a real browser: happy-dom has no popovers or form internals.
   `sb-select` and `sb-toggle-group` is therefore always the host's: keep it in state from `change`, or omit the
   prop to leave the choice to the element. The other hosts write a property only when the host's own
   value changed. The four entries declare this (`overwrites`), and their cases expect it.
-- **`sb-overlay`** clears its own `open` when the user closes it. Clear yours on `overlay-close`: a host
+- **`sb-dialog`** clears its own `open` when the user closes it. Clear yours on `dialog-close`: a host
   that still holds `true` does not write it again, and the dialog stays closed the next time.
 - **Solid** writes any prop on a hyphenated tag as a DOM property. Write an attribute as `attr:name`.
 
@@ -209,7 +209,7 @@ themselves prove that a function survives the object channel; this case measures
 `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes a top-level `on*`
 field: an element reports with events. Functions reach an element inside its options, such as the
 `cell` of a column of `sb-table`, which is the shape this case measures as safe. The `on*` names in the
-packages are options of functions such as `dialog()`, which no host can intercept.
+packages are options of functions such as `openDialog()`, which no host can intercept.
 
 The case asserts reference identity, not just callability: Svelte's deep `$state` proxies nested
 objects, and a proxy forwards `get`, so "a function is there" and "it is the function the host
@@ -262,7 +262,7 @@ Three findings with consequences beyond the table:
   the binding.
 - **`overlay:close` is unreachable from Svelte and from Angular**, because a colon is Svelte's
   directive separator and Angular's global-target separator; both fail at compile time rather than
-  silently. This is why `OverlayElement` emits `overlay-close`.
+  silently. This is why `DialogElement` emits `dialog-close`.
 - **Vue's `oncount-change` is the worst outcome in the matrix.** `isOn` requires a non-lowercase
   third character, so Vue does not recognise it as a listener at all: it emits no warning and writes
   the handler's own source text into the DOM as an attribute. It is also the exact spelling a React
@@ -274,21 +274,21 @@ Three findings with consequences beyond the table:
 ### A real, shipped element's event, end to end
 
 The two sections above measure name shapes against a synthetic fixture. This one measures the
-consequence on a real, published element: `@statebloom/view/overlays`' `OverlayElement`, mounted
+consequence on a real, published element: `@statebloom/view/overlays`' `DialogElement`, mounted
 through each host, driven through its real close interaction (`open` set, its own rendered close
 button clicked), with no `host.emit` and no synthetic detail echo.
 
-| Host      | `onoverlay-close`/`h(): onOverlayClose` receives |
+| Host      | `ondialog-close`/`h(): onDialogClose` receives |
 | --------- | ------------------------------------------------ |
-| plain DOM | `overlay-close`                                  |
-| React     | `overlay-close`                                  |
-| Vue       | `overlay-close`                                  |
-| Svelte    | `overlay-close`                                  |
-| Solid     | `overlay-close` (`on:overlay-close`)             |
-| Angular   | `overlay-close` (`(overlay-close)`)              |
+| plain DOM | `dialog-close`                                  |
+| React     | `dialog-close`                                  |
+| Vue       | `dialog-close`                                  |
+| Svelte    | `dialog-close`                                  |
+| Solid     | `dialog-close` (`on:dialog-close`)             |
+| Angular   | `dialog-close` (`(dialog-close)`)              |
 
-`real-primitive-overlay-close-3650` carries this case; `SvelteEventProbe.svelte`'s
-`onoverlay-close` attribute is the one addition it needs beyond what `event-name-shapes-3647`
+`real-primitive-dialog-close-3650` carries this case; `SvelteEventProbe.svelte`'s
+`ondialog-close` attribute is the one addition it needs beyond what `event-name-shapes-3647`
 wires, since Svelte's declarative event attributes are compiled literals, not a parameterisable
 list.
 

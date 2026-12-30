@@ -1,7 +1,7 @@
 // Drawer/Sheet primitive: a modal panel that slides in from a viewport edge,
-// `drawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/destroy seam,
+// `openDrawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/destroy seam,
 // `dialogBody()`, the `tag` rule) and adds an edge placement and a direction-aware enter/exit
-// animation; `@statebloom/view`'s `OverlayElement` owns the modal contract. Design reasoning:
+// animation; `@statebloom/view`'s `DialogElement` owns the modal contract. Design reasoning:
 // packages/ui/DESIGN.md, "drawer.ts".
 //
 // Rules:
@@ -14,7 +14,7 @@
 //     exported function: jsdom cannot run the animation.
 //   - One primitive with a `placement` axis, not a Drawer/Sheet split. Gestures or snap points would
 //     be new options here, not a second primitive.
-//   - `size` reuses `OverlaySize`'s steps: a width cap on the inline axis, a height cap combined with
+//   - `size` reuses `DialogSize`'s steps: a width cap on the inline axis, a height cap combined with
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition. Not `AnimationController`: for one transform tween
@@ -39,7 +39,7 @@
 // (`module-graph.node.test.ts`).
 import { resolveTextDirection, type TextDirection } from '@statebloom/view';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from '@statebloom/view/element';
-import type { OverlayElement } from '@statebloom/view/overlays';
+import type { DialogElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
 import { openOverlay } from './overlay-options.js';
 
@@ -47,7 +47,7 @@ import { openOverlay } from './overlay-options.js';
  * writing-direction-relative rather than physical `left`/`right`. */
 export type DrawerPlacement = 'block-end' | 'inline-end' | 'inline-start';
 
-/** Options for `drawer()`. */
+/** Options for `openDrawer()`. */
 export interface DrawerOptions extends DialogOptions {
   /**
    * Edge to slide in from. Required, with no default, so every call site states the anchor
@@ -187,7 +187,7 @@ function slide(
 // component, so there is no lifecycle callback). The exit shares it (see `playExitAnimation`), so a
 // close that interrupts an in-flight enter cancels the enter instead of racing it.
 function playEnterAnimation(
-  element: OverlayElement,
+  element: DialogElement,
   placement: DrawerPlacement,
   state: SlideState
 ): void {
@@ -205,8 +205,8 @@ function playEnterAnimation(
 //
 // Not `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half of §5c:
 // that helper's contract is "animate, then remove the animated element". Here the animated element is
-// the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-overlay>`
-// host, and removing it is the caller's `destroy()` (via `onClose`), which `OverlayElement`
+// the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-dialog>`
+// host, and removing it is the caller's `destroy()` (via `onClose`), which `DialogElement`
 // orchestrates. Delegating removal to that controller would tear the wrong node out from under the
 // overlay shell mid-close. The ordering §5c cares about holds: animation completes, then the dialog
 // closes, then `onClose` removes the node.
@@ -215,7 +215,7 @@ function playEnterAnimation(
 // `slide()` cancels it first, and the exit starts from the resting position its first keyframe
 // names.
 function playExitAnimation(
-  element: OverlayElement,
+  element: DialogElement,
   placement: DrawerPlacement,
   state: SlideState
 ): Promise<void> {
@@ -226,8 +226,28 @@ function playExitAnimation(
   const direction = resolveTextDirection(element);
   return slide(dialogEl, state, drawerExitKeyframes(placement, direction));
 }
-
-function openDrawer(options: DrawerOptions): DrawerHandle {
+/**
+ * Open a slide-in drawer/sheet anchored to a viewport edge. Options-first (§3); returns a
+ * {@link DrawerHandle}:
+ *
+ * ```ts
+ * const handle = openDrawer({
+ *   placement: 'inline-end',
+ *   heading: 'Filters',
+ *   body: filterForm(),
+ *   actions: [
+ *     { label: 'Reset', variant: 'outline', onSelect: reset },
+ *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.dispose(); } },
+ *   ],
+ *   onClose: () => handle.dispose(),
+ * });
+ * ```
+ *
+ * See the file header for the logical anchor-naming (instead of physical names), sizing, rounding, and motion
+ * decisions, and for why this is one primitive with a `placement` axis rather than a separate
+ * Drawer/Sheet split.
+ */
+export function openDrawer(options: DrawerOptions): DrawerHandle {
   const slideState: SlideState = { animation: undefined };
   const { element, handle } = openOverlay(options, (overlay, { placement }) => {
     overlay.placement = placement;
@@ -251,7 +271,7 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
  * {@link DrawerHandle}:
  *
  * ```ts
- * const handle = drawer({
+ * const handle = openDrawer({
  *   placement: 'inline-end',
  *   heading: 'Filters',
  *   body: filterForm(),
@@ -267,6 +287,3 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
  * decisions, and for why this is one primitive with a `placement` axis rather than a separate
  * Drawer/Sheet split.
  */
-export function drawer(options: DrawerOptions): DrawerHandle {
-  return openDrawer(options);
-}

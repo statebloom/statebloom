@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 // `configureTagPrefix()` must rename every element `@statebloom/ui` registers when a `defineX()` is
-// called with no argument, and the elements `dialog()`/`drawer()` and the element factories use. The
+// called with no argument, and the elements `openDialog()`/`openDrawer()` and the element factories use. The
 // default tag names are derived from the configured prefix, never literal `sb-*` constants.
 import './test-setup.js';
 import { readFileSync } from 'node:fs';
@@ -32,8 +32,8 @@ import { defineCheckboxGroup } from './checkbox-group.js';
 import { defineConflictNotice } from './conflict-notice.js';
 import { checkbox, defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
-import { dialog } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openDialog } from './dialog.js';
+import { openDrawer } from './drawer.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
@@ -105,13 +105,13 @@ describe('configureTagPrefix() before defineX()', () => {
     expect([...shipped].sort()).toEqual(factoryOwned.sort());
   });
 
-  it('dialog(), drawer() and an element factory use prefixed elements', () => {
+  it('dialog(), openDrawer() and an element factory use prefixed elements', () => {
     configureTagPrefix('acme');
-    const d = dialog({ heading: 'T', onClose: () => {} });
-    const w = drawer({ placement: 'inline-end', heading: 'T', onClose: () => {} });
+    const d = openDialog({ heading: 'T', onClose: () => {} });
+    const w = openDrawer({ placement: 'inline-end', heading: 'T', onClose: () => {} });
     render(checkbox({ label: 'L' }), document.body);
-    expect(customElements.get('acme-overlay')).toBeDefined();
-    expect(customElements.get('sb-overlay')).toBeUndefined();
+    expect(customElements.get('acme-dialog')).toBeDefined();
+    expect(customElements.get('sb-dialog')).toBeUndefined();
     expect(document.querySelector('acme-checkbox')).not.toBeNull();
     expect(document.querySelector('sb-checkbox')).toBeNull();
     d.destroy();

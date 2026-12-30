@@ -145,26 +145,12 @@
       ]
     },
     {
-      "name": "sb-menu",
-      "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
-      "attributes": [
-        {
-          "name": "placement"
-        }
-      ]
-    },
-    {
-      "name": "sb-menubar",
-      "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it.",
-      "attributes": []
-    },
-    {
-      "name": "sb-overlay",
-      "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
+      "name": "sb-dialog",
+      "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
       "attributes": [
         {
           "name": "open",
-          "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+          "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
           "valueSet": "v"
         },
         {
@@ -177,7 +163,7 @@
         },
         {
           "name": "placement",
-          "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+          "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
           "values": [
             {
               "name": "center"
@@ -235,6 +221,20 @@
           "valueSet": "v"
         }
       ]
+    },
+    {
+      "name": "sb-menu",
+      "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "placement"
+        }
+      ]
+    },
+    {
+      "name": "sb-menubar",
+      "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": []
     },
     {
       "name": "sb-popover",

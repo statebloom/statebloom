@@ -3,7 +3,7 @@
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
 import { callout } from '@statebloom/ui/callout';
-import { dialog } from '@statebloom/ui/dialog';
+import { openDialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/empty-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
@@ -88,7 +88,7 @@ const CASES: Record<string, () => TemplateResult> = {
   'toast-in-dialog': () => {
     defineToaster();
     const open = (): void => {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Edit member',
         actions: [
           {

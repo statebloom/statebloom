@@ -16,8 +16,8 @@ import {
   defineTooltip,
 } from '@statebloom/view/overlays';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
-import { dialog, type DialogHandle } from './dialog.js';
-import { drawer, type DrawerHandle, type DrawerPlacement } from './drawer.js';
+import { openDialog, type DialogHandle } from './dialog.js';
+import { openDrawer, type DrawerHandle, type DrawerPlacement } from './drawer.js';
 import { menuContentClass, menuItemClass, menuTriggerClass } from './menu.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
 import { selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
@@ -377,7 +377,7 @@ describe('a dialog header longer than the screen', () => {
 
   const open = (placement: DrawerPlacement | 'center'): HTMLDialogElement => {
     const options = { description, message, onClose() {}, heading: title };
-    handle = placement === 'center' ? dialog(options) : drawer({ ...options, placement });
+    handle = placement === 'center' ? openDialog(options) : openDrawer({ ...options, placement });
     return document.querySelector('dialog')!;
   };
 
@@ -395,7 +395,7 @@ describe('a dialog header longer than the screen', () => {
     async (placement) => {
       const surface = open(placement);
       await expect.poll(() => insideViewport(surface)).toBe(true);
-      const region = surface.querySelector<HTMLElement>('[data-overlay-content]')!;
+      const region = surface.querySelector<HTMLElement>('[data-dialog-content]')!;
       region.focus();
       const next = (type: string): Promise<unknown> =>
         new Promise((done) => surface.addEventListener(type, done, { once: true }));
@@ -434,9 +434,9 @@ describe('a dialog header longer than the screen', () => {
   });
 
   it('wraps a title of one unbroken word', () => {
-    handle = dialog({ message: 'Body', onClose() {}, heading: 'reconciliation_'.repeat(6) });
+    handle = openDialog({ message: 'Body', onClose() {}, heading: 'reconciliation_'.repeat(6) });
     const surface = document.querySelector('dialog')!;
-    expect(insideViewport(surface.querySelector('[data-overlay-close]')!)).toBe(true);
+    expect(insideViewport(surface.querySelector('[data-dialog-close]')!)).toBe(true);
     const heading = surface.querySelector('h2')!.getBoundingClientRect();
     expect(heading.left).toBeGreaterThanOrEqual(0);
     expect(heading.right).toBeLessThanOrEqual(WIDTH);

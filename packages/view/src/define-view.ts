@@ -136,7 +136,7 @@ export function enumProp<const T extends readonly [ViewPropValue, ...ViewPropVal
  * ```ts
  * events: {
  *   'value-change': eventType<{ value: string }>(),   // host.emit('value-change', { value: 'x' })
- *   'overlay-close': eventType({ cancelable: true }), // host.emit('overlay-close')
+ *   'dialog-close': eventType({ cancelable: true }), // host.emit('dialog-close')
  * }
  * ```
  *

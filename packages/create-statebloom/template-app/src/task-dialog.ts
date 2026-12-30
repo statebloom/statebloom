@@ -1,7 +1,7 @@
-// The dialog that edits a task. `dialog()` moves focus in and back, and `declarativeForm()` shows the
+// The dialog that edits a task. `openDialog()` moves focus in and back, and `declarativeForm()` shows the
 // messages of `parseTaskEdit`, stays busy while a save runs, and keeps the text when it fails. Its Save
 // and Cancel are in the footer of the dialog, which stays in view under a long form.
-import { dialog, type DialogAction } from '@statebloom/ui/dialog';
+import { openDialog, type DialogAction } from '@statebloom/ui/dialog';
 import { declarativeForm, type DeclarativeField } from '@statebloom/ui/forms';
 import { toast } from '@statebloom/view/overlays';
 import { parseTaskEdit, STATUSES, type Task, type TaskEdit } from './task';
@@ -41,7 +41,7 @@ export function openTaskDialog({ id, owner, status, title }: Task): void {
       variant: 'primary',
     },
   ];
-  const handle = dialog({
+  const handle = openDialog({
     actions: actions(),
     body: declarativeForm({
       commit: async (edit: TaskEdit) => {

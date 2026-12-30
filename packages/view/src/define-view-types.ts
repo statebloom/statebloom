@@ -226,7 +226,7 @@ export interface ViewEventDeclaration<D = void> {
   /**
    * Whether the dispatched event bubbles. Defaults to `true`, unlike the DOM's own `false`. A
    * declared event exists to be heard by an ancestor (that is what makes it the component's outward
-   * contract rather than an internal notification), and `overlay-element.ts`'s `overlay-close`
+   * contract rather than an internal notification), and `dialog.ts`'s `dialog-close`
    * dispatches with `{ bubbles: true, composed: true }` too. A component that wants a non-bubbling
    * signal opts out here.
    */
@@ -239,7 +239,7 @@ export interface ViewEventDeclaration<D = void> {
   readonly cancelable?: boolean;
   /**
    * Whether the event crosses a shadow boundary. Defaults to `true`, matching `bubbles` above and
-   * `overlay-close`'s init. The event starts at the element itself, so this never affects the element's
+   * `dialog-close`'s init. The event starts at the element itself, so this never affects the element's
    * own shadow root, if it has one; it decides whether a consumer who places the element inside their
    * shadow root can still hear the event from outside it.
    */

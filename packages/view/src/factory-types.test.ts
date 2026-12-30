@@ -1,7 +1,7 @@
 // The options of this package's factories, checked by `tsc` (ADR-0041 §5): building this package is
 // the test. Each table has one entry per exported element class with a declaration, so a new one without
-// a factory and an entry does not compile. What a table holds is never called. `<sb-overlay>` has no
-// factory: `dialog()` and `drawer()` of `@statebloom/ui` open it.
+// a factory and an entry does not compile. What a table holds is never called. `<sb-dialog>` has no
+// factory: `openDialog()` and `openDrawer()` of `@statebloom/ui` open it.
 import { describe, expect, it } from 'vitest';
 import type { ElementDeclaration, FactoryOptions } from './element-declaration.js';
 import type {
@@ -32,7 +32,7 @@ type Factory = Exclude<
         : never
       : never;
   }[keyof Exports],
-  'overlay'
+  'dialog'
 >;
 type DeclarationOf<F extends Factory> = Exports[`${Capitalize<F>}Element` & keyof Exports] extends {
   readonly declaration: infer D;

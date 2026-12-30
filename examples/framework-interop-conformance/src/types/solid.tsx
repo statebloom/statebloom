@@ -16,7 +16,7 @@ export const refused = () => (
     {/* @ts-expect-error -- Solid would write a `defaultvalue` property */}
     <sb-input defaultValue="Maya" />
     {/* @ts-expect-error -- an open state is a boolean */}
-    <sb-overlay open="yes" />
+    <sb-dialog open="yes" />
   </>
 );
 

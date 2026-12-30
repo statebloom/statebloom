@@ -98,13 +98,13 @@ export * from './popover.js';
 export * from './tooltip.js';
 export * from './date-picker.js';
 export type { AutocompleteToken } from './autocomplete.js';
-// `dialog()` / `alertDialog()`: the generic imperative modal factories, composing
-// `@statebloom/view`'s headless `OverlayElement` (focus trap, Escape, backdrop hit-test) and adding
+// `openDialog()` / `openAlertDialog()`: the generic imperative modal factories, composing
+// `@statebloom/view`'s headless `DialogElement` (focus trap, Escape, backdrop hit-test) and adding
 // only the role distinction plus the message/body/actions body shape. See packages/ui/DESIGN.md, "dialog.ts",
 // for the i18n-boundary and `persistent` arguments.
 export * from './dialog.js';
-// `drawer()`: the Drawer/Sheet slide-in panel primitive, composing the same `OverlayElement`
-// `dialog()` does, with its `placement` and a direction-aware enter
+// `openDrawer()`: the Drawer/Sheet slide-in panel primitive, composing the same `DialogElement`
+// `openDialog()` does, with its `placement` and a direction-aware enter
 // and exit slide through native `Element.animate`. See `drawer.ts`'s file header for the
 // anchor-naming, one-primitive-vs-two, sizing, and motion decisions.
 export * from './drawer.js';

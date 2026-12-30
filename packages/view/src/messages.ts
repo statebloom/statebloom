@@ -67,8 +67,8 @@ export interface FormErrorSummaryMessages {
   readonly title: string;
 }
 
-/** Text of `<sb-overlay>`, and of `dialog()` and `drawer()`. */
-export interface OverlayMessages {
+/** Text of `<sb-dialog>`, and of `openDialog()` and `openDrawer()`. */
+export interface DialogMessages {
   /** Accessible name of the close button. */
   readonly close: string;
 }
@@ -147,7 +147,7 @@ export interface MessageCatalog {
   readonly form: FormMessages;
   readonly formErrorSummary: FormErrorSummaryMessages;
   readonly grid: GridMessages;
-  readonly overlay: OverlayMessages;
+  readonly dialog: DialogMessages;
   readonly resizable: ResizableMessages;
   readonly shortcut: ShortcutMessages;
   readonly table: TableMessages;

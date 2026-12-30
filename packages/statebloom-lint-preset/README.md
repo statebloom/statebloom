@@ -169,7 +169,7 @@ rule file among the code's sources.
 | `inert-key-attribute`     | SB202 | error    | `key=`, `.key=` or `?key=` in an `html`/`svg`/`mathml`/`raw` template                                         | `keyedRepeat(items, keyFn, itemTemplate)`                                 |
 | `signal-polling`          | SB204 | warning  | an inline `setInterval` callback that reads a signal and does not write it                                    | read it in `effect()`, or derive with `computed()`                        |
 | `effect-without-disposer` | SB215 | warning  | an `effect(…)` in `state` of `defineView` whose result is thrown away                                         | `host.addDisposer(effect(…))`, or a controller                            |
-| `hand-built-overlay`      | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `dialog()`/`drawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
+| `hand-built-overlay`      | SB403 | warning  | `<dialog>`, an overlay `role=`, `aria-modal` or `popover` in a template; `showModal()`                        | `openDialog()`/`openDrawer()` from `@statebloom/ui`, `<sb-popover>`/`<sb-menu>`/… |
 | `store-data-any-cast`     | SB501 | error    | `as any` or `: any` on a store `project()`/`projectionAt()`/`logAt()` read                                    | type the store (`createLocalStore<Todo>`) or parse the value              |
 
 **Errors and warnings.** A rule is an error when a match is wrong every time it occurs (a bare signal

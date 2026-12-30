@@ -14,7 +14,7 @@
 //   'CountChange'    Pascal     — what React 19 and Svelte 5 derive from `onCountChange`
 //   'overlay:close'  namespaced — the shape the authoring contract §2 names for boundary seams;
 //                                 a synthetic shape that tests colon-namespaced names in general
-//                                 (the shipped `OverlayElement` emits `overlay-close`)
+//                                 (the shipped `DialogElement` emits `dialog-close`)
 //   'countchange'    flat       — separates "the host lowercased the name" from "the host hyphenated
 //                                 it": both rules map `onCountChange` somewhere, and only this shape
 //                                 tells them apart

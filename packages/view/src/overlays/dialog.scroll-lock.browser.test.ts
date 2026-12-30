@@ -13,18 +13,18 @@ import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
 import type { PolicyPage } from '../policy-page.test.support.js';
 
 const entry = `
-import { OverlayElement } from ${overlaySource('overlay-element.ts')};
-customElements.define('sb-overlay', OverlayElement);
+import { DialogElement } from ${overlaySource('dialog.ts')};
+customElements.define('sb-dialog', DialogElement);
 window.openOverlay = () => {
-  const element = document.createElement('sb-overlay');
+  const element = document.createElement('sb-dialog');
   Object.assign(element, { body: 'Text', heading: 'Locked', open: true });
-  element.addEventListener('overlay-close', () => element.remove());
+  element.addEventListener('dialog-close', () => element.remove());
   document.body.append(element);
   return element;
 };
 window.closeOverlay = () => {
-  const open = document.querySelectorAll('sb-overlay');
-  open[open.length - 1].querySelector('[data-overlay-close]').click();
+  const open = document.querySelectorAll('sb-dialog');
+  open[open.length - 1].querySelector('[data-dialog-close]').click();
 };
 const box = (id) => {
   const rect = document.getElementById(id).getBoundingClientRect();
@@ -92,7 +92,7 @@ beforeAll(async () => {
 
 afterAll(() => fixture?.close());
 
-describe('OverlayElement scroll lock with a classic scrollbar in chromium', () => {
+describe('DialogElement scroll lock with a classic scrollbar in chromium', () => {
   let browser: Browser | undefined;
   let page: Page;
 

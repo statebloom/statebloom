@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { page, server, userEvent } from 'vitest/browser';
 import { teardownAnnouncer } from '../announcer.js';
 import { scaledTimeout } from '../timeout-scale.test.support.js';
-import { defineOverlay, type OverlayElement } from './overlay-element.js';
+import { defineDialog, type DialogElement } from './dialog.js';
 import { toast } from './toast.js';
 import { defineToaster } from './toaster-element.js';
 
@@ -24,7 +24,7 @@ beforeAll(async () => {
   document.head.append(sheet);
   await promise;
   defineToaster();
-  defineOverlay();
+  defineDialog();
 });
 afterAll(async () => {
   sheet.remove();
@@ -165,7 +165,7 @@ describe('a toast at 320 by 256 CSS px', { timeout }, () => {
     'moves off a focused control in a modal dialog, where the stack is in the top layer, with %s',
     async (_key, shift) => {
       mount(1);
-      const overlay = document.createElement('sb-overlay') as OverlayElement;
+      const overlay = document.createElement('sb-dialog') as DialogElement;
       document.body.append(overlay);
       const content = document.createElement('div');
       const fields = Array.from({ length: 5 }, (_, index) => {

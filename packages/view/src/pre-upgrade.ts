@@ -63,7 +63,7 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   menu: [{ hide: '[data-menu-content]' }],
   menubar: [{ hide: '[data-menu-content]' }],
   // It renders its own closed dialog: there is nothing to hide and no space to keep.
-  overlay: [],
+  dialog: [],
   popover: [{ hide: '[data-popover-content]' }],
   select: [],
   // It shows the placeholder the author wrote.

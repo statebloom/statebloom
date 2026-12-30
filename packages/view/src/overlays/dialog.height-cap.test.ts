@@ -2,11 +2,11 @@
 // An earlier `vh`-then-`dvh` pair wrote twice; it also never worked as a fallback, because both
 // values contain `env()` and so are valid at parse time whichever unit the engine knows.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { OverlayElement } from './overlay-element.js';
+import { DialogElement } from './dialog.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-overlay')) {
-    customElements.define('sb-overlay', OverlayElement);
+  if (!customElements.get('sb-dialog')) {
+    customElements.define('sb-dialog', DialogElement);
   }
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -32,9 +32,9 @@ const SAFE_AREA_TERMS = [
   'env(safe-area-inset-bottom, 0px)',
 ] as const;
 
-function mount(overrides: Partial<OverlayElement> = {}): {
+function mount(overrides: Partial<DialogElement> = {}): {
   dialog: HTMLDialogElement;
-  element: OverlayElement;
+  element: DialogElement;
   writes: string[];
 } {
   const writes: string[] = [];
@@ -50,7 +50,7 @@ function mount(overrides: Partial<OverlayElement> = {}): {
     if (name === 'max-height') writes.push(String(value));
     original.call(this, name, value);
   });
-  const element = document.createElement('sb-overlay') as OverlayElement;
+  const element = document.createElement('sb-dialog') as DialogElement;
   Object.assign(element, { body: 'Text', heading: 'Cap', open: true, ...overrides });
   document.body.append(element);
   return {
@@ -60,7 +60,7 @@ function mount(overrides: Partial<OverlayElement> = {}): {
   };
 }
 
-describe('OverlayElement height cap', () => {
+describe('DialogElement height cap', () => {
   it('writes one dvh cap, minus the safe-area insets', () => {
     const { dialog, writes } = mount();
     expect(writes).toHaveLength(1);

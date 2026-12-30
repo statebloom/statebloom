@@ -13,7 +13,7 @@
 //
 // Scenarios 1..10 form the required interop matrix, plus four accessibility cases with dedicated
 // assertions, plus `nested-callback-in-a-rich-object-prop-3650`, `event-name-shapes-3647`,
-// `real-primitive-overlay-close-3650` and `callback-prop-interception-diagnostic-3651`: eighteen in
+// `real-primitive-dialog-close-3650` and `callback-prop-interception-diagnostic-3651`: eighteen in
 // all.
 import {
   assertDifferentNode,
@@ -28,7 +28,7 @@ import {
   defineEventNameFixture,
   emitterFor,
 } from '../fixture/event-name-fixture.js';
-import { defineOverlay } from '@statebloom/view/overlays';
+import { defineDialog } from '@statebloom/view/overlays';
 import type { EventSubscriptionForm } from './types.js';
 import {
   defineInteropFixture,
@@ -137,61 +137,61 @@ function lateUpgradeTag(adapter: HostAdapter): `${string}-${string}` {
   return `${INTEROP_FIXTURE_TAG}-late-${adapter.name}`;
 }
 
-/** `real-primitive-overlay-close-3650`'s tag. One tag shared across every host, unlike
- * `EVENT_NAME_TAG_PREFIX`'s per-host suffix: `OverlayElement` is a real, published class registered
+/** `real-primitive-dialog-close-3650`'s tag. One tag shared across every host, unlike
+ * `EVENT_NAME_TAG_PREFIX`'s per-host suffix: `DialogElement` is a real, published class registered
  * through `defineElement`'s collision guard, which forbids the same constructor from being
  * registered under two different tags (a synthetic `defineView` fixture mints a fresh class per
- * call, so it has no such restriction). `defineOverlay(tag)` with the same tag on every call is the
+ * call, so it has no such restriction). `defineDialog(tag)` with the same tag on every call is the
  * idempotent no-op path instead, like `mountDefined`'s `defineInteropFixture(INTEROP_FIXTURE_TAG)`
  * call above. */
-const OVERLAY_CASE_TAG = 'sb-overlay';
+const OVERLAY_CASE_TAG = 'sb-dialog';
 
-/** This host's declarative binding for `OverlayElement`'s `overlay-close` event: the same
+/** This host's declarative binding for `DialogElement`'s `dialog-close` event: the same
  * kebab-case derivation each host uses for `count-change`, applied to the name a shipped primitive
  * dispatches rather than to a synthetic fixture. Not added to any host's exported `*_EVENT_FORMS`
  * array: those arrays are what `event-name-shapes-3647` iterates against the synthetic fixture, and
- * `overlay-close` is not one of its four declared names.
+ * `dialog-close` is not one of its four declared names.
  */
-function overlayCloseForm(adapterName: string): EventSubscriptionForm {
+function dialogCloseForm(adapterName: string): EventSubscriptionForm {
   if (adapterName === 'vue') {
     return {
-      authoredAs: 'h(): onOverlayClose',
-      binding: 'onOverlayClose',
-      reaches: 'overlay-close',
+      authoredAs: 'h(): onDialogClose',
+      binding: 'onDialogClose',
+      reaches: 'dialog-close',
     };
   }
   if (adapterName === 'react' || adapterName === 'svelte' || adapterName === 'preact') {
     return {
-      authoredAs: 'onoverlay-close={fn}',
-      binding: 'onoverlay-close',
-      reaches: 'overlay-close',
+      authoredAs: 'ondialog-close={fn}',
+      binding: 'ondialog-close',
+      reaches: 'dialog-close',
     };
   }
   if (adapterName === 'solid') {
     return {
-      authoredAs: 'on:overlay-close={fn}',
-      binding: 'on:overlay-close',
-      reaches: 'overlay-close',
+      authoredAs: 'on:dialog-close={fn}',
+      binding: 'on:dialog-close',
+      reaches: 'dialog-close',
     };
   }
   if (adapterName === 'lit') {
     return {
-      authoredAs: '@overlay-close=${fn}',
-      binding: '@overlay-close',
-      reaches: 'overlay-close',
+      authoredAs: '@dialog-close=${fn}',
+      binding: '@dialog-close',
+      reaches: 'dialog-close',
     };
   }
   if (adapterName === 'angular') {
     return {
-      authoredAs: '(overlay-close)="fn($event)"',
-      binding: '(overlay-close)',
-      reaches: 'overlay-close',
+      authoredAs: '(dialog-close)="fn($event)"',
+      binding: '(dialog-close)',
+      reaches: 'dialog-close',
     };
   }
   return {
-    authoredAs: "el.addEventListener('overlay-close', fn)",
-    binding: 'overlay-close',
-    reaches: 'overlay-close',
+    authoredAs: "el.addEventListener('dialog-close', fn)",
+    binding: 'dialog-close',
+    reaches: 'dialog-close',
   };
 }
 
@@ -949,17 +949,17 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
   },
 
   {
-    id: 'real-primitive-overlay-close-3650',
+    id: 'real-primitive-dialog-close-3650',
     async run(adapter, env) {
       const support = assertNotNull(
         adapter.eventSubscription,
         `${adapter.name} to declare an eventSubscription capability`
       );
 
-      defineOverlay(OVERLAY_CASE_TAG);
+      defineDialog(OVERLAY_CASE_TAG);
 
       const container = env.createContainer();
-      const form = overlayCloseForm(adapter.name);
+      const form = dialogCloseForm(adapter.name);
       const handle = await support.mount(container, { form, tag: OVERLAY_CASE_TAG });
       const element = assertNotNull(
         handle.element(),
@@ -982,28 +982,28 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
       // opens at the end of the task; the close is synchronous, and nothing here renders through the host.
       Object.assign(element, {
         body: 'Text',
-        heading: 'real-primitive-overlay-close-3650',
+        heading: 'real-primitive-dialog-close-3650',
         open: true,
       });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const closeButton = assertNotNull(
-        element.querySelector<HTMLButtonElement>('[data-overlay-close]'),
-        `${adapter.name}'s mounted OverlayElement to render its own close button`
+        element.querySelector<HTMLButtonElement>('[data-dialog-close]'),
+        `${adapter.name}'s mounted DialogElement to render its own close button`
       );
       closeButton.click();
 
       assertEqual(
         handle.received().join(','),
-        'overlay-close',
+        'dialog-close',
         `${adapter.name}'s own declarative binding (\`${form.authoredAs}\`) received the real, ` +
-          'shipped `overlay-close` event'
+          'shipped `dialog-close` event'
       );
 
       await handle.unmount();
     },
     scenario: 'callback-props',
-    title: "OverlayElement's real overlay-close event reaches each host's own declarative binding",
+    title: "DialogElement's real dialog-close event reaches each host's own declarative binding",
   },
 
   {

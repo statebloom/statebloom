@@ -131,12 +131,6 @@
       "reason": "Lose `-element`: none has a module of the bare name beside it."
     },
     {
-      "rule": "element-module",
-      "names": ["packages/view/src/overlays/overlay-element.ts"],
-      "issue": 889,
-      "reason": "Becomes `dialog.ts`, since #834 renames the element to `sb-dialog`. Whichever lands second removes this."
-    },
-    {
       "rule": "create",
       "names": [
         "localStoreIntentLogSource",

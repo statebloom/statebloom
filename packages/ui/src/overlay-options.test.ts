@@ -2,15 +2,15 @@
 import './test-setup.js';
 import { afterEach, expect, it } from 'vitest';
 import { html, ref } from '@statebloom/view';
-import { alertDialog, dialog, type DialogHandle, type DialogOptions } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openAlertDialog, openDialog, type DialogHandle, type DialogOptions } from './dialog.js';
+import { openDrawer } from './drawer.js';
 
 afterEach(() => document.body.replaceChildren());
 
 const openers: readonly (readonly [string, (options: DialogOptions) => DialogHandle])[] = [
-  ['dialog()', dialog],
-  ['alertDialog()', (options) => alertDialog({ ...options, description: 'Sure?' })],
-  ['drawer()', (options) => drawer({ ...options, placement: 'inline-end' })],
+  ['openDialog()', openDialog],
+  ['openAlertDialog()', (options) => openAlertDialog({ ...options, description: 'Sure?' })],
+  ['openDrawer()', (options) => openDrawer({ ...options, placement: 'inline-end' })],
 ];
 
 it.each(openers)('destroy() of %s disconnects its content, once and for good', (_name, open) => {
@@ -24,7 +24,7 @@ it.each(openers)('destroy() of %s disconnects its content, once and for good', (
     heading: 'Upload',
     onClose: () => undefined,
   });
-  const overlay = document.querySelector('sb-overlay')!;
+  const overlay = document.querySelector('sb-dialog')!;
   expect(seen).toEqual(['body there', 'action there']);
   seen.length = 0;
 

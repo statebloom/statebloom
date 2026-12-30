@@ -3,7 +3,7 @@
 import '../test-setup.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { dialog, type DialogAction, type DialogHandle } from '../dialog.js';
+import { openDialog, type DialogAction, type DialogHandle } from '../dialog.js';
 import { declarativeForm, type DeclarativeField } from './declarative-form-element.js';
 
 const FORM_ID = 'edit-form';
@@ -72,7 +72,7 @@ function actions(loading: boolean): DialogAction[] {
 async function open() {
   commits = [];
   reported = [];
-  handle = dialog({
+  handle = openDialog({
     heading: 'Edit',
     actions: actions(false),
     onClose: () => handle?.destroy(),

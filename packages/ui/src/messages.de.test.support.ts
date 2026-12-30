@@ -112,7 +112,7 @@ export const de: MessageCatalog = {
         : `Geben Sie eine Zahl von ${min} bis ${max} ein.`;
     },
   },
-  overlay: { close: 'Dialog schließen' },
+  dialog: { close: 'Dialog schließen' },
   pagination: {
     compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,
     label: 'Seitennavigation',

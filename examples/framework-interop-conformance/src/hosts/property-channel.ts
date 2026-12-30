@@ -99,7 +99,7 @@ export function assignHostOwnedProperties(
 //     bless the collision rather than resolve it. Vue reaches it only through the non-obvious
 //     `on:CountChange`.
 //   - `overlay:close` (namespaced) is unreachable from Svelte at all, the only hard exclusion in
-//     the matrix. This is why `OverlayElement` emits `overlay-close`: a Svelte adopter could not
+//     the matrix. This is why `DialogElement` emits `dialog-close`: a Svelte adopter could not
 //     subscribe to a namespaced name declaratively.
 //   - `countchange` (flat) is reachable everywhere but unreadable past two words, and it collides
 //     with the DOM's own all-lowercase event namespace.

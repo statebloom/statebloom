@@ -88,7 +88,7 @@ Collapsing them into one enum is the exact combinatorial mess this system exists
 weights above and `size` only the `sm`/`md`/`lg` scale. A choice of markup arrangement is `layout`
 (`checkbox`'s `inline`/`card`, `errorState`'s `page`/`banner`), and a choice of outline is `shape`
 (`skeleton`'s `text`/`block`/`circle`). A primitive may use fewer steps of the size scale
-(`emptyState` has `sm` and `lg`) or extend it outward (`OverlaySize` adds `xl` for `dialog` and
+(`emptyState` has `sm` and `lg`) or extend it outward (`DialogSize` adds `xl` for `dialog` and
 `drawer`, `icon()` adds `xs`), but a step keeps its name and its meaning: `md` is never renamed and
 `sm` is always the smaller one. The form controls share one `size` scale: `input` and
 `selectTriggerClass()` are 32px (`sm`), 40px (`md`) and 48px (`lg`) tall, and `textarea` takes the
@@ -650,31 +650,31 @@ rest of §9: nothing here is drop-in.
 
 ### Animating an overlay's exit: `beforeClose`
 
-Anything built on `OverlayElement` (which is **every modal in the app**; dialog, alertDialog, drawer,
+Anything built on `DialogElement` (which is **every modal in the app**; dialog, openAlertDialog, drawer,
 command palette, conflict overlay, task detail) needs a dedicated hook for an exit animation, and the reason
 is worth knowing before you reach for `AnimatePresenceController` on a modal. `dialog.close()` drops the `open`
 attribute, and the surface's display utilities are deliberately `[open]`-gated to avoid a specificity fight
 with the UA's `dialog { display: none }` rule, so the instant the dialog closes it is `display: none`. Every
-dismissal path (Escape, backdrop, close button) would run that synchronously, before `overlay-close`
+dismissal path (Escape, backdrop, close button) would run that synchronously, before `dialog-close`
 fires, leaving **no paint window** in which an exit animation could be seen.
 
-The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-overlay>`: an optional async
+The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-dialog>`: an optional async
 hook it awaits before a close by the user. Three properties to preserve if you touch it:
 
 - **Opt-in, and the no-hook path stays fully synchronous.** The branch in `#handleClose()` is explicit
   rather than an unconditional `await`, so an overlay that sets no hook closes on the same tick as the
   dismissal. Making the method unconditionally `async` would inject a microtask between the dismissal and
-  `dialog.close()` for every dependent in the app. Both `overlay-element.a11y.test.ts` and
+  `dialog.close()` for every dependent in the app. Both `dialog.a11y.test.ts` and
   `drawer.a11y.test.ts` pin this with a "same synchronous tick" test that queues a microtask before the
   dismissal and asserts it has not run.
 - **The hook is opaque, and that is a layering requirement.** `@statebloom/view`
   sits _below_ `@statebloom/ui`, so a placement-aware exit animation cannot live in the overlay shell. The
-  element awaits a promise and knows nothing about motion; `drawer()` owns its keyframes and its slide
+  element awaits a promise and knows nothing about motion; `openDrawer()` owns its keyframes and its slide
   in its own layer. Do not move an animation import down into `overlays/`.
 - **Under reduced motion the close is immediate.** The hook's promise is already resolved, so the
   node still leaves the DOM with no visible slide.
 
-**The one exception to the one-engine rule: `drawer()` slides with native WAAPI.** Its enter and exit are
+**The one exception to the one-engine rule: `openDrawer()` slides with native WAAPI.** Its enter and exit are
 each a single `transform` tween, run with `Element.animate()` in `packages/ui/src/drawer.ts`'s `slide()`,
 bypassing `AnimationController`. The controller (`@statebloom/view/animation`) imports `motion`, so a
 page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
@@ -685,12 +685,12 @@ once under `prefers-reduced-motion: reduce` or where `Element.animate` is missin
 module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
 or makes the case for loading `motion`.
 
-Note that `drawer()` runs its exit through its own `slide()` rather than
+Note that `openDrawer()` runs its exit through its own `slide()` rather than
 `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half. `exit()` removes
 _the element it animates_; here the animated node is the `<dialog>` **inside** the overlay while the node
 that must leave is the overlay **host**, whose removal the caller's `onClose` already owns. The §5c
 ordering still holds exactly (animation completes, then the dialog closes, then the node leaves) it is
-just orchestrated by `OverlayElement` instead of by that controller.
+just orchestrated by `DialogElement` instead of by that controller.
 
 ### Rejected: `@starting-style` / `transition-behavior: allow-discrete` for overlay exit
 
@@ -826,12 +826,12 @@ another tag declares it on `HTMLElementTagNameMap` in that shim. The package dec
 only.
 
 **A `@statebloom/ui` primitive that composes an already-registered `@statebloom/view` element must take
-an explicit `tag`, never guess one.** `dialog()` (`packages/ui/src/dialog.ts`) is the worked
-case: it composes `@statebloom/view`'s `OverlayElement` rather than reimplementing it, and defaults
-to registering it under `OVERLAY_DEFAULT_TAG` (`sb-overlay`) if the caller passes no
+an explicit `tag`, never guess one.** `openDialog()` (`packages/ui/src/dialog.ts`) is the worked
+case: it composes `@statebloom/view`'s `DialogElement` rather than reimplementing it, and defaults
+to registering it under `DIALOG_DEFAULT_TAG` (`sb-dialog`) if the caller passes no
 `DialogOptions.tag`. The Custom Elements spec forbids binding one constructor to two tag names:
 `customElements.define` throws `NotSupportedError` for it, so a host that already bound
-`OverlayElement` to a non-default tag hits that collision the moment a
+`DialogElement` to a non-default tag hits that collision the moment a
 composing primitive defaults to a _different_ tag for the same underlying constructor. `defineElement`
 (`packages/view/src/define-element.ts`) detects this direction; the same constructor already
 registered under a different tag; via an internal side-table and turns it into the same
@@ -976,8 +976,8 @@ application.
 
 ## 5f. Overlay containment at small viewport heights
 
-The modal overlay (`packages/view/src/overlays/overlay-element.ts`, `<sb-overlay>` /
-`sb-overlay`) caps the `<dialog>`'s own height and moves scrolling into a dedicated internal
+The modal overlay (`packages/view/src/overlays/dialog.ts`, `<sb-dialog>` /
+`sb-dialog`) caps the `<dialog>`'s own height and moves scrolling into a dedicated internal
 region, rather than letting the dialog grow past the viewport or scrolling the whole surface
 (header included) as one block. The full rationale lives in the module's own header comment, beside
 its entry in the docs site's API reference; this section is the pointer other §5\* entries already
@@ -993,10 +993,10 @@ adopts it directly, and a `vh` declaration beside an `env()` value would not act
 anyway, since both are valid at parse time.
 
 **Scrolling is a dedicated region of the dialog.** The dialog is a fixed-max-height column
-(`header` pinned via `shrink-0`, then `[data-overlay-content]` as the one `flex-1 min-h-0
+(`header` pinned via `shrink-0`, then `[data-dialog-content]` as the one `flex-1 min-h-0
 overflow-y-auto` scroll surface); the title and close control never scroll out of reach, only the
 body does. The exception is a header so long, or a viewport so short, that the content region would
-get less than 96px: the dialog then has `data-overlay-stacked` and scrolls as a whole. The content region also carries `tabindex="0"` so it is keyboard-scrollable even when it
+get less than 96px: the dialog then has `data-dialog-stacked` and scrolls as a whole. The content region also carries `tabindex="0"` so it is keyboard-scrollable even when it
 has no focusable descendants of its own (the SCR29 "make the scrolling container itself a tab stop"
 technique); this is picked up automatically by the `FOCUSABLE` selector and the Tab-wrap boundary,
 which both re-derive their focusable set live rather than caching it.
@@ -1096,7 +1096,7 @@ the policy for which utility to use is:
 - **Purely decorative or icon-only fixed dimensions are out of scope, and should say so at the call
   site.** A dimension sized around a single icon glyph or a lone non-whitespace character (no run of
   characters that could ever wrap) has nothing for a text-spacing override to act on: `date-picker.ts`'s
-  month-nav chevrons (`navButtonBase`, icon-only) and `overlay-element.ts`'s dialog close button
+  month-nav chevrons (`navButtonBase`, icon-only) and `dialog.ts`'s dialog close button
   (`h-8 w-8`, a bare "✕" glyph) are both documented this way at their
   definitions rather than converted.
 
@@ -1464,9 +1464,9 @@ map as well. Left unspecified, they fight. This section is the nesting contract.
 (`packages/view/src/visually-hidden.ts`, `packages/view/src/text-direction.ts`). §5d's explicit-`tag`
 contract fixes the direction for elements: **a `@statebloom/ui` primitive composes an
 already-registered `@statebloom/view` element, taking an explicit `tag`**: `packages/ui/src/dialog.ts`
-composing `OverlayElement` is the worked case.
+composing `DialogElement` is the worked case.
 
-A schema-driven form is a _composer of primitives_, the same category as `dialog()`. So:
+A schema-driven form is a _composer of primitives_, the same category as `openDialog()`. So:
 
 - **`FormAssociatedElement` stays in `@statebloom/view/forms`.** It is infrastructure; draft→commit
   semantics, `ElementInternals`, per-field issue reconciliation, with no primitive of its own.
@@ -1701,7 +1701,7 @@ one is open would repeat it on every printed page, over the content. No overlay 
 
 | Overlay kind                                   | In print | Mechanism                                                                         |
 | ---------------------------------------------- | -------- | --------------------------------------------------------------------------------- |
-| Modal dialog / alert dialog (`OverlayElement`) | hidden   | `print:open:hidden` in the `<dialog>` surface class (also drops its `::backdrop`) |
+| Modal dialog / alert dialog (`DialogElement`) | hidden   | `print:open:hidden` in the `<dialog>` surface class (also drops its `::backdrop`) |
 | Sheet / drawer (`placement` ≠ `center`)        | hidden   | `print:open:hidden` in `DRAWER_SURFACE_BASE`                                      |
 | Popover, menu, context menu, menubar, tooltip  | hidden   | `print:hidden` added by `AnchorController` to each surface it positions           |
 | Select and combobox listboxes                  | hidden   | same, through `AnchorController`                                                  |

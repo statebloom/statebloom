@@ -11,7 +11,7 @@ import {
 import { InputElement } from '@statebloom/ui/input';
 import { effect, html, render } from '@statebloom/view';
 import type { FormSchemaResult } from '@statebloom/view/forms';
-import { defineOverlay, OverlayElement } from '@statebloom/view/overlays';
+import { defineDialog, DialogElement } from '@statebloom/view/overlays';
 import { defineTable, type TableColumn, TableElement } from '@statebloom/view/table';
 
 const ROWS = 100_000;
@@ -33,7 +33,7 @@ function countRenders(prototype: object, method: string, name: keyof typeof rend
 countRenders(TableElement.prototype, 'updated', 'table');
 countRenders(DeclarativeFormElement.prototype, 'requestRender', 'form');
 countRenders(InputElement.prototype, 'updated', 'field');
-countRenders(OverlayElement.prototype, 'updated', 'dialog');
+countRenders(DialogElement.prototype, 'updated', 'dialog');
 
 interface Item {
   readonly id: string;
@@ -64,7 +64,7 @@ function parse(draft: Record<string, boolean | string | string[]>): FormSchemaRe
 
 defineTable();
 defineDeclarativeForm();
-defineOverlay();
+defineDialog();
 
 const body = html`<p>The details of one item.</p>`;
 
@@ -91,11 +91,11 @@ const page = () => {
     <button
       id="open"
       type="button"
-      @click=${() => (document.querySelector('sb-overlay')!.open = true)}
+      @click=${() => (document.querySelector('sb-dialog')!.open = true)}
     >
       Open
     </button>
-    <sb-overlay heading="Details" .body=${body}></sb-overlay>
+    <sb-dialog heading="Details" .body=${body}></sb-dialog>
   `;
 };
 

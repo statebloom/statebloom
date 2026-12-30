@@ -1,12 +1,12 @@
-// The modal dialogs `OverlayElement` has open, in the order they were opened (their top-layer order).
+// The modal dialogs `DialogElement` has open, in the order they were opened (their top-layer order).
 // While a modal `<dialog>` is open everything outside it is inert, and Chromium and VoiceOver leave
 // it out of the accessibility tree, so content that must stay usable and announced (the toast stack,
 // the announcer's live regions) follows the topmost entry here and returns once none is open.
 //
 // A registry rather than an `overlay-open` event: `dispose()` and removal while open end a modal
-// without dispatching `overlay-close`, and a listener on `document` would miss any event a consumer
-// stops from propagating. Each close path in `overlay-element.ts` removes its entry, and listeners run
-// synchronously, so a follower has moved before the overlay dispatches `overlay-close` or restores
+// without dispatching `dialog-close`, and a listener on `document` would miss any event a consumer
+// stops from propagating. Each close path in `dialog.ts` removes its entry, and listeners run
+// synchronously, so a follower has moved before the overlay dispatches `dialog-close` or restores
 // focus.
 //
 // Internal: not re-exported from a barrel. Root-level (not `overlays/`) because `announcer.ts`, a

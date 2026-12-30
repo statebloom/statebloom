@@ -9,7 +9,7 @@ import {
   announce,
   teardownAnnouncer,
 } from './announcer.js';
-import { OverlayElement } from './overlays/overlay-element.js';
+import { DialogElement } from './overlays/dialog.js';
 import { nativeClose } from './native-close.test.support.js';
 
 const politeRegion = (): HTMLElement | null =>
@@ -18,8 +18,8 @@ const assertiveRegion = (): HTMLElement | null =>
   document.querySelector('[data-sb-live-region="assertive"]');
 
 beforeAll(() => {
-  if (!customElements.get('sb-overlay')) {
-    customElements.define('sb-overlay', OverlayElement);
+  if (!customElements.get('sb-dialog')) {
+    customElements.define('sb-dialog', DialogElement);
   }
 });
 
@@ -29,24 +29,24 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const overlay of document.querySelectorAll('sb-overlay')) overlay.remove();
+  for (const overlay of document.querySelectorAll('sb-dialog')) overlay.remove();
   document.body.replaceChildren();
   document.documentElement.style.overflow = '';
   teardownAnnouncer();
   vi.useRealTimers();
 });
 
-/** Opens a modal the way `dialog()`/`drawer()` do: a close removes the overlay. */
-function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: OverlayElement } {
-  const overlay = document.createElement('sb-overlay') as OverlayElement;
+/** Opens a modal the way `openDialog()`/`openDrawer()` do: a close removes the overlay. */
+function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: DialogElement } {
+  const overlay = document.createElement('sb-dialog') as DialogElement;
   Object.assign(overlay, { body: document.createElement('input'), heading: title, open: true });
-  overlay.addEventListener('overlay-close', () => overlay.remove());
+  overlay.addEventListener('dialog-close', () => overlay.remove());
   document.body.append(overlay);
   return { dialog: overlay.querySelector('dialog')!, overlay };
 }
 
-const closeModal = (overlay: OverlayElement): void => {
-  overlay.querySelector<HTMLButtonElement>('[data-overlay-close]')!.click();
+const closeModal = (overlay: DialogElement): void => {
+  overlay.querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
 };
 
 describe('announce() — while a modal dialog is open', () => {

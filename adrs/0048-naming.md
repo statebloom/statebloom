@@ -52,6 +52,12 @@ every line of a view, and they are the words of Preact Signals, Solid and Lit.
 `updateComplete` and the attribute `defer-hydration`. Code written for the protocol works with ours only when
 the names agree.
 
+**The handle of the modal element is opened with `open…`.** `openDialog()`, `openAlertDialog()` and
+`openDrawer()` show at once, so they do not have the bare noun of a factory that returns a template. The
+element is `sb-dialog`, the word its `<dialog>`, its pages and its openers use; "overlay" is the family, as in
+`@statebloom/view/overlays`. Its parts follow it: `data-dialog-content`, `data-dialog-stacked`,
+`--sb-dialog-padding` and the message catalog's `dialog.close`.
+
 **`create<Thing>` makes something that holds state or has to be released.** Its result has `dispose` or
 `subscribe`, or keeps a cache or a timer: `createAsyncResource()`, `createMemoryNavigator()`. The verb tells the
 caller that there is something to keep and to let go of. A function that shows something at once starts with
@@ -192,6 +198,10 @@ An entry that matches nothing fails the check, so the list cannot outlive what i
   there is only a value.
 - **A list of the functions that start with `create`, without a rule.** It answers for the names on it and for
   no new one.
+- **`sb-overlay` with a note on the Dialog and Drawer pages.** A reader who looks for `sb-dialog` still finds
+  nothing.
+- **`createDialog()`, or `dialog()` as a recorded exception.** Every other bare noun of `@statebloom/ui` shows
+  nothing until it is rendered.
 - **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
   one act have to be looked up each time.
 - **Rules in CONTRIBUTING.md alone.** It says what to do. The reasons and the rejected names need a record.

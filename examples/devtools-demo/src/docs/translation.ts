@@ -3,13 +3,13 @@
 // (site/scripts/lib/doc-examples.mjs) the page prints as is. The first is also in
 // packages/view/README.md. translation.test.ts checks what they do, and `tsc` that nothing is missing.
 import { signal } from '@statebloom/view';
-import type { OverlayElement } from '@statebloom/view/overlays';
+import type { DialogElement } from '@statebloom/view/overlays';
 
 // docgen-example:start translation
 import { messageLocale, provideMessages, type MessageCatalog } from '@statebloom/view/messages';
 
 // The groups of the elements this application uses. With `MessageCatalog` alone, all of them.
-const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
+const de: Pick<MessageCatalog, 'combobox' | 'form' | 'dialog'> = {
   combobox: {
     empty: 'Keine Treffer',
     more: (count) => `${count} weitere`,
@@ -20,7 +20,7 @@ const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
     saveFailed: 'Die Änderungen wurden nicht gespeichert.',
     validationSummary: 'Prüfen Sie die markierten Felder.',
   },
-  overlay: { close: 'Dialog schließen' },
+  dialog: { close: 'Dialog schließen' },
 };
 
 // Once, when the application starts. `undefined` is English.
@@ -47,7 +47,7 @@ export function addTranslation(locale: string, messages: Partial<MessageCatalog>
 // docgen-example:end loaded
 
 // docgen-example:start instance
-export function nameCloseButton(overlay: OverlayElement): void {
+export function nameCloseButton(overlay: DialogElement): void {
   overlay.messages = { close: 'Leave the settings' };
 }
 // docgen-example:end instance

@@ -51,8 +51,8 @@ import { checkboxGroup, defineCheckboxGroup } from './checkbox-group.js';
 import { checkbox, defineCheckbox } from './checkbox.js';
 import { dataList, defineDataList } from './data-list.js';
 import { datePicker, defineDatePicker } from './date-picker.js';
-import { alertDialog, dialog } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openAlertDialog, openDialog } from './dialog.js';
+import { openDrawer } from './drawer.js';
 import { callout, defineCallout } from './callout.js';
 import { defineEmptyState, emptyState } from './empty-state.js';
 import { defineErrorState, errorState } from './error-state.js';
@@ -426,17 +426,17 @@ const scenes: Record<string, Scene> = {
   },
   'dialog/message': () => {
     cleanups.push(
-      dialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined }).destroy
+      openDialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined }).destroy
     );
   },
   dialog: () => {
-    cleanups.push(dialog(dialogContent).destroy);
+    cleanups.push(openDialog(dialogContent).destroy);
   },
   'dialog/alert': () => {
-    cleanups.push(alertDialog(dialogContent).destroy);
+    cleanups.push(openAlertDialog(dialogContent).destroy);
   },
   drawer: () => {
-    cleanups.push(drawer({ ...dialogContent, placement: 'inline-end' }).destroy);
+    cleanups.push(openDrawer({ ...dialogContent, placement: 'inline-end' }).destroy);
   },
   callout: (host) => {
     defineCallout();
@@ -572,7 +572,7 @@ const scenes: Record<string, Scene> = {
   'nested-layers': async () => {
     defineSelect();
     cleanups.push(
-      dialog({
+      openDialog({
         heading: 'Move',
         body: html`<sb-select class=${selectClass()} value="inbox">
           <sb-select-trigger aria-label="Folder" class=${selectTriggerClass()}

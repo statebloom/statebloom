@@ -1,15 +1,15 @@
-// a11y coverage for OverlayElement, with plain DOM + native events (`@testing-library/dom` is not a
+// a11y coverage for DialogElement, with plain DOM + native events (`@testing-library/dom` is not a
 // dependency of this package): labelled modal dialog, focus trap/restore, Escape/backdrop dismissal
 // unless `persistent`. The text of the close button is `messages.test.ts`'s.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { OverlayElement } from './overlay-element.js';
+import { DialogElement } from './dialog.js';
 import { nativeClose } from '../native-close.test.support.js';
 
-// Guard registration under the `sb-overlay` tag used throughout these tests.
+// Guard registration under the `sb-dialog` tag used throughout these tests.
 beforeAll(() => {
-  if (!customElements.get('sb-overlay')) {
-    customElements.define('sb-overlay', OverlayElement);
+  if (!customElements.get('sb-dialog')) {
+    customElements.define('sb-dialog', DialogElement);
   }
 });
 
@@ -17,27 +17,27 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** An open overlay. `onClose` hears its `overlay-close`. */
-function mount(overrides: Partial<OverlayElement> = {}): {
-  element: OverlayElement;
+/** An open overlay. `onClose` hears its `dialog-close`. */
+function mount(overrides: Partial<DialogElement> = {}): {
+  element: DialogElement;
   onClose: ReturnType<typeof vi.fn>;
 } {
   const onClose = vi.fn();
   const body = document.createElement('div');
   body.dataset.testid = 'overlay-content';
   body.textContent = 'body goes here';
-  const element = document.createElement('sb-overlay') as OverlayElement;
+  const element = document.createElement('sb-dialog') as DialogElement;
   Object.assign(element, { body, heading: 'Resolve conflict', open: true, ...overrides });
-  element.addEventListener('overlay-close', () => onClose());
+  element.addEventListener('dialog-close', () => onClose());
   document.body.append(element);
   return { element, onClose };
 }
 
-const dialogOf = (element: OverlayElement): HTMLDialogElement => element.querySelector('dialog')!;
-const closeButtonOf = (element: OverlayElement): HTMLButtonElement =>
-  element.querySelector<HTMLButtonElement>('[data-overlay-close]')!;
+const dialogOf = (element: DialogElement): HTMLDialogElement => element.querySelector('dialog')!;
+const closeButtonOf = (element: DialogElement): HTMLButtonElement =>
+  element.querySelector<HTMLButtonElement>('[data-dialog-close]')!;
 
-describe('OverlayElement a11y', () => {
+describe('DialogElement a11y', () => {
   it('renders a labelled modal dialog containing the supplied content', () => {
     const { element } = mount();
     const dialog = dialogOf(element);
@@ -56,7 +56,7 @@ describe('OverlayElement a11y', () => {
     content.textContent = 'Long';
     content.style.height = '5000px';
     const { element } = mount({ body: content });
-    const region = element.querySelector<HTMLElement>('[data-overlay-content]')!;
+    const region = element.querySelector<HTMLElement>('[data-dialog-content]')!;
     // The cap and the overflow come from utility classes, which this page does not load.
     region.style.height = '100px';
     region.style.overflowY = 'auto';
@@ -74,7 +74,7 @@ describe('OverlayElement a11y', () => {
     const content = document.createElement('div');
     content.style.display = 'contents';
     const { element } = mount({ body: content });
-    const region = element.querySelector<HTMLElement>('[data-overlay-content]')!;
+    const region = element.querySelector<HTMLElement>('[data-dialog-content]')!;
     region.style.height = '100px';
     region.style.overflowY = 'auto';
     expect(region.hasAttribute('tabindex')).toBe(false);
@@ -118,7 +118,7 @@ describe('OverlayElement a11y', () => {
     expect(element.querySelector('[data-overlay-description]')).toBeNull();
   });
 
-  it('fires overlay-close when the close button is pressed', () => {
+  it('fires dialog-close when the close button is pressed', () => {
     const { element, onClose } = mount();
     closeButtonOf(element).click();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -421,9 +421,9 @@ describe('OverlayElement a11y', () => {
 // Each instance renders its own title/description ids. With shared ids, two coexisting overlays
 // would produce duplicate ids, and `aria-labelledby` would resolve to whichever element comes first in
 // document order, so the second dialog would announce the first dialog's title (in Chromium, an
-// `alertDialog()` titled "Discard changes?" reports the accessible name of the other open overlay).
+// `openAlertDialog()` titled "Discard changes?" reports the accessible name of the other open overlay).
 // Nesting is reachable (an `openConfirmDialog` raised from inside an open form modal).
-describe('OverlayElement — coexisting instances do not collide on ARIA ids', () => {
+describe('DialogElement — coexisting instances do not collide on ARIA ids', () => {
   it('gives each overlay its own title/description ids', () => {
     const first = mount({ description: 'First description', heading: 'First dialog' });
     const second = mount({ description: 'Second description', heading: 'Second dialog' });
@@ -447,7 +447,7 @@ describe('OverlayElement — coexisting instances do not collide on ARIA ids', (
     const second = mount({ heading: 'Second dialog' });
 
     // Simulate what an AT does: follow aria-labelledby to the referenced node and read it.
-    const labelFor = (element: OverlayElement): string => {
+    const labelFor = (element: DialogElement): string => {
       const id = dialogOf(element).getAttribute('aria-labelledby')!;
       return document.getElementById(id)?.textContent?.trim() ?? '';
     };
@@ -473,7 +473,7 @@ describe('OverlayElement — coexisting instances do not collide on ARIA ids', (
 // the class can run, so no overlay could animate its exit. `beforeClose` is the awaited seam; these
 // tests pin (a) the opt-in path holds the dialog open and painted for the hook's whole duration, and
 // (b) the no-hook path still completes on the same synchronous tick.
-describe('OverlayElement — the beforeClose seam', () => {
+describe('DialogElement — the beforeClose seam', () => {
   /** Drain the microtask queue deeply enough for the awaited-hook chain to settle. */
   const flushMicrotasks = async (): Promise<void> => {
     for (let i = 0; i < 8; i += 1) {
@@ -484,19 +484,19 @@ describe('OverlayElement — the beforeClose seam', () => {
   it('runs the whole no-hook close path on the SAME synchronous tick as the trigger', () => {
     // The reason `handleClose` branches explicitly instead of becoming unconditionally `async`: a
     // microtask queued before the click cannot run until the synchronous block yields, so its
-    // absence from `order` at the assertion proves `dialog.close()` + `overlay-close` + focus
+    // absence from `order` at the assertion proves `dialog.close()` + `dialog-close` + focus
     // restore all completed with no await in between.
     const { element, onClose } = mount();
     const order: string[] = [];
-    element.addEventListener('overlay-close', () =>
-      order.push(`overlay-close, open: ${element.open}`)
+    element.addEventListener('dialog-close', () =>
+      order.push(`dialog-close, open: ${element.open}`)
     );
     void Promise.resolve().then(() => order.push('microtask'));
 
     closeButtonOf(element).click();
     order.push('after-click');
 
-    expect(order).toEqual(['overlay-close, open: false', 'after-click']);
+    expect(order).toEqual(['dialog-close, open: false', 'after-click']);
     expect(dialogOf(element).hasAttribute('open')).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -524,9 +524,9 @@ describe('OverlayElement — the beforeClose seam', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes in order: hook, dialog, `open`, then overlay-close', async () => {
+  it('closes in order: hook, dialog, `open`, then dialog-close', async () => {
     const order: string[] = [];
-    const { element }: { element: OverlayElement } = mount({
+    const { element }: { element: DialogElement } = mount({
       beforeClose: () => {
         order.push(`beforeClose, open: ${element.open}`);
       },
@@ -537,8 +537,8 @@ describe('OverlayElement — the beforeClose seam', () => {
       order.push('dialog.close');
       close();
     };
-    element.addEventListener('overlay-close', () =>
-      order.push(`overlay-close, open: ${element.open}`)
+    element.addEventListener('dialog-close', () =>
+      order.push(`dialog-close, open: ${element.open}`)
     );
 
     dialog.dispatchEvent(new Event('cancel'));
@@ -547,7 +547,7 @@ describe('OverlayElement — the beforeClose seam', () => {
     expect(order).toEqual([
       'beforeClose, open: true',
       'dialog.close',
-      'overlay-close, open: false',
+      'dialog-close, open: false',
     ]);
   });
 
@@ -657,7 +657,7 @@ describe('OverlayElement — the beforeClose seam', () => {
 
 // A modal `<dialog>` does not stop the page behind it scrolling (PageDown scrolls the page in
 // Chrome), so the overlay locks the document's scroll while it is open.
-describe('OverlayElement — page scroll lock while open', () => {
+describe('DialogElement — page scroll lock while open', () => {
   afterEach(() => {
     document.documentElement.style.overflow = '';
   });
@@ -688,7 +688,7 @@ describe('OverlayElement — page scroll lock while open', () => {
 // `<form method="dialog">` or any script calling `dialog.close()` closes it directly. Each of those
 // fires the dialog's native `close` event, which must complete the close exactly as the element's
 // own dismissal does.
-describe('OverlayElement — closes the element did not initiate', () => {
+describe('DialogElement — closes the element did not initiate', () => {
   afterEach(() => {
     document.documentElement.style.overflow = '';
   });
@@ -883,7 +883,7 @@ describe('OverlayElement — closes the element did not initiate', () => {
   });
 });
 
-describe('OverlayElement: open', () => {
+describe('DialogElement: open', () => {
   const opener = (): HTMLButtonElement => {
     const button = document.createElement('button');
     button.textContent = 'Open';
@@ -891,11 +891,11 @@ describe('OverlayElement: open', () => {
     button.focus();
     return button;
   };
-  const closed = (): OverlayElement => mount({ open: false }).element;
+  const closed = (): DialogElement => mount({ open: false }).element;
 
   it('works from HTML, with the body set as a property', async () => {
-    document.body.innerHTML = '<sb-overlay heading="Rename" size="lg" open></sb-overlay>';
-    const element = document.querySelector('sb-overlay')!;
+    document.body.innerHTML = '<sb-dialog heading="Rename" size="lg" open></sb-dialog>';
+    const element = document.querySelector('sb-dialog')!;
     expect(element.querySelector('dialog')).toBeNull();
     element.body = 'New name';
     await element.updateComplete;
@@ -976,7 +976,7 @@ describe('OverlayElement: open', () => {
   it('a listener can open it again', async () => {
     const button = opener();
     const { element } = mount();
-    element.addEventListener('overlay-close', () => (element.open = true), { once: true });
+    element.addEventListener('dialog-close', () => (element.open = true), { once: true });
     closeButtonOf(element).click();
     expect(dialogOf(element).open).toBe(false);
     await element.updateComplete;
@@ -989,7 +989,7 @@ describe('OverlayElement: open', () => {
     const button = opener();
     const next = document.createElement('button');
     const { element } = mount({ fallbackFocus: () => next });
-    element.addEventListener('overlay-close', () => button.replaceWith(next));
+    element.addEventListener('dialog-close', () => button.replaceWith(next));
     closeButtonOf(element).click();
     expect(document.activeElement).toBe(next);
   });
@@ -1023,7 +1023,7 @@ describe('OverlayElement: open', () => {
 
 // The browser fires a bubbling `cancel` at a file input whose picker the user dismissed, and it can not be
 // cancelled. No driver can dismiss a real picker, so these dispatch the event (#852).
-describe('OverlayElement: an event of the content is not one of the dialog', () => {
+describe('DialogElement: an event of the content is not one of the dialog', () => {
   it.each([false, true])(
     'stays open on the cancel and close of a control in the body, persistent %s',
     (persistent) => {
@@ -1041,7 +1041,7 @@ describe('OverlayElement: an event of the content is not one of the dialog', () 
   );
 });
 
-describe('OverlayElement: options', () => {
+describe('DialogElement: options', () => {
   it('`alert` is an alertdialog and `root-class` styles the dialog', async () => {
     const { element } = mount({ alert: true, rootClass: 'wide' });
     expect(dialogOf(element).getAttribute('role')).toBe('alertdialog');

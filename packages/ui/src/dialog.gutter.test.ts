@@ -1,10 +1,10 @@
-// The centred surface of `dialog()` on a narrow screen, with the checked-in stylesheet: every size
+// The centred surface of `openDialog()` on a narrow screen, with the checked-in stylesheet: every size
 // keeps a gutter beside it, and a wide screen gets the size's own width.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import type { OverlaySize } from '@statebloom/view/overlays';
-import { dialog, type DialogHandle } from './dialog.js';
+import type { DialogSize } from '@statebloom/view/overlays';
+import { openDialog, type DialogHandle } from './dialog.js';
 
 beforeAll(async () => {
   const sheet = document.createElement('link');
@@ -21,15 +21,15 @@ beforeAll(async () => {
 let handle: DialogHandle | undefined;
 afterEach(() => handle?.destroy());
 
-const sizes: readonly (readonly [OverlaySize, number])[] = [
+const sizes: readonly (readonly [DialogSize, number])[] = [
   ['sm', 384],
   ['md', 448],
   ['lg', 672],
   ['xl', 896],
 ];
 
-const surface = (size: OverlaySize): DOMRect => {
-  handle = dialog({
+const surface = (size: DialogSize): DOMRect => {
+  handle = openDialog({
     heading: 'Delete project',
     message: 'This cannot be undone.',
     size,

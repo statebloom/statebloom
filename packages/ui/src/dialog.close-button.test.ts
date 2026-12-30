@@ -4,7 +4,7 @@ import './test-setup.js';
 import type {} from '@vitest/browser-playwright';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, server } from 'vitest/browser';
-import { dialog, type DialogHandle } from './dialog.js';
+import { openDialog, type DialogHandle } from './dialog.js';
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
@@ -24,8 +24,8 @@ let handle: DialogHandle | undefined;
 afterEach(() => handle?.destroy());
 
 const closeButton = (): HTMLButtonElement => {
-  handle = dialog({ heading: 'Delete project', message: 'This cannot be undone.', onClose() {} });
-  return document.querySelector<HTMLButtonElement>('[data-overlay-close]')!;
+  handle = openDialog({ heading: 'Delete project', message: 'This cannot be undone.', onClose() {} });
+  return document.querySelector<HTMLButtonElement>('[data-dialog-close]')!;
 };
 
 describe('overlay close button', () => {

@@ -307,7 +307,7 @@ area around its track grows. A day in the date picker grows in height only. A co
 
 | Name                   | Default                             | What it changes                                                       | Name from  |
 | ---------------------- | ----------------------------------- | --------------------------------------------------------------------- | ---------- |
-| `--sb-overlay-padding` | `calc(var(--spacing, 0.25rem) * 6)` | The padding of the panel of every dialog and drawer: 24px by default. | StateBloom |
+| `--sb-dialog-padding` | `calc(var(--spacing, 0.25rem) * 6)` | The padding of the panel of every dialog and drawer: 24px by default. | StateBloom |
 
 ### Radius
 
@@ -557,7 +557,7 @@ largest 32-bit z-index, because a debugging aid has to stay above host code that
 devtools panels are plain CSS injected at runtime (they use no Tailwind classes), so they read
 `var(--z-index-dev, 2147483000)` rather than the `z-dev` utility.
 
-**Native `<dialog>` and the top layer.** `OverlayElement` (the modal element `dialog()` and `drawer()` build on) calls `.showModal()`, which renders the dialog in the browser's **top
+**Native `<dialog>` and the top layer.** `DialogElement` (the modal element `openDialog()` and `openDrawer()` build on) calls `.showModal()`, which renders the dialog in the browser's **top
 layer**, a distinct stacking structure defined by the HTML/CSS spec, entirely separate from the normal z-index
 stacking context tree. A top-layer element always paints above every element in ordinary stacking contexts,
 **regardless of z-index value**, and this cannot be overridden by giving something a bigger number. There is

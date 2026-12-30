@@ -39,7 +39,7 @@ export const PROPERTIES = {
     initialValues: { displayName: 'Ada' },
     parse: (data) => ({ data, success: true }),
   },
-  'sb-overlay:attributes': { body: 'The project and its files are removed.' },
+  'sb-dialog:attributes': { body: 'The project and its files are removed.' },
   'sb-reject-notice:attributes': {
     reapply: noop,
     rejects: [{ intentId: 'a' }],

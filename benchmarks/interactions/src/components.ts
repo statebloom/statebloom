@@ -1,6 +1,6 @@
 // The three scenarios without a store: published components wired as an application wires them.
 import { button } from '@statebloom/ui/button';
-import { dialog, type DialogHandle } from '@statebloom/ui/dialog';
+import { openDialog, type DialogHandle } from '@statebloom/ui/dialog';
 import { defineInput, input } from '@statebloom/ui/input';
 import { computed, effect, html, render, signal, type TemplateResult } from '@statebloom/view';
 import { applyTableQuery, defineTable, type TableColumn } from '@statebloom/view/table';
@@ -93,7 +93,7 @@ export function filterGrid(main: HTMLElement): Scenario {
 }
 
 /** Opens a dialog with a small form. */
-export function openDialog(main: HTMLElement): Scenario {
+export function openDialogScenario(main: HTMLElement): Scenario {
   defineInput();
   let handle: DialogHandle | undefined;
   const close = (): void => {
@@ -101,7 +101,7 @@ export function openDialog(main: HTMLElement): Scenario {
     handle = undefined;
   };
   const open = (): void => {
-    handle = dialog({
+    handle = openDialog({
       heading: 'Edit item',
       body: html`
         ${input({ label: 'Name' })} ${input({ label: 'Owner' })} ${input({ label: 'State' })}

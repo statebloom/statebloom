@@ -28,7 +28,7 @@ const COVERED: Controls = {
   'view/overlays/combobox.ts input': 1,
   'view/overlays/command-element.ts button': 1,
   'view/overlays/command-element.ts input': 1,
-  'view/overlays/overlay-element.ts button': 1,
+  'view/overlays/dialog.ts button': 1,
   // `toast-font.test.ts` covers these two.
   'view/overlays/toaster-element.ts button': 2,
 };

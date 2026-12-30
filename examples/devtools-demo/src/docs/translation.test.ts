@@ -2,7 +2,7 @@
 // What the "Translating built-in text" page says its samples (./translation.ts) do.
 import { afterEach, expect, it } from 'vitest';
 import { messageLocale, provideMessages } from '@statebloom/view/messages';
-import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
+import { defineDialog, type DialogElement } from '@statebloom/view/overlays';
 import {
   addTranslation,
   changeLanguage,
@@ -10,7 +10,7 @@ import {
   provideLoadedMessages,
 } from './translation.js';
 
-defineOverlay();
+defineDialog();
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -18,12 +18,12 @@ afterEach(() => {
   messageLocale.set(undefined);
 });
 
-function mountOverlay(): { closeLabel: () => string | null; overlay: OverlayElement } {
-  const overlay = document.createElement('sb-overlay') as OverlayElement;
+function mountOverlay(): { closeLabel: () => string | null; overlay: DialogElement } {
+  const overlay = document.createElement('sb-dialog') as DialogElement;
   Object.assign(overlay, { body: 'Text', heading: 'Settings', open: true });
   document.body.append(overlay);
   return {
-    closeLabel: () => overlay.querySelector('[data-overlay-close]')!.getAttribute('aria-label'),
+    closeLabel: () => overlay.querySelector('[data-dialog-close]')!.getAttribute('aria-label'),
     overlay,
   };
 }
@@ -44,7 +44,7 @@ it('shows a translation that loads later', async () => {
   changeLanguage('fr');
   const { closeLabel, overlay } = mountOverlay();
   expect(closeLabel()).toBe('Close dialog');
-  addTranslation('fr', { overlay: { close: 'Fermer la fenêtre' } });
+  addTranslation('fr', { dialog: { close: 'Fermer la fenêtre' } });
   await overlay.updateComplete;
   expect(closeLabel()).toBe('Fermer la fenêtre');
   provideMessages(undefined);

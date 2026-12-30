@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// `OverlayElement`'s focus placement, driven with real key presses: Tab wraps at the dialog's real
+// `DialogElement`'s focus placement, driven with real key presses: Tab wraps at the dialog's real
 // Tab stops (a hidden input after the last control does not let focus leave), `autofocus` and
 // `initialFocus` choose the initial focus, and focus is restored to a fallback when the opener has
 // left the document, including when the overlay itself is removed while open. jsdom has no
@@ -16,15 +16,15 @@ import type { PolicyPage } from '../policy-page.test.support.js';
 // `openOverlay(html, options)` focuses `#opener`, then opens an overlay whose content is `html`.
 // `initialFocus` and `fallbackFocus` name element ids resolved when the overlay needs them.
 const entry = `
-import { OverlayElement } from ${overlaySource('overlay-element.ts')};
-customElements.define('sb-overlay', OverlayElement);
+import { DialogElement } from ${overlaySource('dialog.ts')};
+customElements.define('sb-dialog', DialogElement);
 // The tests write the dialog's content as markup, which Trusted Types let through a policy only.
 const markup = trustedTypes.createPolicy('fixture', { createHTML: (html) => html });
 window.openOverlay = (html, options = {}) => {
   document.getElementById('opener').focus();
   const content = document.createElement('div');
   content.innerHTML = markup.createHTML(html);
-  const element = document.createElement('sb-overlay');
+  const element = document.createElement('sb-dialog');
   Object.assign(element, {
     body: content,
     heading: 'Rename project',
@@ -34,7 +34,7 @@ window.openOverlay = (html, options = {}) => {
       ? { fallbackFocus: () => document.getElementById(options.fallbackFocus) }
       : {}),
   });
-  element.addEventListener('overlay-close', () => element.remove());
+  element.addEventListener('dialog-close', () => element.remove());
   document.body.append(element);
 };
 window.ready = true;
@@ -47,7 +47,7 @@ const focused = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const active = document.activeElement;
     if (active === null || active === document.body) return '<body>';
-    if (active.hasAttribute('data-overlay-close')) return 'close';
+    if (active.hasAttribute('data-dialog-close')) return 'close';
     return active.id || `<${active.localName}>`;
   });
 
@@ -75,7 +75,7 @@ beforeAll(async () => {
 
 afterAll(() => fixture?.close());
 
-describe.each(engines)('OverlayElement focus in %s', (_name, type) => {
+describe.each(engines)('DialogElement focus in %s', (_name, type) => {
   let browser: Browser | undefined;
   let page: Page;
 
@@ -162,7 +162,7 @@ describe.each(engines)('OverlayElement focus in %s', (_name, type) => {
   it('restores focus to the opener when it is still in the document', async () => {
     await load();
     await open(page, `<button id="save">Save</button>`);
-    await page.click('[data-overlay-close]');
+    await page.click('[data-dialog-close]');
     expect(await focused(page)).toBe('opener');
   });
 
@@ -185,7 +185,7 @@ describe.each(engines)('OverlayElement focus in %s', (_name, type) => {
     await load();
     await open(page, `<button id="save">Save</button>`, { fallbackFocus: 'next-row' });
     await page.evaluate(() => document.getElementById('opener')!.remove());
-    await page.click('[data-overlay-close]');
+    await page.click('[data-dialog-close]');
     expect(await focused(page)).toBe('next-row');
   });
 
@@ -193,7 +193,7 @@ describe.each(engines)('OverlayElement focus in %s', (_name, type) => {
     await load();
     await open(page, `<button id="save">Save</button>`);
     expect(await focused(page)).toBe('save');
-    await page.evaluate(() => document.querySelector('sb-overlay')!.remove());
+    await page.evaluate(() => document.querySelector('sb-dialog')!.remove());
     expect(await focused(page)).toBe('opener');
   });
 });

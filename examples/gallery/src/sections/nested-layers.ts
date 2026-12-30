@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { dialog } from '@statebloom/ui/dialog';
+import { openDialog } from '@statebloom/ui/dialog';
 import { menuContentClass, menuItemClass, menuTriggerClass } from '@statebloom/ui/menu';
 import {
   selectClass,
@@ -47,7 +47,7 @@ export const section: GallerySection = {
     const folder = signal('inbox');
 
     function openMove(): void {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Move task',
         description: 'Pick a folder, or use the menu for more actions.',
         body: html`<div class="sb-stack">
@@ -108,7 +108,7 @@ export const section: GallerySection = {
     }
 
     function openRename(): void {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Rename document',
         description: 'Opened from a menu item.',
         message: 'Choose Done to keep the name.',

@@ -5,8 +5,8 @@ import { userEvent } from 'vitest/browser';
 import { html, render } from '@statebloom/view';
 import { defineMenu, definePopover, defineSelect } from '@statebloom/view/overlays';
 import { defineDatePicker } from './date-picker.js';
-import { dialog } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openDialog } from './dialog.js';
+import { openDrawer } from './drawer.js';
 import { pressKeys } from './user-input.test.support.js';
 
 beforeAll(() => {
@@ -20,7 +20,7 @@ afterEach(() => document.body.replaceChildren());
 describe('nested layers with real input', () => {
   it('Escape closes the open list or menu first, then the dialog', async () => {
     const onClose = vi.fn();
-    const handle = dialog({
+    const handle = openDialog({
       heading: 'Move task',
       onClose: () => {
         onClose();
@@ -61,7 +61,7 @@ describe('nested layers with real input', () => {
     const trigger = document.querySelector<HTMLButtonElement>('[data-menu-trigger]')!;
     const item = document.querySelector<HTMLButtonElement>('[data-menu-item]')!;
     item.addEventListener('click', () => {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Rename',
         message: 'New name',
         onClose: () => handle.destroy(),
@@ -79,7 +79,7 @@ describe('nested layers with real input', () => {
 
   it('Tab and Shift+Tab wrap inside a dialog and never reach the page', async () => {
     document.body.innerHTML = '<button type="button">behind</button>';
-    const handle = dialog({
+    const handle = openDialog({
       heading: 'Move task',
       onClose: () => handle.destroy(),
       body: html`<input aria-label="Name" /><button type="button">Apply</button>`,
@@ -114,7 +114,7 @@ describe('Escape in a calendar inside another layer', () => {
   ></sb-date-picker>`;
   const calendar = () => document.querySelector('[data-dp-dialog]');
   const trigger = () => document.querySelector<HTMLElement>('[data-dp-trigger]')!;
-  const inOverlay = (open: typeof dialog) => () => {
+  const inOverlay = (open: typeof openDialog) => () => {
     const handle = open({ body: picker, heading: 'Filter', onClose: () => handle.destroy() });
     return () => document.querySelector('dialog[open]') !== null;
   };
@@ -135,8 +135,8 @@ describe('Escape in a calendar inside another layer', () => {
         return () => host.querySelector('[data-popover-content]')!.matches(':popover-open');
       },
     ],
-    ['a dialog', inOverlay(dialog)],
-    ['a drawer', inOverlay((options) => drawer({ ...options, placement: 'inline-end' }))],
+    ['a dialog', inOverlay(openDialog)],
+    ['a drawer', inOverlay((options) => openDrawer({ ...options, placement: 'inline-end' }))],
   ];
 
   it.each(layers)('closes the calendar alone, then %s', async (_name, mount) => {

@@ -15,7 +15,7 @@ const TW_MERGE_MARKER = 'conflictingClassGroups';
 // dialog 22,319 (the merge entry alone: 10,624). Budget = measurement + 15 % headroom, rounded up to
 // the next 100. Raise it only on purpose, and never by bundling tailwind-merge into a component
 // entry. The button entry carries the check on attribute names it is given (`setCheckedAttribute`).
-// The dialog entry carries that too, and what `OverlayElement` and `render()` need: the refusal of
+// The dialog entry carries that too, and what `DialogElement` and `render()` need: the refusal of
 // script-executing bindings, the signals behind the message catalog's locale, and the option system
 // of the declared elements (`declareElement`).
 const ENTRY_BUDGET_GZIP: Record<string, number> = {
@@ -147,9 +147,9 @@ describe('bundle size', () => {
   it.each(Object.entries(ENTRY_BUDGET_GZIP))(
     '%s entry stays within its gzip byte budget',
     async (entry, budget) => {
-      const code = await bundle(entry, entry);
+      const code = await bundle(entry, entry === 'dialog' ? 'openDialog' : entry);
       expect(code).not.toContain(TW_MERGE_MARKER);
-      // `dialog()` creates an `<sb-overlay>`, so that one declared element belongs to it.
+      // `openDialog()` creates an `<sb-dialog>`, so that one declared element belongs to it.
       if (entry !== 'dialog') expect(code).not.toContain('observedAttributes');
       expect(gzipSync(code).length).toBeLessThanOrEqual(budget);
     },

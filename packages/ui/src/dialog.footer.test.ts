@@ -4,8 +4,8 @@ import './test-setup.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { html } from '@statebloom/view';
-import { alertDialog, dialog, type DialogOptions } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openAlertDialog, openDialog, type DialogOptions } from './dialog.js';
+import { openDrawer } from './drawer.js';
 import { input } from './input.js';
 
 let handle: { destroy: () => void } | undefined;
@@ -49,25 +49,25 @@ const base = {
 
 type Opener = (options: DialogOptions) => { destroy: () => void };
 const openers: readonly (readonly [string, Opener, readonly string[]])[] = [
-  ['dialog()', (options) => dialog(options), ['tl', 'tr', 'br', 'bl']],
+  ['dialog()', (options) => openDialog(options), ['tl', 'tr', 'br', 'bl']],
   [
-    'alertDialog()',
-    (options) => alertDialog({ ...options, description: options.description! }),
+    'openAlertDialog()',
+    (options) => openAlertDialog({ ...options, description: options.description! }),
     ['tl', 'tr', 'br', 'bl'],
   ],
   [
     'drawer() at the start',
-    (options) => drawer({ ...options, placement: 'inline-start' }),
+    (options) => openDrawer({ ...options, placement: 'inline-start' }),
     ['tr', 'br'],
   ],
   [
     'drawer() at the end',
-    (options) => drawer({ ...options, placement: 'inline-end' }),
+    (options) => openDrawer({ ...options, placement: 'inline-end' }),
     ['tl', 'bl'],
   ],
   [
     'drawer() at the bottom',
-    (options) => drawer({ ...options, placement: 'block-end' }),
+    (options) => openDrawer({ ...options, placement: 'block-end' }),
     ['tl', 'tr'],
   ],
 ];
@@ -92,7 +92,7 @@ async function opened(): Promise<{ content: HTMLElement; surface: HTMLDialogElem
   for (const animation of document.getAnimations()) animation.finish();
   await frames();
   const surface = document.querySelector<HTMLDialogElement>('dialog[open]')!;
-  return { surface, content: surface.querySelector<HTMLElement>('[data-overlay-content]')! };
+  return { surface, content: surface.querySelector<HTMLElement>('[data-dialog-content]')! };
 }
 
 /** Whether all of `element` shows inside `box`. */
@@ -128,7 +128,7 @@ describe.each(openers)('%s', (_name, open, rounded) => {
 
   it('takes padding, border color and radius from the tokens', async () => {
     const root = document.documentElement.style;
-    root.setProperty('--sb-overlay-padding', '5px');
+    root.setProperty('--sb-dialog-padding', '5px');
     root.setProperty('--sb-border', 'rgb(0, 0, 255)');
     root.setProperty('--sb-radius-lg', '2px');
     handle = open({ ...base, body: 'One clause.' });
@@ -193,15 +193,15 @@ describe('the panel', () => {
     const opener = document.createElement('button');
     document.body.append(opener);
     opener.focus();
-    handle = dialog({ ...base, body: input({ label: 'Name', name: 'name' }) });
+    handle = openDialog({ ...base, body: input({ label: 'Name', name: 'name' }) });
     const { surface } = await opened();
 
     await expect.element(surface).toHaveAccessibleName('Terms');
     await expect.element(surface).toHaveAccessibleDescription('Read them before you accept.');
     const stop = (): string => {
       const active = document.activeElement!;
-      if (active.hasAttribute('data-overlay-close')) return 'close';
-      if (active.hasAttribute('data-overlay-content')) return 'content';
+      if (active.hasAttribute('data-dialog-close')) return 'close';
+      if (active.hasAttribute('data-dialog-content')) return 'content';
       return active.id === 'decline' || active.id === 'accept' ? active.id : active.localName;
     };
     const stops = [stop()];
@@ -216,7 +216,7 @@ describe('the panel', () => {
   });
 
   it('gives a footer that an update adds, and takes it away again', async () => {
-    const open = dialog({ heading: 'Saved', message: 'Done.', onClose: () => undefined });
+    const open = openDialog({ heading: 'Saved', message: 'Done.', onClose: () => undefined });
     handle = open;
     const { surface } = await opened();
     expect(surface.querySelector('[data-overlay-footer]')).toBeNull();
@@ -239,7 +239,7 @@ describe('the panel', () => {
       { ...action, onSelect: () => void pressed.push('delete') },
       { label: 'Close', onSelect: () => void pressed.push('close') },
     ];
-    const open = dialog({ ...base, actions });
+    const open = openDialog({ ...base, actions });
     handle = open;
     const { surface } = await opened();
     const buttons = (): HTMLButtonElement[] => [
@@ -262,7 +262,7 @@ describe('the panel', () => {
   });
 
   it('cuts no focus ring of a control at the edge of the content', async () => {
-    handle = dialog({
+    handle = openDialog({
       ...base,
       body: html`<button id="first" type="button" style="display:block;width:100%">First</button>
         ${terms}

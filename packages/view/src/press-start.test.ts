@@ -7,7 +7,7 @@ import { defineCombobox } from './overlays/combobox.js';
 import { defineContextMenu } from './overlays/context-menu-element.js';
 import { defineMenu } from './overlays/menu-element.js';
 import { defineMenubar } from './overlays/menubar-element.js';
-import { defineOverlay } from './overlays/overlay-element.js';
+import { defineDialog } from './overlays/dialog.js';
 import { defineSelect } from './overlays/select.js';
 import { listenPress } from './press-start.js';
 import { defineResizable, type ResizableElement } from './resizable.js';
@@ -16,7 +16,7 @@ import { createTable } from './table.js';
 beforeAll(() => {
   defineCombobox();
   defineContextMenu();
-  defineOverlay();
+  defineDialog();
   defineMenu();
   defineMenubar();
   defineResizable();
@@ -114,7 +114,7 @@ describe('the first press after a drag of selected text', () => {
     const body = document.createElement('div');
     body.innerHTML = '<p id="inside">Text in the dialog</p><p id="target">More of it</p>';
     document.body.append(
-      Object.assign(document.createElement('sb-overlay'), { body, heading: 'Rename', open: true })
+      Object.assign(document.createElement('sb-dialog'), { body, heading: 'Rename', open: true })
     );
     const surface = $<HTMLDialogElement>('dialog[open]');
     await dragText($('#inside'), $('#target'));

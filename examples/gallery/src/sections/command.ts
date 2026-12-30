@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { dialog } from '@statebloom/ui/dialog';
+import { openDialog } from '@statebloom/ui/dialog';
 import { command, defineCommand, type CommandItem } from '@statebloom/view/overlays';
 import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
@@ -34,7 +34,7 @@ export const section: GallerySection = {
     const lastRun = signal('');
 
     function openPalette(): void {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Command palette',
         body: command({
           items: COMMANDS,

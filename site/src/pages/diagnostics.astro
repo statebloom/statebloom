@@ -112,8 +112,8 @@ const handBuiltOverlay = `// Wrong: focus, Escape, scroll locking and stacking a
 html\`<div role="dialog" aria-modal="true">…</div>\`;
 
 // Right: the library dialog handles them.
-import { dialog } from '@statebloom/ui';
-const handle = dialog({ heading: 'Rename project', body, actions, onClose });`;
+import { openDialog } from '@statebloom/ui';
+const handle = openDialog({ heading: 'Rename project', body, actions, onClose });`;
 
 const storeAnyCast = `// Wrong: every field read after this is unchecked.
 const todo = store.project(id) as any;
@@ -853,7 +853,7 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
   <p>
     A dialog, menu, popover or tooltip owes its users focus trapping and return, Escape and
     outside-click dismissal, scroll locking, stacking and the matching ARIA. StateBloom ships these:
-    <code>dialog()</code>, <code>alertDialog()</code> and <code>drawer()</code> in
+    <code>openDialog()</code>, <code>openAlertDialog()</code> and <code>openDrawer()</code> in
     <code>@statebloom/ui</code>, and <code>&lt;sb-popover&gt;</code>, <code>&lt;sb-menu&gt;</code>,
     <code>&lt;sb-context-menu&gt;</code>, <code>&lt;sb-menubar&gt;</code>,
     <code>&lt;sb-tooltip&gt;</code>, <code>&lt;sb-select&gt;</code>, <code>&lt;sb-combobox&gt;</code>
