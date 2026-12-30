@@ -15,7 +15,7 @@ const columns: Column<Row>[] = [
 const ROW_H = 20;
 let container: HTMLElement;
 // Undisposed instances leave their per-row effects and container listeners live for the rest of
-// the file; disposing in afterEach (even when a test already calls destroy() itself)
+// the file; disposing in afterEach (even when a test already calls dispose() itself)
 // guards against a test throwing before reaching its own cleanup.
 let currentList: VirtualList<Row> | undefined;
 
@@ -48,7 +48,7 @@ const shownRanks = (): number[] =>
   );
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   // The announcer mounts as a sibling of the grid, so removing the container leaves it
@@ -71,7 +71,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(live?.textContent).toBe('Row 2 of 4'); // still wired up from outside the grid
 
-    list.destroy();
+    list.dispose();
     expect(document.querySelector('[aria-live="polite"]')).toBeNull(); // sibling cleaned up
   });
 
@@ -532,11 +532,11 @@ describe('VirtualList — rowAttrs seam', () => {
   });
 });
 
-describe('VirtualList — destroy() restores the caller-owned container', () => {
+describe('VirtualList — dispose() restores the caller-owned container', () => {
   it('mount -> destroy restores the container to its pre-mount attribute/style state', () => {
     container = document.createElement('div');
     document.body.append(container);
-    // A caller-managed sibling sharing the container (e.g. a header) must survive destroy().
+    // A caller-managed sibling sharing the container (e.g. a header) must survive dispose().
     const header = document.createElement('div');
     header.className = 'caller-header';
     container.append(header);
@@ -554,7 +554,7 @@ describe('VirtualList — destroy() restores the caller-owned container', () => 
     expect(container.getAttribute('role')).toBe('grid');
     expect(container.style.overflow).toBe('auto');
 
-    list.destroy();
+    list.dispose();
 
     expect(container.hasAttribute('role')).toBe(false);
     expect(container.hasAttribute('aria-multiselectable')).toBe(false);
@@ -582,7 +582,7 @@ describe('VirtualList — destroy() restores the caller-owned container', () => 
       overscan: 2,
     });
     currentList = list;
-    list.destroy();
+    list.dispose();
 
     expect(container.getAttribute('role')).toBe('region');
     expect(container.getAttribute('tabindex')).toBe('-1');

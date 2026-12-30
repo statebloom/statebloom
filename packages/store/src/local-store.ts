@@ -35,7 +35,7 @@
 // re-runs on emit, is examples/devtools-demo/src/local-store-todo.ts.
 
 import { asIntentId, type EntityId, type IntentId } from '@statebloom/core';
-import type { Intent } from '@statebloom/boundaries';
+import type { Intent, Unsubscribe } from '@statebloom/boundaries';
 import { entityKey, rowKey } from './id-key.js';
 import {
   acknowledgeReject as acknowledgeRejectTx,
@@ -185,7 +185,7 @@ export interface LocalStore<V extends object> {
   /** Subscribe to log changes (fires after every `update`/`emit` with the new log, which is then
    *  put together over every entity). Returns an
    *  unsubscribe. Works with any `signalFactory`, including {@link plainSignalFactory}. */
-  subscribe(listener: (log: IntentLog<V>) => void): () => void;
+  subscribe(listener: (log: IntentLog<V>) => void): Unsubscribe;
   /** The one-line ergonomic path: append + submit an optimistic change to `entityId`, auto-assigning a
    *  monotonic id/ts and defaulting the audit label + expected revision. Returns the intent id. */
   update(entityId: EntityId, change: Partial<V>, meta?: LocalStoreUpdateMeta): IntentId;

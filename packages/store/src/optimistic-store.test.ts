@@ -219,7 +219,7 @@ async function openPage() {
     worker,
     workspaceId: WS,
   });
-  closing.push(() => store.destroy());
+  closing.push(() => store.dispose());
   return {
     /** Keeps what the page posts from its worker until the returned function runs. */
     block() {

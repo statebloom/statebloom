@@ -39,7 +39,7 @@ let container: HTMLElement;
 let currentList: VirtualList<Row> | undefined;
 let destroyTable: (() => void) | undefined;
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   destroyTable?.();
   destroyTable = undefined;
@@ -202,7 +202,7 @@ describe('VirtualList — DOM work is bounded by the viewport, not the data', ()
       viewportHeight: 400,
       rowId: (r) => r.id,
     });
-    destroyTable = () => table.destroy();
+    destroyTable = () => table.dispose();
     // Exactly the documented in-memory recipe: the whole result, no onWindowChange.
     const next = applyTableQuery(rows, table.query, columns);
     table.apply({ result: { count: next.length, rows: next, start: 0 }, kind: 'reset' });

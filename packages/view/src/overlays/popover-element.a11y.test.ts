@@ -176,7 +176,7 @@ describe('PopoverElement a11y', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
-  // PopoverElement is non-modal (see the class JSDoc): unlike OverlayElement it must not trap
+  // PopoverElement is non-modal (see the class JSDoc): unlike DialogElement it must not trap
   // Tab-cycling, but it moves focus to the first focusable element inside the content on open;
   // content with nothing focusable (plain explanatory text) leaves focus wherever it already was.
   describe('initial focus on open', () => {

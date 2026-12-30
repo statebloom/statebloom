@@ -842,6 +842,295 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/overlays/dialog.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DialogElement",
+          "tagName": "sb-dialog",
+          "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "DeclaredElement"
+          },
+          "attributes": [
+            {
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
+              "default": "false",
+              "fieldName": "open"
+            },
+            {
+              "name": "heading",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible title, and the dialog's accessible name.",
+              "fieldName": "heading"
+            },
+            {
+              "name": "description",
+              "type": {
+                "text": "string"
+              },
+              "description": "A subtitle under the heading, and the dialog's accessible description.",
+              "fieldName": "description"
+            },
+            {
+              "name": "placement",
+              "type": {
+                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
+              },
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "default": "'center'",
+              "fieldName": "placement"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg' | 'xl'"
+              },
+              "description": "Width of the surface, or the greatest height of one at `block-end`.",
+              "default": "'md'",
+              "fieldName": "size"
+            },
+            {
+              "name": "alert",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
+              "default": "false",
+              "fieldName": "alert"
+            },
+            {
+              "name": "persistent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
+              "default": "false",
+              "fieldName": "persistent"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "heading",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible title, and the dialog's accessible name."
+            },
+            {
+              "kind": "field",
+              "name": "description",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "A subtitle under the heading, and the dialog's accessible description."
+            },
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
+              },
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "default": "'center'"
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg' | 'xl'"
+              },
+              "description": "Width of the surface, or the greatest height of one at `block-end`.",
+              "default": "'md'"
+            },
+            {
+              "kind": "field",
+              "name": "alert",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "persistent",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "body",
+              "type": {
+                "text": "ElementContent | Node | undefined"
+              },
+              "description": "What the dialog shows under the heading: text, a template or a DOM node you keep updating."
+            },
+            {
+              "kind": "field",
+              "name": "footer",
+              "type": {
+                "text": "ElementContent | Node | undefined"
+              },
+              "description": "What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both."
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "HTMLElement | undefined"
+              },
+              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
+            },
+            {
+              "kind": "field",
+              "name": "fallbackFocus",
+              "type": {
+                "text": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              "description": "Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling."
+            },
+            {
+              "kind": "field",
+              "name": "beforeClose",
+              "type": {
+                "text": "(() => Promise<void> | void) | undefined"
+              },
+              "description": "Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<DialogMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            }
+          ],
+          "events": [
+            {
+              "name": "dialog-close",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--sb-focus-ring-width"
+            },
+            {
+              "name": "--sb-border"
+            },
+            {
+              "name": "--sb-surface"
+            },
+            {
+              "name": "--sb-dialog-padding"
+            },
+            {
+              "name": "--spacing"
+            },
+            {
+              "name": "--sb-app-fg"
+            },
+            {
+              "name": "--sb-text-muted"
+            },
+            {
+              "name": "--sb-target-min"
+            },
+            {
+              "name": "--sb-surface-muted"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-dialog",
+          "declaration": {
+            "name": "DialogElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/overlays/menu-element.ts",
       "declarations": [
         {
@@ -916,295 +1205,6 @@
           "name": "sb-menubar",
           "declaration": {
             "name": "MenubarElement"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/overlays/overlay-element.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "customElement": true,
-          "name": "OverlayElement",
-          "tagName": "sb-overlay",
-          "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
-          "superclass": {
-            "name": "DeclaredElement"
-          },
-          "attributes": [
-            {
-              "name": "open",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
-              "default": "false",
-              "fieldName": "open"
-            },
-            {
-              "name": "heading",
-              "type": {
-                "text": "string"
-              },
-              "description": "The visible title, and the dialog's accessible name.",
-              "fieldName": "heading"
-            },
-            {
-              "name": "description",
-              "type": {
-                "text": "string"
-              },
-              "description": "A subtitle under the heading, and the dialog's accessible description.",
-              "fieldName": "description"
-            },
-            {
-              "name": "placement",
-              "type": {
-                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
-              },
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
-              "default": "'center'",
-              "fieldName": "placement"
-            },
-            {
-              "name": "size",
-              "type": {
-                "text": "'sm' | 'md' | 'lg' | 'xl'"
-              },
-              "description": "Width of the surface, or the greatest height of one at `block-end`.",
-              "default": "'md'",
-              "fieldName": "size"
-            },
-            {
-              "name": "alert",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
-              "default": "false",
-              "fieldName": "alert"
-            },
-            {
-              "name": "persistent",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
-              "default": "false",
-              "fieldName": "persistent"
-            },
-            {
-              "name": "root-class",
-              "type": {
-                "text": "string"
-              },
-              "description": "Classes for the root the element renders.",
-              "fieldName": "rootClass"
-            },
-            {
-              "name": "test-id",
-              "type": {
-                "text": "string"
-              },
-              "description": "The `data-testid` of the root the element renders.",
-              "fieldName": "testId"
-            },
-            {
-              "name": "defer-hydration",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Keeps the element inactive until the attribute is removed."
-            }
-          ],
-          "members": [
-            {
-              "kind": "field",
-              "name": "open",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
-              "default": "false",
-              "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "heading",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "The visible title, and the dialog's accessible name."
-            },
-            {
-              "kind": "field",
-              "name": "description",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "A subtitle under the heading, and the dialog's accessible description."
-            },
-            {
-              "kind": "field",
-              "name": "placement",
-              "type": {
-                "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
-              },
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
-              "default": "'center'"
-            },
-            {
-              "kind": "field",
-              "name": "size",
-              "type": {
-                "text": "'sm' | 'md' | 'lg' | 'xl'"
-              },
-              "description": "Width of the surface, or the greatest height of one at `block-end`.",
-              "default": "'md'"
-            },
-            {
-              "kind": "field",
-              "name": "alert",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "persistent",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "body",
-              "type": {
-                "text": "ElementContent | Node | undefined"
-              },
-              "description": "What the dialog shows under the heading: text, a template or a DOM node you keep updating."
-            },
-            {
-              "kind": "field",
-              "name": "footer",
-              "type": {
-                "text": "ElementContent | Node | undefined"
-              },
-              "description": "What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both."
-            },
-            {
-              "kind": "field",
-              "name": "initialFocus",
-              "type": {
-                "text": "HTMLElement | undefined"
-              },
-              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
-            },
-            {
-              "kind": "field",
-              "name": "fallbackFocus",
-              "type": {
-                "text": "(() => HTMLElement | null | undefined) | undefined"
-              },
-              "description": "Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling."
-            },
-            {
-              "kind": "field",
-              "name": "beforeClose",
-              "type": {
-                "text": "(() => Promise<void> | void) | undefined"
-              },
-              "description": "Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`."
-            },
-            {
-              "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<OverlayMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
-              "name": "rootClass",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "Classes for the root the element renders."
-            },
-            {
-              "kind": "field",
-              "name": "testId",
-              "type": {
-                "text": "string | undefined"
-              },
-              "description": "The `data-testid` of the root the element renders."
-            },
-            {
-              "kind": "field",
-              "name": "updateComplete",
-              "type": {
-                "text": "Promise<void>"
-              },
-              "description": "Resolves after the pending render.",
-              "readonly": true
-            }
-          ],
-          "events": [
-            {
-              "name": "overlay-close",
-              "type": {
-                "text": "CustomEvent"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            }
-          ],
-          "slots": [],
-          "cssParts": [],
-          "cssProperties": [
-            {
-              "name": "--sb-focus-ring-width"
-            },
-            {
-              "name": "--sb-border"
-            },
-            {
-              "name": "--sb-surface"
-            },
-            {
-              "name": "--sb-overlay-padding"
-            },
-            {
-              "name": "--spacing"
-            },
-            {
-              "name": "--sb-app-fg"
-            },
-            {
-              "name": "--sb-text-muted"
-            },
-            {
-              "name": "--sb-target-min"
-            },
-            {
-              "name": "--sb-surface-muted"
-            }
-          ],
-          "cssStates": []
-        }
-      ],
-      "exports": [
-        {
-          "kind": "custom-element-definition",
-          "name": "sb-overlay",
-          "declaration": {
-            "name": "OverlayElement"
           }
         }
       ]

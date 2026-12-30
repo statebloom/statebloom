@@ -1,7 +1,7 @@
 // The page of the interaction scenarios: `/?scenario=<id>` shows one of them. The driver (../driver.mjs)
 // calls `window.interactions`, makes the input itself, as a user would, and reads the result here.
 import { SCENARIOS } from '../config.mjs';
-import { filterGrid, openDialog, scrollRows } from './components.js';
+import { filterGrid, openDialogScenario, scrollRows } from './components.js';
 import { settle, watchInput, type Reading } from './probe.js';
 import { coldStore, writeDuringSync } from './store.js';
 
@@ -16,7 +16,7 @@ export interface Scenario {
 
 const factories: Record<keyof typeof SCENARIOS, (main: HTMLElement) => Scenario> = {
   'filter-grid': filterGrid,
-  'open-dialog': openDialog,
+  'open-dialog': openDialogScenario,
   'scroll-rows': scrollRows,
   'write-during-sync': writeDuringSync,
   'cold-store': coldStore,

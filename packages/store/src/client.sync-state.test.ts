@@ -314,10 +314,10 @@ describe('StoreHandle sync state', () => {
 
     const read = store.syncState();
     await Promise.all([
-      expect(read).rejects.toThrow('destroyed before the read was answered'),
-      store.destroy(),
+      expect(read).rejects.toThrow('disposed before the read was answered'),
+      store.dispose(),
     ]);
-    await expect(store.syncState()).rejects.toThrow('called after destroy');
+    await expect(store.syncState()).rejects.toThrow('called after dispose');
     expect(watch(store).states).toEqual([]);
     expect(seen.states.map(summary)).toEqual([listed(0)]);
   });

@@ -182,7 +182,7 @@ export interface TableOptions<Row> {
 }
 
 /**
- * The handle a host drives a Table through. `apply`/`destroy` mirror the composed virtual-list;
+ * The handle a host drives a Table through. `apply`/`dispose` mirror the composed virtual-list;
  * `list` is the virtual-list handle itself, so the full selection/edit API (`selectIndex`,
  * `toggleSelection`, `selectAll`, `beginEdit`, …) is delegated and never reimplemented. `sort`/`setSort`
  * and `filters`/`globalFilter`/`setFilters`/`setGlobalFilter` expose the query state Table owns on
@@ -190,7 +190,7 @@ export interface TableOptions<Row> {
  */
 export interface TableHandle<Row> {
   apply(delta: ProjectionDelta<Row>): void;
-  destroy(): void;
+  dispose(): void;
   readonly filters: TableColumnFilters;
   readonly globalFilter: string;
   /** The composed virtual-list: selection, keyboard nav, and inline edit all live here. */
@@ -241,8 +241,8 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   const { list, state } = createList(options as VirtualListOptions<Row>);
 
   // ── Caption: the grid's accessible name ────────────────────────────────────
-  // virtual-list snapshots container attrs for restore on destroy but not aria-label, so Table owns
-  // this attribute's full lifecycle (set here, removed in destroy()).
+  // virtual-list snapshots container attrs for restore on dispose but not aria-label, so Table owns
+  // this attribute's full lifecycle (set here, removed in dispose()).
   container.setAttribute('aria-label', options.caption);
 
   // ── Column alignment: one shared grid-template on header + body ─────────────
@@ -355,14 +355,14 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
 
   return {
     apply: (delta) => list.apply(delta),
-    destroy() {
+    dispose() {
       for (const dispose of disposers) dispose();
       container.removeAttribute('aria-label');
       // Table owns `data-filtered`'s full lifecycle the way it owns `aria-label`'s: virtual-list
       // snapshots neither, so an undone Table must leave the header cells as it found them.
       for (const { cell } of filterableCells) delete cell.dataset.filtered;
       if (options.gridTemplateColumns !== undefined) container.style.removeProperty('--vlist-cols');
-      list.destroy();
+      list.dispose();
     },
     get filters() {
       return currentFilters;

@@ -116,7 +116,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const list of lists.splice(0)) list.destroy();
+  for (const list of lists.splice(0)) list.dispose();
   document.body.replaceChildren();
   style.remove();
   cell.mockReset();

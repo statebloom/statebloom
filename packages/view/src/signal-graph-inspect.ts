@@ -19,6 +19,8 @@
 // The registry retains the last changed value of each tracked node (development only), so a large
 // value stays reachable as long as its node does.
 
+import type { Dispose } from './signals.js';
+
 /** What kind of node a handle is. An `effect` is a leaf: it has sources and no dependents. */
 export type NodeKind = 'signal' | 'computed' | 'effect';
 
@@ -108,7 +110,7 @@ export interface NodeRegistry {
   /** Say that the signal `handle` holds the value of the context `key`. */
   setContext(handle: object, key: unknown): void;
   /** `listener` runs after a recorded change. Not per-write: only writes that changed a value. */
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => void): Dispose;
   trackEffect(handle: object, node: GraphNode): void;
   trackSignal(handle: SignalHandle, node: GraphNode): void;
   /**

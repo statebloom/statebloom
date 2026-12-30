@@ -1,4 +1,4 @@
-// The headless modal-overlay shell, `<sb-overlay>`: a native `<dialog>` opened with `showModal()`. Focus
+// The headless modal-overlay shell, `<sb-dialog>`: a native `<dialog>` opened with `showModal()`. Focus
 // trap (`showModal` plus a trap that moves focus on every Tab), initial focus and focus restore with a
 // fallback, Escape/backdrop close (unless `persistent`), `role="dialog"` +
 // `aria-labelledby`/`aria-describedby`. Rationale for each rule below is in packages/view/DESIGN.md.
@@ -9,10 +9,10 @@
 //   - Clearing `open` from code closes the dialog in the same call and restores focus, with no
 //     `beforeClose` and no event; so does removing the element.
 //   - When the user closes it, `beforeClose` runs first and `open` stays true until that settles. Then the
-//     dialog closes, `open` is cleared, `overlay-close` fires and focus is restored, in that order.
+//     dialog closes, `open` is cleared, `dialog-close` fires and focus is restored, in that order.
 //
 // The close button's label comes from the message catalog (`messages.ts`); registration is the
-// caller-invoked {@link defineOverlay} helper.
+// caller-invoked {@link defineDialog} helper.
 //
 // Small-viewport containment:
 //   - The height cap is unconditional (no width breakpoint) and set as an inline `max-height`
@@ -20,13 +20,13 @@
 //     `dvh` value minus `env(safe-area-inset-*, 0px)`, or `100dvh` for a full-height
 //     `inline-start`/`inline-end` drawer. There is no `vh` fallback; see DESIGN.md.
 //     Tailwind classes cannot express the composed `calc()`/`min()` value.
-//   - `overflow-y-auto` is on `[data-overlay-content]`, not the `<dialog>`: the dialog is a flex
+//   - `overflow-y-auto` is on `[data-dialog-content]`, not the `<dialog>`: the dialog is a flex
 //     column of a `shrink-0` header and a `flex-1 min-h-0 overflow-y-auto` content region. `min-h-0`
 //     is required, or the region overflows the cap instead of scrolling.
-//   - When the header leaves the region less than `MIN_REGION_HEIGHT`, `data-overlay-stacked` makes
+//   - When the header leaves the region less than `MIN_REGION_HEIGHT`, `data-dialog-stacked` makes
 //     the dialog the one scroller and the header scrolls with the body.
 //   - `footer` is outside the content region, so it stays in view under the scrolling content. With
-//     `data-overlay-stacked` it follows the content in the one scroller.
+//     `data-dialog-stacked` it follows the content in the one scroller.
 //   - The content region is wider than its content by the room of a focus ring, taken back with a
 //     negative margin, or its `overflow` would cut the ring of a control at its edge (#535).
 //   - While the content region scrolls, or the stacked dialog around it does, the region is a Tab
@@ -41,7 +41,7 @@
 //
 // Exit-animation seam. Because of the `[open]` gating, `close()` hides the surface at once, so an
 // exit animation goes through `beforeClose`: an optional, opaque async
-// hook `handleClose()` awaits before closing (`drawer()` in `@statebloom/ui` owns its keyframes).
+// hook `handleClose()` awaits before closing (`openDrawer()` in `@statebloom/ui` owns its keyframes).
 // `handleClose`/`finishClose` keep an explicit no-hook branch so overlays that do not opt in close on
 // the same synchronous tick as the dismissal.
 //
@@ -67,17 +67,17 @@ import {
   topmostOpenModal,
 } from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
-import { messageSource, type MessageSource, type OverlayMessages } from '../messages.js';
+import { messageSource, type MessageSource, type DialogMessages } from '../messages.js';
 
-const overlayText: MessageSource<OverlayMessages> = /* @__PURE__ */ messageSource({
-  overlay: { close: 'Close dialog' },
+const dialogText: MessageSource<DialogMessages> = /* @__PURE__ */ messageSource({
+  dialog: { close: 'Close dialog' },
 });
 
 /** Width presets for the modal surface: the naming spine's `sm`/`md`/`lg` scale with the same
  * meaning as every other `size`, plus one larger step, `xl`, for a dialog or drawer that holds a
  * whole form or table. `guides/design_system_authoring.md` §1 allows extending the scale outward
  * this way (`icon()`'s `xs` is the other case); a step is never renamed. */
-export type OverlaySize = 'sm' | 'md' | 'lg' | 'xl';
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
 
 /**
  * Placement of the modal surface. Absent/`'center'` renders the centered surface; consumers that never
@@ -87,27 +87,27 @@ export type OverlaySize = 'sm' | 'md' | 'lg' | 'xl';
  * direction-relative (not physical left/right). They are placed with Tailwind's logical `start-0`/
  * `end-0` inset utilities, so they mirror under `dir="rtl"` for free (design_system_authoring.md §5j
  * rule 1). `'block-end'` anchors to the physical bottom edge; the block axis never mirrors under `dir`
- * (§5j rule 4), so a physical anchor needs no logical counterpart. `@statebloom/ui`'s `drawer()` is the
+ * (§5j rule 4), so a physical anchor needs no logical counterpart. `@statebloom/ui`'s `openDrawer()` is the
  * only intended caller of the three edge values; see packages/ui/DESIGN.md, "drawer.ts", for why one primitive
  * with an anchor axis covers this rather than a separate Drawer/Sheet split, and for the direction-
  * aware enter animation the resting position above does not by itself provide (`transform:
  * translateX()` is a physical operation the cascade cannot mirror, unlike a logical inset).
  */
-export type OverlayPlacement = 'block-end' | 'center' | 'inline-end' | 'inline-start';
+export type DialogPlacement = 'block-end' | 'center' | 'inline-end' | 'inline-start';
 
-/** What `<sb-overlay>` takes. */
-export const overlayDeclaration = /* @__PURE__ */ declareElement({
+/** What `<sb-dialog>` takes. */
+export const dialogDeclaration = /* @__PURE__ */ declareElement({
   names: 'dialog',
   props: {
     /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it;
-     * clearing it from code closes the dialog at once, without `overlay-close`. */
+     * clearing it from code closes the dialog at once, without `dialog-close`. */
     open: { default: false, reflect: true },
     /** The visible title, and the dialog's accessible name. */
     heading: { type: 'string' },
     /** A subtitle under the heading, and the dialog's accessible description. */
     description: { type: 'string' },
     /**
-     * Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in.
+     * Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in.
      * `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.
      */
     placement: {
@@ -162,9 +162,9 @@ export const overlayDeclaration = /* @__PURE__ */ declareElement({
   },
   events: {
     /** The user closed the dialog, in any way there is. `open` is already false. */
-    'overlay-close': eventType(),
+    'dialog-close': eventType(),
   },
-  messages: overlayText,
+  messages: dialogText,
   required: ['heading', 'body'],
   // On the `<dialog>`.
   rootClass: true,
@@ -176,7 +176,7 @@ export const overlayDeclaration = /* @__PURE__ */ declareElement({
 // the second dialog would announce the first dialog's title. `packages/ui/src/input.ts` uses the same
 // pattern for its `#inputId`, for the same reason: duplicate ids silently break the
 // label/description association these ids exist to make.
-let overlaySeq = 0;
+let dialogSeq = 0;
 
 /** Focuses `target` and reports whether it took focus. */
 function focusTook(target: HTMLElement): boolean {
@@ -277,7 +277,7 @@ function releaseScrollLock(): void {
   }
 }
 
-const SIZE_CLASS: Record<OverlaySize, string> = {
+const SIZE_CLASS: Record<DialogSize, string> = {
   lg: 'sb:max-w-2xl',
   md: 'sb:max-w-md',
   sm: 'sb:max-w-sm',
@@ -303,7 +303,7 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 // The padding, border and scroll behavior of every placement. `scroll-p-*` keeps the ring of a control
 // that focus scrolls to inside the scroller, on the content region and on a stacked dialog.
 const SURFACE_BASE =
-  'sb:overflow-hidden sb:data-[overlay-stacked]:overflow-auto sb:data-[overlay-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface)] sb:p-[var(--sb-overlay-padding,calc(var(--spacing,0.25rem)*6))] sb:backdrop:bg-overlay sb:open:flex sb:open:flex-col sb:print:open:hidden';
+  'sb:overflow-hidden sb:data-[dialog-stacked]:overflow-auto sb:data-[dialog-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface)] sb:p-[var(--sb-dialog-padding,calc(var(--spacing,0.25rem)*6))] sb:backdrop:bg-overlay sb:open:flex sb:open:flex-col sb:print:open:hidden';
 
 const DRAWER_SURFACE_BASE = `sb:fixed sb:m-0 ${SURFACE_BASE}`;
 
@@ -312,7 +312,7 @@ const DRAWER_SURFACE_BASE = `sb:fixed sb:m-0 ${SURFACE_BASE}`;
 // `rounded-t-*` is block-axis and therefore direction-independent (§5j rule 4), so it needs no logical
 // counterpart.
 function drawerSurfaceClass(
-  placement: Exclude<OverlayPlacement, 'center'>,
+  placement: Exclude<DialogPlacement, 'center'>,
   widthClass: string
 ): string {
   switch (placement) {
@@ -336,7 +336,7 @@ function drawerSurfaceClass(
 // `sm`/`md`/`lg`/`xl` ceiling below reuses the rem magnitudes `SIZE_CLASS` uses for width
 // (24rem/28rem/42rem/56rem): the same size steps applied to whichever axis the placement needs,
 // rather than a second, independently-tuned scale.
-const BLOCK_END_HEIGHT_REM: Record<OverlaySize, string> = {
+const BLOCK_END_HEIGHT_REM: Record<DialogSize, string> = {
   lg: '42rem',
   md: '28rem',
   sm: '24rem',
@@ -351,8 +351,8 @@ const appliedHeightCaps = new WeakMap<HTMLDialogElement, string>();
  * Writes nothing when the cap is already in place. */
 function applyOverlayHeightCap(
   dialog: HTMLDialogElement,
-  size: OverlaySize,
-  placement: OverlayPlacement
+  size: DialogSize,
+  placement: DialogPlacement
 ): void {
   const viewportCap = `calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
   let cap: string;
@@ -393,12 +393,12 @@ function footerOf(dialog: HTMLDialogElement): HTMLElement | null {
 
 /** Whether all of the content shows, so that nothing of it is left to read below the fold. */
 function isAllShown(dialog: HTMLDialogElement, region: Element): boolean {
-  const scroller = dialog.hasAttribute('data-overlay-stacked') ? dialog : region;
+  const scroller = dialog.hasAttribute('data-dialog-stacked') ? dialog : region;
   // A pixel of rounding scrolls nothing.
   return scroller.scrollHeight <= scroller.clientHeight + 1;
 }
 
-/** Sets `data-overlay-stacked` on `dialog` and its content region when the header and footer leave the
+/** Sets `data-dialog-stacked` on `dialog` and its content region when the header and footer leave the
  * region less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the
  * cap's, which does not depend on the current layout, so the two layouts cannot alternate. */
 function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
@@ -411,27 +411,27 @@ function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: El
     outerHeight(header) -
     (footer ? outerHeight(footer) : 0);
   const stacked = room < MIN_REGION_HEIGHT;
-  if (dialog.hasAttribute('data-overlay-stacked') === stacked) return;
-  dialog.toggleAttribute('data-overlay-stacked', stacked);
-  region.toggleAttribute('data-overlay-stacked', stacked);
+  if (dialog.hasAttribute('data-dialog-stacked') === stacked) return;
+  dialog.toggleAttribute('data-dialog-stacked', stacked);
+  region.toggleAttribute('data-dialog-stacked', stacked);
   // The focused control may have been in view only in the previous layout.
   const focused = document.activeElement;
   if (focused !== dialog && dialog.contains(focused)) focused?.scrollIntoView({ block: 'nearest' });
 }
 
 /**
- * `<sb-overlay>`: a modal dialog, or a drawer at an edge.
+ * `<sb-dialog>`: a modal dialog, or a drawer at an edge.
  *
  * ```ts
  * overlay.body = form;
  * overlay.open = true;
- * overlay.addEventListener('overlay-close', discardDraft);
+ * overlay.addEventListener('dialog-close', discardDraft);
  * ```
  *
  * It owns the focus trap, focus restore, Escape, the backdrop, the scroll lock of the page and the
- * accessible name. `dialog()` and `drawer()` in `@statebloom/ui` create one and remove it.
+ * accessible name. `openDialog()` and `openDrawer()` in `@statebloom/ui` create one and remove it.
  */
-export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDeclaration) {
+export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclaration) {
   /** The dialog this element opened, until it is closed. */
   #shown: HTMLDialogElement | null = null;
   /** The element focused when the dialog opened, held until focus is restored; `null` when no
@@ -439,9 +439,9 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   #previousFocus: HTMLElement | null = null;
   /** The close by the user that waits for `beforeClose`. Another way to close the dialog drops it. */
   #exit: object | null = null;
-  /** Per-instance ARIA wiring ids; see the `overlaySeq` note above for why these are not constants. */
-  readonly #titleId = `sb-overlay-title-${(overlaySeq += 1)}`;
-  readonly #descriptionId = `sb-overlay-description-${overlaySeq}`;
+  /** Per-instance ARIA wiring ids; see the `dialogSeq` note above for why these are not constants. */
+  readonly #titleId = `sb-dialog-title-${(dialogSeq += 1)}`;
+  readonly #descriptionId = `sb-dialog-description-${dialogSeq}`;
   /**
    * Counts this element's own `dialog.close()` calls whose `close` event has not arrived yet; each
    * event consumes one, so {@link #handleNativeClose} ignores it. The browser fires that event in a
@@ -545,14 +545,14 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     }
     this.#shown = dialog;
     acquireScrollLock();
-    const contentRegion = this.querySelector<HTMLElement>('[data-overlay-content]');
+    const contentRegion = this.querySelector<HTMLElement>('[data-dialog-content]');
     const header = dialog.querySelector(':scope > header');
     if (header && contentRegion) this.#watchHeader(dialog, header, contentRegion);
     if (contentRegion) {
       // Stacked, the dialog is the scroller and the region's arrow keys scroll it. An empty region
       // is no stop either way.
       this.#stopScrollWatch = watchScrollStop(contentRegion, () =>
-        contentRegion.hasAttribute('data-overlay-stacked') && contentRegion.textContent?.trim()
+        contentRegion.hasAttribute('data-dialog-stacked') && contentRegion.textContent?.trim()
           ? dialog
           : contentRegion
       );
@@ -579,7 +579,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
       this.initialFocus,
       autofocus,
       first ? (isInView(first, dialog) ? first : null) : action,
-      this.querySelector<HTMLElement>('[data-overlay-close]'),
+      this.querySelector<HTMLElement>('[data-dialog-close]'),
       // A page can hide the close button. Content that scrolls then takes focus at its top, where the
       // arrow keys scroll it.
       contentRegion,
@@ -651,7 +651,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   // `await this.beforeClose?.()`: making this method `async` would put a microtask tick between the
   // dismissal and `dialog.close()` for every overlay, including those that never asked for a hook.
   // With the branch, an overlay without a hook runs `#finishClose` on the same synchronous tick
-  // (pinned by the "SAME synchronous tick" test in `overlay-element.a11y.test.ts`), and only an
+  // (pinned by the "SAME synchronous tick" test in `dialog.a11y.test.ts`), and only an
   // opt-in caller defers.
   readonly #handleClose = (): void => {
     const { beforeClose } = this;
@@ -706,7 +706,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   #finishClose(): void {
     this.#hide();
     this.open = false;
-    this.emit('overlay-close');
+    this.emit('dialog-close');
     this.#restoreFocus();
   }
 
@@ -754,7 +754,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   // whether the press began inside the surface (a child, or the dialog's own padding); the click
   // consumes the flag and does not dismiss when it was set. A click with no preceding pointerdown
   // (programmatic/keyboard activation) keeps the coordinate-only behaviour.
-  // A consumer's own panel element that is a plain HTMLElement, not an `OverlayElement`,
+  // A consumer's own panel element that is a plain HTMLElement, not an `DialogElement`,
   // needs its own copy of this logic; there is no shared export (the public surface is frozen).
   #pressStartedInside = false;
 
@@ -819,7 +819,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     const {
       placement,
       testId,
-    }: { readonly placement: OverlayPlacement; readonly testId?: string | undefined } = this; // parse-once-exempt: a test id (data-testid)
+    }: { readonly placement: DialogPlacement; readonly testId?: string | undefined } = this; // parse-once-exempt: a test id (data-testid)
     // The true branch is the centered surface, which is the default; the false
     // branch is reached only for the three edge values. Its width leaves a 1rem gutter on each side:
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
@@ -832,7 +832,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         aria-describedby=${this.description ? this.#descriptionId : nothing}
         aria-labelledby=${this.#titleId}
         class=${cx(surfaceClass, this.rootClass)}
-        data-testid=${testId ?? 'overlay'}
+        data-testid=${testId ?? 'dialog'}
         role=${ifDefined(this.alert ? 'alertdialog' : undefined)}
         @cancel=${this.#handleCancel}
         @close=${this.#handleNativeClose}
@@ -864,7 +864,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           <button
             aria-label=${this.text.close}
             class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)]"
-            data-overlay-close
+            data-dialog-close
             type="button"
             @click=${this.#handleClose}
           >
@@ -872,8 +872,8 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </button>
         </header>
         <div
-          class="sb:-m-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:min-h-0 sb:flex-1 sb:overflow-y-auto sb:overscroll-contain sb:p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:data-[overlay-stacked]:flex-none sb:data-[overlay-stacked]:overflow-visible"
-          data-overlay-content
+          class="sb:-m-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:min-h-0 sb:flex-1 sb:overflow-y-auto sb:overscroll-contain sb:p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:data-[dialog-stacked]:flex-none sb:data-[dialog-stacked]:overflow-visible"
+          data-dialog-content
         >
           ${this.body}
         </div>
@@ -888,24 +888,24 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
 }
 
 /** StateBloom's default tag for the modal overlay (the `sb-*` prefix, ADR-0006 §2). A host registers
- * under another tag by passing it to {@link defineOverlay}. */
-export const OVERLAY_DEFAULT_TAG = 'sb-overlay';
+ * under another tag by passing it to {@link defineDialog}. */
+export const DIALOG_DEFAULT_TAG = 'sb-dialog';
 
 /**
- * Register {@link OverlayElement} under `tag` (default {@link OVERLAY_DEFAULT_TAG}). Caller-invoked,
+ * Register {@link DialogElement} under `tag` (default {@link DIALOG_DEFAULT_TAG}). Caller-invoked,
  * so importing the module has no `customElements.define` side-effect and stays tree-shake-safe (like
  * `defineTooltip()`). Guarded + idempotent via `defineElement`.
  */
-export function defineOverlay(tag: `${string}-${string}` = resolveTag('overlay')): void {
-  defineElement(tag, OverlayElement);
+export function defineDialog(tag: `${string}-${string}` = resolveTag('dialog')): void {
+  defineElement(tag, DialogElement);
 }
 
 // The default-prefix tag (see `accordion.ts`).
 declare global {
   interface HTMLElementEventMap {
-    'overlay-close': CustomEvent<null>;
+    'dialog-close': CustomEvent<null>;
   }
   interface HTMLElementTagNameMap {
-    'sb-overlay': OverlayElement;
+    'sb-dialog': DialogElement;
   }
 }

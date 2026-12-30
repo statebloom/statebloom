@@ -233,7 +233,7 @@ exposed, because the consumer owns the bundler configuration.
 
 So importing a StateBloom package registers no elements. Registration happens in a function the
 application calls: `defineInput()`, `defineSelect()`, `defineView({ tag })`, or a function such as
-`dialog()` that registers the element it is about to create. A bundler keeps a call the application
+`openDialog()` that registers the element it is about to create. A bundler keeps a call the application
 makes, and the guard in §2 makes repeating it safe. Spectrum Web Components addresses the same problem
 with a separate registering entry point per component.
 

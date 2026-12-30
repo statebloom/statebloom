@@ -106,7 +106,7 @@ beforeAll(() => defineTable());
 beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
 afterEach(() => {
   vi.useRealTimers();
-  list?.destroy();
+  list?.dispose();
   list = asked = undefined;
   document.body.replaceChildren();
   document.documentElement.style.removeProperty('font-size');

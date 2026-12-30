@@ -17,7 +17,7 @@ import {
   defineContextMenu,
   defineMenu,
   defineMenubar,
-  defineOverlay,
+  defineDialog,
   definePopover,
   defineSelect,
   defineToaster,
@@ -626,15 +626,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: attribute('aria-label'),
     states: labelled,
   },
-  'sb-overlay': {
-    define: () => defineOverlay(),
-    focus: '[data-overlay-close]',
+  'sb-dialog': {
+    define: () => defineDialog(),
+    focus: '[data-dialog-close]',
     read: text('h2'),
     states: () => [
       { properties: { body: 'Text', heading: 'Edit city', open: true }, shows: 'Edit city' },
       { properties: { body: 'Text', heading: 'Edit town', open: true }, shows: 'Edit town' },
     ],
-    triggers: { 'overlay-close': click('[data-overlay-close]') },
+    triggers: { 'dialog-close': click('[data-dialog-close]') },
   },
   'sb-pagination': {
     define: definePagination,

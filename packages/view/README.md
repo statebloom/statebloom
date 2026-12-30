@@ -34,7 +34,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@statebloom/view`                         | **The core.** Components (`defineView`), signals (`signal`, `computed`, `effect`, `batch`, `untrack`, `onCleanup`, `readonly`, `fromObject`), templates (`html`, `svg`, `render`, `nothing`, `ifDefined`, `live`, `keyedRepeat`, `createRef`, `ref`, `cx`, `styleProperties`, `safeUrl`, `trustedHtml`, `trustedUrl`), registration (`defineElement`, `tag`, `configureTagPrefix`), icons, `visuallyHiddenClass`, `resolveTextDirection`, and what the page around them needs: `announce`, `skipLink`, `onRenderError`, `installUnregisteredElementCheck`. No third-party package but lit-html. |
 | `@statebloom/view/primitives`              | The headless elements that are part of the page: accordion, radio group, toggle group and split pane (`defineAccordion`, `defineRadioGroup`, `defineToggleGroup`, `defineResizable`), and `CompoundHostElement` with `CustomStates` to build one of your own.                                                                                                                                                                                                                                                                                                                                   |
-| `@statebloom/view/overlays`                | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                           |
+| `@statebloom/view/overlays`                | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `DialogElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                            |
 | `@statebloom/view/forms`                   | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                       |
 | `@statebloom/view/virtual-list`            | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                                |
 | `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -466,7 +466,7 @@ malformed attribute.
 declaration. The first two deliberately differ from the DOM's own `false`: a declared event exists to be
 heard by an ancestor (and, when the consumer places the element inside their own shadow root, from
 outside it), which is what makes it the component's outward contract rather than an internal
-notification; `overlay-element.ts`'s `overlay-close` dispatches the same way. Select, radio group,
+notification; `dialog.ts`'s `dialog-close` dispatches the same way. Select, radio group,
 toggle group, toggle and combobox fire the browser's `input` and `change` instead:
 read `value`, `values` or `pressed` from `event.target`. As on a native control, their `change` is not
 `composed`.
@@ -524,9 +524,9 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-combobox`          | none                                                    | `input` `change`                                                                                            | `data-combobox-input` `data-combobox-listbox` `data-highlighted` `data-index` `data-combobox-toggle` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | `--sb-control-md` `--sb-target-min`                                                                                                                                                                                                        |
 | `sb-command`           | none                                                    | `query-change` `item-activate`                                                                              | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                                           | `--sb-border` `--sb-surface-muted` `--sb-control-md` `--sb-target-min` `--sb-border-control` `--sb-surface` `--sb-app-fg` `--sb-focus-ring` `--sb-text-soft` `--sb-text-muted` `--sb-accent-soft` `--sb-accent-soft-text` `--sb-radius-sm` |
 | `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                                                     | none                                                                                                                                                                                                                                       |
+| `sb-dialog`            | none                                                    | `dialog-close`                                                                                              | `data-overlay-footer` `data-dialog-stacked` `data-dialog-content` `data-dialog-close` `data-overlay-description`                                                                              | `--sb-focus-ring-width` `--sb-border` `--sb-surface` `--sb-dialog-padding` `--spacing` `--sb-app-fg` `--sb-text-muted` `--sb-target-min` `--sb-surface-muted`                                                                              |
 | `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                                                      | none                                                                                                                                                                                                                                       |
 | `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                                                   | none                                                                                                                                                                                                                                       |
-| `sb-overlay`           | none                                                    | `overlay-close`                                                                                             | `data-overlay-footer` `data-overlay-stacked` `data-overlay-content` `data-overlay-close` `data-overlay-description`                                                                           | `--sb-focus-ring-width` `--sb-border` `--sb-surface` `--sb-overlay-padding` `--spacing` `--sb-app-fg` `--sb-text-muted` `--sb-target-min` `--sb-surface-muted`                                                                             |
 | `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                                                    | none                                                                                                                                                                                                                                       |
 | `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
 | `sb-radio-group`       | none                                                    | `input` `change`                                                                                            | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
@@ -1443,29 +1443,29 @@ from" pages of the docs have the other frameworks, `defaultValue` against `value
 
 ## Overlay
 
-`<sb-overlay>` is a modal dialog, or a drawer at an edge. Write the tag with its heading, set `body` and
+`<sb-dialog>` is a modal dialog, or a drawer at an edge. Write the tag with its heading, set `body` and
 open it:
 
 ```html
-<sb-overlay heading="Delete the project?" alert></sb-overlay>
+<sb-dialog heading="Delete the project?" alert></sb-dialog>
 ```
 
 ```ts
-import { defineOverlay } from '@statebloom/view/overlays';
+import { defineDialog } from '@statebloom/view/overlays';
 
-defineOverlay(); // registers <sb-overlay>
+defineDialog(); // registers <sb-dialog>
 
-const confirm = document.querySelector('sb-overlay')!;
+const confirm = document.querySelector('sb-dialog')!;
 confirm.body = 'This removes its tasks too.';
 confirm.open = true;
-confirm.addEventListener('overlay-close', discardDraft);
+confirm.addEventListener('dialog-close', discardDraft);
 ```
 
 The dialog shows once `open` is set and it has a `heading` and a `body`. Closing it from code, with
 `open = false`, fires nothing. When the user closes it, `beforeClose` runs, `open` becomes false and
-`overlay-close` fires. `dialog()` and `drawer()` of `@statebloom/ui` create an overlay and remove it
-again. In a framework, bind `open` and set it to false on `overlay-close`:
-`<sb-overlay heading="Filters" body="…" open={filtering} onoverlay-close={close} />` in React 19.
+`dialog-close` fires. `openDialog()` and `openDrawer()` of `@statebloom/ui` create an overlay and remove it
+again. In a framework, bind `open` and set it to false on `dialog-close`:
+`<sb-dialog heading="Filters" body="…" open={filtering} ondialog-close={close} />` in React 19.
 
 ## Combobox, select and command keyboard
 
@@ -1854,7 +1854,7 @@ that a translation lacks:
 import { messageLocale, provideMessages, type MessageCatalog } from '@statebloom/view/messages';
 
 // The groups of the elements this application uses. With `MessageCatalog` alone, all of them.
-const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
+const de: Pick<MessageCatalog, 'combobox' | 'form' | 'dialog'> = {
   combobox: {
     empty: 'Keine Treffer',
     more: (count) => `${count} weitere`,
@@ -1865,7 +1865,7 @@ const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
     saveFailed: 'Die Änderungen wurden nicht gespeichert.',
     validationSummary: 'Prüfen Sie die markierten Felder.',
   },
-  overlay: { close: 'Dialog schließen' },
+  dialog: { close: 'Dialog schließen' },
 };
 
 // Once, when the application starts. `undefined` is English.
@@ -1951,7 +1951,7 @@ With a prefix configured, every `defineX()` of this package and `@statebloom/ui`
 argument registers under it, resolved **when `defineX()` runs**: the single-tag factories
 (`defineCombobox()` → `my-prefix-combobox`, `defineSlider()`, …) and the compound ones
 (`defineSelect()`, `defineAccordion()`, `defineRadioGroup()`, `defineToggleGroup()` → every part under
-`my-prefix-…`), plus the elements `dialog()`, `drawer()` and the element factories render. An argument you pass (`defineCombobox('sb-combobox')`,
+`my-prefix-…`), plus the elements `openDialog()`, `openDrawer()` and the element factories render. An argument you pass (`defineCombobox('sb-combobox')`,
 `defineSelect('sb')`) always wins. The exported `*_DEFAULT_TAG` constants (`COMBOBOX_DEFAULT_TAG`,
 …) stay the literal `sb-*` names: they document the **default-prefix** tag and are not re-read when
 a prefix is configured; use `tag('combobox')` when you need the live name. Likewise every element of

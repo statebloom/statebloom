@@ -28,7 +28,7 @@
   "sb-number-input": { "events": ["change", "input"] },
   "sb-menu": {},
   "sb-menubar": {},
-  "sb-overlay": { "events": ["overlay-close"] },
+  "sb-dialog": { "events": ["dialog-close"] },
   "sb-pagination": { "events": ["page-change"] },
   "sb-popover": {},
   "sb-progress": {},

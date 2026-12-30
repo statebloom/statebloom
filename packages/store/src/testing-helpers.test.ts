@@ -16,7 +16,7 @@ interface Note {
 
 let handle: StoreHandle<'notes'> | undefined;
 afterEach(async () => {
-  await handle?.destroy();
+  await handle?.dispose();
   handle = undefined;
 });
 

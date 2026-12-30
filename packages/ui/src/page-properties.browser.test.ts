@@ -23,7 +23,7 @@ import { html, render } from ${source('../node_modules/@statebloom/view/dist/ind
 import { badge } from ${source('badge.ts')};
 import { button } from ${source('button.ts')};
 import { card } from ${source('card.ts')};
-import { dialog } from ${source('dialog.ts')};
+import { openDialog } from ${source('dialog.ts')};
 import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
 import { progress } from ${source('progress.ts')};
 import { defineInput } from ${source('input.ts')};
@@ -49,7 +49,7 @@ render(
   \`,
   document.getElementById('root')
 );
-dialog({ heading: 'Dialog', description: 'Description', message: 'Message', onClose: () => {} });
+openDialog({ heading: 'Dialog', description: 'Description', message: 'Message', onClose: () => {} });
 `;
 
 const fixture = (pageCss: boolean): string => `<!doctype html><html data-theme="light">

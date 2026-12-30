@@ -234,7 +234,7 @@ interface Applied<Row, ColumnType extends Column<Row>> extends GridOptions<Row, 
 /** The list or table a {@link GridView} drives. */
 export interface GridParts<Row> {
   apply(delta: ProjectionDelta<Row>): void;
-  destroy(): void;
+  dispose(): void;
   readonly list: VirtualList<Row>;
 }
 
@@ -359,7 +359,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   public update(options: GridOptions<Row, ColumnType>, label: string): void {
     const { container } = this;
     if (!container.isConnected) {
-      this.#destroy();
+      this.#dispose();
       this.#applied = null;
       this.#snapshot = undefined;
       this.#selection = undefined;
@@ -399,7 +399,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     }
     // One flush, so no rendered row meets the new cell functions with its old data.
     batch(() => {
-      if (recreate) this.#destroy();
+      if (recreate) this.#dispose();
       this.#columns.set(next.columns);
       this.#messages.set(next.messages);
       this.#rowLabel.set(next.rowLabel);
@@ -441,7 +441,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   public disconnected(): void {
     this.#moved = true;
     queueMicrotask(() => {
-      if (!this.container.isConnected) this.#destroy();
+      if (!this.container.isConnected) this.#dispose();
     });
   }
 
@@ -594,14 +594,14 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     };
   }
 
-  #destroy(): void {
+  #dispose(): void {
     const parts = this.#parts;
     if (parts === null) return;
     this.#onScroll(); // a scroll whose event has not been delivered yet
     parts.list.cancelEdit();
     this.#snapshot = parts.list.snapshot();
     this.#parts = null;
-    parts.destroy();
+    parts.dispose();
   }
 
   readonly #onScroll = (): void => {

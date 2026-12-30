@@ -1,30 +1,30 @@
-// Dialog primitive: `dialog(options) => DialogHandle` and its interrupting sibling
-// `alertDialog(options)`, both composed on `@statebloom/view`'s `OverlayElement`. Design reasoning:
+// Dialog primitive: `openDialog(options) => DialogHandle` and its interrupting sibling
+// `openAlertDialog(options)`, both composed on `@statebloom/view`'s `DialogElement`. Design reasoning:
 // packages/ui/DESIGN.md, "dialog.ts".
 //
 // Pattern: WAI-ARIA APG "Dialog (Modal)" (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 // and "Alert and Message Dialogs" (https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/).
 //
-// `OverlayElement` owns the modal contract: the native `<dialog>` + `showModal()`, the focus trap and
+// `DialogElement` owns the modal contract: the native `<dialog>` + `showModal()`, the focus trap and
 // restore, Escape, the backdrop hit-test, labelling, and small-viewport containment. This module adds
 // only:
-//   1. The imperative open/update/destroy seam ({@link DialogHandle}), tag-agnostic.
-//   2. The role: `dialog()` sets no `role`; `alertDialog()` sets `role="alertdialog"`.
+//   1. The imperative open/update/dispose seam ({@link DialogHandle}), tag-agnostic.
+//   2. The role: `openDialog()` sets no `role`; `openAlertDialog()` sets `role="alertdialog"`.
 //   3. The body, an optional muted `message` and arbitrary `body`, and the footer under it, the
 //      right-aligned `actions` built from `button()`. The footer does not scroll with the body.
 //
 // Rules:
 //   - {@link DialogAction.label} is required with no default: action labels are call-site copy.
 //     The overlay's message provider is not extended for them.
-//   - `alertDialog()` does not force `persistent`, which is false by default for both. It differs
-//     from `dialog()` only by its role and a required `description`.
-//   - Tag ownership: nothing registers at module load. `dialog()` takes `options.tag` (default
-//     `OVERLAY_DEFAULT_TAG`) and calls the guarded, idempotent `defineOverlay(tag)`. A host that
-//     bound `OverlayElement` to its own tag must pass that tag.
+//   - `openAlertDialog()` does not force `persistent`, which is false by default for both. It differs
+//     from `openDialog()` only by its role and a required `description`.
+//   - Tag ownership: nothing registers at module load. `openDialog()` takes `options.tag` (default
+//     `DIALOG_DEFAULT_TAG`) and calls the guarded, idempotent `defineDialog(tag)`. A host that
+//     bound `DialogElement` to its own tag must pass that tag.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`: announcements go through the
 //     shared `announcer.ts`.
-import type { OverlaySize } from '@statebloom/view/overlays';
-import type { OverlayMessages } from '@statebloom/view/messages';
+import type { DialogSize } from '@statebloom/view/overlays';
+import type { DialogMessages } from '@statebloom/view/messages';
 import type { ButtonEventHandlers, ButtonOptions } from './button.js';
 import { openOverlay } from './overlay-options.js';
 
@@ -65,7 +65,7 @@ export interface DialogAction extends Omit<ButtonOptions, 'label' | keyof Button
   readonly onSelect: () => void | Promise<void>;
 }
 
-/** Options for `dialog()`. */
+/** Options for `openDialog()`. */
 export interface DialogOptions {
   /** Footer actions, laid out `justify-end`. The footer stays in view under the scrolling content, and
    * scrolls with it in a panel too low for both. Omit (or pass an empty array) for no footer at all. */
@@ -85,7 +85,7 @@ export interface DialogOptions {
    */
   readonly description?: string;
   /**
-   * Where focus goes when the dialog closes (or is destroyed) and the element focused before it
+   * Where focus goes when the dialog closes (or is disposed) and the element focused before it
    * opened has left the document or cannot take focus, for example a "Delete" confirmation opened
    * from the row it deletes. Called at that moment, so it can return an element that exists only
    * after the change. Without it, or when it returns nothing focusable, focus goes to the page's
@@ -109,19 +109,19 @@ export interface DialogOptions {
   /**
    * Supporting copy at the top of the body stack, rendered as a muted `<p data-dialog-message>`. This
    * body content does not provide the dialog's accessible description; use {@link DialogOptions.description}
-   * for that (and `alertDialog()` requires it).
+   * for that (and `openAlertDialog()` requires it).
    */
   readonly message?: string;
   /** Overrides the built-in text: the name of the close button. */
-  readonly messages?: Partial<OverlayMessages>;
+  readonly messages?: Partial<DialogMessages>;
   /**
    * Called once after the dialog closes by any route: close control, Escape (including a
    * browser-forced close of a `persistent` dialog), backdrop, or a native close such as a
-   * `<form method="dialog">` submission. Not called by {@link DialogHandle.destroy}.
+   * `<form method="dialog">` submission. Not called by {@link DialogHandle.dispose}.
    *
-   * **The caller must call the returned {@link DialogHandle}'s `destroy()` from inside this
+   * **The caller must call the returned {@link DialogHandle}'s `dispose()` from inside this
    * callback**: a close by the user hides the dialog and never removes the overlay element, so that
-   * a page can open its own `<sb-overlay>` again.
+   * a page can open its own `<sb-dialog>` again.
    */
   readonly onClose: () => void;
   /**
@@ -132,21 +132,21 @@ export interface DialogOptions {
   readonly persistent?: boolean;
   /**
    * Classes of the panel, on the `<dialog>`: its padding, border and radius. The padding is also the
-   * token `--sb-overlay-padding`.
+   * token `--sb-dialog-padding`.
    */
   readonly rootClass?: string;
   /** Width preset, passed straight through to the overlay. Default `md`. */
-  readonly size?: OverlaySize;
+  readonly size?: DialogSize;
   /**
    * Tag to create and (idempotently) register the overlay element under. Default
-   * `OVERLAY_DEFAULT_TAG` (`sb-overlay`).
+   * `DIALOG_DEFAULT_TAG` (`sb-dialog`).
    *
-   * **A host that has already bound `OverlayElement` to its own tag must pass that tag.** This is a
+   * **A host that has already bound `DialogElement` to its own tag must pass that tag.** This is a
    * constraint imposed by the platform itself: `CustomElementRegistry`
    * rejects registering one constructor under a second name with `NotSupportedError`, and
    * `defineElement`'s idempotency guard only covers the reverse case (same name, same constructor).
-   * So leaving this at its default on a page that already registered `sb-overlay` would throw on the
-   * first `dialog()` call.
+   * So leaving this at its default on a page that already registered `sb-dialog` would throw on the
+   * first `openDialog()` call.
    */
   readonly tag?: `${string}-${string}`;
   /** `data-testid` placed on the `<dialog>`, the E2E/unit selection hook. */
@@ -164,12 +164,12 @@ export interface AlertDialogOptions extends Omit<DialogOptions, 'description'> {
 /** Imperative handle over an open dialog. */
 export interface DialogHandle {
   /** Close the dialog, restore focus, and remove the element. Does not fire `onClose`. Idempotent. */
-  destroy: () => void;
-  /** Merge new options and show them at the end of the current task. Does nothing after `destroy()`. */
+  dispose: () => void;
+  /** Merge new options and show them at the end of the current task. Does nothing after `dispose()`. */
   update: (partial: Partial<DialogOptions>) => void;
 }
 
-function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
+function openModal(options: DialogOptions, alert: boolean): DialogHandle {
   return openOverlay(options, (element) => {
     element.alert = alert;
   }).handle;
@@ -179,11 +179,11 @@ function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
  * Open a modal dialog. Options-first (§3); returns a {@link DialogHandle}:
  *
  * ```ts
- * const handle = dialog({
+ * const handle = openDialog({
  *   heading: 'Rename project',
  *   body: input({ label: 'Name', value: project.name, onInput: setName }),
  *   actions: [
- *     { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+ *     { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
  *     { label: 'Save', variant: 'primary', onSelect: save },
  *   ],
  *   onClose: () => discardDraft(),
@@ -191,19 +191,19 @@ function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
  * ```
  *
  * No explicit `role` is rendered: a native `<dialog>` opened with `showModal()` already exposes the
- * implicit `dialog` role. Use {@link alertDialog} for the interrupting variant.
+ * implicit `dialog` role. Use {@link openAlertDialog} for the interrupting variant.
  */
-export function dialog(options: DialogOptions): DialogHandle {
-  return openDialog(options, false);
+export function openDialog(options: DialogOptions): DialogHandle {
+  return openModal(options, false);
 }
 
 /**
  * Open a modal `role="alertdialog"`: a message that interrupts the user's workflow and requires a
- * response (WAI-ARIA APG). Identical to {@link dialog} except that the role is explicit and
+ * response (WAI-ARIA APG). Identical to {@link openDialog} except that the role is explicit and
  * `description` is required, so the message is always reachable via `aria-describedby`:
  *
  * ```ts
- * alertDialog({
+ * openAlertDialog({
  *   heading: 'Discard changes?',
  *   description: 'Your unsaved edits will be discarded.',
  *   actions: [
@@ -216,6 +216,6 @@ export function dialog(options: DialogOptions): DialogHandle {
  *
  * It is not forced to be `persistent`; see packages/ui/DESIGN.md for the argument.
  */
-export function alertDialog(options: AlertDialogOptions): DialogHandle {
-  return openDialog(options, true);
+export function openAlertDialog(options: AlertDialogOptions): DialogHandle {
+  return openModal(options, true);
 }

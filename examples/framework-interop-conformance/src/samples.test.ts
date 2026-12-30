@@ -41,7 +41,7 @@ import {
   defineTextarea,
 } from '@statebloom/ui';
 import { defineDeclarativeForm } from '@statebloom/ui/forms';
-import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
+import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList } from '@statebloom/view/virtual-list';
 import { h, render as renderPreact } from 'preact';
@@ -91,7 +91,7 @@ beforeAll(() => {
     defineOtpInput,
     defineItem,
     defineNumberInput,
-    defineOverlay,
+    defineDialog,
     definePagination,
     defineProgress,
     defineRejectNotice,

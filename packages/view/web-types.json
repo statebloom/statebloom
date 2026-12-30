@@ -511,38 +511,12 @@
           }
         },
         {
-          "name": "sb-menu",
-          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
-          "attributes": [
-            {
-              "name": "placement",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            }
-          ],
-          "js": {
-            "properties": [
-              {
-                "name": "placement",
-                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
-                "type": "Placement"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sb-menubar",
-          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it."
-        },
-        {
-          "name": "sb-overlay",
-          "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
+          "name": "sb-dialog",
+          "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
               "name": "open",
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
               "default": "false",
               "value": {
                 "kind": "no-value",
@@ -567,7 +541,7 @@
             },
             {
               "name": "placement",
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
               "default": "'center'",
               "value": {
                 "kind": "plain",
@@ -630,7 +604,7 @@
             "properties": [
               {
                 "name": "open",
-                "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+                "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
                 "type": "boolean"
               },
               {
@@ -645,7 +619,7 @@
               },
               {
                 "name": "placement",
-                "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+                "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
                 "type": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
               },
               {
@@ -691,7 +665,7 @@
               {
                 "name": "messages",
                 "description": "Overrides the built-in text for this element.",
-                "type": "Partial<OverlayMessages> | undefined"
+                "type": "Partial<DialogMessages> | undefined"
               },
               {
                 "name": "rootClass",
@@ -712,12 +686,38 @@
             ],
             "events": [
               {
-                "name": "overlay-close",
+                "name": "dialog-close",
                 "description": "bubbles: true, cancelable: false, composed: true",
                 "type": "CustomEvent"
               }
             ]
           }
+        },
+        {
+          "name": "sb-menu",
+          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "placement",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "placement",
+                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
+                "type": "Placement"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-menubar",
+          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it."
         },
         {
           "name": "sb-popover",

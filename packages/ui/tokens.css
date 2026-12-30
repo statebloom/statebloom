@@ -114,7 +114,7 @@
   --sb-control-lg: calc(var(--spacing, 0.25rem) * 12);
   /* The panel of a dialog or drawer. */
   /* Six steps of --spacing, so it follows the density. */
-  --sb-overlay-padding: calc(var(--spacing, 0.25rem) * 6);
+  --sb-dialog-padding: calc(var(--spacing, 0.25rem) * 6);
 }
 
 :where([data-theme='dark']) {

@@ -26,7 +26,7 @@ export interface RowGrowth {
   /** Keep the row at `rank` in view while rows are measured, until the list scrolls. */
   aim(rank: number): void;
   /** Let go of the list, whose rows get one height or go away. */
-  destroy(): void;
+  dispose(): void;
   /** The rows or their count changed from `prev` to `next` and are still to be rendered. */
   follow(prev: WindowIdentity, next: WindowIdentity): void;
   /** How many rows a page is from the cursor on, down or up: at least 1. */
@@ -232,7 +232,7 @@ export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string
   const { growth } = s;
   if (growth && rowHeight === 'auto' && s.count <= MAX_GROWING_ROWS) return;
   const offset = positionBefore(s);
-  growth?.destroy();
+  growth?.dispose();
   s.growth = null;
   s.header.style.minHeight = '';
   if (growRows(s, rowHeight)) {

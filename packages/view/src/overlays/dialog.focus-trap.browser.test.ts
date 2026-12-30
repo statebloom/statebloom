@@ -12,16 +12,16 @@ import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
 import type { PolicyPage } from '../policy-page.test.support.js';
 
 const entry = `
-import { OverlayElement } from ${overlaySource('overlay-element.ts')};
-customElements.define('sb-overlay', OverlayElement);
+import { DialogElement } from ${overlaySource('dialog.ts')};
+customElements.define('sb-dialog', DialogElement);
 // The tests write the dialog's content as markup, which Trusted Types let through a policy only.
 const markup = trustedTypes.createPolicy('fixture', { createHTML: (html) => html });
 window.openOverlay = (html) => {
   const content = document.createElement('div');
   content.innerHTML = markup.createHTML(html);
-  const element = document.createElement('sb-overlay');
+  const element = document.createElement('sb-dialog');
   Object.assign(element, { body: content, heading: 'Rename project', open: true });
-  element.addEventListener('overlay-close', () => element.remove());
+  element.addEventListener('dialog-close', () => element.remove());
   document.body.append(element);
 };
 window.claimed = [];
@@ -55,8 +55,8 @@ const focused = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const active = document.activeElement;
     if (active === null || active === document.body) return '<body>';
-    if (active.hasAttribute('data-overlay-close')) return 'close';
-    if (active.hasAttribute('data-overlay-content')) return 'content';
+    if (active.hasAttribute('data-dialog-close')) return 'close';
+    if (active.hasAttribute('data-dialog-content')) return 'content';
     return active.id || `<${active.localName}> ${active.textContent ?? ''}`;
   });
 
@@ -73,7 +73,7 @@ beforeAll(async () => {
 
 afterAll(() => fixture?.close());
 
-describe.each(engines)('OverlayElement focus trap in %s', (_name, type) => {
+describe.each(engines)('DialogElement focus trap in %s', (_name, type) => {
   let browser: Browser | undefined;
   let page: Page;
 

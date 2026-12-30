@@ -32,9 +32,9 @@ const path = (name: string): string => JSON.stringify(resolve(here, name));
 const entry = `
 import { defineToaster } from ${path('toaster-element.ts')};
 import { toast } from ${path('toast.ts')};
-import { defineOverlay } from ${path('overlay-element.ts')};
+import { defineDialog } from ${path('dialog.ts')};
 defineToaster();
-defineOverlay();
+defineDialog();
 const LONG = 600000;
 window.raise = {
   error: (message) => toast.error(message),
@@ -42,11 +42,11 @@ window.raise = {
   undo: (message) => toast.success(message, { action: { label: 'Undo', onClick: () => { window.undone = true; } } }),
 };
 window.openModal = () => {
-  const overlay = document.createElement('sb-overlay');
+  const overlay = document.createElement('sb-dialog');
   const field = document.createElement('input');
   field.id = 'field';
   Object.assign(overlay, { body: field, heading: 'Rename', open: true });
-  overlay.addEventListener('overlay-close', () => overlay.remove());
+  overlay.addEventListener('dialog-close', () => overlay.remove());
   document.body.append(overlay);
 };
 window.ready = true;

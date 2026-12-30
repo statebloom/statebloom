@@ -35,6 +35,6 @@ export const refused = () => (
     {/* @ts-expect-error -- no such option */}
     <sb-table captoin="Tasks" />
     {/* @ts-expect-error -- an open state is a boolean */}
-    <sb-overlay open="yes" />
+    <sb-dialog open="yes" />
   </>
 );

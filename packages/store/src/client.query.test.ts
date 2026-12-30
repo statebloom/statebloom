@@ -163,7 +163,7 @@ describe('query() while no frame runs', () => {
     await microtasks();
     expect(refused.settled).toEqual(['[store] the store core failed to answer the read']);
     expect(open.settled).toEqual([]);
-    await store.destroy();
+    await store.dispose();
     await microtasks();
     expect(open.settled).toEqual([expect.stringMatching(/before the read was answered/)]);
     error.mockRestore();

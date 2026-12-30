@@ -58,7 +58,7 @@
   onitem-activate={onEvent}
   onloading-change={onEvent}
   onopen-change={onEvent}
-  onoverlay-close={onEvent}
+  ondialog-close={onEvent}
   onpage-change={onEvent}
   onquery-change={onEvent}
   onrow-activate={onEvent}

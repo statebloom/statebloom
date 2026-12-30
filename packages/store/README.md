@@ -29,7 +29,7 @@ and what your server has to do.
 - **Two tabs share nothing.** Each syncs from the server by itself, and a write in one reaches the other
   through the server. An application with many tabs open can share the connection to its server in a
   `SharedWorker` of its own.
-- **Signing out is closing the store**: call `destroy()` (see "Users and sign-out").
+- **Signing out is closing the store**: call `dispose()` (see "Users and sign-out").
 
 ## Three entry points
 
@@ -502,7 +502,7 @@ core share the work out:
 - **Two lanes.** One lane is for the page: writes, dismissals, subscriptions, windows and
   reads. The other is for `applyChanges` and `flush`. Each lane runs one request at a time, in the order
   they arrived. The page's lane goes first, except that a `flush` waits for the writes made before it.
-- **Alone.** `setAuth`, `evictWorkspace`, `evictProject` and `destroy()` wait for both lanes, and what
+- **Alone.** `setAuth`, `evictWorkspace`, `evictProject` and `dispose()` wait for both lanes, and what
   comes after them waits for them. So no write or batch moves across a revocation.
 - **Chunks.** The core stores a batch in transactions of at most 2,000 rows (`SYNC_CHUNK_ROWS`). A write
   that arrives meanwhile is stored after the current one. `applyChanges` resolves after the last.
@@ -742,15 +742,15 @@ A store belongs to one user and holds one workspace: the `userId` and `workspace
 `createSyncedStore`. When the user signs out or changes workspace, close it:
 
 ```ts
-await store.destroy();
+await store.dispose();
 ```
 
-`destroy()` closes the engine and terminates the worker, and the data goes with them, unsent writes
+`dispose()` closes the engine and terminates the worker, and the data goes with them, unsent writes
 included. Send those first if the user wants to keep them: call `flush()` and wait until `syncState()`
 reports no pending write. Another user, or another workspace, gets a new store with a new worker.
 
 A store in another tab stays open. If signing out has to end it there too, tell your other tabs, for
-example with a `BroadcastChannel` of your own, and call `destroy()` in each.
+example with a `BroadcastChannel` of your own, and call `dispose()` in each.
 
 `setAuth` gives the store the credentials its submit port sends with, and must name the store's user and
 workspace. For another user it is refused, and reported through `onWorkerError` with `context.failure`
@@ -776,7 +776,7 @@ What the page has to know of each:
 
 - **A workspace.** `store.evictWorkspace(workspaceId)` deletes the workspace's rows, its writes, unsent ones
   included, and its conflicts from the open store. Every write made in the store is the workspace's, also one to
-  a table with `workspace: null`, whose rows stay. The store stays open, so call `destroy()` when there is
+  a table with `workspace: null`, whose rows stay. The store stays open, so call `dispose()` when there is
   nothing left to show.
 - **A project.** `store.evictProject(projectId)` deletes the project's rows, the writes to its entities and
   its conflicts, and leaves the rest of the workspace.
@@ -785,7 +785,7 @@ What the page has to know of each:
   after its eviction was answered"; `client.coalesce.test.ts`). One whose query fails keeps the window it had, and
   `onWorkerError` hears of it (see "When a query runs again"). They reject with `EvictError`: `failure` is
   `'not-deleted'` when the deletion failed, and the data is then still readable, so ask again, or call
-  `destroy()`. It is `'closed'` when the store closed first.
+  `dispose()`. It is `'closed'` when the store closed first.
 - **Other tabs** have stores of their own. Ask in each.
 - **Stop the feed first.** A sync batch applied after the eviction writes its rows again.
 - **Start it again after a project's eviction**, from a snapshot. The eviction also deletes comments whose task

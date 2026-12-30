@@ -187,8 +187,8 @@ const rows: readonly Row[] = [
     german: 'Dialog schließen',
     own: { close: 'Close settings' },
     ownText: 'Close settings',
-    read: label('[data-overlay-close]'),
-    tag: 'sb-overlay',
+    read: label('[data-dialog-close]'),
+    tag: 'sb-dialog',
   },
   {
     options: { files: [new File(['a'], 'a.txt')], label: 'Files' },
@@ -430,18 +430,18 @@ describe('the functions that render or open something', () => {
     stop();
   });
 
-  it('dialog() and drawer() take messages, also in an update', async () => {
+  it('openDialog() and openDrawer() take messages, also in an update', async () => {
     provideMessages((locale) => (locale === 'de' ? de : undefined));
     for (const handle of [
-      ui.dialog({ messages: { close: 'Leave' }, onClose: () => {}, heading: 'A' }),
-      ui.drawer({
+      ui.openDialog({ messages: { close: 'Leave' }, onClose: () => {}, heading: 'A' }),
+      ui.openDrawer({
         messages: { close: 'Leave' },
         onClose: () => {},
         placement: 'inline-end',
         heading: 'A',
       }),
     ]) {
-      const close = (): string | null | undefined => label('[data-overlay-close]')(document.body);
+      const close = (): string | null | undefined => label('[data-dialog-close]')(document.body);
       expect(close()).toBe('Leave');
       handle.update({ messages: {} });
       await taskEnd();
@@ -450,7 +450,7 @@ describe('the functions that render or open something', () => {
       await taskEnd();
       expect(close()).toBe('Dialog schließen');
       messageLocale.set(undefined);
-      handle.destroy();
+      handle.dispose();
     }
   });
 });

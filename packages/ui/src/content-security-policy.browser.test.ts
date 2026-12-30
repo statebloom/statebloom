@@ -24,7 +24,7 @@ const entry = `
 import { html, registerIcons } from ${view('')};
 import { defineCombobox, defineMenu, defineSelect } from ${view('/overlays')};
 import { defineDatePicker } from ${local('date-picker.ts')};
-import { dialog } from ${local('dialog.ts')};
+import { openDialog } from ${local('dialog.ts')};
 registerIcons({
   ArrowLeft: { directional: true, fragment: html\`<path d="M15 18l-6-6 6-6" />\` },
   ArrowRight: { directional: true, fragment: html\`<path d="M9 18l6-6-6-6" />\` },
@@ -39,7 +39,7 @@ Object.assign(document.getElementById('city'), {
   options: [{ label: 'Athens', value: 'ath' }, { label: 'Berlin', value: 'ber' }],
 });
 document.getElementById('open').addEventListener('click', () => {
-  const handle = dialog({ heading: 'Rename', body: 'Text', onClose: () => handle.destroy() });
+  const handle = openDialog({ heading: 'Rename', body: 'Text', onClose: () => handle.dispose() });
 });
 document.body.dataset.ready = 'true';
 `;
@@ -145,7 +145,7 @@ describe.each([chromium, firefox, webkit])('components under the policy', (type)
   it(`a dialog, a combobox and a date picker open and take a choice in ${engine}`, async () => {
     await page.click('#open');
     expect(await page.locator('dialog[open]').isVisible()).toBe(true);
-    await page.click('[data-overlay-close]');
+    await page.click('[data-dialog-close]');
     await page.waitForSelector('dialog', { state: 'detached' });
 
     await page.click('#city input');

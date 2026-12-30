@@ -34,7 +34,7 @@ const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> 
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
 });

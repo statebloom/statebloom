@@ -395,7 +395,7 @@ The consumer contract and most of the design reasoning for the date picker are i
 
 ## dialog.ts
 
-`OverlayElement` in `@statebloom/view` owns everything that makes a modal correct: the native
+`DialogElement` in `@statebloom/view` owns everything that makes a modal correct: the native
 `<dialog>` with `showModal()`, the focus trap (moving focus itself on every Tab), initial focus
 that keeps an `autofocus` element in the body and never scrolls a long text to its action, focus restore with a fallback when the invoker is gone,
 Escape through the native `cancel` event, a backdrop hit-test by coordinates so a click on the
@@ -403,28 +403,28 @@ dialog's own padding does not discard form state, `aria-labelledby`/`aria-descri
 small-viewport height containment. This module composes it and adds only the handle, the role and
 the body shape.
 
-The message catalog has no action labels. `OverlayElement` takes its close button's label from the
+The message catalog has no action labels. `DialogElement` takes its close button's label from the
 catalog because the caller never sees or configures that button. Action labels are the opposite case:
 "Delete project" or "Keep editing" is the decision the caller is making, never boilerplate, and a
 built-in "OK" or "Cancel" would be wrong more often than right. An application's default such as
 `i18n.t('common.cancel')` is application policy, which the two-layer split keeps out of the generic
 layer. The application resolves the string and passes it down.
 
-`alertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
+`openAlertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
 
 - The APG Alert and Message Dialogs pattern says when to use the role without requiring Escape
   suppression, and the underlying Dialog (Modal) pattern still lists Escape as closing it.
 - Suppressing Escape is the ingredient of a keyboard trap (WCAG 2.1.2). It is defensible only because
-  `OverlayElement` always renders an explicit close control. That makes suppression a legitimate
+  `DialogElement` always renders an explicit close control. That makes suppression a legitimate
   option, but unsafe as a default.
 - A destructive confirmation usually should still close with Escape: Escape means "cancel",
   the safe outcome.
 
-What `alertDialog()` does add is semantic: the explicit role and a required `description`, so the
+What `openAlertDialog()` does add is semantic: the explicit role and a required `description`, so the
 APG expectation that the message is referenced by `aria-describedby` is guaranteed by the types
 rather than left to each call site.
 
-Registration happens when `dialog()` is first called, never at module load, so one call is all an
+Registration happens when `openDialog()` is first called, never at module load, so one call is all an
 adopter needs, while a host that bound its own tag passes it and hits `defineElement`'s
 same-constructor no-op path.
 
@@ -434,20 +434,20 @@ scrolls under it, and the overlay could not tell such a control from one in view
 always in view must not take the initial focus on a text nobody has read, so it takes it only when the
 whole body shows (#665).
 
-The module adds no background, border or colour-coded state (the surface is `OverlayElement`'s), so
+The module adds no background, border or colour-coded state (the surface is `DialogElement`'s), so
 `tone-forced-colors.ts` has nothing to do here. A dialog announces itself by being a modal `<dialog>`
 with an accessible name (and, for `alertdialog`, a description); it must not also push a live-region
 message.
 
 ## drawer.ts
 
-The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
+The drawer composes `DialogElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
 `dialogFooter()` and `DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
 right-aligned `actions`) applies unchanged. The tag rule and the absence of a tone axis, fixed
 heights and `aria-live` follow from the same reasoning as in `dialog.ts`.
 
 Placement uses logical names because a primitive uses logical properties by default
-(`design_system_authoring.md` §5j). `OverlayElement` places an edge drawer with the logical
+(`design_system_authoring.md` §5j). `DialogElement` places an edge drawer with the logical
 `start-0`/`end-0` insets, which mirror under `dir="rtl"` without script. `'block-end'` is a physical
 bottom anchor on purpose: the block axis never mirrors under `dir`, so there is no logical block-end
 distinct from the bottom, and no `'block-start'` is needed.
@@ -471,11 +471,11 @@ pure, exported function lets `drawer.a11y.test.ts` prove the mirroring directly.
 There is one primitive with a `placement` axis rather than shadcn's Drawer and Sheet. shadcn ships two
 because they sit on two libraries with different gesture capabilities (Vaul and Radix Dialog).
 A bottom sheet and a side panel are both a modal surface anchored
-to an edge. One `OverlayElement` backs every modal shape here, so there is no such asymmetry, and the
+to an edge. One `DialogElement` backs every modal shape here, so there is no such asymmetry, and the
 smaller API wins.
 
-`size` reuses `OverlaySize`'s `sm`/`md`/`lg`/`xl` steps rather than a second scale.
-`overlay-element.ts`'s `drawerSurfaceClass()` applies them as a `max-w-*` width cap for inline
+`size` reuses `DialogSize`'s `sm`/`md`/`lg`/`xl` steps rather than a second scale.
+`dialog.ts`'s `drawerSurfaceClass()` applies them as a `max-w-*` width cap for inline
 placements, the same as the centered dialog, so `w-full` fills a narrow viewport and the step caps a
 wide one (SC 1.4.10). `applyOverlayHeightCap()` applies the same magnitudes as a height cap for
 `block-end`, combined with the `dvh` viewport limit (the viewport height less 2rem and the safe-area
@@ -499,7 +499,7 @@ the controller does: under `prefers-reduced-motion: reduce`, or where `Element.a
 the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
 drawer simply appears.
 
-Exit needs a hook before the dialog closes. `OverlayElement` (Escape, backdrop click
+Exit needs a hook before the dialog closes. `DialogElement` (Escape, backdrop click
 or the close button) closes the native `<dialog>`, and the dialog's `open:flex` display utilities
 are gated on `[open]` (a bare `.flex` would outrank the UA's `dialog { display: none }` and keep a
 closed dialog visible), so once `open` drops nothing is painted. `beforeClose`
@@ -508,9 +508,9 @@ is an optional async hook it awaits first. `openDrawer()` passes one that plays
 
 - The dialog stays open, painted and focus-trapped for the whole animation. The close event,
   `onClose()` and focus restore then run in their usual order, so a caller whose `onClose` calls
-  `handle.destroy()` removes the node just after the slide, the exit-then-remove order §5c asks for.
+  `handle.dispose()` removes the node just after the slide, the exit-then-remove order §5c asks for.
 - Under reduced motion the hook's promise is already resolved, so the close is immediate.
-- The hook is opaque: `OverlayElement` awaits a promise and knows nothing about motion. That keeps the
+- The hook is opaque: `DialogElement` awaits a promise and knows nothing about motion. That keeps the
   layering legal, since `@statebloom/view` sits below this package and cannot hold a placement-aware
   animation or import Motion. Every other overlay sets no hook and closes synchronously.
 
@@ -519,7 +519,7 @@ No `transform` outlives a slide. A transformed element is the containing block o
 instead of the viewport. The slide uses the default `fill: 'none'`, so its effect ends with it and
 nothing is written to the `<dialog>`'s style. The resting position is the untransformed one, so the
 exit starts where the enter ended. Enter and exit share one slide state: a close during the
-slide-in cancels the enter, and `destroy()` cancels whichever slide is running. A cancelled
+slide-in cancels the enter, and `dispose()` cancels whichever slide is running. A cancelled
 animation's `finished` rejects, so `slide()` resolves on both outcomes and a close never waits on
 a frame, which a hidden tab does not deliver.
 

@@ -126,7 +126,7 @@ export const ROWS = [
     ],
     entries: { weight: ['1234.5'] },
   }),
-  row('sb-overlay', {
+  row('sb-dialog', {
     roles: [
       ['dialog', 'Delete project'],
       ['button', 'Close dialog'],

@@ -38,7 +38,7 @@
 // do not overlap, so at one of them at least half of the control shows. It stays at the edge it moved
 // to until the last toast is gone. The page's scroll container is never touched.
 //
-// Modal dialogs. While a modal `<dialog>` opened by `OverlayElement` is open, everything outside it
+// Modal dialogs. While a modal `<dialog>` opened by `DialogElement` is open, everything outside it
 // is inert and (Chromium, VoiceOver) outside the accessibility tree, so the toaster moves into the
 // topmost open modal dialog (`open-modals.ts`) and back to its original position once none is open:
 //   - A relocation keeps the toaster's state. Its callbacks do nothing during one, so every timer

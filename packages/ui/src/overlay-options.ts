@@ -1,4 +1,4 @@
-// The `<sb-overlay>` that `dialog()`, `alertDialog()` and `drawer()` open, its handle, and the body and
+// The `<sb-dialog>` that `openDialog()`, `openAlertDialog()` and `openDrawer()` open, its handle, and the body and
 // footer of its content. Internal: `dialog.ts` re-exports `dialogBody` and `dialogFooter`.
 import {
   html,
@@ -8,7 +8,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
-import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
+import { defineDialog, type DialogElement } from '@statebloom/view/overlays';
 import { button } from './button.js';
 import { cn } from './cn.js';
 import type { DialogAction, DialogOptions } from './dialog.js';
@@ -93,15 +93,15 @@ function container(): HTMLElement {
  */
 export function openOverlay<O extends DialogOptions>(
   options: O,
-  configure: (element: OverlayElement, options: O) => void
+  configure: (element: DialogElement, options: O) => void
 ) {
-  const tag = options.tag ?? resolveTag('overlay');
+  const tag = options.tag ?? resolveTag('dialog');
   // Caller-invoked (never a module-load side effect), guarded and idempotent; see dialog.ts.
-  defineOverlay(tag);
+  defineDialog(tag);
 
   let current = options;
   let destroyed = false;
-  const element = document.createElement(tag) as OverlayElement;
+  const element = document.createElement(tag) as DialogElement;
   const body = container();
   const footer = container();
   /** Render the content and write the options, which the element shows with its next render. */
@@ -134,7 +134,7 @@ export function openOverlay<O extends DialogOptions>(
     return parts;
   };
   const parts = show();
-  element.addEventListener('overlay-close', (event) => {
+  element.addEventListener('dialog-close', (event) => {
     // One from an overlay in the body bubbles through this one.
     if (event.target === element) current.onClose();
   });
@@ -143,7 +143,7 @@ export function openOverlay<O extends DialogOptions>(
   document.body.append(element);
 
   const handle = {
-    destroy: (): void => {
+    dispose: (): void => {
       if (destroyed) return;
       destroyed = true;
       // An overlay that leaves the document closes and restores focus.

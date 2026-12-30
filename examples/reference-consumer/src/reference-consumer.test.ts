@@ -31,7 +31,7 @@ type Bookmarks = StoreHandle<ReferenceTable>;
 let consumer: Bookmarks | undefined;
 
 afterEach(async () => {
-  await consumer?.destroy();
+  await consumer?.dispose();
   consumer = undefined;
 });
 

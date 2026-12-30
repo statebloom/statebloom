@@ -28,7 +28,7 @@ const columns: Column<Row>[] = [
 const ROW_H = 20;
 let container: HTMLElement;
 // Undisposed instances leave their per-row effects and container listeners live for the rest of
-// the file; disposing in afterEach (even when a test already calls destroy() itself)
+// the file; disposing in afterEach (even when a test already calls dispose() itself)
 // guards against a test throwing before reaching its own cleanup.
 let currentList: VirtualList<Row> | undefined;
 
@@ -55,7 +55,7 @@ const reset = (rows: Row[]): ProjectionDelta<Row> => ({
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   // The announcer mounts as a sibling of the grid; clear stray live regions between tests.
@@ -74,7 +74,7 @@ describe('grid keydown latency-budget wiring', () => {
     expect(measureBudgetSpy).toHaveBeenCalledWith('grid-key-handler', 16, expect.any(Function));
     // The wrapped work still ran (cursor actually moved from its initial rank 0) — transparent wrap.
     expect(list.selectedRank).toBe(1);
-    list.destroy();
+    list.dispose();
   });
 
   it('still runs the wrapped selection logic even when the budget gate is bypassed by the mock', () => {
@@ -83,6 +83,6 @@ describe('grid keydown latency-budget wiring', () => {
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(list.selectedRank).toBe(2);
-    list.destroy();
+    list.dispose();
   });
 });

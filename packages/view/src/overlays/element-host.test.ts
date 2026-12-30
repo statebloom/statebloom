@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineResizable } from '../resizable.js';
 import { defineCombobox } from './combobox.js';
 import { defineCommand } from './command-element.js';
-import { defineOverlay } from './overlay-element.js';
+import { defineDialog } from './dialog.js';
 import { definePopover } from './popover-element.js';
 import { defineTooltip } from './tooltip-element.js';
 
@@ -14,7 +14,7 @@ const early = new Map<string, HTMLElement>();
 const EARLY: ReadonlyArray<readonly [tag: string, properties: object]> = [
   ['sb-combobox', { label: 'City', options: [] }],
   ['sb-command', { items: [], label: 'Actions' }],
-  ['sb-overlay', { body: html`Body`, heading: 'Rename', open: true }],
+  ['sb-dialog', { body: html`Body`, heading: 'Rename', open: true }],
   ['sb-popover', { align: 'end' }],
   ['sb-tooltip', { placement: 'bottom' }],
 ];
@@ -27,7 +27,7 @@ beforeAll(() => {
   }
   defineCombobox();
   defineCommand();
-  defineOverlay();
+  defineDialog();
   definePopover();
   defineResizable();
   defineTooltip();
@@ -51,8 +51,8 @@ describe('properties assigned before the tag is defined', () => {
   });
 
   it('open an overlay', () => {
-    expect(early.get('sb-overlay')!.innerHTML).toContain('Rename');
-    expect(early.get('sb-overlay')).toMatchObject({ open: true });
+    expect(early.get('sb-dialog')!.innerHTML).toContain('Rename');
+    expect(early.get('sb-dialog')).toMatchObject({ open: true });
   });
 
   it('keep a popover alignment and a tooltip placement', () => {
@@ -65,12 +65,12 @@ describe('properties assigned before the tag is defined', () => {
 
 describe('an overlay set up before it is in the document', () => {
   it('opens when it is inserted, and stays closed when only moved after a close', () => {
-    const overlay = document.createElement('sb-overlay');
+    const overlay = document.createElement('sb-dialog');
     Object.assign(overlay, { body: document.createElement('p'), heading: 'Rename', open: true });
     document.body.append(overlay);
     const dialog = overlay.querySelector('dialog')!;
     expect(dialog.open).toBe(true);
-    overlay.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+    overlay.querySelector<HTMLElement>('[data-dialog-close]')!.click();
     expect(dialog.open).toBe(false);
     document.body.prepend(overlay);
     expect(dialog.open).toBe(false);

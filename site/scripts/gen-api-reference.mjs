@@ -107,7 +107,7 @@ const SUBPATHS = {
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
     { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
     { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },
-    { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
+    { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `DialogElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
   ],
   store: [
     { entryRelative: 'src/worker.ts', slug: 'worker', summary: 'What the module of a store worker imports beside the root: `createStoreCore`, `runStoreCore`, `createQueryBuilder` and their types.' },
@@ -146,7 +146,7 @@ const AC4_PRIMARY_EXPORTS = new Map([
   ['overlays/combobox.ts', 'ComboboxElement'],
   ['overlays/select.ts', 'SelectElement'],
   ['overlays/menu-element.ts', 'MenuElement'],
-  ['overlays/overlay-element.ts', 'OverlayElement'],
+  ['overlays/dialog.ts', 'DialogElement'],
   ['overlays/popover-element.ts', 'PopoverElement'],
   ['overlays/tooltip-element.ts', 'TooltipElement'],
   ['overlays/toaster-element.ts', 'ToasterElement'],

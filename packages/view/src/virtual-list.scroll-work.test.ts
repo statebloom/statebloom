@@ -77,7 +77,7 @@ async function scrollTo(top: number): Promise<string[]> {
 
 beforeAll(enableGrowingRows);
 afterEach(() => {
-  list.destroy();
+  list.dispose();
   document.body.replaceChildren();
 });
 

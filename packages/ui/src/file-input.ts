@@ -38,12 +38,7 @@ import { announce } from '@statebloom/view/announcer';
 import { composeDescribedBy } from './aria.js';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import {
-  fieldErrorMessage,
-  fieldNotes,
-  ownFieldLabel,
-  separateLabelClass,
-} from './field-label.js';
+import { fieldErrorMessage, fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import {
   acceptedTypes,
   brokenLimit,

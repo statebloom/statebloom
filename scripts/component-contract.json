@@ -381,10 +381,10 @@
       "properties": ["items", "filter"],
       "events": ["query-change", "item-activate"]
     },
-    "sb-overlay": {
+    "sb-dialog": {
       "attributes": ["open", "heading", "description", "placement", "size", "alert", "persistent"],
       "properties": ["body", "footer", "initialFocus", "fallbackFocus", "beforeClose"],
-      "events": ["overlay-close"]
+      "events": ["dialog-close"]
     },
     "sb-table": {
       "attributes": [

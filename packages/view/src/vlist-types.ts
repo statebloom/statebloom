@@ -86,7 +86,7 @@ export interface VirtualListKeymap<Row> {
      * Fired with `open` true when the preview opens, and again whenever it should show something
      * else: the cursor moved, or a delta changed the row's rank or data, delivered a row that was
      * null, or put another row under the cursor. Fired once with `open` false when it closes, which
-     * a delta that leaves no row at the cursor also does. Not fired by `destroy()`.
+     * a delta that leaves no row at the cursor also does. Not fired by `dispose()`.
      */
     onPreview: (rank: number, row: Row | null, open: boolean) => void;
   };
@@ -326,7 +326,7 @@ export interface VirtualListOptions<Row> {
 }
 
 /** The handle {@link createVirtualList} returns: apply a {@link ProjectionDelta}, drive selection/
- * editing programmatically, and `destroy()` to unmount and restore the caller's container. */
+ * editing programmatically, and `dispose()` to unmount and restore the caller's container. */
 export interface VirtualList<Row> {
   apply(delta: ProjectionDelta<Row>): void;
   /**
@@ -345,7 +345,7 @@ export interface VirtualList<Row> {
    * no-op when none is open.
    */
   closePreview(): void;
-  destroy(): void;
+  dispose(): void;
   /** The cell currently in edit mode, or null. */
   readonly editing: { columnKey: string; rank: number } | null;
   /** Move the roving cursor by `delta` and range-extend the selection from the anchor. */

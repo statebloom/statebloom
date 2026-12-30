@@ -4,7 +4,7 @@ import './test-setup.js';
 // The merge entry: `font-[family-name:inherit]` must not be merged away, nor take a weight with it.
 import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
-import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
+import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
@@ -41,7 +41,7 @@ beforeAll(async () => {
   defineDeclarativeForm();
   defineCombobox();
   defineCommand();
-  defineOverlay();
+  defineDialog();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -202,8 +202,8 @@ describe('native controls take the parent font', () => {
 
   it('the overlay close button', () => {
     const host = mount(html``);
-    configured(host, 'sb-overlay', { body: 'Text', heading: 'Details', open: true });
-    expectParentFont(host, '[data-overlay-close]');
+    configured(host, 'sb-dialog', { body: 'Text', heading: 'Details', open: true });
+    expectParentFont(host, '[data-dialog-close]');
   });
 });
 

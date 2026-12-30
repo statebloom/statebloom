@@ -141,8 +141,8 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                  |
 | `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                  |
 | `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group`  |
-| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                  |
-| `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                  |
+| `dialog`            | handle            | `openDialog`, `openAlertDialog`, `dialogBody`, `dialogFooter`                                                                                                     | n/a                  |
+| `drawer`            | handle            | `openDrawer`                                                                                                                                                      | n/a                  |
 
 `cn` (the class merge) and `composeDescribedBy` are exported from the root as well. The element
 primitives also have their `<NAME>_DEFAULT_TAG` constant (e.g. `TABS_DEFAULT_TAG`).
@@ -266,7 +266,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
   here.
 - `size` lists the values of the element's `size` attribute.
 - The compound elements these primitives compose (`sb-radio`, `sb-toggle`, the accordion and select
-  parts, `sb-overlay`) belong to `@statebloom/view`. Their `:state()` names and events are in that
+  parts, `sb-dialog`) belong to `@statebloom/view`. Their `:state()` names and events are in that
   package's `custom-elements.json`.
 - There is no `::part()` and no `part` attribute: the elements render into the light DOM, so a
   descendant selector reaches everything.
@@ -339,7 +339,7 @@ only**; the `@statebloom/view` core takes no `tailwind-merge` dependency (it shi
 **Per-component byte budget (gzip, `src/cn.node.test.ts`).** Importing only the template function,
 bundled with vite, minified ESM, browser: `skeleton` 3,746 → ≤ 4,400; `badge` 4,012 → ≤ 4,700; `card`
 3,953 → ≤ 4,700; `button` 7,768 → ≤ 8,900; `dialog` 26,321 → ≤ 27,500; the merge entry alone is 9,904.
-The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `dialog()` creates an `<sb-overlay>`, which is in its number.
+The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `openDialog()` creates an `<sb-dialog>`, which is in its number.
 
 `cn` reads `sb:px-3` as `px-3`, and is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
 `text-2xs`, `duration-fast`/`-base`/`-slow`, `ease-standard`, `rounded-control`, `rounded-surface`,
@@ -961,7 +961,7 @@ two bridged keys `--ring-width-focus` and `--outline-width-focus`, beside the co
 `stroke-width="2"`. Both are `:root` custom properties, so re-pointing either on `:root` changes
 every component at once. A host that supplies its own `@theme` instead of `tokens.css` defines
 `--ring-width-focus`, `--outline-width-focus` and `--stroke-width-icon`, or focus indicators lose
-their width. The modal scrim behind `dialog()` and `drawer()` is `backdrop:bg-overlay`, the
+their width. The modal scrim behind `openDialog()` and `openDrawer()` is `backdrop:bg-overlay`, the
 per-theme `--sb-overlay`.
 
 **Container breakpoints.** The primitives that reflow by their own width use three container
@@ -1843,10 +1843,10 @@ such buttons in view under a long form:
 
 ```ts
 const actions = (loading = false): DialogAction[] => [
-  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.destroy() },
+  { id: 'cancel', label: 'Cancel', onSelect: () => loading || handle.dispose() },
   { id: 'save', label: 'Save', type: 'submit', form: 'edit-task', loading, onSelect: () => {} },
 ];
-const handle = dialog({
+const handle = openDialog({
   heading: 'Edit task',
   actions: actions(),
   body: declarativeForm({
@@ -2403,7 +2403,7 @@ any other item; it draws no check mark, so add one from `aria-checked`. In all t
 character moves to the next item whose label starts with it; typing it again cycles through the
 matches.
 
-## `dialog`, `alertDialog` and `drawer`: the panel
+## `openDialog`, `openAlertDialog` and `openDrawer`: the panel
 
 The `actions` are a footer under the content. It stays in view while the content scrolls, and it
 scrolls with the content where the panel is too low for both, for example at 400% zoom.
@@ -2412,7 +2412,7 @@ scrolls with the content where the panel is too low for both, for example at 400
 changes its padding, border and radius:
 
 ```ts
-dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.destroy() });
+openDialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.dispose() });
 ```
 
 ```css
@@ -2423,17 +2423,17 @@ dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.de
 }
 ```
 
-The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
+The tokens do it for every dialog and drawer: `--sb-dialog-padding`, `--sb-border` and
 `--sb-radius-lg`.
 
 An `update()` with other `actions` knows an action again by its `id`, else by its `label`. The button of that
 action stays, with the focus if it has it. So give an `id` to an action whose label changes, such as "Save" and
-"Saving…", or whose label is a template you build for each update. After `destroy()` an `update()` does nothing.
+"Saving…", or whose label is a template you build for each update. After `dispose()` an `update()` does nothing.
 
-`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
+`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-dialog>`
 you open yourself.
 
-## `dialog`, `alertDialog` and `drawer`: where focus goes
+## `openDialog`, `openAlertDialog` and `openDrawer`: where focus goes
 
 When one of these opens, focus goes to the first of these that can take it:
 
@@ -2441,7 +2441,7 @@ When one of these opens, focus goes to the first of these that can take it:
    action an `id` and name it here to start an alert dialog on its safe action when the destructive
    one comes first:
    ```ts
-   const handle = alertDialog({
+   const handle = openAlertDialog({
      heading: 'Discard changes?',
      description: 'Your unsaved edits will be lost.',
      actions: [
@@ -2449,7 +2449,7 @@ When one of these opens, focus goes to the first of these that can take it:
        { id: 'keep-editing', label: 'Keep editing', variant: 'primary', onSelect: keep },
      ],
      initialFocus: 'keep-editing',
-     onClose: () => handle.destroy(),
+     onClose: () => handle.dispose(),
    });
    ```
 2. An element in `body` with the `autofocus` attribute.
@@ -2469,7 +2469,7 @@ start of the value. To choose the caret or a selection, set it before you open t
 a command palette (`sb-command`), or any field whose `aria-controls` names a list that shows a selected row,
 also gets the focus two frames later, so that NVDA reads the dialog first.
 
-When it closes, or `destroy()` removes it, focus returns to the element that had it before the
+When it closes, or `dispose()` removes it, focus returns to the element that had it before the
 dialog opened. If that element has left the document (a "Delete" confirmation opened from the row it
 deletes) or cannot take focus, focus goes to the element `fallbackFocus()` returns. It is called at
 that moment, so it can return an element created by the change. Without it, or when it returns

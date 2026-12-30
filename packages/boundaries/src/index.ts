@@ -19,7 +19,7 @@ export interface ProjectionResult<Row> {
   start: number;
 }
 
-/** Detaches a subscription registered via {@link ProjectionSource.subscribe}. */
+/** Ends a subscription to a source of data, such as one registered via {@link ProjectionSource.subscribe}. */
 export type Unsubscribe = () => void;
 
 /** The swappable engine seam a store implements once and every renderer consumes identically. */

@@ -5,7 +5,7 @@
 // dispatched Tab, the picker did it. `date-picker.focus.browser.test.ts` drives real key presses.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
+import { defineDialog, type DialogElement } from '@statebloom/view/overlays';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
 import { mountPicker } from './date-picker.test.support.js';
@@ -91,9 +91,9 @@ describe('DatePickerElement focus trap', () => {
         this.setAttribute('open', '');
       };
     }
-    defineOverlay('sb-overlay');
+    defineDialog('sb-dialog');
     const content = document.createElement('div');
-    const overlay = document.createElement('sb-overlay') as OverlayElement;
+    const overlay = document.createElement('sb-dialog') as DialogElement;
     Object.assign(overlay, { body: content, heading: 'Move task', open: true });
     document.body.append(overlay);
     const el = picker(content);

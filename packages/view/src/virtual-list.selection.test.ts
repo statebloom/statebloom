@@ -76,7 +76,7 @@ const key = (k: string, mods: Partial<KeyboardEventInit> = {}): void => {
 };
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
 });
@@ -963,11 +963,11 @@ describe('VirtualList — dev warning for rank-based selection/editing', () => {
     const diagnostics = capture();
     try {
       mount({ onSelectionChange: () => {} });
-      currentList?.destroy();
+      currentList?.dispose();
       mount({ onEditCommit: () => {} });
-      currentList?.destroy();
+      currentList?.dispose();
       mount({ onSelectionChange: () => {}, rowId: (r) => r.id }); // identity-keyed: no warning
-      currentList?.destroy();
+      currentList?.dispose();
       mount(); // neither callback: nothing to warn about
     } finally {
       diagnostics.stop();

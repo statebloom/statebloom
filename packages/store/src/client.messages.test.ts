@@ -69,7 +69,7 @@ const notes: ProjectionDefinition<unknown, Row> = {
 let engine: PgliteEngine | undefined;
 let store: StoreHandle<'notes'> | undefined;
 afterEach(async () => {
-  await store?.destroy();
+  await store?.dispose();
   store = undefined;
   engine = undefined;
 });

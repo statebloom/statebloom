@@ -112,7 +112,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  list?.destroy();
+  list?.dispose();
   list = undefined;
   for (const el of [before, container, after]) el.remove();
   clicked.mockClear();
@@ -414,7 +414,7 @@ describe('VirtualList cell controls: a focused control stays with its row', () =
       expect(document.activeElement).toBe(at(0, '.name'));
       grid.apply(reset(change(rows)));
       expect(document.activeElement).toBe(container);
-      grid.destroy();
+      grid.dispose();
       list = undefined;
     }
   });

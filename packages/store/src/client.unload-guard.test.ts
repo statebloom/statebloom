@@ -76,7 +76,7 @@ describe('asking before the page unloads', () => {
     vi.stubGlobal('removeEventListener', page.removeEventListener.bind(page));
   });
   afterEach(async () => {
-    await store?.destroy();
+    await store?.dispose();
     store = undefined;
     vi.unstubAllGlobals();
   });
@@ -144,7 +144,7 @@ describe('asking before the page unloads', () => {
     void write(first);
     const second = await boot();
     void write(second);
-    await first.destroy();
+    await first.dispose();
     expect(asks()).toBe(true);
   });
 
@@ -152,7 +152,7 @@ describe('asking before the page unloads', () => {
     const opened = await boot();
     void write(opened);
     tellPending(1);
-    await opened.destroy();
+    await opened.dispose();
     expect(asks()).toBe(false);
   });
 

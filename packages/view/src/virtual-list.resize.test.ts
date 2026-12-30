@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -155,7 +155,7 @@ describe('VirtualList — container resize', () => {
     const observer = StubResizeObserver.instances[0];
     expect(observer?.targets.has(container)).toBe(true);
 
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(observer?.disconnected).toBe(true);
   });
@@ -231,7 +231,7 @@ describe('VirtualList — container resize', () => {
     height = 600;
     container.dispatchEvent(new Event('scroll'));
     expect(visibleRanks()).toEqual(range(0, 34));
-    expect(() => list.destroy()).not.toThrow();
+    expect(() => list.dispose()).not.toThrow();
     currentList = undefined;
   });
 

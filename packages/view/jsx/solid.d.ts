@@ -6,9 +6,9 @@ import type {} from '../dist/accordion.js';
 import type {} from '../dist/overlays/combobox.js';
 import type {} from '../dist/overlays/command-element.js';
 import type {} from '../dist/overlays/context-menu-element.js';
+import type {} from '../dist/overlays/dialog.js';
 import type {} from '../dist/overlays/menu-element.js';
 import type {} from '../dist/overlays/menubar-element.js';
-import type {} from '../dist/overlays/overlay-element.js';
 import type {} from '../dist/overlays/popover-element.js';
 import type {} from '../dist/overlays/select.js';
 import type {} from '../dist/overlays/toaster-element.js';
@@ -240,87 +240,72 @@ export interface SolidViewElements {
       'attr:placement'?: string | undefined;
     }
   >;
-  'sb-menu': Tag<
-    'sb-menu',
+  'sb-dialog': Tag<
+    'sb-dialog',
     {
-      /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected. */
-      'placement'?: HTMLElementTagNameMap['sb-menu']['placement'] | undefined;
-      /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected. */
-      'prop:placement'?: HTMLElementTagNameMap['sb-menu']['placement'] | undefined;
-      'attr:placement'?: string | undefined;
-    }
-  >;
-  'sb-menubar': Tag<
-    'sb-menubar',
-    {
-    }
-  >;
-  'sb-overlay': Tag<
-    'sb-overlay',
-    {
-      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`. */
-      'open'?: HTMLElementTagNameMap['sb-overlay']['open'] | undefined;
+      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`. */
+      'open'?: HTMLElementTagNameMap['sb-dialog']['open'] | undefined;
       /** The visible title, and the dialog's accessible name. */
-      'heading'?: HTMLElementTagNameMap['sb-overlay']['heading'] | undefined;
+      'heading'?: HTMLElementTagNameMap['sb-dialog']['heading'] | undefined;
       /** A subtitle under the heading, and the dialog's accessible description. */
-      'description'?: HTMLElementTagNameMap['sb-overlay']['description'] | undefined;
-      /** Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
-      'placement'?: HTMLElementTagNameMap['sb-overlay']['placement'] | undefined;
+      'description'?: HTMLElementTagNameMap['sb-dialog']['description'] | undefined;
+      /** Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
+      'placement'?: HTMLElementTagNameMap['sb-dialog']['placement'] | undefined;
       /** Width of the surface, or the greatest height of one at `block-end`. */
-      'size'?: HTMLElementTagNameMap['sb-overlay']['size'] | undefined;
+      'size'?: HTMLElementTagNameMap['sb-dialog']['size'] | undefined;
       /** A message that interrupts the user and needs an answer: `role="alertdialog"`. Give it a `description` too, which that role expects. */
-      'alert'?: HTMLElementTagNameMap['sb-overlay']['alert'] | undefined;
+      'alert'?: HTMLElementTagNameMap['sb-dialog']['alert'] | undefined;
       /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
-      'persistent'?: HTMLElementTagNameMap['sb-overlay']['persistent'] | undefined;
+      'persistent'?: HTMLElementTagNameMap['sb-dialog']['persistent'] | undefined;
       /** Classes for the root the element renders. */
-      'root-class'?: HTMLElementTagNameMap['sb-overlay']['rootClass'] | undefined;
+      'root-class'?: HTMLElementTagNameMap['sb-dialog']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
-      'test-id'?: HTMLElementTagNameMap['sb-overlay']['testId'] | undefined;
+      'test-id'?: HTMLElementTagNameMap['sb-dialog']['testId'] | undefined;
       /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
-      'body'?: HTMLElementTagNameMap['sb-overlay']['body'] | undefined;
+      'body'?: HTMLElementTagNameMap['sb-dialog']['body'] | undefined;
       /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both. */
-      'footer'?: HTMLElementTagNameMap['sb-overlay']['footer'] | undefined;
+      'footer'?: HTMLElementTagNameMap['sb-dialog']['footer'] | undefined;
       /** Overrides the built-in text for this element. */
-      'messages'?: HTMLElementTagNameMap['sb-overlay']['messages'] | undefined;
-      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`. */
-      'prop:open'?: HTMLElementTagNameMap['sb-overlay']['open'] | undefined;
+      'messages'?: HTMLElementTagNameMap['sb-dialog']['messages'] | undefined;
+      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`. */
+      'prop:open'?: HTMLElementTagNameMap['sb-dialog']['open'] | undefined;
       /** The visible title, and the dialog's accessible name. */
-      'prop:heading'?: HTMLElementTagNameMap['sb-overlay']['heading'] | undefined;
+      'prop:heading'?: HTMLElementTagNameMap['sb-dialog']['heading'] | undefined;
       /** A subtitle under the heading, and the dialog's accessible description. */
-      'prop:description'?: HTMLElementTagNameMap['sb-overlay']['description'] | undefined;
-      /** Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
-      'prop:placement'?: HTMLElementTagNameMap['sb-overlay']['placement'] | undefined;
+      'prop:description'?: HTMLElementTagNameMap['sb-dialog']['description'] | undefined;
+      /** Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
+      'prop:placement'?: HTMLElementTagNameMap['sb-dialog']['placement'] | undefined;
       /** Width of the surface, or the greatest height of one at `block-end`. */
-      'prop:size'?: HTMLElementTagNameMap['sb-overlay']['size'] | undefined;
+      'prop:size'?: HTMLElementTagNameMap['sb-dialog']['size'] | undefined;
       /** A message that interrupts the user and needs an answer: `role="alertdialog"`. Give it a `description` too, which that role expects. */
-      'prop:alert'?: HTMLElementTagNameMap['sb-overlay']['alert'] | undefined;
+      'prop:alert'?: HTMLElementTagNameMap['sb-dialog']['alert'] | undefined;
       /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
-      'prop:persistent'?: HTMLElementTagNameMap['sb-overlay']['persistent'] | undefined;
+      'prop:persistent'?: HTMLElementTagNameMap['sb-dialog']['persistent'] | undefined;
       /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
-      'prop:body'?: HTMLElementTagNameMap['sb-overlay']['body'] | undefined;
+      'prop:body'?: HTMLElementTagNameMap['sb-dialog']['body'] | undefined;
       /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both. */
-      'prop:footer'?: HTMLElementTagNameMap['sb-overlay']['footer'] | undefined;
+      'prop:footer'?: HTMLElementTagNameMap['sb-dialog']['footer'] | undefined;
       /** The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus. */
-      'prop:initialFocus'?: HTMLElementTagNameMap['sb-overlay']['initialFocus'] | undefined;
+      'prop:initialFocus'?: HTMLElementTagNameMap['sb-dialog']['initialFocus'] | undefined;
       /** Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling. */
-      'prop:fallbackFocus'?: HTMLElementTagNameMap['sb-overlay']['fallbackFocus'] | undefined;
+      'prop:fallbackFocus'?: HTMLElementTagNameMap['sb-dialog']['fallbackFocus'] | undefined;
       /** Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
-      'prop:beforeClose'?: HTMLElementTagNameMap['sb-overlay']['beforeClose'] | undefined;
+      'prop:beforeClose'?: HTMLElementTagNameMap['sb-dialog']['beforeClose'] | undefined;
       /** Overrides the built-in text for this element. */
-      'prop:messages'?: HTMLElementTagNameMap['sb-overlay']['messages'] | undefined;
+      'prop:messages'?: HTMLElementTagNameMap['sb-dialog']['messages'] | undefined;
       /** Classes for the root the element renders. */
-      'prop:rootClass'?: HTMLElementTagNameMap['sb-overlay']['rootClass'] | undefined;
+      'prop:rootClass'?: HTMLElementTagNameMap['sb-dialog']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
-      'prop:testId'?: HTMLElementTagNameMap['sb-overlay']['testId'] | undefined;
-      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`. */
+      'prop:testId'?: HTMLElementTagNameMap['sb-dialog']['testId'] | undefined;
+      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`. */
       'attr:open'?: '' | undefined;
-      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`. */
+      /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`. */
       'bool:open'?: boolean | undefined;
       /** The visible title, and the dialog's accessible name. */
       'attr:heading'?: string | undefined;
       /** A subtitle under the heading, and the dialog's accessible description. */
       'attr:description'?: string | undefined;
-      /** Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
+      /** Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge. */
       'attr:placement'?: 'center' | 'inline-start' | 'inline-end' | 'block-end' | undefined;
       /** Width of the surface, or the greatest height of one at `block-end`. */
       'attr:size'?: 'sm' | 'md' | 'lg' | 'xl' | undefined;
@@ -340,7 +325,22 @@ export interface SolidViewElements {
       'attr:defer-hydration'?: '' | undefined;
       /** Keeps the element inactive until the attribute is removed. */
       'bool:defer-hydration'?: boolean | undefined;
-      'on:overlay-close'?: Listener<HTMLElementTagNameMap['sb-overlay'], CustomEvent> | undefined;
+      'on:dialog-close'?: Listener<HTMLElementTagNameMap['sb-dialog'], CustomEvent> | undefined;
+    }
+  >;
+  'sb-menu': Tag<
+    'sb-menu',
+    {
+      /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected. */
+      'placement'?: HTMLElementTagNameMap['sb-menu']['placement'] | undefined;
+      /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected. */
+      'prop:placement'?: HTMLElementTagNameMap['sb-menu']['placement'] | undefined;
+      'attr:placement'?: string | undefined;
+    }
+  >;
+  'sb-menubar': Tag<
+    'sb-menubar',
+    {
     }
   >;
   'sb-popover': Tag<

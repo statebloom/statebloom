@@ -1030,8 +1030,8 @@
   :where(.sb\:p-\[calc\(var\(--sb-focus-ring-width\,2px\)\+2px\)\]) {
     padding: calc(var(--sb-focus-ring-width, 2px) + 2px);
   }
-  :where(.sb\:p-\[var\(--sb-overlay-padding\,calc\(var\(--spacing\,0\.25rem\)\*6\)\)\]) {
-    padding: var(--sb-overlay-padding, calc(var(--spacing, 0.25rem) * 6));
+  :where(.sb\:p-\[var\(--sb-dialog-padding\,calc\(var\(--spacing\,0\.25rem\)\*6\)\)\]) {
+    padding: var(--sb-dialog-padding, calc(var(--spacing, 0.25rem) * 6));
   }
   :where(.sb\:px-0) {
     padding-inline: 0px;
@@ -2119,6 +2119,20 @@
   )[data-context-menu-open] {
     border-color: var(--sb-accent-strong);
   }
+  :where(.sb\:data-\[dialog-stacked\]\:flex-none)[data-dialog-stacked] {
+    flex: none;
+  }
+  :where(
+    .sb\:data-\[dialog-stacked\]\:scroll-p-\[calc\(var\(--sb-focus-ring-width\,2px\)\+2px\)\]
+  )[data-dialog-stacked] {
+    scroll-padding: calc(var(--sb-focus-ring-width, 2px) + 2px);
+  }
+  :where(.sb\:data-\[dialog-stacked\]\:overflow-auto)[data-dialog-stacked] {
+    overflow: auto;
+  }
+  :where(.sb\:data-\[dialog-stacked\]\:overflow-visible)[data-dialog-stacked] {
+    overflow: visible;
+  }
   :where(.sb\:data-\[disabled\]\:pointer-events-none)[data-disabled] {
     pointer-events: none;
   }
@@ -2331,20 +2345,6 @@
   }
   :where(.sb\:data-\[outside\]\:text-text-soft)[data-outside] {
     color: var(--sb-text-soft);
-  }
-  :where(.sb\:data-\[overlay-stacked\]\:flex-none)[data-overlay-stacked] {
-    flex: none;
-  }
-  :where(
-    .sb\:data-\[overlay-stacked\]\:scroll-p-\[calc\(var\(--sb-focus-ring-width\,2px\)\+2px\)\]
-  )[data-overlay-stacked] {
-    scroll-padding: calc(var(--sb-focus-ring-width, 2px) + 2px);
-  }
-  :where(.sb\:data-\[overlay-stacked\]\:overflow-auto)[data-overlay-stacked] {
-    overflow: auto;
-  }
-  :where(.sb\:data-\[overlay-stacked\]\:overflow-visible)[data-overlay-stacked] {
-    overflow: visible;
   }
   :where(.sb\:data-\[selected\]\:bg-\[color\:var\(--sb-accent-strong\)\])[data-selected] {
     background-color: var(--sb-accent-strong);
@@ -3609,7 +3609,7 @@
     --sb-control-sm: calc(var(--spacing, 0.25rem) * 8);
     --sb-control-md: calc(var(--spacing, 0.25rem) * 10);
     --sb-control-lg: calc(var(--spacing, 0.25rem) * 12);
-    --sb-overlay-padding: calc(var(--spacing, 0.25rem) * 6);
+    --sb-dialog-padding: calc(var(--spacing, 0.25rem) * 6);
   }
   :where([data-theme='dark']) {
     color-scheme: dark;

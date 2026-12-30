@@ -80,7 +80,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  table.destroy();
+  table.dispose();
   style.remove();
   container.remove();
   onEditCommit.mockClear();

@@ -194,10 +194,10 @@ export const DeclarativeForm = () => (
 
 export const Dialog = () => (
   // docgen-example:start dialog
-  <sb-overlay
+  <sb-dialog
     body="This removes its tasks too."
     heading="Delete the project?"
-    onoverlay-close={() => setAsking(false)}
+    ondialog-close={() => setAsking(false)}
     open={asking}
   />
   // docgen-example:end dialog
@@ -205,10 +205,10 @@ export const Dialog = () => (
 
 export const Drawer = () => (
   // docgen-example:start drawer
-  <sb-overlay
+  <sb-dialog
     body="No filters yet."
     heading="Filters"
-    onoverlay-close={() => setFiltering(false)}
+    ondialog-close={() => setFiltering(false)}
     open={filtering}
     placement="inline-end"
   />

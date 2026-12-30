@@ -64,7 +64,7 @@ const rowIdAt = (rank: number): string => {
 };
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -74,7 +74,7 @@ describe('VirtualList — grid name (#399)', () => {
   it('names the grid from `label` and gives the container its own name back on destroy', () => {
     const list = mount({ label: 'Tasks' });
     expect(container.getAttribute('aria-label')).toBe('Tasks');
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(container.hasAttribute('aria-label')).toBe(false);
   });
@@ -82,7 +82,7 @@ describe('VirtualList — grid name (#399)', () => {
   it('leaves a name the caller set alone without `label`', () => {
     const list = mount();
     container.setAttribute('aria-label', 'Set by the caller');
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(container.getAttribute('aria-label')).toBe('Set by the caller');
   });
@@ -266,7 +266,7 @@ describe('VirtualList — the row that has focus is named by its content', () =>
     }).apply(reset(0, mkRows(0, 5), 5));
     container.focus();
     expect(page.getByRole('row', { exact: true, name: 'Label t0' }).query()).not.toBeNull();
-    currentList?.destroy();
+    currentList?.dispose();
     container.remove();
     mount({ rowAttrs: () => ({ 'aria-labelledby': 'elsewhere' }) }).apply(
       reset(0, mkRows(0, 5), 5)

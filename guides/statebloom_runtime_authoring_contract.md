@@ -211,13 +211,13 @@ declares `input` and `change` as `'native'`.
 ### Other events
 
 Every other event is a `CustomEvent` named for what changed or what the user acted on, with a typed
-`detail`: `page-change`, `row-activate`, `overlay-close`. Writing from code fires none. A function
+`detail`: `page-change`, `row-activate`, `dialog-close`. Writing from code fires none. A function
 whose result the element needs is a property named for what it does, such as `parse` or `filter`.
 
 ### The canonical name shape: kebab-case
 
 **Declared events other than `input` and `change` are named in kebab-case**: `value-change`, `count-change`,
-`overlay-close`. Every candidate shape was run against all host frameworks (React, Vue and Svelte in
+`dialog-close`. Every candidate shape was run against all host frameworks (React, Vue and Svelte in
 chromium, firefox and webkit; Solid and Angular in happy-dom), and kebab-case is **the only shape
 reachable from all of them**. The alternatives each fail on at least one host:
 
@@ -237,8 +237,8 @@ past two words and collides with the DOM's own all-lowercase event namespace.
 separator, so `onoverlay:close` parses as a directive `onoverlay` with a `close` modifier and is
 **rejected at compile time**: a Svelte adopter cannot write the subscription at all. Angular rejects
 it too: a colon in an event binding names a global target (`(window:resize)`), so `(overlay:close)`
-fails with "Unexpected global target 'overlay'". This is why `OverlayElement`'s close event is
-`overlay-close`.
+fails with "Unexpected global target 'overlay'". This is why `DialogElement`'s close event is
+`dialog-close`.
 
 ### There is no universal subscription spelling, and the docs must say so per host
 

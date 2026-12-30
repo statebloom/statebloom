@@ -60,7 +60,7 @@ export function watchScrollStop(
   };
   const content = new MutationObserver(watch);
   content.observe(element, {
-    attributeFilter: ['data-overlay-stacked'],
+    attributeFilter: ['data-dialog-stacked'],
     characterData: true,
     childList: true,
     subtree: true,

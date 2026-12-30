@@ -30,7 +30,7 @@ form and judges no name. Check the rest yourself, keyboard and focus in a real b
 - **Focus return.** When something opens for the user to work in, move focus into it (in a
   `defineView` component, after `await host.updateComplete`). When it closes, move focus back to the
   control that opened it. When the focused element is removed, move focus to a logical neighbor,
-  so it never falls to `<body>`. `dialog()`, `drawer()` and `sb-menu` handle opening and closing.
+  so it never falls to `<body>`. `openDialog()`, `openDrawer()` and `sb-menu` handle opening and closing.
 - **Announcements.** Report a change away from the focus (saved, result count, load failed) with
   `announce(message)` from `@statebloom/view`; pass `{ politeness: 'assertive' }` only for what
   cannot wait. Do not insert your own `aria-live` element together with its text: it is often not

@@ -15,7 +15,7 @@ import { defineCommand } from './overlays/command-element.js';
 import { defineContextMenu } from './overlays/context-menu-element.js';
 import { defineMenu } from './overlays/menu-element.js';
 import { defineMenubar } from './overlays/menubar-element.js';
-import { defineOverlay } from './overlays/overlay-element.js';
+import { defineDialog } from './overlays/dialog.js';
 import { definePopover } from './overlays/popover-element.js';
 import { defineSelect } from './overlays/select.js';
 import { defineToaster } from './overlays/toaster-element.js';
@@ -35,7 +35,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineContextMenu, ['context-menu']],
   [defineMenu, ['menu']],
   [defineMenubar, ['menubar']],
-  [defineOverlay, ['overlay']],
+  [defineDialog, ['dialog']],
   [definePopover, ['popover']],
   [defineResizable, ['resizable']],
   [defineTable, ['table']],

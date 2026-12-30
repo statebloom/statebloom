@@ -16,6 +16,7 @@
 //
 // Metrics are keyed by `MountHost.name`, so a named host reads as `projectBoard` rather than an
 // opaque synthetic label.
+import type { Dispose } from './signals.js';
 import { setMountHostProfilerHook, type ReactiveController } from './reactive-controller.js';
 import type { RenderCause } from './render-cause.js';
 
@@ -129,7 +130,7 @@ export function getRenderStats(): readonly RenderStat[] {
  * snapshot. Returns an unsubscribe. Does NOT fire immediately on subscribe;
  * read {@link getRenderStats} for the initial paint.
  */
-export function subscribeRenderStats(fn: (stats: readonly RenderStat[]) => void): () => void {
+export function subscribeRenderStats(fn: (stats: readonly RenderStat[]) => void): Dispose {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);

@@ -5,7 +5,6 @@
 // their own (`/anchor`, `/animation`), so this graph reaches neither `@floating-ui/dom` nor `motion`.
 export {
   MountHost,
-  type ControllerDispose,
   type MountHostOptions,
   type ReactiveController,
   type ReactiveControllerHost,

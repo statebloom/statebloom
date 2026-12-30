@@ -288,9 +288,9 @@ export class PopoverElement extends HTMLElementBase {
       const popup = HASPOPUP_BY_ROLE[content.getAttribute('role') ?? ''];
       if (!popup || popup === 'dialog') this.disposeScrollStop = watchScrollStop(content);
       this.listenDismiss();
-      // Move focus to the first Tab stop inside the content on open (the same test OverlayElement
+      // Move focus to the first Tab stop inside the content on open (the same test DialogElement
       // uses, `tabbable.ts`), so keyboard users land somewhere useful. Non-modal, so unlike
-      // OverlayElement there's no forced fallback to a close button: content without any Tab stop
+      // DialogElement there's no forced fallback to a close button: content without any Tab stop
       // (the common case: a short explanatory string) leaves focus wherever it already was
       // (typically the trigger).
       firstTabbable(content)?.focus();

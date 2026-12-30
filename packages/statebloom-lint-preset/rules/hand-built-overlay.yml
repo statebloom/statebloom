@@ -3,7 +3,7 @@
 # SB403: an overlay built by hand where StateBloom ships one. A modal, menu, popover or tooltip owes
 # its users focus trapping and return, Escape and outside-click dismissal, scroll locking, stacking
 # and the matching ARIA; a hand-built one usually gets some of that wrong. `@statebloom/ui` provides
-# `dialog()`, `alertDialog()` and `drawer()`; `@statebloom/view` provides `<sb-popover>`, `<sb-menu>`,
+# `openDialog()`, `openAlertDialog()` and `openDrawer()`; `@statebloom/view` provides `<sb-popover>`, `<sb-menu>`,
 # `<sb-context-menu>`, `<sb-menubar>`, `<sb-tooltip>`, `<sb-select>`, `<sb-combobox>` and
 # `<sb-command>`.
 #
@@ -26,7 +26,7 @@ id: hand-built-overlay
 language: TypeScript
 severity: warning
 message: >-
-  [SB403] Hand-built overlay. Use dialog(), alertDialog() or drawer() from @statebloom/ui, or
+  [SB403] Hand-built overlay. Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or
   <sb-popover>, <sb-menu>, <sb-tooltip>, <sb-select> or <sb-combobox> from @statebloom/view: they
   handle focus, dismissal, stacking and ARIA. See:
   https://docs.statebloom.dev/diagnostics/#hand-built-overlay

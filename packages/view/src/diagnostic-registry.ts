@@ -493,7 +493,7 @@ export const HAND_BUILT_OVERLAY = {
   code: 'SB403',
   name: 'HAND_BUILT_OVERLAY',
   rewrite:
-    'Use dialog(), alertDialog() or drawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.',
+    'Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.',
   sources: ['packages/statebloom-lint-preset/rules/hand-built-overlay.yml'],
   title: 'Hand-built overlay',
   url: 'https://docs.statebloom.dev/diagnostics/#hand-built-overlay',

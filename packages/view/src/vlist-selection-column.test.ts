@@ -306,7 +306,7 @@ describe('the selection column', () => {
       expect(boxes.map(({ checked }) => checked)).toEqual([false, true, false, false]);
       expect(boxes[0]!.indeterminate).toBe(true);
     }
-    list.destroy();
+    list.dispose();
     expect(container.childElementCount).toBe(0);
   });
 

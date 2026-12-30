@@ -5,7 +5,7 @@
 //
 // Why this file lives in `@statebloom/ui` and not `@statebloom/view`
 // (`guides/design_system_authoring.md` §5k Rule 1): this element is a composer of
-// primitives, the same category as `dialog()` composing `OverlayElement` (§5d), not infrastructure.
+// primitives, the same category as `openDialog()` composing `DialogElement` (§5d), not infrastructure.
 // `@statebloom/ui` depends on `@statebloom/view`, never the reverse, so a composer in
 // `@statebloom/view/forms` could only render raw `<input>`/`<textarea>`: `InputElement` and
 // `TextareaElement` are `@statebloom/ui` elements and are unreachable from there. Injecting a renderer

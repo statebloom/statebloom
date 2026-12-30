@@ -98,18 +98,6 @@
       "reason": "Named `SortChangeDetail` like the types of the other events of the grid layer, though only the table sorts."
     },
     {
-      "rule": "destroy",
-      "names": ["DialogHandle", "DrawerHandle", "StoreAdmin", "TableHandle", "VirtualList"],
-      "issue": 835,
-      "reason": "The five public handles whose `destroy()` becomes `dispose()`."
-    },
-    {
-      "rule": "destroy",
-      "names": ["GridParts", "RowGrowth", "ScrollPosition"],
-      "issue": 835,
-      "reason": "Internal types of the table and the virtual list, exported from their modules only. They follow the handles."
-    },
-    {
       "rule": "subpath",
       "names": ["statebloom-lint-preset/oxlint/preset.js"],
       "issue": 843,
@@ -131,12 +119,6 @@
       "reason": "Lose `-element`: none has a module of the bare name beside it."
     },
     {
-      "rule": "element-module",
-      "names": ["packages/view/src/overlays/overlay-element.ts"],
-      "issue": 889,
-      "reason": "Becomes `dialog.ts`, since #834 renames the element to `sb-dialog`. Whichever lands second removes this."
-    },
-    {
       "rule": "create",
       "names": [
         "localStoreIntentLogSource",
@@ -152,6 +134,11 @@
       "names": ["syncedStoreIntentLogSourceFromHandle"],
       "issue": 840,
       "reason": "Same family as `syncedStoreIntentLogSource`. The issue does not list it."
+    },
+    {
+      "rule": "create",
+      "names": ["scrollPositionOf"],
+      "reason": "It looks up the position a list already keeps, and that list releases it. Nothing is made."
     },
     {
       "rule": "create",

@@ -1,16 +1,16 @@
-// `OverlayElement`'s focus trap moves focus itself on every Tab and Shift+Tab, so containment does not
+// `DialogElement`'s focus trap moves focus itself on every Tab and Shift+Tab, so containment does not
 // depend on which controls the browser's own Tab would visit (#232: with macOS keyboard navigation
 // off, Safari's Tab skips buttons, and a trap that waited for Tab to land on the last stop let one
 // press leave a dialog of buttons). jsdom has no sequential focus navigation at all, so a dispatched
 // Tab here is the extreme case of a platform Tab that reaches nothing: whatever focus does, the
-// trap did it. The browser suite (`overlay-element.focus.browser.test.ts`) drives real key presses.
+// trap did it. The browser suite (`dialog.focus.browser.test.ts`) drives real key presses.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { OverlayElement } from './overlay-element.js';
+import { DialogElement } from './dialog.js';
 import { nextTabStop, tabOrder } from './tabbable.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-overlay')) {
-    customElements.define('sb-overlay', OverlayElement);
+  if (!customElements.get('sb-dialog')) {
+    customElements.define('sb-dialog', DialogElement);
   }
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -29,15 +29,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(markup: string): OverlayElement {
+function mount(markup: string): DialogElement {
   const outside = document.createElement('button');
   outside.id = 'outside';
   document.body.append(outside);
   const content = document.createElement('div');
   content.innerHTML = markup;
-  const element = document.createElement('sb-overlay') as OverlayElement;
+  const element = document.createElement('sb-dialog') as DialogElement;
   Object.assign(element, { body: content, heading: 'Rename project', open: true });
-  element.addEventListener('overlay-close', () => element.remove());
+  element.addEventListener('dialog-close', () => element.remove());
   document.body.append(element);
   return element;
 }
@@ -59,14 +59,14 @@ function tab(init: KeyboardEventInit = {}): boolean {
 function focused(): string {
   const active = document.activeElement;
   if (active === null || active === document.body) return '<body>';
-  if (active.hasAttribute('data-overlay-close')) return 'close';
-  if (active.hasAttribute('data-overlay-content')) return 'content';
+  if (active.hasAttribute('data-dialog-close')) return 'close';
+  if (active.hasAttribute('data-dialog-content')) return 'content';
   return active.id || `<${active.localName}>`;
 }
 
 const BUTTONS = `<button id="cancel">Cancel</button><button id="save">Save</button>`;
 
-describe('OverlayElement focus trap', () => {
+describe('DialogElement focus trap', () => {
   it('claims every Tab and Shift+Tab inside the dialog, not only at its ends', () => {
     mount(BUTTONS);
     document.getElementById('cancel')!.focus();

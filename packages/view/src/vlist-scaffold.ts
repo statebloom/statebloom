@@ -88,7 +88,7 @@ export function mountVirtualListScaffold<Row>(
   selectable: boolean,
   label: string | undefined
 ): VListScaffold {
-  // Snapshot everything about to be touched on the caller's element so destroy() can restore it:
+  // Snapshot everything about to be touched on the caller's element so dispose() can restore it:
   // this widget decorates the container in place rather than owning a private inner element, so a
   // shared container (e.g. one with a caller-managed header/footer sibling) must come back
   // byte-for-byte, including attributes/styles that never existed before mount.

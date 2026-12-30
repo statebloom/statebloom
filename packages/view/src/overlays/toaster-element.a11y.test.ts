@@ -3,7 +3,7 @@
 // button's aria-label is the English text of the message catalog ('Dismiss').
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { OverlayElement } from './overlay-element.js';
+import { DialogElement } from './dialog.js';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
 import { nativeClose } from '../native-close.test.support.js';
@@ -279,8 +279,8 @@ describe('ToasterElement: the main landmark as the place focus goes back to', ()
 // the testable proxy.
 describe('ToasterElement — inside an open modal dialog', () => {
   beforeAll(() => {
-    if (!customElements.get('sb-overlay')) {
-      customElements.define('sb-overlay', OverlayElement);
+    if (!customElements.get('sb-dialog')) {
+      customElements.define('sb-dialog', DialogElement);
     }
   });
 
@@ -291,25 +291,25 @@ describe('ToasterElement — inside an open modal dialog', () => {
   afterEach(() => {
     // Removing an overlay that hosts the stack sends the stack home first, so the file-level
     // `replaceChildren()` then removes it rather than leaving it subscribed in a detached dialog.
-    for (const overlay of document.querySelectorAll('sb-overlay')) overlay.remove();
+    for (const overlay of document.querySelectorAll('sb-dialog')) overlay.remove();
     document.documentElement.style.overflow = '';
     vi.useRealTimers();
   });
 
-  /** Opens a modal the way `dialog()`/`drawer()` do: a close removes the overlay. */
-  function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: OverlayElement } {
-    const overlay = document.createElement('sb-overlay') as OverlayElement;
+  /** Opens a modal the way `openDialog()`/`openDrawer()` do: a close removes the overlay. */
+  function openModal(title = 'Rename'): { dialog: HTMLDialogElement; overlay: DialogElement } {
+    const overlay = document.createElement('sb-dialog') as DialogElement;
     Object.assign(overlay, { body: document.createElement('input'), heading: title, open: true });
-    overlay.addEventListener('overlay-close', () => overlay.remove());
+    overlay.addEventListener('dialog-close', () => overlay.remove());
     document.body.append(overlay);
     return { dialog: overlay.querySelector('dialog')!, overlay };
   }
 
-  const closeModal = (overlay: OverlayElement): void => {
-    overlay.querySelector<HTMLButtonElement>('[data-overlay-close]')!.click();
+  const closeModal = (overlay: DialogElement): void => {
+    overlay.querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
   };
 
-  /** Runs `body` with no `showModal`, so `OverlayElement` takes its non-modal fallback. */
+  /** Runs `body` with no `showModal`, so `DialogElement` takes its non-modal fallback. */
   function withoutShowModal(body: () => void): void {
     const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')!;
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -409,7 +409,7 @@ describe('ToasterElement — inside an open modal dialog', () => {
 
   it('leaves a natively closed dialog at once, while a beforeClose hook still holds the close', async () => {
     const el = mount();
-    const overlay = document.createElement('sb-overlay') as OverlayElement;
+    const overlay = document.createElement('sb-dialog') as DialogElement;
     const exit = Promise.withResolvers<void>();
     const onClose = vi.fn(() => overlay.remove());
     Object.assign(overlay, {
@@ -418,10 +418,10 @@ describe('ToasterElement — inside an open modal dialog', () => {
       heading: 'Drawer',
       open: true,
     });
-    overlay.addEventListener('overlay-close', onClose);
+    overlay.addEventListener('dialog-close', onClose);
     document.body.append(overlay);
     const dialog = overlay.querySelector('dialog')!;
-    overlay.querySelector<HTMLButtonElement>('[data-overlay-close]')!.click();
+    overlay.querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
     // The exit animation runs with the dialog still open, so the stack stays in it.
     expect(el.parentNode).toBe(dialog);
 

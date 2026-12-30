@@ -342,7 +342,7 @@ const value = policyHeader({
       Whoever uses an open page sees what it shows, until your application closes the store. A closed
       store answers no more reads
       (<a href={at('store/src/client.source.test.ts')}><code>client.source.test.ts</code></a>,
-      "a read made after destroy() rejects at once").
+      "a read made after dispose() rejects at once").
     </li>
     <li>
       A page that stays open without a connection does not learn that access was withdrawn, and goes on
@@ -395,7 +395,7 @@ const value = policyHeader({
   <ul>
     <li>
       StateBloom does not know when a user signs out. <strong>Application:</strong> call
-      <code>destroy()</code> on the store, in every tab. It closes the database and terminates the worker,
+      <code>dispose()</code> on the store, in every tab. It closes the database and terminates the worker,
       and the data goes with it
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>shutDown</code>;
       <a href={at('store/src/client.emit.test.ts')}><code>client.emit.test.ts</code></a>,

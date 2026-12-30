@@ -70,7 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   diagnostics.stop();
   setBudgetMode(previousMode);
-  list?.destroy();
+  list?.dispose();
   list = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();

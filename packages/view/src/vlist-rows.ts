@@ -472,7 +472,7 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
     else spare.push(entry);
   }
   for (let slot = 0; slot < size; slot++) {
-    // A pooled row's effect lives until `destroy()` (via `s.disposers`), not until whatever
+    // A pooled row's effect lives until `dispose()` (via `s.disposers`), not until whatever
     // effect called `apply()` re-runs.
     s.pool[slot] = kept.get(slot) ?? spare.pop() ?? unowned(() => makeEntry(s));
   }

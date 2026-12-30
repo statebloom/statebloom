@@ -52,6 +52,12 @@ every line of a view, and they are the words of Preact Signals, Solid and Lit.
 `updateComplete` and the attribute `defer-hydration`. Code written for the protocol works with ours only when
 the names agree.
 
+**The handle of the modal element is opened with `open…`.** `openDialog()`, `openAlertDialog()` and
+`openDrawer()` show at once, so they do not have the bare noun of a factory that returns a template. The
+element is `sb-dialog`, the word its `<dialog>`, its pages and its openers use; "overlay" is the family, as in
+`@statebloom/view/overlays`. Its parts follow it: `data-dialog-content`, `data-dialog-stacked`,
+`--sb-dialog-padding` and the message catalog's `dialog.close`.
+
 **`create<Thing>` makes something that holds state or has to be released.** Its result has `dispose` or
 `subscribe`, or keeps a cache or a timer: `createAsyncResource()`, `createMemoryNavigator()`. The verb tells the
 caller that there is something to keep and to let go of. A function that shows something at once starts with
@@ -91,7 +97,17 @@ local store and the pure function over the log all say `clearConflict`, `emit`, 
 `serverRevision` and `serverValue` everywhere, and the table under an overlay is its `baseTable` (#847).
 
 `dispose` is also the word of TC39's explicit resource management (`Symbol.dispose`). A handle has no
-`destroy()`; the ones that still do are exceptions until #835.
+`destroy()`.
+
+**The other ways to end something keep their own verbs.** `cancel()` stops pending work on a handle that stays
+usable (`AnimationHandle`, `DebouncedCallback`). `disconnect()` and `stop()` end an observer, `unmount()` a
+test fixture, and `close()` something that has `open`.
+
+**A function that returns a teardown names its type.** `Unsubscribe`, declared once in
+`@statebloom/boundaries`, ends a subscription to a source of data: a `ProjectionSource`, a `SyncSource`, a
+store or its coordinator, and what is built over one of them. `Dispose` of `@statebloom/view/signals` is every
+other teardown, including a subscription to what the page keeps itself, such as toasts, navigation or a meter.
+Every exported `subscribe…` declares one of the two.
 
 **A type's suffix says what it is for.**
 
@@ -226,6 +242,10 @@ An entry that matches nothing fails the check, so the list cannot outlive what i
 - **`type` for data and `kind` for messages and errors.** The code did not follow it: `DomainError` is data and has
   `kind`.
 - **`createWorkerStore`.** It names a mechanism, which a store core outside a worker would make wrong.
+- **`sb-overlay` with a note on the Dialog and Drawer pages.** A reader who looks for `sb-dialog` still finds
+  nothing.
+- **`createDialog()`, or `dialog()` as a recorded exception.** Every other bare noun of `@statebloom/ui` shows
+  nothing until it is rendered.
 - **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
   one act have to be looked up each time.
 - **Rules in CONTRIBUTING.md alone.** It says what to do. The reasons and the rejected names need a record.

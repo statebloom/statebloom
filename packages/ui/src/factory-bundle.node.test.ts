@@ -40,7 +40,7 @@ const view = (entry: string, name: string, ...holds: string[]): Factory => ({
   name,
 });
 
-/** By tag. `<sb-overlay>` has no factory: `dialog()` and `drawer()` open it. */
+/** By tag. `<sb-dialog>` has no factory: `openDialog()` and `openDrawer()` open it. */
 const FACTORIES: Record<string, Factory> = {
   'sb-app-shell': ui('appShell', 'AppShellElement'),
   'sb-avatar': ui('avatar', 'AvatarElement'),
@@ -116,7 +116,7 @@ describe('a bundle with one factory', () => {
     const declared = elements
       .filter((element) => element.attributes?.some(({ name }) => name === 'defer-hydration'))
       .map((element) => element.tagName!)
-      .filter((tag) => tag !== 'sb-overlay');
+      .filter((tag) => tag !== 'sb-dialog');
     expect(Object.keys(FACTORIES).sort()).toEqual(declared.sort());
   });
 

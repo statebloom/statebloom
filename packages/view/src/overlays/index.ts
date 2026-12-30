@@ -1,5 +1,5 @@
 // The `@statebloom/view/overlays` entry point: the headless overlay shells. The modal
-// `OverlayElement` (native `<dialog>` + focus trap), the non-modal `PopoverElement`, the
+// `DialogElement` (native `<dialog>` + focus trap), the non-modal `PopoverElement`, the
 // `TooltipElement` and `MenuElement` (WAI-ARIA APG behavior over light-DOM children), the
 // `ToasterElement` + its framework-free `toast` pub/sub bus, and the `ComboboxElement`
 // searchable-select. Positioning/motion go through `AnchorController` / `AnimationController`; no
@@ -8,12 +8,12 @@
 // explicitly through a caller-invoked
 // `defineXxx()` helper (never a module-load side-effect). None of it is on the root entry.
 export {
-  OverlayElement,
-  OVERLAY_DEFAULT_TAG,
-  defineOverlay,
-  type OverlayPlacement,
-  type OverlaySize,
-} from './overlay-element.js';
+  DialogElement,
+  DIALOG_DEFAULT_TAG,
+  defineDialog,
+  type DialogPlacement,
+  type DialogSize,
+} from './dialog.js';
 // Where Tab goes and focus without scrolling, for an element that closes itself and has to leave
 // focus somewhere (`sb-callout` of `@statebloom/ui`).
 export { tabOrder } from './tabbable.js';

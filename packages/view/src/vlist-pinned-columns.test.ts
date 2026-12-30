@@ -362,7 +362,7 @@ describe('pinned columns with the other options of a grid', () => {
     });
     list.apply({ result: { count: 100, rows: [...ROWS], start: 0 }, kind: 'reset' });
     expect(container.style.scrollPaddingInlineStart).toBe('120px');
-    list.destroy();
+    list.dispose();
     expect(container.style.scrollPaddingInlineStart).toBe('7px');
   });
 });
