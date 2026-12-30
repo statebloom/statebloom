@@ -60,6 +60,10 @@ as a declaration, a codec, a parser or an option: `urlCodec`, `zodParser`, `shad
 `springTransition`, `enumProp`, `eventType`, `messageSource`. A name taken from another library keeps its
 spelling (`createContext`, `createRef`, `createPath`), and the reactive primitives stay bare.
 
+**Two factories for one kind of thing each name what differs.** `createLocalStore` keeps its log on the page, and
+`createSyncedStore` starts a worker with a database and sync. Neither is a bare `createStore`, which in Redux and
+Zustand is synchronous and in memory. Prose uses the same word, "the synced store" (#844).
+
 **Other verbs each have one meaning.**
 
 | Name               | Meaning                                                      | Example                      |
@@ -192,6 +196,7 @@ An entry that matches nothing fails the check, so the list cannot outlive what i
   there is only a value.
 - **A list of the functions that start with `create`, without a rule.** It answers for the names on it and for
   no new one.
+- **`createWorkerStore`.** It names a mechanism, which a store core outside a worker would make wrong.
 - **`destroy()` on every handle, or both words under a rule.** Most handles had `dispose()`, and two words for
   one act have to be looked up each time.
 - **Rules in CONTRIBUTING.md alone.** It says what to do. The reasons and the rejected names need a record.

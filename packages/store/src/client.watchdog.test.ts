@@ -3,7 +3,7 @@
 // detector logic is exercised deterministically by driving the captured `tick` by hand.
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WatchdogOptions, type WorkerLike } from './client.js';
+import { createSyncedStore, type WatchdogOptions, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 // A store serves exactly one workspace; these tests boot a single fixture workspace.
@@ -65,7 +65,7 @@ describe('store handle liveness watchdog', () => {
   it('does not fire onWatchdogMiss while the worker keeps ponging (no false positive under load)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => true });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -83,7 +83,7 @@ describe('store handle liveness watchdog', () => {
   it('fires onWatchdogMiss after missThreshold consecutive missed pongs (hung/killed worker)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false }); // worker never pongs
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -108,7 +108,7 @@ describe('store handle liveness watchdog', () => {
     const { opts, tick } = withCapturedTimer();
     // Pong every ping except the 3rd: a lone blip surrounded by healthy pongs.
     const worker = makeWorker({ onPing: (n) => n !== 3 });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -126,7 +126,7 @@ describe('store handle liveness watchdog', () => {
   it('stops pinging after destroy (no further ticks act)', async () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false });
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -145,7 +145,7 @@ describe('store handle liveness watchdog', () => {
 describe('store handle post-boot worker-error seam', () => {
   it('routes a post-boot { kind: "error" } to onWorkerError listeners', async () => {
     const worker = makeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,
@@ -161,7 +161,7 @@ describe('store handle post-boot worker-error seam', () => {
 
   it('an unsubscribed worker-error listener receives no events', async () => {
     const worker = makeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       workspaceId: BOOT_WS,
       worker,

@@ -33,7 +33,7 @@ export interface TraceSettings extends Pick<
 }
 
 /**
- * Tracing of a store, on the page (`createStore`) or in the worker (`createStoreCore`). On the page each
+ * Tracing of a store, on the page (`createSyncedStore`) or in the worker (`createStoreCore`). On the page each
  * boundary the handle crosses (boot, intent emit, sync send and ack, store query, projection frame, and
  * the other requests it posts) opens a span through `traced()`, and the span's context rides on the
  * request as its `trace` field, so the worker's spans for it join the same trace. In the worker each

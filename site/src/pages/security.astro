@@ -336,7 +336,7 @@ const value = policyHeader({
     <li>
       Script that runs on your origin can read the data and send writes as the user. The store a page
       holds has <code>query</code> and <code>emit</code>, and asks its caller for nothing
-      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>createStore</code>).
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>createSyncedStore</code>).
     </li>
     <li>
       Whoever uses an open page sees what it shows, until your application closes the store. A closed
@@ -371,7 +371,7 @@ const value = policyHeader({
     </li>
     <li>
       That is no barrier to hostile script: script on the origin can start a store, or call your server,
-      by itself. <code>createStore</code> takes any caller's worker and ids
+      by itself. <code>createSyncedStore</code> takes any caller's worker and ids
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>).
     </li>
     <li>

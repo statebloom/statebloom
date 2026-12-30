@@ -17,7 +17,7 @@
 //                  over `source.stepCount()`, and each entity's actual value is reconstructed at the
 //                  current step via `project(logAtStep(log, step), table, id)`, with a diff vs the
 //                  previous step. True projection-at-step.
-//   • 'redacted' — the synced worker store: only the redacted `InspectedIntent` metadata list crosses
+//   • 'redacted' — the synced store: only the redacted `InspectedIntent` metadata list crosses
 //                  the boundary (no base, no values), so the slider ranges over the intent list and
 //                  the panel serves step-navigation, with an explicit notice
 //                  that projection-at-step is unavailable across the redaction boundary. It never

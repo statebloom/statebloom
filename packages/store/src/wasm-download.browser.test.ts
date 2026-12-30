@@ -16,7 +16,7 @@ declare const harness: Harness;
 let files: Record<string, string | Uint8Array> = {};
 const served = serveStorePage({ edit: (built) => (files = built) });
 
-/** Boots a store in `page`: `'ready'`, or what `createStore` rejected with. */
+/** Boots a store in `page`: `'ready'`, or what `createSyncedStore` rejected with. */
 const boot = (page: Page, options: OpenOptions) =>
   page.evaluate(
     (opts) =>
@@ -34,7 +34,7 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
     const { failure, message, name } = new WasmDownloadError(file);
     return { failure, message, name };
   };
-  // `createStore` rejects with another error once this has passed.
+  // `createSyncedStore` rejects with another error once this has passed.
   const bootTimeoutMs = scaled(10_000);
 
   /** Whether `path` is the file `name` in the build, which adds a hash to the name. */

@@ -1,8 +1,8 @@
 // A boot that rejects leaves nothing behind: the caller has no handle to close the store with, so
-// `createStore` terminates the worker.
+// `createSyncedStore` terminates the worker.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { createStore, type StoreOptions, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreOptions, type WorkerLike } from './client.js';
 import { createOptimisticStore } from './optimistic-store.js';
 import type { StoreEvent } from './protocol.js';
 
@@ -39,7 +39,7 @@ afterEach(() => {
 describe('a boot that rejects', () => {
   it('by an error terminates the worker once, and a later ready starts nothing', async () => {
     const { emit, terminate, worker } = silentWorker();
-    const booting = createStore({ ...OPTIONS, worker });
+    const booting = createSyncedStore({ ...OPTIONS, worker });
     emit(FAILED);
     await expect(booting).rejects.toThrow('failed to boot');
     emit(FAILED);
@@ -51,7 +51,7 @@ describe('a boot that rejects', () => {
   it('by its deadline terminates the worker once, and a later error does not do it again', async () => {
     vi.useFakeTimers();
     const { emit, terminate, worker } = silentWorker();
-    const rejected = expect(createStore({ ...OPTIONS, worker })).rejects.toThrow(
+    const rejected = expect(createSyncedStore({ ...OPTIONS, worker })).rejects.toThrow(
       'did not report ready in time'
     );
     await vi.advanceTimersByTimeAsync(59_999);
@@ -64,7 +64,7 @@ describe('a boot that rejects', () => {
 
   it('is not what an error after the boot is: the store stays open', async () => {
     const { emit, terminate, worker } = silentWorker();
-    const booting = createStore({ ...OPTIONS, worker });
+    const booting = createSyncedStore({ ...OPTIONS, worker });
     emit(READY);
     const store = await booting;
     const told = vi.fn();
@@ -79,7 +79,7 @@ describe('a worker that fails before it answers', () => {
   const SCRIPT_ERROR = { message: 'NetworkError: the script was not loaded', type: 'error' };
 
   it.each([
-    { boot: createStore, name: 'createStore' },
+    { boot: createSyncedStore, name: 'createSyncedStore' },
     {
       boot: (options: StoreOptions) => createOptimisticStore({ ...options, optimistic: [] }),
       name: 'createOptimisticStore',
@@ -98,7 +98,7 @@ describe('a worker that fails before it answers', () => {
 
   it('is heard only until the store is ready', async () => {
     const { emit, terminate, worker } = silentWorker();
-    const booting = createStore({ ...OPTIONS, worker });
+    const booting = createSyncedStore({ ...OPTIONS, worker });
     emit(READY);
     await booting;
     worker.onerror?.(SCRIPT_ERROR);

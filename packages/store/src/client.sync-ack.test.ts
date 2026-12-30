@@ -5,7 +5,7 @@
 // `flushAsync` (one zero-delay macrotask) only lets already-queued promise reactions run.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import type { RowChange } from './sync/sync-source.js';
@@ -54,7 +54,7 @@ function makeWorker(opts: { onDispose?: (fake: FakeWorker) => void } = {}): Fake
 }
 
 function boot(fake: FakeWorker): Promise<StoreHandle> {
-  return createStore({
+  return createSyncedStore({
     userId: 'user-1',
     schedule: (fn) => fn(),
     worker: fake.worker,

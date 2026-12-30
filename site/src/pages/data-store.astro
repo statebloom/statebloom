@@ -232,7 +232,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
   <p>
     A write to the synced store goes to its worker, and the changed rows come back from there. While the
     worker is busy, the page waits. <code>createOptimisticStore</code> takes the options of
-    <code>createStore</code> and a list of projections, <code>optimistic</code>, and applies a write to the
+    <code>createSyncedStore</code> and a list of projections, <code>optimistic</code>, and applies a write to the
     rows of those projections before the next paint. The worker's rows take over as soon as they contain the
     write. The reference consumer declares its bookmarks like this
     (<a href={publicSourceUrl(BOOKMARK_ROWS)}><code>bookmark-rows.ts</code></a>):
@@ -261,7 +261,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     </li>
     <li>
       Keep the declaration in a module that imports types only, and spread it into the worker's projection.
-      A page that uses <code>createStore</code> loads none of this. The package README has the details, in
+      A page that uses <code>createSyncedStore</code> loads none of this. The package README has the details, in
       "Show a write in the same frame".
     </li>
   </ul>

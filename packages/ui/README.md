@@ -2205,7 +2205,7 @@ across renders. Set `hidden = false` to show it again, and with `announce` it is
 ## `rejectNotice`, `conflictNotice` and `syncStatus`: telling the user where their changes are
 
 All three take plain data and callbacks, so they work with `@statebloom/store` without importing
-it: its write-path coordinator, the worker store handle of `createStore` and a `createLocalStore`
+it: its write-path coordinator, the store handle of `createSyncedStore` and a `createLocalStore`
 fit the `store` option as they are. Render them on every render, also when there is nothing to show:
 each renders an empty element then, which holds what the previous render listed (so only a change
 is announced) and keeps the page from moving when it fills.
@@ -2264,8 +2264,8 @@ politely, as is the recovery from them; the routine saving and saved of each wri
 `syncStatusState({ online, intents, retrying?, rejects? })` derives the numbers from an intent log:
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's
 `log.intents`. In place of `intents` it takes `pending`, the count of writes not confirmed yet, so a
-sync state (`{ conflicts, pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
-store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
+sync state (`{ conflicts, pending, rejects, retrying }`, from the coordinator's `syncState()` or the synced
+store's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
 `offline`.
 `@statebloom/store` does not detect connectivity; `online` is the application's, for example
 `navigator.onLine` kept current by the `online` and `offline` events.
@@ -2291,7 +2291,7 @@ render(
 );
 ```
 
-On the worker tier (`createStore`), the page has the store handle and no coordinator. The handle
+With the synced store (`createSyncedStore`), the page has the store handle and no coordinator. The handle
 delivers the sync state through `subscribeSyncState(listener)`, once the store core answers and
 after each change, so all three render from the handle alone; the handle is also the `store` of
 `rejectNotice` and `conflictNotice`:

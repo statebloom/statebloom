@@ -3,7 +3,7 @@
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { pushedSyncSource, scriptedSubmitPort, storeSettled } from '@statebloom/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import type { SubmittedWrite } from '@statebloom/testing';
 import { createLocalStore, plainSignalFactory } from './local-store.js';
 import { runStoreCore } from './run-store-core.js';
@@ -52,7 +52,7 @@ async function open(
     }),
     (event) => queueMicrotask(() => worker.onmessage?.({ data: event }))
   );
-  handle = await createStore<'notes'>({ userId: 'user-a', worker, workspaceId: WS });
+  handle = await createSyncedStore<'notes'>({ userId: 'user-a', worker, workspaceId: WS });
   return handle;
 }
 

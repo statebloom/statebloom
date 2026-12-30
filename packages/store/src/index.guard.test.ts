@@ -151,7 +151,7 @@ describe('@statebloom/store — generic core surface', () => {
     expect(typeof kernel.createLocalStore).toBe('function');
     // schema loader + store handle + sync
     expect(typeof kernel.loadSchema).toBe('function');
-    expect(typeof kernel.createStore).toBe('function');
+    expect(typeof kernel.createSyncedStore).toBe('function');
   });
 
   it('does not re-export app-specific entity adapters or task-bound sources', () => {

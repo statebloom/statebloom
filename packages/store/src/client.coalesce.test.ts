@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const BOOT_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -66,7 +66,7 @@ const patch = (pos: number, name: string, count: number): ProjectionDelta<Row> =
 
 async function subscribed() {
   const h = harness();
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     schedule: (flush) => h.frames.push(flush),
     worker: h.worker,

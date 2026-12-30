@@ -55,7 +55,7 @@ export interface TraceCarrier {
   trace?: string;
 }
 
-// `requestId`: the id a page gives a request, and on an event the request it answers. `createStore` sets
+// `requestId`: the id a page gives a request, and on an event the request it answers. `createSyncedStore` sets
 // it on every request but `ping`. The core copies it to its answer: the kind of its own that a request
 // has (`ready`, the `delta` of a `subscribe` or a `setWindow`, `inspection`, the first `syncState`,
 // `emitted`, `synced`, `closed`), or else `answered`. The `error` for a request the core rejected names

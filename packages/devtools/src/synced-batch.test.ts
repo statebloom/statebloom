@@ -3,7 +3,7 @@
 // It lives here because this package depends on both the store and the renderer.
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from '@statebloom/store';
+import { createSyncedStore, type WorkerLike } from '@statebloom/store';
 import { defineView, html, keyedRepeat, onRenderError, signal } from '@statebloom/view';
 
 interface Note {
@@ -35,7 +35,7 @@ it('applies a synced batch in full while the template of one row throws', async 
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     schedule: (flush) => flush(),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },

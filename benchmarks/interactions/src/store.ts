@@ -1,7 +1,7 @@
 // The two scenarios with a local store, which is in the memory of its worker. The sync feed is a stand-in: the page makes the rows a server would send.
 import { asWorkspaceId } from '@statebloom/core';
 import {
-  createStore,
+  createSyncedStore,
   type ProjectionDelta,
   type RowChange,
   type StoreHandle,
@@ -75,7 +75,7 @@ function notesPage(main: HTMLElement, label: string, onClick: () => void) {
     message,
     /** Boots the store, subscribes to the notes and stores the first `count` of them. */
     async open(count: number): Promise<StoreHandle<NoteTable>> {
-      const store = await createStore<NoteTable>({
+      const store = await createSyncedStore<NoteTable>({
         userId: 'user-1',
         worker: new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' }),
         workspaceId: WORKSPACE,

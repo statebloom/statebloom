@@ -83,13 +83,13 @@ metric and names each operation past the limit.
 Playwright's Chromium. A page in `interactions/src/` shows one scenario at a time, and
 `interactions/driver.mjs` makes the input with the browser's own keyboard, mouse and wheel events.
 
-| Scenario            | What is done                                                                                                                                                                   | What the page has to show at the end                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `filter-grid`       | One more character is typed in a field that filters a grid of 10,000 rows in memory, with `applyTableQuery`.                                                                   | The new text, the number of rows it matches and the first of them.     |
-| `open-dialog`       | A button is clicked that opens a `dialog()` with three fields and two actions.                                                                                                 | The open dialog with its heading and fields, and the focus inside.     |
-| `scroll-rows`       | 30 wheel events scroll a grid of 100,000 rows and 20 columns by 600 rows.                                                                                                      | Row 600 is the first in view.                                          |
-| `write-during-sync` | A button is clicked that renames a note, while a `createStore` store with 1,000 notes takes in 20,000 others.                                                                  | The new title, while the sync is still running.                        |
-| `cold-store`        | A button is clicked that opens the default store of `createStore` in a browser profile without any data: engine, schema, a first snapshot of 100 notes and the query for them. | A store that was created now, 100 notes, and the first of them on top. |
+| Scenario            | What is done                                                                                                                                                                         | What the page has to show at the end                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `filter-grid`       | One more character is typed in a field that filters a grid of 10,000 rows in memory, with `applyTableQuery`.                                                                         | The new text, the number of rows it matches and the first of them.     |
+| `open-dialog`       | A button is clicked that opens a `dialog()` with three fields and two actions.                                                                                                       | The open dialog with its heading and fields, and the focus inside.     |
+| `scroll-rows`       | 30 wheel events scroll a grid of 100,000 rows and 20 columns by 600 rows.                                                                                                            | Row 600 is the first in view.                                          |
+| `write-during-sync` | A button is clicked that renames a note, while a `createSyncedStore` store with 1,000 notes takes in 20,000 others.                                                                  | The new title, while the sync is still running.                        |
+| `cold-store`        | A button is clicked that opens the default store of `createSyncedStore` in a browser profile without any data: engine, schema, a first snapshot of 100 notes and the query for them. | A store that was created now, 100 notes, and the first of them on top. |
 
 Every play checks its end state twice. Before the input the page must not show it, so that the check
 cannot hold for a scenario that did nothing. After the input it must.
@@ -114,7 +114,7 @@ What they do not measure:
   dialog's, is not included, and neither is the time the screen needs to show the frame.
 - `frame` is about the main thread, which renders the rows. The browser can go on scrolling without it.
 - The sync has no server and no network. The page makes the rows before the click, and the store worker
-  accepts every write at once. `write-during-sync` uses `createStore`, which shows a write when the
+  accepts every write at once. `write-during-sync` uses `createSyncedStore`, which shows a write when the
   worker has stored it, and not `createOptimisticStore`, which shows it before.
 - `cold-store` starts at the click. The page is already loaded, and the worker and the engine's files come
   from this machine.

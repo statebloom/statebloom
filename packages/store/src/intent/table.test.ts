@@ -2,7 +2,7 @@
 // table of its entity.
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
-import { createStore, type StoreHandle, type StoreOptions } from '../client.js';
+import { createSyncedStore, type StoreHandle, type StoreOptions } from '../client.js';
 import { createQueryBuilder } from '../client-db.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
@@ -151,7 +151,7 @@ describe('the table of a write', () => {
     expectTypeOf<Omit<Spec, 'entityTable'>>().not.toExtend<Spec>();
     expectTypeOf<Omit<Spec, 'entityTable'> & { entityTable: 'folders' }>().not.toExtend<Spec>();
     // Without the names, no write type-checks, rather than every one.
-    const unnamed = () => createStore({} as StoreOptions);
+    const unnamed = () => createSyncedStore({} as StoreOptions);
     type Unnamed = Awaited<ReturnType<typeof unnamed>>;
     expectTypeOf<Parameters<Unnamed['emit']>[0]['entityTable']>().toEqualTypeOf<never>();
 

@@ -47,7 +47,7 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  *
  * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
  * `Table` is then those names, and `emit` takes no other. The page needs only that type:
- * `createStore<keyof typeof schema.entities>`.
+ * `createSyncedStore<keyof typeof schema.entities>`.
  *
  * DDL contract: `sql` is a sequence of `CREATE TABLE`, `CREATE INDEX` and
  * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comments allowed, on a line of

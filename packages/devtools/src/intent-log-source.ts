@@ -43,7 +43,7 @@ export interface FullIntentLogSource<V extends object> {
 }
 
 /**
- * Redaction-boundary source over the synced worker store. Only the redacted `InspectedIntent`
+ * Redaction-boundary source over the synced store. Only the redacted `InspectedIntent`
  * metadata list is available (no `base`, no values), so it serves step-navigation.
  * Projection-at-step is unavailable. The panel renders an explicit notice for this arm.
  */
@@ -108,7 +108,7 @@ export function staticIntentLogSource<V extends object>(log: IntentLog<V>): Full
 }
 
 /**
- * Redaction-boundary source over the synced worker store, read through the consumer's reactive
+ * Redaction-boundary source over the synced store, read through the consumer's reactive
  * {@link StoreSource}. While it has subscribers it polls `store.inspect()` (via
  * {@link createInspectionStore}) and republishes the redacted intent list; it re-binds when the
  * active store changes. Serves step-nav, never projection — the worker sends metadata only.

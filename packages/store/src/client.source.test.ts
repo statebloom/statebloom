@@ -2,7 +2,7 @@
 // opened through the same source object.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
@@ -31,7 +31,7 @@ function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
 describe('client source query vs live subscription', () => {
   it('setWindow still reaches the live subscription after a one-shot query', async () => {
     const worker = fakeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       worker,
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
@@ -67,7 +67,7 @@ describe('setWindow is posted once per frame', () => {
   it('a burst within one frame posts one setWindow, with the latest window', async () => {
     const worker = fakeWorker();
     const frames: Array<() => void> = [];
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       worker,
       workspaceId: WS,
@@ -99,7 +99,7 @@ describe('setWindow is posted once per frame', () => {
   it('without requestAnimationFrame, posts the latest window at the next microtask', async () => {
     expect(typeof globalThis.requestAnimationFrame).toBe('undefined');
     const worker = fakeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       worker,
       workspaceId: WS,
@@ -118,7 +118,7 @@ describe('setWindow is posted once per frame', () => {
   it('drops a window whose subscription closed before the frame', async () => {
     const worker = fakeWorker();
     const frames: Array<() => void> = [];
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       worker,
       workspaceId: WS,
@@ -161,7 +161,7 @@ describe('reads pending at destroy()', () => {
   }
 
   const boot = () =>
-    createStore({
+    createSyncedStore({
       userId: 'user-1',
       worker: silentWorker(),
       workspaceId: WS,
@@ -204,7 +204,7 @@ describe('reads pending at destroy()', () => {
 
   it('a read answered before destroy still resolves', async () => {
     const worker = fakeWorker();
-    const store = await createStore({
+    const store = await createSyncedStore({
       userId: 'user-1',
       worker,
       workspaceId: WS,

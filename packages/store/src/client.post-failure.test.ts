@@ -4,7 +4,7 @@
 // otherwise holds every request until the test answers it.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
 import type { InspectionSnapshot } from './inspect.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
@@ -40,7 +40,7 @@ async function boot(traced: boolean) {
     terminate() {},
   };
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
-  const store: StoreHandle<string> = await createStore<string>({
+  const store: StoreHandle<string> = await createSyncedStore<string>({
     schedule: (flush) => flush(),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },

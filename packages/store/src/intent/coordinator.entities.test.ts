@@ -1,4 +1,4 @@
-// The worker store keeps its log by entity: what a write costs follows its own entity, however many
+// The synced store keeps its log by entity: what a write costs follows its own entity, however many
 // unsent writes of others wait, as after a long time offline. Counted, never timed.
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';

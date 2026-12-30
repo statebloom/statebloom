@@ -101,7 +101,7 @@ export interface LocalStoreOptions<V extends object> {
   /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. */
   readonly base?: Readonly<Record<string, BaseRow<V>>>;
   /** The `entityTable` of the intents `update` makes. Defaults to `'local'`. Name the table of the
-   *  worker store's schema here when the log's intents move on to `createWritePathCoordinator`, which
+   *  synced store's schema here when the log's intents move on to `createWritePathCoordinator`, which
    *  refuses any other. */
   readonly entityTable?: string;
   /** How many steps the time-travel history (`stepCount`/`logAt`/`projectionAt`) keeps; the

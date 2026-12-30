@@ -2,7 +2,7 @@
 // `requestAnimationFrame` but still receives messages. Here `schedule` only collects its callbacks.
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
 
@@ -34,7 +34,7 @@ async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) 
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     schedule: (flush) => frames.push(flush),
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },

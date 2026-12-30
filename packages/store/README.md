@@ -18,7 +18,7 @@ and what your server has to do.
 
 ## What the store keeps, and how long
 
-`createStore` opens a database in memory, in a worker of the page. Every tab has a store of its own.
+`createSyncedStore` opens a database in memory, in a worker of the page. Every tab has a store of its own.
 
 - **A brief disconnect loses nothing while the page is open.** Unsent writes stay in memory, keep showing,
   and are sent again (see "While the connection is down").
@@ -92,7 +92,7 @@ re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing
 
 Other options: `base` seeds authoritative rows, `historyLimit` caps the time-travel history
 (`stepCount()`, `logAt()`, `projectionAt()`), and `entityTable` is the table the store's intents
-name (default `'local'`). Set it to a table of your schema when the intents move on to the worker
+name (default `'local'`). Set it to a table of your schema when the intents move on to the synced
 store, which refuses any other.
 
 **A store without a server should call `resolve`** for each write, with an `ack`:
@@ -107,7 +107,7 @@ search the history for the step to drop.
 
 ## Tracing across the worker boundary
 
-`createStore({ …, trace: {} })` traces the boundaries the page crosses with `traced()` from
+`createSyncedStore({ …, trace: {} })` traces the boundaries the page crosses with `traced()` from
 `@statebloom/observe`: boot (with the worker's `createBootTimer` phases as child spans), intent emit,
 sync send and ack, store query, projection frame delivery (queue time is the wait for the frame), and
 the other requests it posts. Each span's context rides on the request as its optional `trace` field
@@ -325,11 +325,11 @@ export const startStoreWorker = (): Worker =>
 
 ```ts
 // page.ts
-import { createStore } from '@statebloom/store';
+import { createSyncedStore } from '@statebloom/store';
 import type { schema } from './schema.js';
 import { startStoreWorker } from './start-store-worker.js';
 
-const store = await createStore<keyof typeof schema.entities>({
+const store = await createSyncedStore<keyof typeof schema.entities>({
   userId,
   worker: startStoreWorker(),
   workspaceId,
@@ -344,8 +344,8 @@ Trusted Types it throws in Chromium, Firefox and WebKit, and Vite finds the work
 form, so the address cannot go through a policy there. Name the policy in the page's `trusted-types`
 directive (see "Content-Security-Policy").
 
-`createStore` rejects at once when the worker's script fails to load or throws, with the browser's event
-as the error's `cause`. A `createStore` that rejects, for that, for an `error` of the store or after
+`createSyncedStore` rejects at once when the worker's script fails to load or throws, with the browser's event
+as the error's `cause`. A `createSyncedStore` that rejects, for that, for an `error` of the store or after
 `bootTimeoutMs` (60 s by default), terminates its worker. To try again, call it with a new worker
 (`client.boot-failure.test.ts`).
 
@@ -396,9 +396,9 @@ wait for an answer, which are in no table of yours. The conflicts are in the syn
 ### Show a write in the same frame
 
 `emit` posts the write to the worker, and the new rows come back when the worker has stored it and read the
-projection again. A worker that is busy makes the page wait. `createOptimisticStore` is `createStore` for a
+projection again. A worker that is busy makes the page wait. `createOptimisticStore` is `createSyncedStore` for a
 page that does not want to: it applies a write to the rows on the page before the next paint, and hands
-them back to the worker as soon as the worker's rows contain the write. A page that uses `createStore`
+them back to the worker as soon as the worker's rows contain the write. A page that uses `createSyncedStore`
 loads none of this.
 
 Say how a write changes a row, in a module that imports types only, so that it does not bring the engine
@@ -538,7 +538,7 @@ with a `context.failure`:
 | `'client-schema'`                    | The boot: a mistake in the schema or the table map (`ClientSchemaError`).        |
 | `'wasm-blocked'`, `'wasm-download'`  | The boot: PGlite could not start (see "Content-Security-Policy").                |
 
-`createStore` rejects when the boot fails. The last two rows are errors of the package, and it rejects with
+`createSyncedStore` rejects when the boot fails. The last two rows are errors of the package, and it rejects with
 the same class.
 
 ### A core of your own
@@ -727,7 +727,7 @@ pages in place of `/*`, and check the header the worker's response gets.
 
 Where the policy blocks WebAssembly, `openEngine` rejects with `WasmBlockedError`, whose `failure`
 is `'wasm-blocked'`, before it opens anything. Its message is fixed and names the missing keyword.
-Let the boot throw it: `runStoreCore` reports it, and `createStore` rejects with `WasmBlockedError`. The
+Let the boot throw it: `runStoreCore` reports it, and `createSyncedStore` rejects with `WasmBlockedError`. The
 same goes for `WasmDownloadError` (`failure` `'wasm-download'`), when `pglite.wasm` or `initdb.wasm` cannot be
 loaded: the server does not have it, sends it as another type than `application/wasm` or breaks off, or the
 device is offline. The message names the file, as does the error's `file`. The browser's own error is its `cause` in the worker only. After it, boot in a new worker.
@@ -739,7 +739,7 @@ Zod goes on without `eval`. `zod/mini` does not make that test.
 ## Users and sign-out
 
 A store belongs to one user and holds one workspace: the `userId` and `workspaceId` given to
-`createStore`. When the user signs out or changes workspace, close it:
+`createSyncedStore`. When the user signs out or changes workspace, close it:
 
 ```ts
 await store.destroy();
@@ -875,7 +875,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
   each other. The parent table must be in `entities` too, and may be the same table
   (`intent/coordinator.parent.test.ts`).
 
-- **TypeScript checks the name** where the store is given the names: `createStore<AppTable>(…)` on
+- **TypeScript checks the name** where the store is given the names: `createSyncedStore<AppTable>(…)` on
   the page, which needs only the type, and `bootCoordinator`, which reads them from the `schema`. A page
   store without the type argument accepts no write.
 - **Your id column decides the id scheme.** `intents` holds ids as text. An entity id is read as the
@@ -1303,7 +1303,7 @@ table that may lack rows of another project, until a snapshot").
 
 This section is about `@statebloom/ui`, which ships three primitives for the states above. They take
 plain data and callbacks and do not import `@statebloom/store`; the write-path coordinator,
-the worker store handle and `createLocalStore` fit their `store` option as they are. The
+the handle of the synced store and `createLocalStore` fit their `store` option as they are. The
 `@statebloom/ui` README, "`rejectNotice`, `conflictNotice` and `syncStatus`", has the details.
 
 They render from one read, the coordinator's `syncState()`: `pending`, the number of writes the
@@ -1314,7 +1314,7 @@ an equal state. Each state holds the whole `retrying` list. So while more than 1
 flush that gets them accepted reports after every 16th part of those left, and when it ends
 (`intent/coordinator.retry.test.ts`, suite "the work of a retry round").
 
-On the worker tier the page holds the store handle and never the coordinator. The handle's
+With the synced store the page holds the store handle and never the coordinator. The handle's
 `subscribeSyncState(listener)` delivers the same state: once the store core answers, then after
 each change, including the changes of a flush nobody asked for (the coordinator's own delayed
 retry). A listener added while another is subscribed receives the latest state at once, and the
@@ -1360,7 +1360,7 @@ feed.close();
 ### When the user leaves with unsaved writes
 
 The store ends with its page, so a write the server has not answered is lost when the tab closes or
-reloads. While there is one, `createStore` has the browser ask the user first, through its standard
+reloads. While there is one, `createSyncedStore` has the browser ask the user first, through its standard
 `beforeunload` dialog. No code of the application's is needed. `warnBeforeUnload: false` in the options
 turns it off.
 

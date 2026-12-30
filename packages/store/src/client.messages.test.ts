@@ -7,7 +7,7 @@
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from './client-db.js';
-import { createStore, type StoreHandle } from './client.js';
+import { createSyncedStore, type StoreHandle } from './client.js';
 import type { StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { optimisticEntity, type EntityOverlayDescriptor } from './projection/entity-overlay.js';
@@ -101,7 +101,7 @@ async function subscribed({ secondDelta = false } = {}) {
     onmessage?.({ data: structuredClone(event) as never });
     if (again && event.kind === 'delta') post(event, false);
   });
-  const handle = await createStore<'notes'>({
+  const handle = await createSyncedStore<'notes'>({
     schedule: (flush) => flush(),
     userId: 'user-a',
     watchdog: { startTimer: () => () => {} },

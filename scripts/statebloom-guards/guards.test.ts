@@ -1862,7 +1862,10 @@ describe('size-budget', async () => {
 
   it('splits a key into its subpath and the export it names', () => {
     expect(splitBudgetKey('./view')).toEqual({ subpath: './view', name: undefined });
-    expect(splitBudgetKey('.#createStore')).toEqual({ subpath: '.', name: 'createStore' });
+    expect(splitBudgetKey('.#createSyncedStore')).toEqual({
+      subpath: '.',
+      name: 'createSyncedStore',
+    });
   });
 
   it('resolves a subpath through an exact exports key or a * pattern', () => {

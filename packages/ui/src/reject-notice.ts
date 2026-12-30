@@ -1,7 +1,7 @@
 // RejectNotice primitive: a stateless lit-html template function, `rejectNotice(opts) =>
 // TemplateResult`, listing every write of a data store that did not go through, each with a
 // Retry and a Discard button. The data and the actions come from the application, so it fits the
-// coordinator's `listRejects()`, the worker store handle and a `createLocalStore` log alike, with no
+// coordinator's `listRejects()`, the handle of the synced store and a `createLocalStore` log alike, with no
 // dependency on `@statebloom/store`.
 //
 // Rules:
@@ -53,7 +53,7 @@ export interface RejectNoticeReject {
 }
 
 /**
- * The store calls behind the buttons. The worker store handle (`createStore`), the write-path
+ * The store calls behind the buttons. The handle of the synced store (`createSyncedStore`), the write-path
  * coordinator and a local store (`createLocalStore`, refused writes only) fit as they are.
  */
 export interface RejectNoticeStore {

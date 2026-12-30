@@ -153,14 +153,14 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <li>The query of an open subscription runs again after a write, an answer of the server, a delayed retry, a sync or an eviction that changed a table the projection lists in <code>tables</code>. A projection without <code>tables</code> runs again after every change.</li>
     <li>A <code>flush</code> that waits for the server does not hold up the requests behind it.</li>
     <li>A click does not wait for a sync. Writes, subscriptions and reads go ahead of <code>applyChanges</code>, and a batch is stored in transactions of at most 2,000 rows, so a write waits for one of them at most (<code>store-core.lanes.test.ts</code>). After every 32 such requests one transaction of a waiting batch runs. A revocation, a <code>setAuth</code> and a <code>destroy()</code> wait for everything before them, and nothing passes them.</li>
-    <li>A page that uses <code>createOptimisticStore</code> in place of <code>createStore</code> shows its own writes before the next paint, however busy the worker is (<code>optimistic-store.test.ts</code>); see <a href="/data-store/#same-frame">Show a write in the same frame</a>.</li>
+    <li>A page that uses <code>createOptimisticStore</code> in place of <code>createSyncedStore</code> shows its own writes before the next paint, however busy the worker is (<code>optimistic-store.test.ts</code>); see <a href="/data-store/#same-frame">Show a write in the same frame</a>.</li>
     <li>An application with other needs writes its own <code>StoreCore</code> and checks it with <code>expectStoreCore</code> from <code>@statebloom/testing</code>.</li>
   </ul>
   <h2 id="showing-it">Showing it to the user</h2>
   <p>
     This section is about <code>@statebloom/ui</code>, which ships three primitives for the states above.
     They take plain data and callbacks and do not import <code>@statebloom/store</code>; the
-    write-path coordinator, the worker store handle and <code>createLocalStore</code> fit their
+    write-path coordinator, the handle of the synced store and <code>createLocalStore</code> fit their
     <code>store</code> option as they are. The <code>@statebloom/ui</code> README, "<code>rejectNotice</code>,
     <code>conflictNotice</code> and <code>syncStatus</code>", has the details.
   </p>
@@ -171,7 +171,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     <code>subscribeSyncState(listener)</code> calls the listener with the new state after each change.
     While more than 16 writes are being retried, a flush that gets them accepted reports after every
     16th part of those left, and when it ends.
-    On the worker tier the store handle delivers the same state: <code>subscribeSyncState(listener)</code>
+    The handle of the synced store delivers the same state: <code>subscribeSyncState(listener)</code>
     once the store core answers and after each change, <code>syncState()</code> once. Delivery stops when the listener is unsubscribed and when the store closes. The store
     core answers these reads with
     <code>createSyncStateFeed(coordinator, emit)</code> from <code>@statebloom/store/internal</code>.

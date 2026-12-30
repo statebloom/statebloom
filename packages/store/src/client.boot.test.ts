@@ -2,7 +2,7 @@
 // every other boot failure by its class and `failure`.
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
@@ -25,14 +25,14 @@ function makeWorker(reply: (req: StoreRequest) => StoreEvent[]) {
 }
 
 const boot = (worker: WorkerLike) =>
-  createStore({
+  createSyncedStore({
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
     worker,
     workspaceId: WS,
   });
 
-describe('the boot of createStore', () => {
+describe('the boot of createSyncedStore', () => {
   it('names the user and the workspace', async () => {
     const { posted, worker } = makeWorker((req) => (req.kind === 'boot' ? [READY] : []));
     await boot(worker);
@@ -75,11 +75,11 @@ describe('the boot of createStore', () => {
   });
 });
 
-describe('createStore boot deadline', () => {
+describe('createSyncedStore boot deadline', () => {
   it('rejects when no ready arrives in time', async () => {
     const { worker } = makeWorker(() => []);
     const startTimer = vi.fn(() => () => {});
-    const booting = createStore({
+    const booting = createSyncedStore({
       bootTimeoutMs: 20,
       userId: 'user-1',
       watchdog: { startTimer },

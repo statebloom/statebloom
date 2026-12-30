@@ -1,10 +1,10 @@
-// `StoreHandle.subscribeSyncState` and `syncState()`: a worker-tier page reads the writes that did
+// `StoreHandle.subscribeSyncState` and `syncState()`: a page with the synced store reads the writes that did
 // not go through and the ones being retried from the handle, in the shapes the coordinator lists
 // them, so a reject notice and a sync status line need nothing else. The tests drive a store core
 // over a real coordinator and PGlite engine.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator } from './intent/bindings.js';
 import { resolveConflict } from './intent/conflict.js';
@@ -153,7 +153,7 @@ async function open() {
     terminate: () => {},
   };
   const handle = runStoreCore(h.storeCore(engine), (e) => worker.onmessage?.({ data: e }));
-  const store = await createStore<string>({
+  const store = await createSyncedStore<string>({
     schedule: (fn) => fn(),
     userId: 'user-a',
     watchdog: { startTimer: () => () => {} },

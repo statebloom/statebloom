@@ -11,7 +11,7 @@ import {
   type TraceBuffer,
   type TraceEvent,
 } from '@statebloom/observe';
-import { createStore, type StoreHandle, type WorkerLike } from './client.js';
+import { createSyncedStore, type StoreHandle, type WorkerLike } from './client.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
 import { createPgliteIntentPersistence } from './intent/store.js';
 import type { PgliteEngine } from './engine.js';
@@ -110,7 +110,7 @@ async function boot(
     },
     terminate() {},
   };
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     schedule: (fn) => fn(),
     worker,

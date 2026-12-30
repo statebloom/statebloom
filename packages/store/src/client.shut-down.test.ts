@@ -2,7 +2,7 @@
 // answer.
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const CLOSED: StoreEvent = { kind: 'closed' };
@@ -22,7 +22,7 @@ async function openStore() {
     terminate,
   };
   const emit = (event: StoreEvent): void => worker.onmessage?.({ data: event });
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     watchdog: { startTimer: () => () => {} },
     worker,

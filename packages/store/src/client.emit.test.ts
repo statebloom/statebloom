@@ -6,7 +6,13 @@
 // every request and the test answers it.
 import { describe, expect, it } from 'vitest';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
-import { createStore, EmitError, EvictError, type StoreHandle, type WorkerLike } from './client.js';
+import {
+  createSyncedStore,
+  EmitError,
+  EvictError,
+  type StoreHandle,
+  type WorkerLike,
+} from './client.js';
 import { flushAsync } from './test/wait.js';
 import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
 
@@ -63,7 +69,7 @@ function makeWorker(): FakeWorker {
 }
 
 async function boot(fake: FakeWorker, tick?: { run: () => void }): Promise<StoreHandle<string>> {
-  return createStore<string>({
+  return createSyncedStore<string>({
     userId: 'user-1',
     schedule: (fn) => fn(),
     watchdog: {

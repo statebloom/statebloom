@@ -1,8 +1,8 @@
-// `createStore` for a page that shows its own writes before the store worker answers.
+// `createSyncedStore` for a page that shows its own writes before the store worker answers.
 //
 // It stands between the handle and its worker. For each subscription of a declared projection it keeps the
 // worker's rows and the writes not answered yet, in the order they were made, and passes on the rows with
-// those writes applied. Everything else goes through untouched, so `createStore` knows nothing of it and a
+// those writes applied. Everything else goes through untouched, so `createSyncedStore` knows nothing of it and a
 // page that does not use it loads none of it.
 //
 // When a write stops being applied, so that no older value shows in between:
@@ -18,7 +18,7 @@
 import type { RowPatch } from '@statebloom/boundaries';
 import { asEntityId } from '@statebloom/core';
 import {
-  createStore,
+  createSyncedStore,
   nextFrame,
   type StoreHandle,
   type StoreOptions,
@@ -278,13 +278,13 @@ function overlay(
 }
 
 /**
- * {@link createStore} for a page that shows its own writes at once. `emit` applies the change to the
+ * {@link createSyncedStore} for a page that shows its own writes at once. `emit` applies the change to the
  * rows of the projections in `optimistic` before the next paint, whether or not the store worker is busy.
  * The rows are the worker's again as soon as it has read the write, and also when `emit` rejects.
  *
  * It changes rows that a subscription already shows. A row that the write creates, moves, adds to a filter
  * or deletes does so when the worker answers, which does not wait for the server. Projections not in
- * `optimistic` behave as with `createStore`.
+ * `optimistic` behave as with `createSyncedStore`.
  *
  * The store core has to name the writes a `delta` contains, as `createStoreCore` does.
  */
@@ -293,7 +293,7 @@ export async function createOptimisticStore<Table extends string = never>(
 ): Promise<StoreHandle<Table>> {
   const { optimistic, worker, ...rest } = options;
   const { forget, ...between } = overlay(worker, optimistic, options.schedule ?? nextFrame);
-  const store = await createStore<Table>({ ...rest, ...between });
+  const store = await createSyncedStore<Table>({ ...rest, ...between });
   return {
     ...store,
     emit(spec) {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { bindProjection } from '@statebloom/view/virtual-list';
-import { createStore, type WorkerLike } from './client.js';
+import { createSyncedStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 
 const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
@@ -33,7 +33,7 @@ async function boundGrid() {
   };
   let frameCallbacks: Array<() => void> = [];
   const raf = (fn: () => void): void => void frameCallbacks.push(fn);
-  const store = await createStore({
+  const store = await createSyncedStore({
     userId: 'user-1',
     worker,
     workspaceId: WS,

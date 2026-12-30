@@ -52,7 +52,7 @@ export interface ConflictNoticeConflict {
 }
 
 /**
- * The store calls behind the buttons. The worker store handle (`createStore`) and the write-path
+ * The store calls behind the buttons. The handle of the synced store (`createSyncedStore`) and the write-path
  * coordinator fit as they are, with `resolveConflict`, and so does a local store (`createLocalStore`),
  * with the other two.
  */

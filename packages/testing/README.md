@@ -259,7 +259,7 @@ These stand in for the server of a store of `@statebloom/store`. They need no DO
 import { pushedSyncSource, scriptedSubmitPort, storeSettled } from '@statebloom/testing';
 
 const server = scriptedSubmitPort<Note>({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
-const store = await openStore({ submit: () => server }); // yours: createStore over createStoreCore
+const store = await openStore({ submit: () => server }); // yours: createSyncedStore over createStoreCore
 const feed = pushedSyncSource();
 await feed.start(store);
 

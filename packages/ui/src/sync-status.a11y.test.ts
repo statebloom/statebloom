@@ -144,7 +144,7 @@ describe('syncStatusState', () => {
     expect(syncStatusPhase(state)).toBe('stalled');
   });
 
-  it('takes the count of a sync state, as the worker store handle delivers it', () => {
+  it('takes the count of a sync state, as the handle of the synced store delivers it', () => {
     const state = syncStatusState({
       online: true,
       pending: 2,

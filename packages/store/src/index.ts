@@ -39,7 +39,7 @@ export type {
 // depends on ProjectionReader alone, a write-path consumer on WritePath, etc. StoreHandle satisfies
 // all of them.
 export {
-  createStore,
+  createSyncedStore,
   EmitError,
   type EmitFailure,
   EvictError,

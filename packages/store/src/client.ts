@@ -43,7 +43,7 @@ import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
   /**
-   * What the browser calls when the worker's script fails to load or throws. `createStore` sets it until
+   * What the browser calls when the worker's script fails to load or throws. `createSyncedStore` sets it until
    * the store is ready, and clears it then.
    */
   // From a method signature, as `MessageHandler` is, so that a platform `Worker` is assignable.
@@ -134,7 +134,7 @@ export interface WatchdogOptions {
 
 export interface StoreOptions {
   /**
-   * How long the boot may wait for the worker's `ready` before `createStore` rejects, in ms.
+   * How long the boot may wait for the worker's `ready` before `createSyncedStore` rejects, in ms.
    * Default 60 000.
    */
   bootTimeoutMs?: number;
@@ -389,9 +389,9 @@ export function nextFrame(flush: () => void): void {
 /**
  * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
  * `entities` of the schema the worker boots with, which the page takes as a type only:
- * `createStore<keyof typeof schema.entities>(…)`. Without it `emit` accepts no table.
+ * `createSyncedStore<keyof typeof schema.entities>(…)`. Without it `emit` accepts no table.
  */
-export function createStore<Table extends string = never>(
+export function createSyncedStore<Table extends string = never>(
   options: StoreOptions
 ): Promise<StoreHandle<Table>> {
   const { worker } = options;

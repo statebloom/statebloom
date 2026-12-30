@@ -42,7 +42,7 @@ const served = serveStorePage({
   workerPolicy: () => workerPolicy,
 });
 
-/** Boots a store in `page`: `'ready'`, or what `createStore` rejected with. */
+/** Boots a store in `page`: `'ready'`, or what `createSyncedStore` rejected with. */
 const boot = (page: Page, options: OpenOptions) =>
   page.evaluate(
     (opts) =>
@@ -64,7 +64,7 @@ describe.each([chromium, firefox, webkit])('the store under a Content-Security-P
   describe(`that blocks WebAssembly in the worker, in ${engine}`, () => {
     const { failure, message, name } = new WasmBlockedError();
     const BLOCKED = { failure, message, name };
-    // `createStore` rejects with another error once this has passed.
+    // `createSyncedStore` rejects with another error once this has passed.
     const bootTimeoutMs = 2000;
 
     beforeEach(() => {
