@@ -12,6 +12,11 @@
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
     "types": ["node"]
   },
-  "references": [{ "path": "../boundaries" }, { "path": "../observe" }, { "path": "../testing" }],
+  "references": [
+    { "path": "../boundaries" },
+    { "path": "../core" },
+    { "path": "../observe" },
+    { "path": "../testing" }
+  ],
   "include": ["src/**/*"]
 }

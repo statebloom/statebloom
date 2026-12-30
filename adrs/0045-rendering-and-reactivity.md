@@ -114,6 +114,35 @@ Two costs are accepted:
 - An element that is removed and inserted again later does not start them again, because `state()` runs once. That is
   how `host.addDisposer()` works too. Work that has to resume belongs in a controller.
 
+### 8. An async result carries its status
+
+`createAsyncResource()` has a `status` signal: an `AsyncState` of `@statebloom/core`, a union of six kinds
+(owner, 2026-12-30, #998).
+
+| `kind`       | A request | Carries                             |
+| ------------ | --------- | ----------------------------------- |
+| `idle`       | never ran |                                     |
+| `loading`    | runs      |                                     |
+| `refreshing` | runs      | `data` of the last success          |
+| `success`    | succeeded | `data`                              |
+| `error`      | failed    | `error`                             |
+| `stale`      | failed    | `error`, `data` of the last success |
+
+`data`, `loading` and `error` stay and mean what they did. They are written together with `status`, so no reader
+sees them disagree. A template that combined the three by hand had no name for "refreshing" or for "failed, with older
+data", and one that read `data()` alone never showed a failure. A `switch` on `kind` names every case, and
+TypeScript reports a missing one.
+
+A request that succeeded with `undefined` has data. A superseding run changes nothing until it settles, and
+`dispose()` changes nothing at all.
+
+This adds no async value to the signal graph. A request settles in an ordinary write, so §4 holds for it. The
+reads of the local store do not change.
+
+`@statebloom/view` takes the type from `@statebloom/core`, with `import type`. That makes core a declared
+dependency of it, since the published types name it, and adds no code to an entry point or to the no-build bundle.
+`@statebloom/view/async` re-exports the type (ADR-0044 §2.3), as `/virtual-list` does `ProjectionDelta`.
+
 ## Consequences
 
 - StateBloom maintains a reactive core, with the property tests that takes.
@@ -137,5 +166,12 @@ Two costs are accepted:
 - **Only reporting an effect that outlives its element.** A development check (SB215) and a lint rule did this for a
   day, before the first release. Every author still had to write `host.addDisposer(effect(...))`, and the message came
   only after an element was removed in development. The code SB215 is retired and is not used again.
+- **`status` with the four kinds that `AsyncState` had, and optional data.** A refresh and a failure with older data
+  would still have no name, so the mistakes that the union is there for stay possible.
+- **Only `data`, `loading` and `error`, with the combinations documented.** Nothing checks that a template handles
+  them all.
+- **Async values in the signal graph, as in Solid 2.0.** Less code in a template. It changes what a computed value
+  is, and a value that is pending works against a write that has reached the DOM when `set()` returns (§4).
+- **A second union in `@statebloom/view`.** `AsyncState` existed, and an application would have two for one question.
 - **Updates on a microtask.** It groups writes without `batch()`. In exchange, code that measures or moves the
   focus after a write has to wait, and a mistake there shows up as a flicker.

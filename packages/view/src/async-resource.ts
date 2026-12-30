@@ -10,7 +10,7 @@
 // optimistic overlays) is the async-data answer for synced entities, and a second competing async
 // primitive there would blur the "server state comes from sync or API abstractions" boundary
 // (a design boundary of the application layer). This primitive covers the one narrow case that rejection leaves open: a one-off,
-// non-kernel async call inside a view that wants `{data, loading, error}` without three
+// non-kernel async call inside a view that wants its status, data and error without
 // hand-written signals per call site. It is a userland helper built on `signal` +
 // `createAbortHandle`, not a new core reactive primitive and not a sync mechanism.
 //
@@ -31,6 +31,7 @@
 // bridge) or a non-signal lifecycle (`FormAssociatedElement.configurationChanged`) call `run()`
 // imperatively instead.
 
+import type { AsyncState } from '@statebloom/core';
 import { createAbortHandle } from './abort-handle.js';
 import { batch, readonly, signal, untrack, type ReadonlySignal } from './signals.js';
 
@@ -54,16 +55,18 @@ export interface AsyncResourceOptions {
    * run settle (loading → false, with `data`/`error` already committed). This is the bridge to an
    * imperative, non-signal renderer such as a `MountHost.requestUpdate()` or a
    * `FormAssociatedElement` re-render. Reactive consumers can ignore it and read {@link
-   * AsyncResource.data}/`loading`/`error` inside an `effect()` instead.
+   * AsyncResource.status} or `data`/`loading`/`error` inside an `effect()` instead.
    */
   onChange?: () => void;
 }
 
-/** A one-off async request with `{data, loading, error}` signals and one-in-flight cancellation. */
+/** A one-off async request with one-in-flight cancellation. `status` says everything in one value;
+ * `data`, `loading` and `error` are parts of it, so no reader sees them disagree. */
 export interface AsyncResource<T> {
   /** The most recent successful result, or `undefined` before the first success. */
   readonly data: ReadonlySignal<T | undefined>;
-  /** Abort the in-flight run (no state mutation); call from teardown/disconnect. */
+  /** Abort the in-flight run (no state mutation); call from teardown/disconnect. `loading` stays true
+   * and `status` stays `loading` or `refreshing` if a run was in flight, until a later `run()` settles. */
   dispose(): void;
   /** The last failure of a run that was not aborted, cleared at the start of each `run()`. */
   readonly error: ReadonlySignal<unknown>;
@@ -79,6 +82,20 @@ export interface AsyncResource<T> {
    * does not stop the run either; the global error handler gets it.
    */
   run(fetcher: (signal: AbortSignal) => Promise<T>, options?: AsyncRun): Promise<void>;
+  /**
+   * What the resource is doing and what it has, as one {@link AsyncState} for a `switch` on `kind`:
+   *
+   * - `idle`: `run()` was never called.
+   * - `loading`: a run is in flight and none has succeeded yet, also after a failed first run.
+   * - `refreshing`: a run is in flight, and `data` is the last successful result.
+   * - `success`: the last run succeeded with `data`.
+   * - `error`: the last run failed with `error`, and none has succeeded yet.
+   * - `stale`: the last run failed with `error`, and `data` is the last successful result.
+   *
+   * A run that succeeded with `undefined` counts as a success, so `refreshing` or `stale` follows it. A
+   * run that supersedes one in flight changes nothing until it settles.
+   */
+  readonly status: ReadonlySignal<AsyncState<T, unknown>>;
 }
 
 /** Run one step that calls the caller's code: a write its effects read, `onChange` or `onError`.
@@ -94,15 +111,38 @@ function publish(step: () => void): void {
   }
 }
 
+/** The state while a run is in flight. The same object when one already was, so that a superseding
+ * run notifies nobody. */
+function started<T>(state: AsyncState<T, unknown>): AsyncState<T, unknown> {
+  if (state.kind === 'loading' || state.kind === 'refreshing') return state;
+  return 'data' in state ? { data: state.data, kind: 'refreshing' } : { kind: 'loading' };
+}
+
+/** The state after a run failed with `error`. */
+function failed<T>(state: AsyncState<T, unknown>, error: unknown): AsyncState<T, unknown> {
+  return 'data' in state ? { data: state.data, error, kind: 'stale' } : { error, kind: 'error' };
+}
+
 /**
- * Create an {@link AsyncResource}: `{data, loading, error}` signals plus one-in-flight cancellation,
- * for a one-off REST/fetch-style call inside a view. See the module header for when to use this
- * versus a kernel-backed projection.
+ * Create an {@link AsyncResource}: a `status` signal, its parts as `{data, loading, error}` signals and
+ * one-in-flight cancellation, for a one-off REST/fetch-style call inside a view. See the module header
+ * for when to use this versus a kernel-backed projection.
  */
 export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncResource<T> {
+  const status = signal<AsyncState<T, unknown>>({ kind: 'idle' });
   const data = signal<T | undefined>(undefined);
   const loading = signal(false);
   const error = signal<unknown>(undefined);
+  // The only place that writes the four signals. No code of a caller runs between the writes, so no
+  // reader can see them disagree, and a reader of several runs once for each transition.
+  const commit = (next: AsyncState<T, unknown>): void =>
+    batch(() => {
+      const parts: { data?: T; error?: unknown; kind: string } = next;
+      status.set(next);
+      data.set(parts.data);
+      loading.set(next.kind === 'loading' || next.kind === 'refreshing');
+      error.set(parts.error);
+    });
   const inFlight = createAbortHandle();
   const onChange = options?.onChange;
 
@@ -121,37 +161,21 @@ export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncRes
     // re-entrancy guard. That is a false positive: this resource's bookkeeping has no reactive
     // relationship to whatever ambient effect is running when `run()` is called. `untrack()` keeps
     // this resource's signal writes (and any render they trigger via `onChange`) out of an
-    // unrelated caller's tracked scope. Each transition is one `batch()`: a reader of `data` +
-    // `loading` must never observe the new `data` while `loading` is still true, and each
-    // transition costs a reader one run rather than one per write.
-    publish(() =>
-      batch(() => {
-        loading.set(true);
-        error.set(undefined);
-      })
-    );
+    // unrelated caller's tracked scope.
+    publish(() => commit(started(status.peek())));
     if (onChange) publish(onChange);
-    // What the settle commits alongside `loading = false`; filled in by the outcome below.
-    let settle: () => void;
-    let failure: { readonly caught: unknown } | undefined;
+    let settled: AsyncState<T, unknown>;
     try {
-      const result = await fetcher(token);
-      settle = () => data.set(result);
+      settled = { data: await fetcher(token), kind: 'success' };
     } catch (caught) {
-      settle = () => error.set(caught);
-      failure = { caught };
+      settled = failed(status.peek(), caught);
     }
     // Superseded mid-flight (a newer run() or dispose() aborted this token): the newer run or the
     // teardown owns the state now, so this result or failure is dropped.
     if (token.aborted) return;
-    publish(() =>
-      batch(() => {
-        settle();
-        loading.set(false);
-      })
-    );
-    if (failure !== undefined) {
-      const { caught } = failure;
+    publish(() => commit(settled));
+    if ('error' in settled) {
+      const { error: caught } = settled;
       publish(() => runOptions?.onError?.(caught));
     }
     if (onChange) publish(onChange);
@@ -161,6 +185,7 @@ export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncRes
     data: readonly(data),
     loading: readonly(loading),
     error: readonly(error),
+    status: readonly(status),
     run,
     dispose: () => inFlight.dispose(),
   };

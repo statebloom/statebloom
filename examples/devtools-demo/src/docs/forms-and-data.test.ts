@@ -68,6 +68,25 @@ describe('the Async resources page samples', () => {
     );
   });
 
+  it('keeps the items while a reload runs and after it fails, and says which it is', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(['a', 'b'])));
+    const list = mount('docs-item-list');
+    await vi.waitFor(() => expect(list.querySelectorAll('li')).toHaveLength(2));
+    const row = list.querySelector('li');
+
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    list.querySelector('button')!.click();
+    expect(list.querySelector('[role="status"]')?.textContent).toBe('Refreshing 2 items…');
+    await vi.waitFor(() =>
+      expect(list.querySelector('[role="alert"]')?.textContent).toBe(
+        'The items could not be refreshed. They may be out of date.'
+      )
+    );
+    expect(list.querySelector('[role="status"]')).toBeNull();
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    expect(list.querySelector('li')).toBe(row);
+  });
+
   it('reports an HTTP error whose body is JSON', async () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(Response.json({ message: 'boom' }, { status: 500 }))

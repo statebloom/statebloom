@@ -142,7 +142,7 @@ declare module 'solid-js' {
           ordinary <code>createMemo</code>, with no dedicated loading/error shape at all
           (<code>isPending</code> answers "is a new value on the way," separately). StateBloom has
           no promise-transparent memo, so <code>createAsyncResource</code>'s explicit
-          <code>{'{'} data, loading, error {'}'}</code> signals plus an explicit <code>run()</code>
+          <code>{'{'} status, data, loading, error {'}'}</code> signals plus an explicit <code>run()</code>
           call remain the nearest available primitive either way; it just maps less exactly onto
           Solid 2.0's shape than it did onto 1.x's. StateBloom has no Suspense boundary in either
           case, so the pending state is a plain signal a template branches on.</td>

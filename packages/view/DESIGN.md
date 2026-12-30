@@ -545,6 +545,24 @@ not from a `peek()` or `get()` called synchronously from inside another effect m
 effect and leaves every other row's untouched. Why the export has no caller in this repository is in
 the README's "Why `keyedMap` is here".
 
+## async-resource.ts
+
+One function writes `status`, `data`, `loading` and `error`, in one `batch()`, from one `AsyncState`. No code
+of a caller runs between the writes, so not even a `peek()` can see them disagree. Computing the three from
+`status` would say the same with one signal, but `/async` does not load `computed()` otherwise, and it would
+add about 1 kB of gzip to an entry of 2.5 kB. ADR-0045 §8 has the decision on the union.
+Written this way, `status` moves the budget of `/async` from 2,500 to 2,600 bytes.
+
+- Whether there is earlier data is the presence of the field and not its value, so a fetcher that
+  resolves to `undefined` has succeeded. For the same reason a rejection with `undefined` is an `error`.
+- A run that supersedes another keeps the same status object, so nothing is notified: `loading` did not
+  change either.
+- `dispose()` writes nothing, so `status` stays `loading` or `refreshing`, as `loading()` stays true. A
+  component that goes away has nobody left to tell, and an `idle` with earlier data would be a seventh kind.
+- The type comes from `@statebloom/core` with `import type`, so `/async` loads no more than before. The
+  module writes the objects itself: the constructors of core would be a runtime import, which a page
+  with an import map would have to resolve.
+
 ## lazy-component.ts
 
 The README's "Lazy loading and code-splitting" states why this is library code and why `load()` is
