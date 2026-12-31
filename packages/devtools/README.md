@@ -23,7 +23,8 @@ Components tab. No other call is needed.
 
 When `process.env.NODE_ENV` is `'production'`, `installStatebloomDevtools()` logs one `console.warn`,
 mounts nothing, installs no `window` hotkeys or runtime profilers, and returns a teardown that does
-nothing. A page with no bundler and no `process` is not treated as production. To ship the panels in
+nothing. It does the same on a page with no bundler and no `process`, which cannot say that it is in
+development: pass `allowInProduction: true` there while you develop. To ship the panels in
 a production build on purpose (a staging build, an internal tool), pass `allowInProduction: true`:
 
 ```ts

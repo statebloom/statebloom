@@ -119,7 +119,8 @@ const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
       your dev server. It asks through the Vite plugin of <code>@statebloom/vite-plugin</code>, which the scaffold has, and
       returns the path of the page beside it. Its <code>signal</code> argument is the option of
       <code>devSnapshot()</code>, and <code>url</code> is the address of the dev server
-      (default <code>http://localhost:5173</code>).
+      (default <code>http://localhost:5173</code>). The dev server answers this computer only, so a
+      request from another address, or through a container's published port, gets a 403.
     </li>
   </ul>
   <p>

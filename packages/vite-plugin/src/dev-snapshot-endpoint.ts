@@ -13,6 +13,8 @@ export const RESOLVED_SNAPSHOT_MODULE = `\0${SNAPSHOT_MODULE}`;
 
 const EVENT = 'statebloom:dev-snapshot';
 const ANSWER_MS = 3000;
+// `127.0.0.0/8` and `::1`, the first also as an IPv6 socket writes it.
+const LOOPBACK = /^(?:::1|(?:::ffff:)?127\.\d+\.\d+\.\d+)$/;
 
 /**
  * The module in the page. It loads the snapshot code when it is first asked for. A tool that evaluates code in the page
@@ -42,7 +44,7 @@ interface Answer {
   readonly snapshot?: unknown;
 }
 
-/** Adds the endpoint to `server`. Call it after Vite's own middlewares, which refuse a foreign host. */
+/** Adds the endpoint to `server`, for loopback peers. Call it after Vite's own middlewares, which refuse a foreign host. */
 export function serveDevSnapshot(server: ViteDevServer): void {
   const { hot } = server.environments.client;
   const waiting = new Map<number, (answer: Answer) => void>();
@@ -77,6 +79,13 @@ export function serveDevSnapshot(server: ViteDevServer): void {
       });
       response.end(JSON.stringify(body));
     };
+    // `vite --host` serves the network, and the snapshot is for tools on this computer.
+    if (!LOOPBACK.test(request.socket.remoteAddress ?? '')) {
+      reply(403, {
+        error: 'The snapshot answers this computer only. Ask the dev server at localhost.',
+      });
+      return;
+    }
     void ask(url.searchParams.get('signal')).then((answer) => {
       if (answer === undefined) {
         reply(504, {
