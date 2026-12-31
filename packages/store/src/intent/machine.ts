@@ -411,9 +411,7 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
  * revision `project` reports for an insert. An edit at a later revision was made on a row the server had.
  */
 function isOnInsert(it: Intent<unknown>, index: number, inserted: number): boolean {
-  return (
-    index > inserted || (it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION)
-  );
+  return index > inserted || (it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION);
 }
 
 /** The writes to `insert`'s entity that need its row, in log order. */
