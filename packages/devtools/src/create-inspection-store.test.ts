@@ -88,3 +88,15 @@ describe('createInspectionStore', () => {
     expect(store.getError()).toBeNull();
   });
 });
+
+describe('the poll interval', () => {
+  const store = fakeStore().handle;
+
+  it.each([Infinity, Number.NaN, 0, -1, 2 ** 31])('refuses %s', (intervalMs) => {
+    expect(() => createInspectionStore(store, { intervalMs })).toThrow(RangeError);
+  });
+
+  it('takes the longest a timer holds', () => {
+    expect(() => createInspectionStore(store, { intervalMs: 2 ** 31 - 1 })).not.toThrow();
+  });
+});
