@@ -24,7 +24,7 @@ import { createStoreCore } from './store-core.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const SCHEMA = {
-  entities: { labels: 'id', notes: 'id' },
+  entities: { labels: 'id', notes: 'id', tags: 'id' },
   sql: `CREATE TABLE notes (
   id integer PRIMARY KEY,
   workspace_id uuid NOT NULL,
@@ -37,6 +37,14 @@ const SCHEMA = {
 
 CREATE TABLE labels (
   id integer PRIMARY KEY,
+  workspace_id uuid NOT NULL,
+  title text NOT NULL,
+  revision integer NOT NULL,
+  deleted_at timestamptz
+);
+
+CREATE TABLE tags (
+  id text PRIMARY KEY,
   workspace_id uuid NOT NULL,
   title text NOT NULL,
   revision integer NOT NULL,
@@ -131,6 +139,25 @@ const titlesProjection: ProjectionDefinition<unknown, TitleRow> = {
   rowEq: isEqual,
   tables: ['notes'],
 };
+const tagRows: OptimisticProjection<{ id: string; title: string }, NoteValue> = {
+  name: 'tags',
+  optimistic: {
+    apply: (row, { title = row.title }) => ({ ...row, title }),
+    key: (row) => row.id,
+    table: 'tags',
+  },
+};
+const tagsProjection: ProjectionDefinition<unknown, { id: string; title: string }> = {
+  ...tagRows,
+  query: async (engine) => {
+    const { rows } = await engine.query<{ id: string; title: string }>(
+      'SELECT id, title FROM tags ORDER BY id'
+    );
+    return { count: rows.length, rows, start: 0 };
+  },
+  rowEq: isEqual,
+  tables: ['tags'],
+};
 /** One the page has no declaration for. */
 const plainProjection: ProjectionDefinition<unknown, TitleRow> = {
   name: 'plain',
@@ -199,6 +226,12 @@ async function openPage({
         labels: {
           columns: ['title'],
           overlay: labelsOverlay,
+          project: null,
+          workspace: 'workspace_id',
+        },
+        tags: {
+          columns: ['title'],
+          overlay: { baseTable: 'tags', passthroughTypes: {}, scopeColumns: [workspaceColumn] },
           project: null,
           workspace: 'workspace_id',
         },
@@ -291,6 +324,41 @@ const beforePaint = async (): Promise<void> => {
 };
 
 describe('a write the worker has not answered', () => {
+  it('to an integer id spelled with a leading zero shows in the row the id names', async () => {
+    const { block, notes, store } = await opened();
+    const unblock = block();
+    const emitted = store.emit({ ...write({ title: 'mine' }), entityId: '01' });
+    await beforePaint();
+    expect(notes.seen).toEqual(['one', 'mine']);
+    unblock();
+    await emitted;
+  });
+
+  it('to a text id shows in no row that only reads as the same number', async () => {
+    const { block, store } = await openPage({
+      declared: [tagRows],
+      projections: [tagsProjection],
+    });
+    await store.applyChanges('tags', [
+      {
+        op: 'upsert',
+        row: { deleted_at: null, id: '8', revision: 1, title: 'eight', workspace_id: WS },
+      },
+    ]);
+    let shown: ReadonlyArray<string | undefined> = [];
+    store.source<object, { id: string; title: string }>('tags').subscribe({}, (delta) => {
+      if (delta.kind === 'reset') shown = delta.result.rows.map((row) => row?.title);
+      else if (delta.kind === 'patch') shown = delta.changes.map(({ row }) => row?.title);
+    });
+    await vi.waitFor(() => expect(shown).toEqual(['eight']));
+    const unblock = block();
+    const emitted = store.emit({ ...write({ title: 'other' }, 8, 'tags'), entityId: '08' });
+    await beforePaint();
+    expect(shown).toEqual(['eight']);
+    unblock();
+    await emitted;
+  });
+
   it('shows at once, only in a declared projection, and once per task', async () => {
     const { block, notes, store } = await opened();
     const plain = await watch(store, 'plain');

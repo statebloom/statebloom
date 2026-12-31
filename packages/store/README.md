@@ -933,6 +933,8 @@ name of a table or an index twice (`schema-loader.test.ts`).
   `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. So `08` names
   row 8 of a table with an `integer` id, and the server gets `8` (`intent/table.test.ts`). A
   workspace id is text of any form. Two spellings of one UUID are the same workspace.
+  A coordinator built with `createWritePathCoordinator` rather than `bootCoordinator` reads no column types:
+  spell an integer id there as the column prints it.
 
 `statebloom_intents` (`created_at` is the field `createdAt` of the write) can be read in a query of your own, but its columns may grow with a release. A write that is queued
 again after a failed attempt keeps the status `pending` there: it was sent. So does one whose turn had come

@@ -475,6 +475,11 @@ export function attemptLimits({
   return { retryAttemptCap, submitTimeoutMs };
 }
 
+/**
+ * The write-path coordinator over `options`. It has no schema, so it takes an entity id as it is spelled:
+ * spell the ids of an integer column as the column prints them (`8`, not `08`), or they are two entities in
+ * its log. `bootCoordinator` reads the column types and does this itself.
+ */
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
 ): WritePathCoordinator<V, Table> {

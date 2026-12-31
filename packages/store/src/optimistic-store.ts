@@ -25,7 +25,7 @@ import {
   type WorkerLike,
 } from './client.js';
 import { ClientSchemaError } from './client-schema-error.js';
-import { idKey } from './id-key.js';
+import { idKey, integerId } from './id-key.js';
 import { jsonChange } from './intent/json-change.js';
 import type { OptimisticProjection } from './projection/optimistic.js';
 import type { StoreEvent, WireNewIntent } from './protocol.js';
@@ -150,10 +150,11 @@ function received(
  * The write as the store keeps it; none for one it will refuse, which its `emit` then tells, and none for a
  * delete, which changes no row: the worker takes the row out of the window.
  */
-function writeOf(spec: WireNewIntent): Write | undefined {
-  const { change, entityId, entityTable, id, op } = spec;
+function writeOf(spec: WireNewIntent, numbered: ReadonlySet<string>): Write | undefined {
+  const { change, entityTable, id, op } = spec;
   if (op === 'delete') return undefined;
   try {
+    const entityId = numbered.has(entityTable) ? integerId(spec.entityId) : spec.entityId;
     return {
       // A copy as `postMessage` makes it, then as the coordinator does.
       change: jsonChange(asEntityId(entityId), structuredClone(change)),
@@ -175,6 +176,8 @@ function overlay(
   const declared = new Map(projections.map((it) => [it.name, it]));
   const tables = new Set(projections.map((it) => it.optimistic.table));
   const windows = new Map<string, OpenWindow>();
+  /** The tables with integer ids, known from the boot on. */
+  let numbered: ReadonlySet<string> = new Set();
   /** The writes the store has not confirmed yet, which a new subscription takes over. */
   const unconfirmed = new Map<string, Write>();
   /** The handle's flush of each subscription that waits for a frame. */
@@ -239,7 +242,7 @@ function overlay(
     onmessage: null,
     postMessage(message) {
       if (message.kind === 'emit' && tables.has(message.spec.entityTable)) {
-        const write = writeOf(message.spec);
+        const write = writeOf(message.spec, numbered);
         if (write !== undefined) {
           postWrite(message, write);
           return;
@@ -273,7 +276,8 @@ function overlay(
   worker.onerror = (event) => page.onerror?.(event);
   worker.onmessage = ({ data }) => {
     let event: StoreEvent | undefined = data;
-    if (event.kind === 'emitted') {
+    if (event.kind === 'ready') numbered = new Set(event.integerIdTables);
+    else if (event.kind === 'emitted') {
       const write = unconfirmed.get(event.intentId);
       if (write !== undefined) write.isStored = true;
       unconfirmed.delete(event.intentId);
