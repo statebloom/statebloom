@@ -381,13 +381,14 @@ describe('a dialog header longer than the screen', () => {
     return document.querySelector('dialog')!;
   };
 
-  /** Whether the end of `element`'s text is on screen, inside every box that clips it. */
-  const endShown = (element: Element, surface: Element): boolean => {
+  /** Where the end of `element`'s text is: on screen inside every box that clips it, or past it. */
+  const endOf = (element: Element, surface: Element): 'above' | 'shown' | 'below' => {
     const range = document.createRange();
     range.selectNodeContents(element);
     const end = [...range.getClientRects()].findLast((rect) => rect.width > 0)!;
     const box = surface.getBoundingClientRect();
-    return end.top >= Math.max(0, box.top) - 1 && end.bottom <= Math.min(HEIGHT, box.bottom) + 1;
+    if (end.bottom > Math.min(HEIGHT, box.bottom) + 1) return 'below';
+    return end.top >= Math.max(0, box.top) - 1 ? 'shown' : 'above';
   };
 
   it.each<DrawerPlacement | 'center'>(['center', 'inline-end', 'block-end'])(
@@ -422,14 +423,19 @@ describe('a dialog header longer than the screen', () => {
       await press('End');
       await press('Home');
       expect(surface.scrollTop).toBe(0);
-      await expect.poll(() => endShown(surface.querySelector('h2')!, surface)).toBe(true);
+      await expect.poll(() => endOf(surface.querySelector('h2')!, surface)).toBe('shown');
+      // WebKit scrolls for as long as the arrow is held, and the release is a round trip through the
+      // test runner, so on a loaded machine one press can carry the line past the whole screen (#1070).
+      // The scroll is continuous, so the line was on screen on the way: press only while it is below.
       const descriptionEnd = surface.querySelector('[data-overlay-description]')!;
-      while (!endShown(descriptionEnd, surface)) {
-        expect(surface.scrollTop).toBeLessThan(surface.scrollHeight - surface.clientHeight);
+      const bottom = surface.scrollHeight - surface.clientHeight;
+      while (endOf(descriptionEnd, surface) === 'below') {
+        expect(surface.scrollTop).toBeLessThan(bottom);
         await press('ArrowDown');
       }
-      await press('End');
-      expect(endShown(surface.querySelector('[data-dialog-message]')!, surface)).toBe(true);
+      // A long held arrow ends here already, and then End has nothing to move.
+      if (surface.scrollTop < bottom) await press('End');
+      expect(endOf(surface.querySelector('[data-dialog-message]')!, surface)).toBe('shown');
     }
   );
 
