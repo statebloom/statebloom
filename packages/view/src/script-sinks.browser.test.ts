@@ -137,7 +137,7 @@ describe.each([
       const { page } = await open('production');
       const [outcome, expected] = await page.evaluate(async (engine) => {
         const side = (globalThis as unknown as PageGlobal).page;
-        return [await side.run('lit-html', false), side.quietIn(engine)] as const;
+        return [await side.run('lit-html', false, engine), side.quietIn(engine)] as const;
       }, name);
       await page.close();
       // Exact, so an engine that starts to run one of the others fails here.

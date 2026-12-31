@@ -504,10 +504,14 @@ function payload({ kind, name }: Case): Payload {
   return name.startsWith('iframe') ? `<script>${call}</script>` : `<img src=x onerror="${call}">`;
 }
 
-/** Renders every case and does what a person would, then says what each payload did. */
+/**
+ * Renders every case and does what a person would, then says what each payload did. With `engine`, the
+ * run waits for each payload that engine runs.
+ */
 async function run(
   by: 'lit-html' | 'statebloom',
-  update: boolean
+  update: boolean,
+  engine?: Engine
 ): Promise<Record<string, Outcome>> {
   const draw = by === 'lit-html' ? litRender : render;
   const outcome: Record<string, Outcome> = {};
@@ -539,8 +543,16 @@ async function run(
       outcome[item.name] = 'refused';
     }
   }
+  // A payload runs some time after what starts it, and in Firefox the next form to be submitted
+  // cancels one that has not run yet. So no fixed pause is long enough on a busy machine. The number
+  // of pauses is bounded, so a payload that never runs shows in the outcome.
+  const settle = async (item: Case): Promise<void> => {
+    if (engine === undefined || item.runsIn?.includes(engine) === false) return;
+    for (let pause = 0; pause < 200 && outcome[item.name] !== 'ran'; pause += 1) await wait(10);
+  };
   await wait(250);
-  for (const [{ act, name }, root] of drawn) {
+  for (const [item, root] of drawn) {
+    const { act, name } = item;
     if (act === undefined) continue;
     // The late cases of a development build render no link.
     const target = root.querySelector(act === 'submit' ? 'button,input' : 'a,area,mtext,x-y');
@@ -548,8 +560,11 @@ async function run(
     if (act === 'submit') (target as HTMLElement).click();
     else target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await wait(15);
+    await settle(item);
   }
   await wait(100);
+  // Those that need no click can still be loading.
+  for (const [item] of drawn) await settle(item);
   document.body.replaceChildren();
   return outcome;
 }
