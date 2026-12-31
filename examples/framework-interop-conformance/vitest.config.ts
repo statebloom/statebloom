@@ -41,7 +41,7 @@ const node = mergeConfig(
 );
 
 // The browser project of the shared setup, for those files alone.
-const browser = browserModeConfig(import.meta.url, playwright()).test!.projects![1] as ReturnType<
+const browser = browserModeConfig(import.meta.url, playwright).test!.projects![1] as ReturnType<
   typeof defineConfig
 >;
 
