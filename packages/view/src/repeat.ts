@@ -2,13 +2,15 @@
 // `keyedRepeat` (template-directives.ts) and the toast stack; a leaf module, so an entry that needs
 // only this does not load the other directives.
 //
-// lit-html puts two comment markers around each row. `removePart` (lit-html@3.3.3,
-// `directive-helpers.js`) clears what is between them and removes the first; nothing removes the
-// second, so a list that lives long and changes often would grow by one comment per removed row.
-// This subclass runs lit-html's own update and then removes the second marker of each row that
-// update took out. It uses only lit-html's documented API (`getDirectiveClass`,
-// `getCommittedValue`, `ChildPart.startNode`/`endNode`), and does nothing once lit-html removes the
-// marker itself.
+// lit-html puts two comment markers around each row. Since 3.3.1, `removePart`
+// (`directive-helpers.js`) clears what is between them and removes the first; nothing removes the
+// second, a defect of lit-html. A list that lives long would grow by one comment per removed row,
+// and each removal gets slower with the comments left before it: clearing 1,000 rows took over ten
+// times as long. Deleting them after the update is too late for that, so this
+// subclass gives each row's first marker a `remove` that takes the previous row's second marker with
+// it, while lit-html is still removing rows. It uses only lit-html's documented API
+// (`getDirectiveClass`, `getCommittedValue`, `ChildPart.startNode`/`endNode`), and is harmless where
+// lit-html removes the marker itself.
 import type { ChildPart } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
 import { getCommittedValue, getDirectiveClass } from 'lit-html/directive-helpers.js';
@@ -24,6 +26,25 @@ const LitRepeat = /* @__PURE__ */ getDirectiveClass(
   /* @__PURE__ */ litRepeat([], String)
 ) as unknown as typeof RepeatDirective;
 
+/** A row's first marker, once `Repeat` has seen the row. */
+type FirstMarker = ChildNode & { rowEnd?: ChildNode };
+
+/** The second marker of the row removed last, still to be removed. */
+let orphan: ChildNode | undefined;
+
+function removeOrphan(): void {
+  orphan?.remove();
+  orphan = undefined;
+}
+
+// Never the marker of the row being removed: lit-html may still be walking up to that one.
+function removeFirstMarker(this: FirstMarker): void {
+  removeOrphan();
+  // Only the marker follows once the row's content is gone.
+  if (this.nextSibling === this.rowEnd) orphan = this.rowEnd;
+  Reflect.apply(Object.getPrototypeOf(this).remove, this, []);
+}
+
 class Repeat extends LitRepeat {
   /** Read by `render()`: the caller passed each row through `processValue`, so it is not walked again. */
   static readonly rowsWalked = true;
@@ -32,16 +53,20 @@ class Repeat extends LitRepeat {
     part: ChildPart,
     args: [Iterable<T>, KeyFn<T> | ItemTemplate<T>, ItemTemplate<T>]
   ) {
-    // The rows of the last render. During the update lit-html sets the entry of a row it moved to
-    // `null`, and it stores the new rows in another array.
+    // The rows of the last render, which are the ones this update can remove. lit-html creates a
+    // new row after `update` returns, so each is seen here before its first chance to go.
     const rows = getCommittedValue(part);
-    const result = super.update(part, args);
     if (Array.isArray(rows)) {
-      for (const row of rows as (ChildPart | null)[]) {
-        // A removed row's first marker is out of the DOM; a kept row's is not.
-        if (row?.startNode!.parentNode === null) (row.endNode as ChildNode).remove();
+      for (const row of rows as ChildPart[]) {
+        const first = row.startNode as FirstMarker;
+        if (first.rowEnd === undefined) {
+          first.rowEnd = row.endNode as ChildNode;
+          first.remove = removeFirstMarker;
+        }
       }
     }
+    const result = super.update(part, args);
+    removeOrphan();
     return result;
   }
 }
