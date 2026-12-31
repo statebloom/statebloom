@@ -4,8 +4,8 @@ This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
 that measure real components from an input to the painted result (see "Interactions"), and one that
-measures what a list costs per element (see "Element cost"). No measured run of any kind has been made
-yet, so there are no results here.
+measures what a list costs per element (see "Element cost"). The only measured run so far is that of the
+element cost (see "First measured run"); there is none of the other benchmarks yet.
 
 How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
 [the agent eval](agents/README.md).
@@ -200,6 +200,26 @@ A run passes when at 1,000 and at 10,000 elements the median of `define-view` is
 median of `lit`, for each of `mount`, `remove` and `memory`. `update` and the count of 100 are reported
 and not judged. The rule was fixed before the first measured run (`PASS_RULE` in
 `element-cost/config.mjs`).
+
+### First measured run
+
+2026-12-31, StateBloom 0.1.0 at `c90b52f`, Chromium 159.0.8154.6 (not headless), Apple M4 Max
+(Mac16,9, 16 cores, 64 GiB), macOS 27.3.1. Samples, settings, environment and verdict:
+[`results/element-cost-2026-12-31T1818-c90b52f.json`](results/element-cost-2026-12-31T1818-c90b52f.json).
+
+Medians per element (`update`: per changed item), at 1,000 / 10,000 items:
+
+| Variant        | `mount` µs   | `update` µs | `remove` µs | `memory` bytes |
+| -------------- | ------------ | ----------- | ----------- | -------------- |
+| `define-view`  | 5.17 / 5.99  | 98 / 988    | 1.04 / 1.17 | 3,705 / 5,139  |
+| `html-element` | 3.60 / 5.50  | 105 / 1,200 | 0.23 / 0.27 | 1,722 / 3,756  |
+| `keyed-repeat` | 3.06 / 4.45  | 144 / 1,850 | 0.39 / 0.51 | 1,807 / 3,256  |
+| `lit`          | 5.36 / 7.18  | 96 / 936    | 0.51 / 0.50 | 2,743 / 4,158  |
+| `react`        | 3.25 / 11.96 | 171 / 1,833 | 0.34 / 0.35 | 1,624 / 2,795  |
+
+The run **fails** the rule below on `remove`: `define-view` takes 2.04 and 2.34 times as long as `lit`
+(#1091). `mount` (0.97 and 0.83 times) and `memory` (1.35 and 1.24 times) pass. The target beyond the
+rule is to be at or below Lit: memory is #1092, and `update` at 10,000 items is #1093.
 
 ## Gates
 
