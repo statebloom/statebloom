@@ -28,7 +28,7 @@ const TEXT = {
   toaster: 'Notifications',
 };
 
-async function groupsIn(contents: string, mode = 'production'): Promise<string[]> {
+async function bundle(contents: string, mode = 'production'): Promise<string> {
   const { outputFiles } = await build({
     bundle: true,
     define: { 'process.env.NODE_ENV': JSON.stringify(mode) },
@@ -39,7 +39,11 @@ async function groupsIn(contents: string, mode = 'production'): Promise<string[]
     stdin: { contents, resolveDir: fileURLToPath(new URL('.', import.meta.url)), loader: 'ts' },
     write: false,
   });
-  const text = outputFiles[0]!.text;
+  return outputFiles[0]!.text;
+}
+
+async function groupsIn(contents: string, mode?: string): Promise<string[]> {
+  const text = await bundle(contents, mode);
   // The class names and tags of an element are not its text, so a quoted string is looked for.
   const has = (shown: string): boolean => text.includes(`"${shown}"`);
   return [
@@ -73,5 +77,49 @@ describe('the text in a production bundle', () => {
       export * from '@statebloom/view/primitives'; export * from '@statebloom/view/table';`;
     expect(await groupsIn(all)).toEqual(Object.keys(TEXT));
     expect(await groupsIn(all, 'development')).toEqual([...Object.keys(TEXT), 'SB407']);
+  });
+});
+
+// `messages.ts` puts what follows a change in place only with the signals that make one, and a bundler
+// drops those that are not used. So each combination of exports is a program of its own.
+describe('following the language in a production bundle', () => {
+  type Messages = typeof import('@statebloom/view/messages');
+
+  async function load<K extends keyof Messages>(...names: K[]): Promise<Pick<Messages, K>> {
+    const code = await bundle(`export { ${names.join(', ')} } from '@statebloom/view/messages';`);
+    return import(
+      /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+    ) as Promise<Pick<Messages, K>>;
+  }
+  const english = { resizable: { decrease: 'Smaller', increase: 'Larger' } };
+
+  it('reads English where nothing can change it', async () => {
+    const { messageSource } = await load('messageSource');
+    const source = messageSource(english);
+    const stop = source.subscribe(() => {});
+    expect(source.read({ increase: '+' })).toEqual({ decrease: 'Smaller', increase: '+' });
+    stop();
+  });
+
+  it('tells a subscriber of a new locale without a provider, for the dates of an element', async () => {
+    const { messageLocale, messageSource } = await load('messageLocale', 'messageSource');
+    let heard = 0;
+    const stop = messageSource(english).subscribe(() => (heard += 1));
+    messageLocale.set('de');
+    expect(heard).toBe(1);
+    stop();
+    messageLocale.set('fr');
+    expect(heard).toBe(1);
+  });
+
+  it('shows and tells of a translation that comes after the subscription', async () => {
+    const { messageSource, provideMessages } = await load('messageSource', 'provideMessages');
+    const source = messageSource(english);
+    let heard = 0;
+    source.subscribe(() => (heard += 1));
+    expect(source.read().increase).toBe('Larger');
+    provideMessages(() => ({ resizable: { decrease: 'Kleiner', increase: 'Größer' } }));
+    expect(heard).toBe(1);
+    expect(source.read().increase).toBe('Größer');
   });
 });

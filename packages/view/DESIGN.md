@@ -631,8 +631,13 @@ text it shows through options. Only a page in another language pays for the prox
 
 `pnpm check:built-in-text` keeps text out of the other modules.
 
-The catalog uses `effect` and `computed`, so a page with a single `<sb-input>` and no view loads them
-too: about 2 KB of compressed JavaScript. A page with a view has them already.
+**The reactive part loads with the translation.** The catalog follows a change through `signal`, `computed`
+and `effect`. Nothing changes the text of a page that uses neither `messageLocale` nor `provideMessages()`,
+so a production bundle of a single `<sb-input>` drops all three, about 1.8 kB gzipped (#664). The
+two signals are made by `followed()`, which puts the translator in place. Its calls are marked pure, so the
+bundler drops them with the signals.
+The budget of `@statebloom/ui/input` holds the size, and `messages.prod-bundle.node.test.ts` in
+`@statebloom/ui` that a bundle with either export still follows a change.
 
 ## radio-group.ts
 
