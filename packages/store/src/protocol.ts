@@ -157,8 +157,10 @@ export type StoreRequest = Message &
  * of the request that caused it.
  */
 export type StoreEvent = Message &
+  // `integerIdTables`, for a page that booted with `optimistic`: the tables whose ids are integers, where
+  // `08` and `8` name one row.
   (
-    | { kind: 'ready'; timing: BootTiming }
+    | { integerIdTables?: string[]; kind: 'ready'; timing: BootTiming }
     // `writes` names, by intent id, the writes stored since the subscription's last event that its query
     // has now read: from here on its window shows what the store makes of them. `delta` is absent when
     // the window did not change, so that such an event only says so. A core that names no writes sends a

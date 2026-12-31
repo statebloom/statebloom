@@ -35,7 +35,7 @@ import {
 import { diffWindows } from './delta.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { buildInspectionSnapshot, createIdTags } from './inspect.js';
-import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
+import { bootCoordinator, createSyncBackSinks, integerIdTables } from './intent/bindings.js';
 import {
   attemptLimits,
   internalsOf,
@@ -319,6 +319,8 @@ function buildCore<V extends object, Table extends string>(
     const engine = await (options.openEngine ?? openEngine)();
     timer.mark('engine-ready');
     const { userId, workspaceId } = req;
+    // For a page that applies its own writes, which has to name a row as the coordinator does.
+    let numbered: string[] | undefined;
     try {
       const coordinator = await bootCoordinator<V, Table>({
         engine,
@@ -332,7 +334,9 @@ function buildCore<V extends object, Table extends string>(
         ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
         ...(tracing && { trace: tracing.settings }),
       });
-      checkDatabase(await readTables(engine), tables.sink);
+      const columns = await readTables(engine);
+      checkDatabase(columns, tables.sink);
+      if (req.optimistic) numbered = [...integerIdTables(schema.entities, columns)];
       timer.mark('schema-loaded');
       const store: Opened<V, Table> = {
         coordinator,
@@ -380,7 +384,12 @@ function buildCore<V extends object, Table extends string>(
       await engine.close();
       throw error;
     }
-    emit({ kind: 'ready', timing: timer.finish(), ...answering(req) });
+    emit({
+      kind: 'ready',
+      timing: timer.finish(),
+      ...(numbered && { integerIdTables: numbered }),
+      ...answering(req),
+    });
   }
 
   /** A flush no request waits for failed: its writes stay queued. */

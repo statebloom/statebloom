@@ -705,6 +705,19 @@ export interface BootCoordinatorOptions<
   schema: ClientSchema<Table>;
 }
 
+/** The entity tables whose id column is an integer, by `tables`, what the database has. */
+export function integerIdTables(
+  entities: ClientSchema['entities'],
+  tables: Awaited<ReturnType<typeof loadSchema>>
+): Set<string> {
+  return new Set(
+    Object.keys(entities).filter((table) => {
+      const idColumn = entityIdColumn(entities, table);
+      return idColumn !== undefined && tables.get(table)?.integers.includes(idColumn) === true;
+    })
+  );
+}
+
 /**
  * Load `schema` into `engine` and build the write-path coordinator over it, with an empty log. Throws
  * `ClientSchemaError` when `engine` holds writes already, in `statebloom_intents`: the overlay would show them, and
@@ -728,12 +741,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     );
   }
   const { entities } = schema;
-  const numbered = new Set(
-    Object.keys(entities).filter((table) => {
-      const idColumn = entityIdColumn(entities, table);
-      return idColumn !== undefined && loaded.get(table)?.integers.includes(idColumn) === true;
-    })
-  );
+  const numbered = integerIdTables(entities, loaded);
   return buildCoordinator<V, Table>(
     {
       ...rest,
