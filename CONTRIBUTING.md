@@ -428,8 +428,10 @@ give that `seed` and `path` to the options of the `fc.assert` of the random sequ
 - CI also runs `pnpm bench:interactions --smoke`, which plays five interactions with real components
   and checks what the page shows at the end of each. A change of the text or markup it reads updates
   `benchmarks/interactions/`.
-- CI never measures time. `pnpm bench` and `pnpm bench:interactions` do, on a quiet Mac. Do not run
-  them on a machine in use.
+- CI runs `pnpm bench:element-cost --smoke` too: it renders one list in five ways and checks the text
+  of every item.
+- CI never measures time. `pnpm bench`, `pnpm bench:interactions` and
+  `pnpm bench:element-cost --measure` do, on a quiet Mac. Do not run them on a machine in use.
 
 A benchmark number in a README or on the docs site belongs in a generated region
 (`pnpm check:bench-published`).
