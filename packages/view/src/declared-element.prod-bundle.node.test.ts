@@ -3,8 +3,8 @@
 //
 // The checks of a declared element, their messages and their codes are absent from a production bundle
 // of `@statebloom/view/element`, shown with esbuild (same method as
-// `duplicate-runtime-check.prod-bundle.node.test.ts`). SB302 is not in the list: `defineView` reports
-// it in production too, from the attribute conversion both share.
+// `duplicate-runtime-check.prod-bundle.node.test.ts`). So are two texts of modules it shares: the error of a
+// registration collision, and SB302, which `defineView` reports in production too.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -113,5 +113,26 @@ describe('production bundle drops the invalid-value report of a compound element
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
     const output = await bundleElement('development', './resizable.js');
     expect(tokens.filter((token) => !output.includes(token))).toEqual([]);
+  });
+});
+
+describe('production bundle of a declared element drops text it cannot show', () => {
+  const collision = ['CUSTOM_ELEMENT_REGISTRATION_SAFETY', 'This is a registration collision'];
+  const viewAttribute = ['INVALID_ATTRIBUTE_VALUE', 'pass a value the prop declaration accepts'];
+
+  it('NODE_ENV=production: neither text is there, and the warning of a collision is', async () => {
+    const output = await bundleElement('production', './element.js');
+    expect(output).toContain('keeping the existing registration');
+    expect([...collision, ...viewAttribute].filter((token) => output.includes(token))).toEqual([]);
+  });
+
+  it('NODE_ENV=development (positive control): the text of a collision is there', async () => {
+    const output = await bundleElement('development', './element.js');
+    expect(collision.filter((token) => !output.includes(token))).toEqual([]);
+  });
+
+  it('defineView keeps its report of an invalid attribute in production', async () => {
+    const output = await bundleElement('production', './define-view.js');
+    expect(viewAttribute.filter((token) => !output.includes(token))).toEqual([]);
   });
 });

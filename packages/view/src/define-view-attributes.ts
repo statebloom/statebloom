@@ -47,29 +47,18 @@ export interface AttributeConversion<T extends ViewPropValue | undefined> {
   validate?(value: T): boolean;
 }
 
-/** The attribute being read, for the message about a value it rejects. */
+/** The attribute of a `defineView` element that is being read, for the message about a value it rejects. */
 export interface AttributeContext {
   readonly attribute: string;
   readonly key: string;
-  /** Takes over from the policy of `handleInvalidAttr`; the default is still what the prop gets. */
-  readonly reject?: (raw: string, reason: string) => void;
   readonly viewName: string;
 }
 
-/** Apply the malformed-input policy: dev/test throws {@link InvalidAttributeValueError} naming
- * the tag, attribute, prop key, and raw value; production logs through the diagnostics channel and
- * returns `fallback` (the declared default) instead. Shared by the parse-throw and
- * validate-rejection call sites in `coerceDeclaredAttr` below. */
-function handleInvalidAttr<T extends ViewPropValue | undefined>(
-  ctx: AttributeContext,
-  raw: string,
-  fallback: T,
-  reason: string
-): T {
-  if (ctx.reject !== undefined) {
-    ctx.reject(raw, reason);
-    return fallback;
-  }
+/** The malformed-input policy of `defineView`: dev/test throws {@link InvalidAttributeValueError} naming
+ * the tag, attribute, prop key, and raw value; production logs through the diagnostics channel, and the
+ * prop gets the declared default. A function that its callers hand to `coerceDeclaredAttr`, so that a
+ * bundle with declared elements alone, which report in their own way, has none of this text. */
+export function rejectViewAttr(ctx: AttributeContext, raw: string, reason: string): void {
   // not-ui-text: a diagnostic
   const message =
     `defineView("${ctx.viewName}"): attribute "${ctx.attribute}" (prop "${ctx.key}") received an ` +
@@ -87,7 +76,6 @@ function handleInvalidAttr<T extends ViewPropValue | undefined>(
     nodeName: ctx.viewName,
     severity: 'warn',
   });
-  return fallback;
 }
 
 /** Resolve a raw attribute string (or `null` when absent) against a {@link ViewPropDeclaration}:
@@ -96,12 +84,12 @@ function handleInvalidAttr<T extends ViewPropValue | undefined>(
  * first.
  * Attribute removal (`raw === null`) restores `declaration.default` verbatim, unvalidated (see that
  * field's own doc for why). Otherwise: convert via `declaration.parse` (or the built-in dispatch), then
- * `declaration.validate` if present; either a thrown `parse` or a `false` `validate` result routes
- * through `handleInvalidAttr`'s fail-loud-dev/fail-soft-prod policy. */
+ * `declaration.validate` if present; a thrown `parse` or a `false` `validate` result is told to `reject`,
+ * and gives the default unless `reject` throws. */
 export function coerceDeclaredAttr<T extends ViewPropValue | undefined>(
   raw: string | null,
   declaration: AttributeConversion<T>,
-  ctx: AttributeContext
+  reject: (raw: string, reason: string) => void
 ): T {
   if (raw === null) return declaration.default;
 
@@ -113,22 +101,14 @@ export function coerceDeclaredAttr<T extends ViewPropValue | undefined>(
         : (builtinParseAttr(raw, declaration.default as ViewPropValue) as T);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    return handleInvalidAttr(
-      ctx,
-      raw,
-      declaration.default,
-      `its parse() converter threw: ${detail}`
-    );
+    reject(raw, `its parse() converter threw: ${detail}`);
+    return declaration.default;
   }
 
   if (parsed === undefined) return declaration.default; // as if the attribute were not there
   if (declaration.validate !== undefined && !declaration.validate(parsed)) {
-    return handleInvalidAttr(
-      ctx,
-      raw,
-      declaration.default,
-      `validate() rejected the parsed value ${JSON.stringify(parsed)}`
-    );
+    reject(raw, `validate() rejected the parsed value ${JSON.stringify(parsed)}`);
+    return declaration.default;
   }
 
   return parsed;

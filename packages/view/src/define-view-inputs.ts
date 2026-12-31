@@ -1,7 +1,7 @@
 // The input channels of a `defineView` element: the settable properties `props`/`properties` define
 // once on the generated class's prototype, the per-instance backing signals the constructor
 // creates, and the attribute → prop direction `attributeChangedCallback` drives.
-import { coerceDeclaredAttr, stringifyAttr } from './define-view-attributes.js';
+import { coerceDeclaredAttr, rejectViewAttr, stringifyAttr } from './define-view-attributes.js';
 import type { ViewInputDefinition } from './define-view-definition.js';
 import type {
   InputAccessors,
@@ -213,5 +213,9 @@ export function applyAttributeChange<P extends ViewProps>(
   const declaration = def.declarationOf.get(key)!;
   el.propSignals
     .get(key)
-    ?.set(coerceDeclaredAttr(value, declaration, { attribute: name, key, viewName: def.viewName }));
+    ?.set(
+      coerceDeclaredAttr(value, declaration, (raw, reason) =>
+        rejectViewAttr({ attribute: name, key, viewName: def.viewName }, raw, reason)
+      )
+    );
 }

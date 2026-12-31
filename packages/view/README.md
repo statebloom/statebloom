@@ -965,8 +965,8 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
-`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,650<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
-`size-budget.json` does the same for its root entry, for `/input`, the no-build island's graph, and for `styles.css`, and
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,400<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
+`size-budget.json` does the same for its root entry, for `/button`, for `/input`, the no-build island's graph, and for `styles.css`, and
 `@statebloom/store`'s for two single exports of its root entry, `createSyncedStore` and
 `createLocalStore` (keys such as `.#createSyncedStore`), each measured as an import of only that name.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the
