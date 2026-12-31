@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The intent logs that an installation puts into `devSnapshot()`.
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { asEntityId } from '@statebloom/core';
 import {
   createLocalStore,
@@ -9,22 +9,14 @@ import {
   type StoreHandle,
 } from '@statebloom/store';
 import { devSnapshot } from '@statebloom/view/dev';
-import { installStatebloomDevtools, type InstallStatebloomDevtoolsOptions } from './install.js';
-import { resetRuntimeProfilers } from './install.test.support.js';
+import { install, resetRuntimeProfilers } from './install.test.support.js';
 import {
   createLocalStoreIntentLogSource,
   createSyncedStoreIntentLogSourceFromHandle,
 } from './intent-log-source.js';
 import { createStoreSource } from './store-source.js';
 
-function install(options: InstallStatebloomDevtoolsOptions): () => void {
-  const remove = installStatebloomDevtools(options);
-  onTestFinished(() => {
-    remove();
-    resetRuntimeProfilers();
-  });
-  return remove;
-}
+afterEach(resetRuntimeProfilers);
 
 const INTENT = {
   auditLabel: '‹label 1›',
