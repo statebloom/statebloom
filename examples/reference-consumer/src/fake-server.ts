@@ -55,6 +55,8 @@ const syncedRow = (row: StoredBookmark): Record<string, unknown> => ({
 /** Build a fresh in-memory bookmark server. */
 export function createFakeBookmarkServer(): FakeBookmarkServer {
   const store = new Map<string, StoredBookmark>();
+  // An id used again goes on from the last revision of the deleted row, which the store's feed relies on.
+  const deleted = new Map<string, number>();
   const idempotency = new Map<string, MutationResponse>();
   const received: unknown[] = [];
   const feeds = new Set<(change: RowChange) => void>();
@@ -80,6 +82,7 @@ export function createFakeBookmarkServer(): FakeBookmarkServer {
   function create(body: Record<string, unknown>): MutationResponse {
     const id = String(body['id']);
     if (store.has(id)) return refused(409, 'exists');
+    const rev = (deleted.get(id) ?? 0) + 1;
     save({
       id,
       workspace_id: String(body['workspace_id']),
@@ -87,9 +90,9 @@ export function createFakeBookmarkServer(): FakeBookmarkServer {
       title: String(body['title']),
       url: String(body['url']),
       sort_order: Number(body['sort_order'] ?? 0),
-      rev: 1,
+      rev,
     });
-    return ok(201, 1);
+    return ok(201, rev);
   }
 
   /** A PATCH or DELETE of the bookmark `id`. */
@@ -112,6 +115,7 @@ export function createFakeBookmarkServer(): FakeBookmarkServer {
     }
     if (method === 'DELETE') {
       store.delete(id);
+      deleted.set(id, current.rev);
       publish({ key: { id }, op: 'delete' });
       return { status: 204, body: undefined };
     }

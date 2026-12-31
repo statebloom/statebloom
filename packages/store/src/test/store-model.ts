@@ -33,20 +33,35 @@ import { watched } from './watched-engine.js';
 export const TABLES = ['tasks', 'comments'] as const;
 type Table = (typeof TABLES)[number];
 type Project = 1 | 2;
+/** Null for a task in no project, and the comments on it. */
+type Home = Project | null;
 
 /** The form of the ids. Integers are equal in different tables. A UUID is unique, as revoke-conflicts.ts says. */
 export type IdScheme = 'integer' | 'uuid';
 
-/** One action. `overlaps`: the next one starts before the store has come to rest. */
-export type Action = { readonly overlaps?: boolean } & (
+/**
+ * One action. `overlaps`: the next one starts before the store has come to rest. `during`: it starts when an
+ * action after it makes the store run the next statement that matches STATEMENTS[`during`], in the middle of
+ * that step. One whose statement did not come before the store rests again is left out.
+ */
+export type Action = { readonly during?: number; readonly overlaps?: boolean } & (
   | {
       /**
        * `judge`: by the revisions. `overtaken`: another client changes the row first. `refuse`: the server
        * applies nothing. `busy` and `limited`: a 503 and a 429. `lost`: it applies the write and the answer
-       * does not arrive. `unheard`: the request does not arrive.
+       * does not arrive. `unheard`: the request does not arrive. `blank`: it judges the write, and `submit`
+       * resolves without saying how.
        */
       readonly kind: 'answer';
-      readonly verdict: 'busy' | 'judge' | 'limited' | 'lost' | 'overtaken' | 'refuse' | 'unheard';
+      readonly verdict:
+        | 'blank'
+        | 'busy'
+        | 'judge'
+        | 'limited'
+        | 'lost'
+        | 'overtaken'
+        | 'refuse'
+        | 'unheard';
     }
   /** When it is up, the page flushes, and the delayed retries of the coordinator come due. */
   | { readonly isUp: boolean; readonly kind: 'connection' }
@@ -64,10 +79,16 @@ export type Action = { readonly overlaps?: boolean } & (
   /** The user takes notice number `pick`, and drops the write or makes it again. */
   | { readonly choice: 'again' | 'drop'; readonly kind: 'settle'; readonly pick: number }
   | {
-      /** What another client does to row number `pick` before the batch is read. */
-      readonly foreign: 'delete' | 'edit' | 'none';
+      /**
+       * What another client does to row number `pick` before the batch is read. `remake`: deletes it, unless
+       * it is deleted already, and makes a row with its id again, whose revision is one higher. `restart`:
+       * the same at revision 1, where the store promises to tell the two rows apart: see `mayRestart`.
+       * `claim`: makes a task with the id of a create of the page that the server refused or has not
+       * received, and a comment on it.
+       */
+      readonly foreign: 'claim' | 'delete' | 'edit' | 'none' | 'remake' | 'restart';
       readonly isRepeated: boolean;
-      /** A snapshot in two batches: the second comes with the next `sync` of the table. */
+      /** In two batches: the second comes with the next `sync` of the table. */
       readonly isSplit: boolean;
       readonly kind: 'sync';
       readonly pick: number;
@@ -89,6 +110,11 @@ export type Action = { readonly overlaps?: boolean } & (
 export interface Sequence {
   readonly actions: ReadonlyArray<Action>;
   readonly ids: IdScheme;
+  /**
+   * A task also refers to another task, in a column with the name of the key of a comment, and some tasks are
+   * in no project.
+   */
+  readonly isCrossed?: boolean;
 }
 
 /** A fault of the test's own engine or server, which one invariant has to find. */
@@ -109,7 +135,23 @@ export interface Coverage {
   readonly statements: Set<string>;
 }
 export const emptyCoverage = (): Coverage => ({
-  actions: { answer: 0, connection: 0, fault: 0, revoke: 0, settle: 0, sync: 0, write: 0 },
+  actions: {
+    answer: 0,
+    blank: 0,
+    claim: 0,
+    connection: 0,
+    crossed: 0,
+    during: 0,
+    failedEmit: 0,
+    fault: 0,
+    refusedParent: 0,
+    remake: 0,
+    restart: 0,
+    revoke: 0,
+    settle: 0,
+    sync: 0,
+    write: 0,
+  },
   failed: new Map(),
   statements: new Set(),
 });
@@ -132,8 +174,8 @@ export class Violation extends Error {
 
 interface Fields {
   note?: string | null;
-  project_id?: number | string;
-  task_id?: number | string;
+  project_id?: number | string | null;
+  task_id?: number | string | null;
   title?: string;
   workspace_id?: string;
 }
@@ -141,7 +183,9 @@ interface Fields {
 /** An entity by its table and number; its id is that number in the scheme of the sequence. */
 interface Entity {
   readonly n: number;
-  readonly project: Project;
+  /** The task a task refers to, which says nothing of its project. */
+  readonly names?: number;
+  readonly project: Home;
   readonly table: Table;
   /** The number of a comment's task. */
   readonly task?: number;
@@ -149,6 +193,8 @@ interface Entity {
 interface ServerRow extends Entity {
   readonly note: string | null;
   readonly revision: number;
+  /** When another client changed it last, by the clock of the model. */
+  readonly stamp: number;
   readonly title: string;
 }
 
@@ -174,9 +220,13 @@ interface Written {
   isSent: boolean;
   /** Its `emit` resolved. */
   isStored: boolean;
+  /** The revision the page made it on. */
+  readonly madeOn: number;
   readonly op: 'create' | 'delete' | 'update';
   /** What the sequence did to it. */
   removed?: 'dropped' | 'revoked';
+  /** The last change of another client to the row that the page could see then. */
+  readonly seen: number;
 }
 
 /** What a query shows of a row. */
@@ -273,7 +323,7 @@ const shapeOf = (sql: string): string =>
     )
     .trim();
 
-function schemaOf(ids: IdScheme) {
+function schemaOf(ids: IdScheme, isCrossed: boolean) {
   const type = ids === 'integer' ? 'integer' : 'uuid';
   const columns = `id ${type} PRIMARY KEY,
   workspace_id uuid NOT NULL,
@@ -294,7 +344,7 @@ function schemaOf(ids: IdScheme) {
 
 CREATE TABLE tasks (
   ${columns},
-  project_id ${type} NOT NULL
+  project_id ${type}${isCrossed ? `,\n  task_id ${type}` : ' NOT NULL'}
 );
 
 CREATE TABLE comments (
@@ -322,6 +372,38 @@ class Run {
   private chores = 0;
   private coordinator!: WritePathCoordinator<Fields, Table>;
   private readonly due: (() => void)[] = [];
+  /**
+   * Tasks that another client made with the id of a create of the page, and the page's comments on them. The
+   * page meant one project and the server's row is of another, so what a revocation of either takes of the
+   * page's own writes depends on what has arrived. The server's rows are held to their project.
+   */
+  private readonly claimed = new Set<string>();
+  /**
+   * Comments of another client that a revocation judged by a create of the page that was not refused yet, on
+   * the id of their task, whose row had not arrived. The store takes such a create for the task's (the
+   * README's "A synced row whose pivot has no row here"), so it may keep a comment of the project. The model
+   * does not hold it to these comments.
+   */
+  private readonly misjudged = new Set<string>();
+  /** Counts the changes at the server. */
+  private clock = 0;
+  /** The rows the server has deleted, as they were. */
+  private readonly dead = new Map<string, ServerRow>();
+  /** The entities of which the store was last told that they are deleted, with the time of the delete. */
+  private readonly died = new Map<string, number>();
+  /** The writes confirmed on a row that was deleted, once the store has the new row. */
+  private readonly outlived = new Set<IntentId>();
+  /** When the server applied a write. */
+  private readonly appliedAt = new Map<IntentId, number>();
+  /** The `stamp` of the row in an upsert, or the time of a delete. */
+  private readonly timeOf = new WeakMap<RowChange, number>();
+  /** The newest `stamp` the page could see of an entity: in a batch or a conflict. */
+  private readonly seen = new Map<string, number>();
+  /** The revisions of a row that another client made. */
+  private readonly theirs = new Map<string, Set<number>>();
+  /** The actions that wait for a statement: see `during`. */
+  private waiting: { readonly at: RegExp; readonly run: () => void }[] = [];
+  private isInWindow = false;
   private readonly entities = new Map<string, Entity>();
   private faults: { after: number; at: RegExp | undefined; isLasting: boolean; shape?: string }[] =
     [];
@@ -352,8 +434,8 @@ class Run {
   /** Requests to the core without an answer, but a `flush`, which waits for the server. */
   private readonly requests = new Map<string, (isDone: boolean) => void>();
   /** Revocations that have resolved, and those the page has asked for. */
-  private readonly revoked = new Set<Project>();
-  private readonly revoking = new Set<Project>();
+  private readonly revoked = new Set<Home>();
+  private readonly revoking = new Set<Home>();
   private readonly server = new Map<string, ServerRow>();
   private step = 'the boot';
   /** Subscriptions whose last query failed: the page keeps an older window until the next change. */
@@ -363,16 +445,20 @@ class Run {
 
   private readonly engine: PgliteEngine;
   private readonly ids: IdScheme;
+  private readonly isCrossed: boolean;
+  private readonly homes: ReadonlyArray<Home>;
   private readonly coverage: Coverage;
   private readonly defect: Defect;
 
   constructor(
     engine: PgliteEngine,
-    ids: IdScheme,
+    { ids, isCrossed = false }: Omit<Sequence, 'actions'>,
     { coverage = emptyCoverage(), defect = {} }: PlayOptions
   ) {
     this.engine = engine;
     this.ids = ids;
+    this.isCrossed = isCrossed;
+    this.homes = isCrossed ? [...PROJECTS, null] : PROJECTS;
     this.coverage = coverage;
     this.defect = defect;
     const createCore = createStoreCore<Fields, Table>({
@@ -383,7 +469,7 @@ class Run {
         this.writeList(),
       ],
       retryAttemptCap: 2,
-      schema: schemaOf(ids),
+      schema: schemaOf(ids, isCrossed),
       scheduleRetry: (run) => this.due.push(run),
       submit: () => ({ submit: (write) => this.receive(write) }),
       tables: this.tables(),
@@ -420,7 +506,7 @@ class Run {
       },
       projects: { columns: [], project: 'self', workspace },
       tasks: {
-        columns,
+        columns: this.isCrossed ? [...columns, 'task_id'] : columns,
         overlay: overlay('tasks', 'project_id'),
         project: { column: 'project_id' },
         workspace,
@@ -515,6 +601,13 @@ class Run {
   private meet(shape: string): void {
     if (this.step === 'the boot') return;
     this.coverage.statements.add(shape);
+    const due = this.waiting.filter(({ at }) => at.test(shape));
+    if (due.length > 0) {
+      this.waiting = this.waiting.filter((it) => !due.includes(it));
+      this.isInWindow = true;
+      for (const { run } of due) run();
+      this.isInWindow = false;
+    }
     const strikes = this.faults.find((fault) => {
       if (fault.shape !== undefined) return fault.shape === shape;
       if (fault.at !== undefined) return fault.at.test(shape);
@@ -580,6 +673,8 @@ class Run {
     const ids = new Set((rows as (Shown | null)[]).map((row) => row?.id));
     for (const { n, project, table } of this.entities.values()) {
       if (table !== subscriptionId || !this.revoked.has(project)) continue;
+      if (this.claimed.has(keyOf({ n, table })) || this.misjudged.has(keyOf({ n, table })))
+        continue;
       if (!ids.has(String(this.idOf(table, n)))) continue;
       this.found = ['revoked means gone', `the page got the row of ${keyOf({ n, table })}`];
     }
@@ -608,6 +703,7 @@ class Run {
 
   private syncedRow({
     n,
+    names,
     note,
     project,
     revision,
@@ -622,50 +718,98 @@ class Run {
       title,
       workspace_id: WORKSPACE,
       ...(table === 'tasks'
-        ? { project_id: this.idOf('projects', project) }
+        ? this.taskFields(project, names)
         : { task_id: this.idOf('tasks', task ?? 0) }),
     };
   }
 
+  /** What a task says of its project and of the task it refers to. */
+  private taskFields(project: Home, names: number | undefined): Fields {
+    return {
+      project_id: project === null ? null : this.idOf('projects', project),
+      ...(this.isCrossed && { task_id: names === undefined ? null : this.idOf('tasks', names) }),
+    };
+  }
+
+  private upsertOf(row: ServerRow): RowChange {
+    const change: RowChange = { op: 'upsert', row: this.syncedRow(row) };
+    this.timeOf.set(change, row.stamp);
+    return change;
+  }
+
   private save(row: ServerRow): void {
     this.server.set(keyOf(row), row);
-    this.feeds[row.table].events.push({ op: 'upsert', row: this.syncedRow(row) });
+    this.dead.delete(keyOf(row));
+    this.feeds[row.table].events.push(this.upsertOf(row));
+  }
+
+  /** Saves a row as another client left it. */
+  private saveTheirs(row: Omit<ServerRow, 'stamp' | 'title'>): void {
+    const title = `theirs ${(this.nextId += 1)}`;
+    this.save({ ...row, stamp: (this.clock += 1), title });
+    const revisions = this.theirs.get(keyOf(row)) ?? new Set();
+    this.theirs.set(keyOf(row), revisions.add(row.revision));
   }
 
   private erase(row: ServerRow): void {
     this.server.delete(keyOf(row));
-    this.feeds[row.table].events.push({ key: { id: this.idOf(row.table, row.n) }, op: 'delete' });
+    this.dead.set(keyOf(row), row);
+    const change: RowChange = { key: { id: this.idOf(row.table, row.n) }, op: 'delete' };
+    this.timeOf.set(change, (this.clock += 1));
+    this.feeds[row.table].events.push(change);
     if (row.table === 'comments') return;
     for (const it of this.server.values()) if (it.task === row.n) this.erase(it);
   }
 
   /** Judges a write by its revision, and applies it when it is right. */
   private judge({ id }: Intent<Partial<Fields>>, expectedRevision: number): ServerResult<Fields> {
-    const { change, entity, op } = this.writeOf(id);
+    const written = this.writeOf(id);
+    const { change, op } = written;
+    // The page's word counts for its own create, and the server's for a row it has.
+    const entity = op === 'create' ? written.entity : this.current(written.entity);
     const again = this.applied.get(id);
     if (again !== undefined)
       return { rebaseSiblings: op !== 'delete', serverRevision: again, kind: 'ack' };
-    if (this.revoking.has(entity.project)) return { kind: 'reject' };
     const row = this.server.get(keyOf(entity));
+    const parent =
+      entity.task === undefined
+        ? undefined
+        : this.server.get(keyOf({ n: entity.task, table: 'tasks' }));
+    const { project } = row ?? parent ?? entity;
+    if (this.revoking.has(project)) return { kind: 'reject' };
     const accept = (revision: number): ServerResult<Fields> => {
       this.applied.set(id, revision);
+      this.appliedAt.set(id, (this.clock += 1));
       return { rebaseSiblings: op !== 'delete', serverRevision: revision, kind: 'ack' };
     };
     if (op === 'create') {
-      const hasParent =
-        entity.task === undefined || this.server.has(keyOf({ n: entity.task, table: 'tasks' }));
+      const hasParent = entity.task === undefined || parent !== undefined;
       if (row !== undefined || !hasParent) return { kind: 'reject' };
-      this.save({ ...entity, note: change.note ?? null, revision: 1, title: change.title ?? '' });
+      const { note = null, title = '' } = change;
+      this.house(entity, project);
+      this.save({ ...entity, note, project, revision: 1, stamp: 0, title });
       return accept(1);
     }
     if (row === undefined)
       return op === 'delete' ? accept(expectedRevision + 1) : { kind: 'reject' };
     if (row.revision !== expectedRevision) {
+      this.see(keyOf(row), row.stamp);
       return {
         serverRevision: row.revision,
         serverValue: this.syncedRow(row) as Fields,
         kind: 'conflict',
       };
+    }
+    const theirs = [...(this.theirs.get(keyOf(row)) ?? [])];
+    const isUnseen =
+      row.stamp > written.seen ||
+      theirs.some((it) => it > written.madeOn && it <= expectedRevision);
+    // An edit of the page's own create, whose id another client took meanwhile, is sent to that client's row at
+    // the revision the create would have had. The model does not hold the store to that one.
+    const isOfOwnCreate = this.claimed.has(keyOf(row)) && written.seen === 0;
+    if (isUnseen && !isOfOwnCreate) {
+      const found = `${id} overwrote a change of another client that the page had not seen`;
+      this.found ??= ['no silent overwrite', found];
     }
     if (op === 'delete') this.erase(row);
     else {
@@ -673,6 +817,23 @@ class Run {
       this.save({ ...row, note, revision: row.revision + 1, title });
     }
     return accept(expectedRevision + 1);
+  }
+
+  /** What the page can know of the last change of another client to a row. */
+  private see(key: string, stamp: number): void {
+    this.seen.set(key, Math.max(stamp, this.seen.get(key) ?? 0));
+  }
+
+  /** The entity as it is now: another client may have made its row in another project. */
+  private current(entity: Entity): Entity {
+    return this.entities.get(keyOf(entity)) ?? entity;
+  }
+
+  /** Puts an entity, and the comments on a task, in `project`. */
+  private house(entity: Entity, project: Home): void {
+    this.add({ ...entity, project });
+    if (entity.table === 'comments') return;
+    for (const it of this.entities.values()) if (it.task === entity.n) this.add({ ...it, project });
   }
 
   private writeOf(id: IntentId): Written {
@@ -686,8 +847,12 @@ class Run {
     this.activity += 1;
     const written = this.writeOf(write.id);
     written.isSent = true;
-    if (this.revoked.has(written.entity.project) && !this.isOrphan(written.entity)) {
-      this.found = ['revoked means gone', `${write.id} was sent`];
+    if (this.isGone(written)) this.found = ['revoked means gone', `${write.id} was sent`];
+    const isRefused = this.coordinator
+      .listRejects()
+      .some((it) => it.reason === 'refused' && it.intentId === write.id);
+    if (isRefused) {
+      this.found = ['one answer everywhere', `${write.id} is listed as refused, and was sent`];
     }
     if (!this.isUp) return Promise.reject(new Error('no connection'));
     const { promise, reject, resolve } = Promise.withResolvers<ServerResult<Fields>>();
@@ -708,6 +873,20 @@ class Run {
       reject(new Error('the request failed'));
       return true;
     }
+    if (verdict === 'blank') {
+      if (decided === undefined) this.judge(write, write.expectedRevision);
+      resolve(undefined as unknown as ServerResult<Fields>); // as a port without types may do
+      this.coverage.actions.blank += 1;
+      return true;
+    }
+    const isRefused = verdict === 'refuse' && !this.applied.has(write.id);
+    if (isRefused && this.isInWindow && entity.table === 'tasks' && write.op === 'create') {
+      const { intents } = this.coordinator.snapshot();
+      const isParent = intents.some(
+        (it) => it.status === 'queued' && this.writeOf(it.id).entity.task === entity.n
+      );
+      if (isParent) this.coverage.actions.refusedParent += 1;
+    }
     if (decided === undefined && (verdict === 'busy' || verdict === 'limited')) {
       resolve({
         retryAfterMs: RETRY_AFTER_MS,
@@ -717,7 +896,6 @@ class Run {
       return true;
     }
     if (verdict === 'overtaken') this.changeByAnother(this.server.get(keyOf(entity)), 'edit');
-    const isRefused = verdict === 'refuse' && !this.applied.has(write.id);
     const judged: ServerResult<Fields> =
       decided ?? (isRefused ? { kind: 'reject' } : this.judge(write, write.expectedRevision));
     const given = this.defect.tamper?.(judged, write) ?? judged;
@@ -737,7 +915,103 @@ class Run {
   private changeByAnother(row: ServerRow | undefined, how: 'delete' | 'edit'): void {
     if (row === undefined) return;
     if (how === 'delete') this.erase(row);
-    else this.save({ ...row, revision: row.revision + 1, title: `theirs ${(this.nextId += 1)}` });
+    else this.saveTheirs({ ...row, revision: row.revision + 1 });
+  }
+
+  /** Another client deletes a row, unless it is deleted already, and makes one with its id again. */
+  private remake(table: Table, pick: number, isRestart: boolean): void {
+    const dead = [...this.dead.values()].filter(
+      (it) =>
+        it.table === table &&
+        !this.revoking.has(it.project) &&
+        (it.task === undefined || this.server.has(keyOf({ n: it.task, table: 'tasks' })))
+    );
+    const rows = [...this.rowsOf(table), ...dead];
+    const row = rows.at(pick % rows.length);
+    if (row === undefined) return;
+    const key = keyOf(row);
+    if (this.server.has(key)) this.erase(row);
+    const isFirst = isRestart && this.mayRestart(row);
+    if (isFirst) this.theirs.delete(key);
+    this.saveTheirs({ ...row, note: null, revision: isFirst ? 1 : row.revision + 1 });
+    this.coverage.actions[isFirst ? 'restart' : 'remake'] += 1;
+  }
+
+  /**
+   * Whether the store can tell a new row at revision 1 from the old one. The README asks for revisions that
+   * keep rising, since a snapshot does not say that there was a delete, nor does the late answer to a write
+   * that it was made on the old row. So the feed has to deliver the delete, and every write has its answer.
+   */
+  private mayRestart(entity: Entity): boolean {
+    const feed = this.feeds[entity.table];
+    return (
+      this.chores + this.requests.size + this.faults.length + this.waiting.length === 0 &&
+      !feed.isBroken &&
+      feed.rest.length === 0 &&
+      !this.lacksComments &&
+      this.coordinator
+        .snapshot()
+        .intents.every(
+          ({ id, status }) =>
+            status === 'confirmed' || keyOf(this.writeOf(id).entity) !== keyOf(entity)
+        )
+    );
+  }
+
+  /** Another client makes a task with the id of a create that the server does not have, and a comment on it. */
+  private claim(pick: number): void {
+    const open = [...this.writes.values()].filter(({ entity, isStored, op }) => {
+      const key = keyOf(entity);
+      const isFree = !this.server.has(key) && !this.dead.has(key) && !this.claimed.has(key);
+      return op === 'create' && entity.table === 'tasks' && isStored && isFree;
+    });
+    const n = open.at(pick % open.length)?.entity.n;
+    const homes = this.homes.filter((it) => !this.revoking.has(it));
+    const project = homes.at(pick % homes.length);
+    if (n === undefined || project === undefined) return;
+    const task: Entity = { n, project, table: 'tasks' };
+    this.claimed.add(keyOf(task));
+    for (const it of this.entities.values()) if (it.task === n) this.claimed.add(keyOf(it));
+    this.house(task, project);
+    this.orphans.add(keyOf(task)); // until the row arrives
+    const comment: Entity = { n: this.entities.size + 1, project, table: 'comments', task: n };
+    for (const it of [task, this.add(comment)]) this.saveTheirs({ ...it, note: null, revision: 1 });
+    this.coverage.actions.claim += 1;
+  }
+
+  /** The comments that `misjudged` is about, as the log is now. */
+  private judgedByCreate(): string[] {
+    const { intents } = this.coordinator.snapshot();
+    const made = new Set(
+      intents
+        .filter((it) => it.op === 'create' && it.status !== 'rejected')
+        .map((it) => keyOf(this.writeOf(it.id).entity))
+    );
+    return [...this.entities.values()]
+      .filter(({ task }) => {
+        const key = task === undefined ? '' : keyOf({ n: task, table: 'tasks' });
+        return this.claimed.has(key) && this.orphans.has(key) && made.has(key);
+      })
+      .map(keyOf);
+  }
+
+  /** Whether nothing of a write may be left: a revocation that has resolved was to take it. */
+  private isGone({ entity, op }: Written): boolean {
+    const isRevoked = this.claimed.has(keyOf(entity))
+      ? this.homes.every((it) => this.revoked.has(it))
+      : this.revoked.has(entity.project);
+    // A create says itself which project it is of.
+    const isKept = this.misjudged.has(keyOf(entity)) || (op !== 'create' && this.isOrphan(entity));
+    return isRevoked && !isKept;
+  }
+
+  /** Whether the server's row of the entity names a task that a revocation of `projects` may take. */
+  private namesAny({ names, task }: Entity, projects: ReadonlySet<Home>): boolean {
+    const named = names ?? task;
+    if (named === undefined) return false;
+    const key = keyOf({ n: named, table: 'tasks' });
+    const project = this.entities.get(key)?.project;
+    return this.claimed.has(key) || (project !== undefined && projects.has(project));
   }
 
   /** Whether a revocation is not held to what the store has of the entity: the edits of a task. */
@@ -784,13 +1058,12 @@ class Run {
       return this.deliver(table, 'snapshot', isSplit, isRepeated);
     }
     if (feed.rest.length > 0) batch = feed.rest.splice(0);
-    else if (what === 'changes') batch = feed.events.splice(0);
-    else {
+    else if (what === 'changes') {
+      const { length } = feed.events;
+      batch = feed.events.splice(0, isSplit ? Math.ceil(length / 2) : length);
+    } else {
       feed.events = [];
-      const rows = this.rowsOf(table).map((row): RowChange => ({
-        op: 'upsert',
-        row: this.syncedRow(row),
-      }));
+      const rows = this.rowsOf(table).map((row) => this.upsertOf(row));
       const half = isSplit ? Math.ceil(rows.length / 2) : rows.length;
       batch = [{ op: 'reset' }, ...rows.slice(0, half)];
       feed.rest = [...rows.slice(half), { op: 'snapshot-end' }];
@@ -819,28 +1092,59 @@ class Run {
       const entity = this.entityOfChange(table, it);
       if (entity === undefined) continue;
       if (it.op === 'delete') this.orphans.add(keyOf(entity));
-      else feed.seen.add(keyOf(entity));
+      else {
+        feed.seen.add(keyOf(entity));
+        this.see(keyOf(entity), this.timeOf.get(it) ?? 0);
+      }
     }
     if (batch.length === 0) return false;
     // Each delivery is judged by its own answer: the store may take one of a batch sent twice and not the other.
     const send = async (): Promise<void> => {
+      const outlived = this.outlivedBy(table, batch);
       if (!(await this.ask({ changes: batch, kind: 'sync', table }))) {
         feed.isBroken = true;
         return;
       }
-      for (const it of batch) {
-        const entity = it.op === 'upsert' ? this.entityOfChange(table, it) : undefined;
-        if (entity !== undefined) this.orphans.delete(keyOf(entity));
-      }
+      for (const id of outlived) this.outlived.add(id);
       // Its last word on a row counts, whatever a batch before it, stored meanwhile, said.
       for (const key of omitted) this.orphans.add(key);
       for (const it of batch) {
-        const entity = it.op === 'delete' ? this.entityOfChange(table, it) : undefined;
-        if (entity !== undefined) this.orphans.add(keyOf(entity));
+        const entity = this.entityOfChange(table, it);
+        if (entity === undefined) continue;
+        const key = keyOf(entity);
+        if (it.op === 'delete') {
+          this.orphans.add(key);
+          this.died.set(key, this.timeOf.get(it) ?? 0);
+        } else {
+          this.orphans.delete(key);
+          this.died.delete(key);
+        }
       }
     };
     for (let times = isRepeated ? 2 : 1; times > 0; times -= 1) this.chore(send);
     return true;
+  }
+
+  /** The confirmed writes in the log that were made on a row `batch` replaces with a new one of its id. */
+  private outlivedBy(table: Table, batch: ReadonlyArray<RowChange>): IntentId[] {
+    const died = new Map(this.died);
+    const remade = new Map<string, number>();
+    for (const it of batch) {
+      const entity = this.entityOfChange(table, it);
+      if (entity === undefined) continue;
+      const key = keyOf(entity);
+      const time = died.get(key);
+      if (it.op === 'delete') died.set(key, this.timeOf.get(it) ?? 0);
+      else if (time !== undefined) remade.set(key, time);
+    }
+    if (remade.size === 0) return [];
+    return this.coordinator
+      .snapshot()
+      .intents.filter(({ id, status }) => {
+        const time = remade.get(keyOf(this.writeOf(id).entity)) ?? 0;
+        return status === 'confirmed' && (this.appliedAt.get(id) ?? time) < time;
+      })
+      .map(({ id }) => id);
   }
 
   // The page's side: what the user does.
@@ -866,12 +1170,22 @@ class Run {
   private newEntity(table: Table, pick: number): Entity | undefined {
     const n = this.entities.size + 1;
     if (table === 'tasks') {
-      const project = PROJECTS.filter((it) => !this.revoking.has(it)).at(pick % 2);
-      return project && this.add({ n, project, table });
+      const homes = this.homes.filter((it) => !this.revoking.has(it));
+      const project = homes.at(pick % this.homes.length);
+      if (project === undefined) return undefined;
+      // It refers to a task of another project, which must not count for its own.
+      const others = this.isCrossed
+        ? this.shown('tasks').filter((it) => it.project !== project)
+        : [];
+      const names = others.at(pick % others.length)?.n;
+      return this.add({ n, project, table, ...(names !== undefined && { names }) });
     }
     const tasks = this.shown('tasks');
     const task = tasks.at(pick % tasks.length);
-    return task && this.add({ n, project: task.project, table, task: task.n });
+    if (task === undefined) return undefined;
+    const comment: Entity = { n, project: task.project, table, task: task.n };
+    if (this.claimed.has(keyOf(task))) this.claimed.add(keyOf(comment));
+    return this.add(comment);
   }
 
   /** Emits a write; whether it was stored. */
@@ -884,7 +1198,17 @@ class Run {
     const id = asIntentId(`w${(this.nextId += 1)}`);
     // Every other integer id is spelled in a way that the id column reads and does not print.
     const isRespelled = this.ids === 'integer' && this.nextId % 2 === 0;
-    const written: Written = { change, entity, id, isSent: false, isStored: false, op };
+    const isInWindow = this.isInWindow;
+    const written: Written = {
+      change,
+      entity,
+      id,
+      isSent: false,
+      isStored: false,
+      madeOn: expectedRevision,
+      op,
+      seen: this.seen.get(keyOf(entity)) ?? 0,
+    };
     this.writes.set(id, written);
     written.isStored = await this.ask({
       kind: 'emit',
@@ -899,8 +1223,10 @@ class Run {
         createdAt: this.nextId,
       },
     });
+    if (isInWindow && !written.isStored) this.coverage.actions.failedEmit += 1;
     if (op === 'create') {
-      if (written.isStored) this.orphans.delete(keyOf(entity));
+      // The page's create does not say whose the row of a claimed id is.
+      if (written.isStored && !this.claimed.has(keyOf(entity))) this.orphans.delete(keyOf(entity));
       else if (!this.isShown(entity)) this.orphans.add(keyOf(entity));
     }
     return written.isStored;
@@ -918,17 +1244,17 @@ class Run {
     if (op === 'create') {
       entity = this.newEntity(table, pick);
       if (entity === undefined) return false;
-      const { project, task } = entity;
+      const { names, project, task } = entity;
       change = {
         title: text,
         workspace_id: WORKSPACE,
         ...(task === undefined
-          ? { project_id: this.idOf('projects', project) }
+          ? this.taskFields(project, names)
           : { task_id: this.idOf('tasks', task) }),
       };
     } else {
       const shown = this.shown(table);
-      entity = shown[pick % shown.length];
+      entity = shown.at(pick % shown.length);
       if (entity === undefined) return false;
       const { revision = 1 } = this.coordinator.project(table, this.entityId(entity)) ?? {};
       expectedRevision = isStale ? Math.max(1, revision - 1) : revision;
@@ -949,7 +1275,9 @@ class Run {
     if (notice === undefined) return false;
     const { intentId } = notice;
     const written = this.writeOf(intentId);
-    const { change, entity, op } = written;
+    const { change, op } = written;
+    // A create made again names the project it named before.
+    const entity = op === 'create' ? written.entity : this.current(written.entity);
     const isUnanswered = 'reason' in notice && notice.reason === 'unanswered';
     this.chore(async () => {
       if (isUnanswered && choice === 'again') {
@@ -977,16 +1305,17 @@ class Run {
   }
 
   private revoke(scope: Project | 'workspace'): boolean {
-    const projects = scope === 'workspace' ? PROJECTS : [scope];
+    const projects: ReadonlyArray<Home> = scope === 'workspace' ? this.homes : [scope];
     if (projects.every((it) => this.revoked.has(it))) return false;
     // What the server has received it judges before the access ends; the answers arrive later.
     for (const request of this.outstanding) {
       const { write } = request;
-      if (!projects.includes(this.writeOf(write.id).entity.project)) continue;
+      if (!projects.includes(this.current(this.writeOf(write.id).entity).project)) continue;
       request.decided ??= this.judge(write, write.expectedRevision);
     }
     for (const it of projects) this.revoking.add(it);
     this.chore(async () => {
+      const misjudged = this.judgedByCreate();
       const isDone = await this.ask(
         scope === 'workspace'
           ? { kind: 'revokeWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
@@ -1000,13 +1329,21 @@ class Run {
         return;
       }
       this.refusedRevocations.delete(scope);
+      if (scope !== 'workspace') {
+        for (const key of [...misjudged, ...this.judgedByCreate()]) this.misjudged.add(key);
+      }
       for (const it of projects) this.revoked.add(it);
+      const taken = new Set<Home>(projects);
       for (const it of this.writes.values()) {
+        const isConflict = this.answered.get(it.id) === 'conflict';
         // What cannot be attributed to any project goes with every one, as the README says.
         const isLoose =
-          this.hasLostRow(it.entity) &&
-          (it.entity.table === 'comments' || this.answered.get(it.id) === 'conflict');
-        if (projects.includes(it.entity.project) || isLoose) it.removed ??= 'revoked';
+          this.hasLostRow(it.entity) && (it.entity.table === 'comments' || isConflict);
+        const isTaken =
+          taken.has(it.entity.project) ||
+          this.claimed.has(keyOf(it.entity)) ||
+          (isConflict && this.namesAny(it.entity, taken));
+        if (isTaken || isLoose) it.removed ??= 'revoked';
       }
       if (scope === 'workspace') {
         this.orphans.clear(); // nothing is left to tell apart
@@ -1035,7 +1372,7 @@ class Run {
   // The invariants.
 
   /** What the store holds of the projects but `without`. */
-  private async others(without: ReadonlyArray<Project>): Promise<string> {
+  private async others(without: ReadonlyArray<Home>): Promise<string> {
     const { conflicts, intents, rejects } = this.coordinator.snapshot();
     const { rows: tasks } = await this.engine.query<{ id: unknown }>('SELECT id FROM tasks');
     const held = new Set(tasks.map(({ id }) => id));
@@ -1061,14 +1398,27 @@ class Run {
       );
       found.push(rows.filter(({ id }) => isMine(table, id)));
     }
-    const { rows } = await this.engine.query<{ entity_id: string; entity_table: string }>(
+    const { rows } = await this.engine.query<{
+      entity_id: string;
+      entity_table: string;
+      id: IntentId;
+    }>(
       'SELECT id, entity_table, entity_id, op, change, expected_revision, status FROM statebloom_intents ORDER BY id'
     );
-    found.push(rows.filter((it) => isMine(it.entity_table, it.entity_id)));
+    // A conflict goes when the server's row names a task of the project.
+    const gone = new Set<Home>(without);
+    const conflicted = new Set(conflicts.map((it) => it.intentId));
+    const mayGo = (id: IntentId): boolean => {
+      const { entity } = this.writeOf(id);
+      const isNamed = conflicted.has(id) && this.namesAny(entity, gone);
+      return isNamed || this.claimed.has(keyOf(entity));
+    };
+    found.push(rows.filter((it) => isMine(it.entity_table, it.entity_id) && !mayGo(it.id)));
     for (const list of [conflicts, intents, rejects]) {
       found.push(
         list
           .filter((it) => isMine(it.entityTable, it.entityId))
+          .filter((it) => !mayGo('id' in it ? it.id : it.intentId))
           .map((it) => ('id' in it ? it.id : it))
       );
     }
@@ -1083,7 +1433,7 @@ class Run {
     let isLater = false;
     for (const it of this.writes.values()) {
       if (it === write) isLater = true;
-      else if (isLater && it.isStored && it.entity === write.entity) {
+      else if (isLater && it.isStored && keyOf(it.entity) === keyOf(write.entity)) {
         // An edit never replaces the create of its row, and a create replaces a create.
         const mayReplace = it.op === 'create' || (it.op === 'update' && write.op === 'update');
         if (mayReplace && keys.every((key) => key in it.change)) return true;
@@ -1125,28 +1475,34 @@ class Run {
         fail('stored means kept', `${id} is in the log and not in \`statebloom_intents\``);
     }
 
+    for (const id of this.outlived) {
+      if (!inLog.has(id) && !rowOf.has(id)) continue;
+      fail('no silent overwrite', `${id} is held over a row made after the one it was made on`);
+    }
+
     const shown = { comments: new Map<string, Shown>(), tasks: new Map<string, Shown>() };
     for (const table of TABLES) {
       for (const row of await this.read(this.engine, table)) shown[table].set(row.id, row);
     }
-    const isGone = (entity: Entity): boolean =>
-      this.revoked.has(entity.project) && !this.isOrphan(entity);
     for (const entity of this.entities.values()) {
-      if (!isGone(entity)) continue;
+      if (!this.revoked.has(entity.project) || this.isOrphan(entity)) continue;
+      if (this.misjudged.has(keyOf(entity))) continue;
       const id = String(this.idOf(entity.table, entity.n));
       const { rows } = await this.engine.query(`SELECT id FROM ${entity.table} WHERE id = $1`, [
         this.idOf(entity.table, entity.n),
       ]);
       const isRead =
-        rows.length > 0 ||
         shown[entity.table].has(id) ||
         this.coordinator.project(entity.table, this.entityId(entity)) !== undefined ||
         (!this.behind.has(entity.table) &&
           this.windows.get(entity.table)?.some((it) => it.id === id) === true);
-      if (isRead) fail('revoked means gone', `the row of ${keyOf(entity)} is still read`);
+      // The page's own create of a claimed id may show, and is of the project the page meant.
+      if (rows.length > 0 || (isRead && !this.claimed.has(keyOf(entity)))) {
+        fail('revoked means gone', `the row of ${keyOf(entity)} is still read`);
+      }
     }
     for (const id of new Set([...inLog.keys(), ...rowOf.keys(), ...conflicts, ...refused])) {
-      if (isGone(this.writeOf(id).entity)) fail('revoked means gone', `${id} is still held`);
+      if (this.isGone(this.writeOf(id))) fail('revoked means gone', `${id} is still held`);
     }
 
     for (const { id, status } of log.intents) {
@@ -1157,7 +1513,10 @@ class Run {
     for (const [id, type] of this.answered) {
       const status = inLog.get(id)?.status;
       const isOpen = status === 'queued' || status === 'pending'; // the answer was not stored
-      const isListed = (type === 'conflict' ? conflicts : refused).has(id);
+      // The row of a conflict that names something revoked is not kept, and the write is listed as refused.
+      const isListed =
+        (type === 'conflict' ? conflicts : refused).has(id) ||
+        (refused.has(id) && this.namesAny(this.writeOf(id).entity, this.revoked));
       if (!isListed && !isOpen && this.writeOf(id).removed === undefined) {
         fail(
           'no silent overwrite',
@@ -1234,13 +1593,22 @@ class Run {
     await this.ask({ changes: projects, kind: 'sync', table: 'projects' });
     const row = (entity: Entity): void => {
       this.add(entity);
-      this.save({ ...entity, note: null, revision: 1, title: `${keyOf(entity)}` });
+      this.save({ ...entity, note: null, revision: 1, stamp: 0, title: `${keyOf(entity)}` });
     };
-    for (const n of [1, 2, 3, 4]) row({ n, project: n < 3 ? 1 : 2, table: 'tasks' });
+    for (const n of [1, 2, 3, 4]) {
+      const refers = this.isCrossed && n === 3; // a task of project 2 to one of project 1
+      row({ n, project: n < 3 ? 1 : 2, table: 'tasks', ...(refers && { names: 1 }) });
+    }
     // Comment n is on another task than task n, so that equal ids mean different projects.
     for (const n of [1, 2, 3, 4]) {
       const task = (n % 4) + 1;
       row({ n, project: task < 3 ? 1 : 2, table: 'comments', task });
+    }
+    if (this.isCrossed) {
+      row({ n: 5, project: null, table: 'tasks', names: 1 });
+      row({ n: 6, project: null, table: 'tasks' });
+      row({ n: 5, project: null, table: 'comments', task: 6 });
+      row({ n: 6, project: null, table: 'comments', task: 5 });
     }
     for (const table of TABLES) this.deliver(table, 'snapshot', false, false);
     await this.rest();
@@ -1265,7 +1633,11 @@ class Run {
       case 'sync': {
         const { foreign, isRepeated, isSplit, pick, table, what } = action;
         const rows = this.rowsOf(table);
-        if (foreign !== 'none') this.changeByAnother(rows[pick % rows.length], foreign);
+        if (foreign === 'claim') this.claim(pick);
+        else if (foreign === 'remake' || foreign === 'restart') {
+          const isRestart = foreign === 'restart' && what === 'changes' && action.overlaps !== true;
+          this.remake(table, pick, isRestart);
+        } else if (foreign !== 'none') this.changeByAnother(rows.at(pick % rows.length), foreign);
         return this.deliver(table, what, isSplit, isRepeated);
       }
       case 'write':
@@ -1273,18 +1645,39 @@ class Run {
     }
   }
 
+  /** Does `action`, and counts it when there was something to do. */
+  private count(action: Action): void {
+    if (!this.act(action)) return;
+    const { actions } = this.coverage;
+    actions[action.kind] += 1;
+    if (this.isInWindow) actions.during += 1;
+    if (this.isCrossed && action.kind === 'revoke' && action.scope !== 'workspace') {
+      actions.crossed += 1;
+    }
+  }
+
   private async play(actions: ReadonlyArray<Action>): Promise<void> {
     let isAtRest = true;
     for (const [index, action] of actions.entries()) {
+      const at = action.during === undefined ? undefined : STATEMENTS[action.during];
+      if (at !== undefined) {
+        this.waiting.push({ at, run: () => this.count(action) });
+        continue;
+      }
       this.step = `action ${index + 1}, ${JSON.stringify(action)}`;
-      const isAlone = isAtRest && action.overlaps !== true && action.kind === 'revoke';
+      const isAlone =
+        isAtRest &&
+        action.overlaps !== true &&
+        action.kind === 'revoke' &&
+        this.waiting.length === 0;
       const without =
-        action.kind === 'revoke' && action.scope !== 'workspace' ? [action.scope] : PROJECTS;
+        action.kind === 'revoke' && action.scope !== 'workspace' ? [action.scope] : this.homes;
       const before = isAlone ? await this.others(without) : '';
-      if (this.act(action)) this.coverage.actions[action.kind] += 1;
+      this.count(action);
       isAtRest = action.overlaps !== true;
       if (!isAtRest) continue;
       await this.rest();
+      this.waiting = [];
       if (isAlone && (await this.others(without)) !== before) {
         const found = 'the store holds other rows or writes of the rest than before';
         throw new Violation('a revocation removes nothing else', found, this.step);
@@ -1298,6 +1691,7 @@ class Run {
     this.step = 'the end, with the connection back';
     await this.rest();
     this.faults = [];
+    this.waiting = [];
     const isOpen = (): boolean =>
       this.coordinator.syncState().pending > 0 || this.refusedRevocations.size > 0;
     for (let round = 0; round < 40 && (round === 0 || isOpen()); round += 1) {
@@ -1361,10 +1755,10 @@ class Run {
 
 /** Plays `sequence` and rejects with a {@link Violation} when an invariant does not hold. */
 export async function playSequence(
-  { actions, ids }: Sequence,
+  { actions, ...form }: Sequence,
   options: PlayOptions = {}
 ): Promise<void> {
   const engine = await (shared ??= openEngine());
   await engine.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
-  await new Run(engine, ids, options).run(actions);
+  await new Run(engine, form, options).run(actions);
 }

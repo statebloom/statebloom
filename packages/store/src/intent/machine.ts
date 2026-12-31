@@ -644,10 +644,11 @@ export type SyncBaseEntry<V> = SyncBaseRow<V> | SyncBaseDelete;
  * revision is a re-delivery and replaces the held one.
  *
  * Entries apply in order. A delete drops the entity's base row, so a row after it in the batch is
- * adopted whatever its revision (the row was re-created). An entity whose last entry in the batch
- * is a delete is gone from the server's feed: its `confirmed` intents are garbage-collected too,
- * since the row that would let them go will not arrive, and a confirmed create would otherwise
- * keep overlaying a row the server does not have. Its `queued` and `pending` intents stay: they
+ * adopted whatever its revision (the row was re-created). It also garbage-collects the entity's
+ * `confirmed` intents, whether a row follows it or not: they were made on the deleted row. Without a
+ * row, a confirmed create would keep overlaying one the server does not have. On a new row at a
+ * revision that is not above theirs, they would hide its values and rebase a later edit past
+ * another writer's (`rebaseOnOwnConfirmed`). The `queued` and `pending` intents stay: they
  * are writes the server has not answered yet, and its answer decides them.
  *
  * Throws on a row whose revision is below {@link FIRST_STORED_REVISION}, before any entry applies.
@@ -660,11 +661,11 @@ export function syncBaseBatch<V extends object>(
   const outcome = syncOutcome(log.base, entries);
   const base = new Map(log.base);
   writeOutcome(base, outcome);
-  const { gone, rows } = outcome;
+  const { gone, remade, rows } = outcome;
   const intents = log.intents.filter((it) => {
     if (it.status !== 'confirmed') return true;
     const key = entityKey(it);
-    return !gone.has(key) && !handedOff(it, rows.get(key)?.revision);
+    return !gone.has(key) && !remade.has(key) && !handedOff(it, rows.get(key)?.revision);
   });
   return { ...log, base, intents };
 }
@@ -673,6 +674,8 @@ export function syncBaseBatch<V extends object>(
 export interface SyncOutcome<V> {
   /** The entities it leaves deleted. */
   readonly gone: ReadonlySet<string>;
+  /** The entities it deletes and then gives a row again: a new one, on which no confirmed write was made. */
+  readonly remade: ReadonlySet<string>;
   /** The row each other entity ends with: the newest of the batch and the one held. */
   readonly rows: ReadonlyMap<string, SyncBaseRow<V>>;
 }
@@ -688,17 +691,21 @@ export function syncOutcome<V extends object>(
 ): SyncOutcome<V> {
   const rows = new Map<string, SyncBaseRow<V>>();
   const gone = new Set<string>();
+  const remade = new Set<string>();
   for (const entry of entries) {
     const key = rowKey(entry.entityTable, entry.entityId);
     if ('deleted' in entry) {
       rows.delete(key);
+      remade.delete(key);
       gone.add(key);
       continue;
     }
     const { entityId, entityTable, value, revision } = entry;
     assertStoredRevision(entityId, revision);
     // A delete earlier in the batch took the row `base` holds.
-    const held = gone.delete(key) ? undefined : (rows.get(key) ?? base.get(key));
+    const isRemade = gone.delete(key);
+    if (isRemade) remade.add(key);
+    const held = isRemade ? undefined : (rows.get(key) ?? base.get(key));
     rows.set(
       key,
       held !== undefined && revision < held.revision
@@ -706,7 +713,7 @@ export function syncOutcome<V extends object>(
         : Object.freeze({ entityId, entityTable, value, revision })
     );
   }
-  return { gone, rows };
+  return { gone, remade, rows };
 }
 
 /** Write `outcome` into `base`, a map the caller owns and has not handed out. */

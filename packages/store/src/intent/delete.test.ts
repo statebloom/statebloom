@@ -212,6 +212,70 @@ describe('a delete the server accepts', () => {
   });
 });
 
+// A server should keep the revisions of an id rising. Here the new row starts at 1 again, so its revision
+// does not say that it is newer than the user's confirmed write.
+describe('a row that is deleted and made again', () => {
+  const MADE_AGAIN = synced(1, 'made again');
+  const deliveries: ReadonlyArray<readonly [string, ReadonlyArray<ReadonlyArray<RowChange>>]> = [
+    ['one batch', [[REMOVED, MADE_AGAIN]]],
+    ['two batches', [[REMOVED], [MADE_AGAIN]]],
+  ];
+
+  it.each(deliveries)(
+    'in %s shows, and an edit of it conflicts with one the page has not seen',
+    async (_name, batches) => {
+      const t = await open(at(2), conflictAt(2, 'theirs'));
+      await t.feed(synced(1));
+      await t.edit('mine', 'mine');
+      await t.coordinator.flush();
+      expect(await t.shown()).toBe('mine');
+
+      for (const batch of batches) await t.feed(...batch);
+      expect(await t.shown()).toBe('made again');
+      expect(await t.stored()).toEqual([]);
+
+      await t.edit('next', 'next');
+      await t.coordinator.flush();
+      expect(t.sent.at(-1)).toMatchObject({ body: { expected_revision: 1, intent_id: 'next' } });
+      expect(t.coordinator.listConflicts()).toMatchObject([{ intentId: 'next' }]);
+      expect(await t.shown()).toBe('made again');
+    }
+  );
+
+  it.each(deliveries)('in %s shows after the own delete', async (_name, batches) => {
+    const t = await open(GONE);
+    await t.feed(synced(1));
+    await t.remove('d');
+    await t.coordinator.flush();
+
+    for (const batch of batches) await t.feed(...batch);
+    expect(await t.shown()).toBe('made again');
+    expect(await t.stored()).toEqual([]);
+    expect(t.coordinator.snapshot().intents).toEqual([]);
+  });
+
+  it.each(deliveries)(
+    'in %s takes the confirmed edit also while a later one is unanswered',
+    async (_name, batches) => {
+      const t = await open(at(2));
+      await t.feed(synced(1));
+      await t.edit('mine', 'mine');
+      await t.coordinator.flush();
+      await t.edit('unsent', 'unsent');
+
+      for (const batch of batches) await t.feed(...batch);
+      expect(await t.stored()).toMatchObject([{ id: 'unsent', status: 'queued' }]);
+      expect(await t.shown()).toBe('unsent');
+
+      await t.edit('next', 'next');
+      expect(await t.stored()).toMatchObject([
+        { id: 'unsent', status: 'superseded' },
+        { expects: 1, id: 'next', status: 'queued' },
+      ]);
+    }
+  );
+});
+
 describe('a delete the server does not accept', () => {
   it('brings the row back when refused, says that it was a delete, and the row takes writes', async () => {
     const t = await open({ body: {}, status: 403 }, at(2));

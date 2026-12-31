@@ -10,6 +10,8 @@ export interface TableFacts {
   readonly integers: ReadonlyArray<string>;
   /** The columns that an `ON CONFLICT` can name alone: each has a unique index of its own. */
   readonly keys: ReadonlyArray<string>;
+  /** The columns that are NOT NULL. */
+  readonly notNull: ReadonlyArray<string>;
   /** The columns that stay NULL in a row that does not set them: no default, and not generated. */
   readonly plain: ReadonlyArray<string>;
 }
@@ -20,6 +22,8 @@ const READ_TABLES = `SELECT c.relname::text AS name,
   ARRAY(SELECT a.attname::text FROM pg_attribute a
     WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
       AND NOT a.atthasdef AND a.attidentity = '') AS plain,
+  ARRAY(SELECT a.attname::text FROM pg_attribute a
+    WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attnotnull) AS "notNull",
   ARRAY(SELECT a.attname::text FROM pg_attribute a
     WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
       AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)) AS integers,

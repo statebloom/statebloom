@@ -451,8 +451,9 @@ export function createSyncedStore<Table extends string = never>(
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
   >();
-  // The writes the worker has not told the outcome of, for the unload guard, each with the id of its last
-  // request: a watchdog miss ends the wait of an `emit()`, and the write is still in the worker's queue.
+  // The writes the worker has not told the outcome of, for the unload guard, each with the id of the last
+  // request that was posted: a watchdog miss ends the wait of an `emit()`, and the write is still in the
+  // worker's queue.
   const unheard = new Map<string, string>();
   // `revokeWorkspace()` and `revokeProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
@@ -1039,6 +1040,7 @@ export function createSyncedStore<Table extends string = never>(
         if (waiting) return waiting.promise;
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         const requestId = newRequestId();
+        const earlier = unheard.get(spec.id);
         pendingEmits.set(spec.id, { promise, reject, resolve });
         unheard.set(spec.id, requestId);
         try {
@@ -1051,6 +1053,11 @@ export function createSyncedStore<Table extends string = never>(
           // It never reached the worker, so no answer will come, and the next emit of the id must be
           // posted rather than joined to this one.
           settleEmit(spec.id, new EmitError(spec.id, 'not-stored', { cause: error }));
+          // An earlier request with the id, which had no answer in time, did reach it and may be stored yet.
+          if (earlier !== undefined) {
+            unheard.set(spec.id, earlier);
+            updateUnloadGuard();
+          }
         }
         return promise;
       },

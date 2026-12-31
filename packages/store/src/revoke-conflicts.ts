@@ -10,16 +10,20 @@ import {
 } from '@statebloom/core';
 import type { PgliteTransaction } from './engine.js';
 import type { RevokeProjectScopedTables, ProjectPivot } from './revoke-delete.js';
-import { idKey, UUID_KEY } from './id-key.js';
+import { idKey, rowKey, UUID_KEY } from './id-key.js';
 import { isRecord } from './protocol.js';
 import { quoteIdent } from './store-tables.js';
 
 /**
- * The creates in the log, of each entity the newest one alone. The user can make a row again in another
- * project, after the create before it was refused or while it was unsent.
+ * The creates in the log, of each entity one alone: the newest that the server took or can still take, or
+ * else the newest. The user can make a row again in another project, after the create before it was refused or
+ * while it was unsent. One that `isRefused` made no row, so it does not say which project a row of the server
+ * with its id is in.
  */
-export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) entity_table, entity_id, change
-  FROM statebloom_intents WHERE op = 'create' ORDER BY entity_table, entity_id, created_at DESC) AS created`;
+export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) entity_table, entity_id, change,
+  status NOT IN ('queued', 'pending', 'confirmed') AS "isRefused"
+  FROM statebloom_intents WHERE op = 'create'
+  ORDER BY entity_table, entity_id, "isRefused", created_at DESC) AS created`;
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 
@@ -45,7 +49,10 @@ interface ConflictedWrite extends LoggedWrite {
   readonly id: string;
 }
 
-/** The projects an id belongs to. More than one when writes disagree about an unsynced entity. */
+/**
+ * The projects an id belongs to. More than one when writes disagree about an unsynced entity, and none for a
+ * row known to be in no project.
+ */
 type Owners = Map<string, Set<string>>;
 
 /** {@link Owners} by table. */
@@ -68,14 +75,20 @@ function idOf(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? idKey(value) : undefined;
 }
 
-/**
- * What `column` refers to in a write of `table`: as that table declares it, or, when it does not,
- * as the other tables of the map declare a column of that name. Undefined for a column none
- * declares.
- */
-type ResolveColumn = (table: string, column: string) => ColumnRef | undefined;
+interface Columns {
+  /** What the columns that `table` itself declares refer to: they alone say which project its rows are in. */
+  readonly declared: (table: string) => ReadonlyMap<string, ColumnRef>;
+  /**
+   * What `column` refers to in a write of `table`: as that table declares it, or, when it does not,
+   * as the other tables of the map declare a column of that name. Undefined for a column none
+   * declares.
+   */
+  readonly refOf: (table: string, column: string) => ColumnRef | undefined;
+}
 
-function columnResolver(scopedTables: RevokeProjectScopedTables): ResolveColumn {
+const NO_COLUMNS: ReadonlyMap<string, ColumnRef> = new Map();
+
+function columnsOf(scopedTables: RevokeProjectScopedTables): Columns {
   const own = new Map<string, Map<string, ColumnRef>>();
   const byName = new Map<string, ColumnRef>();
   const declare = (table: string, column: string, ref: ColumnRef): void => {
@@ -102,7 +115,10 @@ function columnResolver(scopedTables: RevokeProjectScopedTables): ResolveColumn 
       }
     }
   }
-  return (table, column) => own.get(table)?.get(column) ?? byName.get(column);
+  return {
+    declared: (table) => own.get(table) ?? NO_COLUMNS,
+    refOf: (table, column) => own.get(table)?.get(column) ?? byName.get(column),
+  };
 }
 
 /**
@@ -142,7 +158,7 @@ export function projectNamer(
   pivots: ReadonlyMap<ProjectPivot, ReadonlyArray<string>>,
   scopedTables: RevokeProjectScopedTables
 ): (value: unknown, entityTable: string) => boolean {
-  const columnRef = columnResolver(scopedTables);
+  const { refOf } = columnsOf(scopedTables);
   const project = idKey(projectId);
   const revoked = new Set([project, ...entities.map(({ id }) => idKey(id))]);
   const rowsOf = new Map<string, Set<string>>();
@@ -157,9 +173,7 @@ export function projectNamer(
   };
   return (value, entityTable) =>
     isRecord(value) &&
-    Object.entries(value).some(([column, named]) =>
-      names(columnRef(entityTable, column), named, test)
-    );
+    Object.entries(value).some(([column, named]) => names(refOf(entityTable, column), named, test));
 }
 
 /** One row of an owner query. */
@@ -227,8 +241,18 @@ function ownersOf(by: OwnersBy, table: string, id: string): Set<string> {
   return projects;
 }
 
-function addOwner(by: OwnersBy, table: string, id: string, project: string): void {
-  ownersOf(by, table, id).add(project);
+/** Puts a row in `projects`, or in none. */
+function addOwners(by: OwnersBy, table: string, id: string, projects: Iterable<string>): void {
+  const owners = ownersOf(by, table, id);
+  for (const project of projects) owners.add(project);
+}
+
+/** All the projects that `told` names; undefined when nothing is known. */
+function union(
+  told: ReadonlyArray<ReadonlySet<string> | undefined>
+): ReadonlySet<string> | undefined {
+  const known = told.filter((it) => it !== undefined);
+  return known.length === 0 ? undefined : new Set(known.flatMap((it) => [...it]));
 }
 
 /**
@@ -252,7 +276,7 @@ async function syncedOwners(
       const project = idOf(row.project);
       const key = idOf(row.pivot);
       if (id === undefined) continue;
-      if (project !== undefined) addOwner(synced, table, id, project);
+      if (project !== undefined) addOwners(synced, table, id, [project]);
       else if (row.hasPivot) ownersOf(synced, table, id);
       else if (pivot !== undefined && key !== undefined) dangling.push({ id, key, pivot, table });
     }
@@ -264,7 +288,7 @@ async function syncedOwners(
 export interface RevokedConflicts {
   /**
    * The {@link idKey}s of the rows without a synced row that says so, and that a write puts in another
-   * project alone, by table.
+   * project alone, or in none, by table.
    */
   readonly elsewhere: ReadonlyMap<string, ReadonlyArray<string>>;
   /** Entities whose logged writes go, as the log spells them. */
@@ -277,14 +301,18 @@ export interface RevokedConflicts {
 
 /**
  * Name the conflicts a revocation of `projectId` must not leave readable. One stays only when it is
- * attributable to another project and names nothing of this one:
+ * known to be in another project, or in none, and names nothing of this one:
  *
  * - It names this project when a top-level value of the server's row does, as {@link names} says: the
  *   project's id under a project column, the id of one of its rows under a pivot key, and a UUID or
  *   another string that is not a number under any other column too.
- * - It is attributable to another project when its entity belongs to one, or when it is a link whose two
- *   ends do. The entity's row decides. What has no synced row is resolved through the server's rows in the
- *   conflicts, then the unsynced creates in `statebloom_intents`: the first that names a project decides.
+ * - It is known to be in another project when its entity belongs to one, or when it is a link and that is
+ *   known of its two ends. The entity's row decides. What has no synced row is resolved through the server's rows
+ *   in the conflicts, then the creates in `statebloom_intents` that were not refused: the first that says
+ *   decides. A row says so by the columns its own table declares. Only a server's row that says nothing in
+ *   those is read by the columns other tables declare.
+ * - It is known to be in no project when what decides has NULL for its project or its pivot, or names a pivot
+ *   that is in none, and the server's row does not name a pivot of which nothing is known.
  *
  * Everything else cannot be attributed and goes.
  *
@@ -312,11 +340,12 @@ export async function revokedConflicts(
     return { elsewhere: new Map(), entities: [], intents: [], unsynced: new Map() };
   }
   const creates = (
-    await tx.query<{ change: JsonRecord; id: string; table: string }>(
-      `SELECT entity_table AS table, entity_id AS id, change FROM ${NEWEST_CREATES}`
+    await tx.query<{ change: JsonRecord; id: string; isRefused: boolean; table: string }>(
+      `SELECT entity_table AS table, entity_id AS id, change, "isRefused" FROM ${NEWEST_CREATES}`
     )
-  ).rows.map(({ change, id, table }): LoggedWrite => ({
+  ).rows.map(({ change, id, isRefused, table }) => ({
     entity: { id: idKey(id), table },
+    isRefused,
     record: change,
   }));
   const logged = (
@@ -325,7 +354,7 @@ export async function revokedConflicts(
     )
   ).rows;
 
-  const columnRef = columnResolver(scopedTables);
+  const { declared, refOf } = columnsOf(scopedTables);
   const ids = new Set(logged.map(({ id }) => idKey(id)));
   const addId = (value: unknown): void => {
     const id = idOf(value);
@@ -334,82 +363,119 @@ export async function revokedConflicts(
   for (const { record } of conflicts) Object.values(record).forEach(addId);
   for (const { entity, record } of creates) {
     for (const [column, value] of Object.entries(record)) {
-      if (columnRef(entity.table, column) !== undefined) addId(value);
+      if (refOf(entity.table, column) !== undefined) addId(value);
     }
   }
 
   const project = idKey(projectId);
   const { dangling, synced } = await syncedOwners(tx, ids, scopedTables);
   const danglingOwners: OwnersBy = new Map();
-  /** What the writes say, the strongest first. */
-  const evidence: ReadonlyArray<{ owners: OwnersBy; writes: ReadonlyArray<LoggedWrite> }> = [
-    { owners: new Map(), writes: conflicts },
-    { owners: new Map(), writes: creates },
-  ];
-  const strongestFirst = [synced, danglingOwners, ...evidence.map(({ owners }) => owners)];
-  /** The projects of the row `id` of `table`; empty when nothing here says. */
-  const resolve = (table: string, id: string): ReadonlySet<string> => {
-    if (scopedTables[table]?.kind === 'self') return new Set([id]);
-    const decides = strongestFirst.find((by) => by.get(table)?.has(id) === true);
-    return decides?.get(table)?.get(id) ?? NO_PROJECTS;
-  };
-  /** The projects of the pivot row a value under `ref` names; empty when none is known. */
-  const resolvePivot = (ref: ColumnRef | undefined, value: unknown): ReadonlySet<string> => {
+  const conflictOwners: OwnersBy = new Map();
+  const createOwners: OwnersBy = new Map();
+  const refusedOwners: OwnersBy = new Map();
+  /** What says which project a row is in, the strongest first. */
+  const proof = [synced, danglingOwners, conflictOwners, createOwners];
+  /** With what the user meant by a create that was refused, which proves nothing of a row with its id. */
+  const claims = [...proof, refusedOwners];
+  type Known = ReadonlySet<string> | undefined;
+  /** The projects of the row `id` of `table`, by the first of `by` that has it; undefined when none has. */
+  const decide = (by: ReadonlyArray<OwnersBy>, table: string, id: string): Known =>
+    scopedTables[table]?.kind === 'self'
+      ? new Set([id])
+      : by
+          .find((owners) => owners.get(table)?.has(id) === true)
+          ?.get(table)
+          ?.get(id);
+  /** The projects that `value` under `ref` puts a row in; undefined when that is not known. */
+  const tell = (by: ReadonlyArray<OwnersBy>, ref: ColumnRef, value: unknown): Known => {
+    if (value === null) return NO_PROJECTS;
     const id = idOf(value);
-    if (id === undefined || ref === undefined || ref.kind === 'project') return NO_PROJECTS;
-    return new Set(ref.pivots.flatMap(({ table }) => [...resolve(table, id)]));
+    if (id === undefined) return undefined;
+    if (ref.kind === 'project') return new Set([id]);
+    return union(ref.pivots.map(({ table }) => decide(by, table, id)));
+  };
+  /** The same for the record of a write, by the columns its table declares. */
+  const tellOwn = (by: ReadonlyArray<OwnersBy>, { entity, record }: LoggedWrite): Known =>
+    union(
+      [...declared(entity.table)].map(([column, ref]) =>
+        ref.kind === 'endpoint' ? undefined : tell(by, ref, record[column])
+      )
+    );
+  /** The same by any column that a table declares, for a server's row that leaves its own out. */
+  const tellByName = (by: ReadonlyArray<OwnersBy>, { entity, record }: LoggedWrite): Known => {
+    const told = union(
+      Object.entries(record).map(([column, value]) => {
+        const ref = refOf(entity.table, column);
+        return ref === undefined || ref.kind === 'endpoint' ? undefined : tell(by, ref, value);
+      })
+    );
+    return told?.size === 0 ? undefined : told;
   };
 
+  const evidence = [
+    ...conflicts.map((write) => ({ by: proof, isServers: true, owners: conflictOwners, write })),
+    ...creates.map((write) =>
+      write.isRefused
+        ? { by: claims, isServers: false, owners: refusedOwners, write }
+        : { by: proof, isServers: false, owners: createOwners, write }
+    ),
+  ];
   // Project columns first: a pivot row carries one, so the pivot keys then resolve in one pass.
-  for (const { owners, writes } of evidence) {
-    for (const { entity, record } of writes) {
-      for (const [column, value] of Object.entries(record)) {
-        if (columnRef(entity.table, column)?.kind !== 'project') continue;
-        const named = idOf(value);
-        if (named !== undefined) addOwner(owners, entity.table, entity.id, named);
-      }
-    }
-  }
+  const dependents = evidence.filter(({ owners, write }) => {
+    const told = tellOwn([], write);
+    if (told !== undefined) addOwners(owners, write.entity.table, write.entity.id, told);
+    return told === undefined;
+  });
+  const unknown = new Set<string>();
   for (const { id, key, pivot, table } of dangling) {
-    for (const owner of resolve(pivot.table, key)) addOwner(danglingOwners, table, id, owner);
+    const told = decide(proof, pivot.table, key);
+    if (told === undefined) unknown.add(rowKey(table, id));
+    else addOwners(danglingOwners, table, id, told);
   }
   // Resolved in full before any is added, so the result does not depend on the order of the log.
-  const dependents = evidence.flatMap(({ owners, writes }) =>
-    writes.flatMap(({ entity, record }) =>
-      Object.entries(record).flatMap(([column, value]) => {
-        const ref = columnRef(entity.table, column);
-        const projects = ref?.kind === 'pivot' ? resolvePivot(ref, value) : NO_PROJECTS;
-        return [...projects].map((owner) => ({ entity, owner, owners }));
-      })
-    )
-  );
-  for (const { entity, owner, owners } of dependents) {
-    addOwner(owners, entity.table, entity.id, owner);
+  const resolved = dependents.map(({ by, isServers, owners, write }) => ({
+    entity: write.entity,
+    owners,
+    told: tellOwn(by, write) ?? (isServers ? tellByName(by, write) : undefined),
+  }));
+  for (const { entity, owners, told } of resolved) {
+    if (told !== undefined) addOwners(owners, entity.table, entity.id, told);
+  }
+  // A create on no pivot says nothing of a row that names an unknown one since.
+  for (const [table, owners] of createOwners) {
+    for (const [id, projects] of owners) {
+      if (projects.size === 0 && unknown.has(rowKey(table, id))) owners.delete(id);
+    }
   }
 
-  const tables = new Set(strongestFirst.flatMap((by) => [...by.keys()]));
+  const isOf = (by: ReadonlyArray<OwnersBy>, table: string, id: string): boolean =>
+    decide(by, table, id)?.has(project) === true;
+  const tables = new Set(claims.flatMap((by) => [...by.keys()]));
   const test = {
-    isOfProject: (id: string) =>
-      id === project || [...tables].some((table) => resolve(table, id).has(project)),
-    isPivotRow: (pivot: ProjectPivot, id: string) => resolve(pivot.table, id).has(project),
+    isOfProject: (id: string) => id === project || [...tables].some((it) => isOf(claims, it, id)),
+    isPivotRow: (pivot: ProjectPivot, id: string) => isOf(claims, pivot.table, id),
     isProject: (id: string) => id === project,
   };
-  const edges = Object.values(scopedTables).flatMap((resolution) =>
-    resolution.kind === 'pivot-endpoints' ? [resolution.columns] : []
-  );
-  const isAttributed = ({ entity: { id, table }, record }: LoggedWrite): boolean =>
+  const isAttributed = ({ entity: { id, table }, record }: LoggedWrite): boolean => {
+    const resolution = Object.hasOwn(scopedTables, table) ? scopedTables[table] : undefined;
     // A table the map leaves out has rows of no project.
-    !Object.hasOwn(scopedTables, table) ||
-    scopedTables[table]?.kind === 'self' ||
+    if (resolution === undefined || resolution.kind === 'self') return true;
     // Also what the server says of a row that is in no project here.
-    strongestFirst.some((by) => (by.get(table)?.get(id)?.size ?? 0) > 0) ||
-    edges.some((edge) =>
-      edge.every((column) => resolvePivot(columnRef(table, column), record[column]).size > 0)
+    if (proof.some((by) => (by.get(table)?.get(id)?.size ?? 0) > 0)) return true;
+    const refs = [...declared(table)];
+    const isKnown = ([column, ref]: (typeof refs)[number]): boolean =>
+      tell(proof, ref, record[column]) !== undefined;
+    if (resolution.kind === 'pivot-endpoints') return refs.every(isKnown);
+    // In no project, unless the server's row names a pivot that nothing here knows.
+    return (
+      decide(proof, table, id) !== undefined &&
+      refs.every((it) => record[it[0]] === undefined || isKnown(it))
     );
+  };
   const goes = (write: LoggedWrite): boolean =>
     !isAttributed(write) ||
     Object.entries(write.record).some(([column, value]) =>
-      names(columnRef(write.entity.table, column), value, test)
+      names(refOf(write.entity.table, column), value, test)
     );
 
   // An entity whose synced row resolves is the caller's to revoke: it read those rows itself.
@@ -417,19 +483,21 @@ export async function revokedConflicts(
   const isUnsyncedHere = ({ id, table }: { id: string; table: string }): boolean =>
     Object.hasOwn(scopedTables, table) &&
     synced.get(table)?.has(idKey(id)) !== true &&
-    resolve(table, idKey(id)).has(project);
+    isOf(proof, table, idKey(id));
   const elsewhere = new Map<string, string[]>();
   const unsynced = new Map<string, string[]>();
   for (const table of tables) {
-    const written = evidence.flatMap(({ owners }) => [...(owners.get(table)?.keys() ?? [])]);
+    const written = [conflictOwners, createOwners].flatMap((by) => [
+      ...(by.get(table)?.keys() ?? []),
+    ]);
     const loose = written.filter((id) => synced.get(table)?.has(id) !== true);
     elsewhere.set(
       table,
-      loose.filter((id) => !resolve(table, id).has(project))
+      loose.filter((id) => !isOf(proof, table, id))
     );
     unsynced.set(
       table,
-      loose.filter((id) => resolve(table, id).has(project))
+      loose.filter((id) => isOf(proof, table, id))
     );
   }
   return {

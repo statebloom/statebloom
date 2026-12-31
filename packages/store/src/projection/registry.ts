@@ -49,7 +49,7 @@ export interface ProjectionDefinition<Params, Row> {
    * The store tables `query` reads, the base table of each overlay among them, and `statebloom_intents` only when
    * it reads that table itself. A store core then re-runs a subscription only after a change to one of
    * them. Absent means undeclared: the subscription is re-run after every change, so it is never left
-   * stale. An empty list says that the rows depend on no table, so no change re-runs the subscription.
+   * stale. An empty list says that the rows depend on no table, so only a revocation re-runs the subscription.
    */
   readonly tables?: ReadonlyArray<string>;
 }
@@ -76,7 +76,7 @@ export interface CoordinatorProjectionDefinition<State, Row> {
   rowEq(a: Row, b: Row): boolean;
   /**
    * The store tables whose rows or writes change `State`, as on `ProjectionDefinition`. Absent:
-   * every change re-runs the subscription. Empty: none does.
+   * every change re-runs the subscription. Empty: only a revocation does.
    */
   readonly tables?: ReadonlyArray<string>;
 }

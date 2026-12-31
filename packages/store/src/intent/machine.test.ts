@@ -1490,7 +1490,7 @@ describe('syncBaseBatch and a hard delete', () => {
     expect(project(synced, 'tasks', A)).toBeUndefined();
   });
 
-  it('a row after the delete re-creates the entity and the usual handoff applies', () => {
+  it('a row after the delete re-creates the entity, whose confirmed intents go with the old row', () => {
     const synced = syncBaseBatch(log(), [
       { entityTable: 'tasks', entityId: A, deleted: true },
       { entityTable: 'tasks', entityId: A, value: { status: 'createA' }, revision: 1 },
@@ -1506,6 +1506,13 @@ describe('syncBaseBatch and a hard delete', () => {
     ]);
     expect(recreated.base.get(rowKey('tasks', A))?.revision).toBe(1);
     expect(ids(recreated)).toEqual(['editB', 'queuedB']);
+
+    // Also when the new row is at a lower revision than they are.
+    const restarted = syncBaseBatch(log(), [
+      { entityTable: 'tasks', entityId: B, deleted: true },
+      { entityTable: 'tasks', entityId: B, value: { status: 'recreated' }, revision: 1 },
+    ]);
+    expect(ids(restarted)).toEqual(['createA', 'queuedB']);
   });
 });
 

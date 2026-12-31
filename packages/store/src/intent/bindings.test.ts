@@ -1499,7 +1499,7 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
     expect(await storedIds(engine)).toEqual([]);
   });
 
-  it('keeps a confirmed create when the batch re-creates the row after the delete', async () => {
+  it('collects a confirmed create when the batch re-creates the row after the delete, and shows that row', async () => {
     const { coordinator, engine, sink } = await setup({
       submit: async () => ({ kind: 'ack', serverRevision: 2, rebaseSiblings: true }),
     });
@@ -1508,11 +1508,16 @@ describe('createSyncBackSink and a hard delete of an entity with confirmed inten
 
     await sink.applyChanges('tasks', [
       { op: 'delete', key: { id: TASK } },
-      { op: 'upsert', row: { id: TASK, revision: 1, status: 'open', title: 'older' } },
+      { op: 'upsert', row: { id: TASK, revision: 1, status: 'open', title: 'made again' } },
     ]);
 
-    expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed']);
-    expect(await storedIds(engine)).toEqual([CREATE_ID]);
+    expect(coordinator.snapshot().intents).toEqual([]);
+    expect(coordinator.project('tasks', NEW)).toMatchObject({
+      optimistic: false,
+      revision: 1,
+      value: { title: 'made again' },
+    });
+    expect(await storedIds(engine)).toEqual([]);
   });
 
   it('leaves a create the server has not answered: queued, or pending on the wire', async () => {
@@ -1756,13 +1761,17 @@ describe('createSyncBackSink and the spelling of an id', () => {
     }
   );
 
-  it('a row delivered after a delete in the other spelling keeps the create the row is older than', async () => {
+  it('a row delivered after a delete in the other spelling is the new row of the same entity', async () => {
     const { coordinator, sink } = await confirmed(LOWER, 2);
     await sink.applyChanges('tasks', [
       { op: 'delete', key: { id: LOWER } },
       { op: 'upsert', row: row(UPPER) },
     ]);
-    expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed']);
+    expect(coordinator.snapshot().intents).toEqual([]);
+    expect(coordinator.project('tasks', asEntityId(LOWER))).toMatchObject({
+      optimistic: false,
+      revision: 1,
+    });
   });
 });
 

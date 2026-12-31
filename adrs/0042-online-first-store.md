@@ -105,6 +105,10 @@ with `fetch` and `keepalive`, would cover part of the rest: #1008.
   share the connection in a `SharedWorker`.
 - The server still has to treat a repeated `intent_id` as the same write, because a lost answer is sent
   again while the page is open.
+- A server that lets a deleted id be used again keeps its revisions rising: the new row starts above the last
+  revision of the old one. A snapshot after a reconnect does not say that a row was deleted in between, so the
+  revision is all the store has to tell the new row from a late copy of the old one (#1105, decided by the
+  owner).
 
 ## Rejected alternatives
 

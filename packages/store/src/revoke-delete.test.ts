@@ -170,6 +170,7 @@ interface StoredWrite {
   readonly entity: number | string;
   readonly revision?: number;
   readonly snapshot?: object;
+  readonly status?: string;
   readonly table: string;
 }
 
@@ -178,10 +179,10 @@ async function storeWrites(
   engine: PgliteEngine,
   writes: ReadonlyArray<StoredWrite>
 ): Promise<void> {
-  for (const { change, entity, revision = 0, snapshot, table } of writes) {
+  for (const { change, entity, revision = 0, snapshot, status = 'queued', table } of writes) {
     await engine.query(
       `INSERT INTO statebloom_intents (id, entity_table, entity_id, workspace_id, op, change, expected_revision, audit_label, status, conflict_snapshot, created_at)
-       SELECT (count(*) + 1)::text, $1, $2, $3, $7, $4::jsonb, $5, 'test', 'queued', $6::jsonb, count(*) + 1 FROM statebloom_intents`,
+       SELECT (count(*) + 1)::text, $1, $2, $3, $7, $4::jsonb, $5, 'test', $8, $6::jsonb, count(*) + 1 FROM statebloom_intents`,
       [
         table,
         String(entity),
@@ -190,6 +191,7 @@ async function storeWrites(
         revision,
         snapshot === undefined ? null : JSON.stringify(snapshot),
         revision === 0 ? 'create' : 'update',
+        status,
       ]
     );
   }
@@ -933,6 +935,165 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
     const left = coordinator.snapshot().intents.map((it) => it.change['label']);
     expect(left).toEqual(['edit of comments 70']);
     expect(await logged(engine)).toEqual(left);
+    await engine.close();
+  });
+
+  const UNRELATED_CONFLICT: StoredWrite = {
+    change: { label: 'conflict' },
+    entity: 80,
+    revision: 1,
+    snapshot: { value: { id: 80, project_id: 8 } },
+    table: 'tasks',
+  };
+  const taskIds = 'SELECT id::text AS id FROM tasks ORDER BY tasks.id';
+  const commentIds = 'SELECT id::text AS id FROM comments ORDER BY comments.id';
+
+  it.each<[string, StoredWrite[]]>([
+    ['no conflict', []],
+    ['a conflict of another row', [UNRELATED_CONFLICT]],
+  ])(
+    'reads the project of a create from the columns its table declares, with %s in the log',
+    async (_, conflicts) => {
+      const engine = await seedIntegerIds();
+      await engine.exec('INSERT INTO comments VALUES (31, 20);');
+      await storeWrites(engine, [
+        // `task_id` refers to a task for a comment. Here it is a parent task, of project 7.
+        { table: 'tasks', entity: 20, change: { label: 'task', project_id: 8, task_id: 70 } },
+        { table: 'comments', entity: 30, change: { label: 'comment', project_id: 7, task_id: 20 } },
+        { table: 'tasks', entity: 21, change: { label: 'inbox', project_id: null, task_id: 70 } },
+        ...conflicts,
+      ]);
+
+      const revoked = await revokeProject(engine, asProjectId('7'), tables);
+
+      expect(await logged(engine)).toEqual([
+        'task',
+        'comment',
+        'inbox',
+        ...conflicts.map(() => 'conflict'),
+      ]);
+      expect(await idsLeft(engine, commentIds)).toEqual(['6', '31']);
+      expect(idsOf(revoked)).toEqual(['70']);
+      expect(revoked.incomplete).toEqual([]);
+      await engine.close();
+    }
+  );
+
+  it('reads the project of an entity from its declared column in the row of a conflict', async () => {
+    const engine = await seedIntegerIds();
+    await storeWrites(engine, [
+      {
+        change: { label: 'conflicted' },
+        entity: 20,
+        revision: 1,
+        snapshot: { value: { id: 20, project_id: 8, task_id: 70 } },
+        table: 'tasks',
+      },
+      { table: 'tasks', entity: 20, change: { label: 'later edit' }, revision: 1 },
+    ]);
+    await revokeProject(engine, asProjectId('7'), tables);
+    // The row itself names a task of the project, so it goes.
+    expect(await logged(engine)).toEqual(['later edit']);
+    await engine.close();
+  });
+
+  it.each([
+    ['the revoked project', 7],
+    ['another project', 8],
+  ])(
+    'takes a refused create in %s for no proof of the project of a synced comment on its id',
+    async (_, project) => {
+      const engine = await seedIntegerIds();
+      await engine.exec('INSERT INTO comments VALUES (9, 40);');
+      await storeWrites(engine, [
+        {
+          change: { label: 'refused', project_id: project },
+          entity: 40,
+          status: 'rejected',
+          table: 'tasks',
+        },
+        // The user's own comment on the task they tried to make is of the project they meant.
+        {
+          change: { label: 'refused comment', task_id: 40 },
+          entity: 41,
+          status: 'rejected',
+          table: 'comments',
+        },
+        UNRELATED_CONFLICT,
+      ]);
+
+      const revoked = await revokeProject(engine, asProjectId('7'), tables);
+
+      expect(await idsLeft(engine, commentIds)).toEqual(['6']);
+      // It may be another project's, so the table needs a snapshot.
+      expect(revoked.incomplete).toEqual(['comments']);
+      expect(await logged(engine)).toEqual(
+        project === 7 ? ['conflict'] : ['refused', 'refused comment', 'conflict']
+      );
+      await engine.close();
+    }
+  );
+
+  it('reads the project of a row from the create the server took, not from a later refused one', async () => {
+    const engine = await seedIntegerIds();
+    await engine.exec('INSERT INTO comments VALUES (9, 40), (10, 41);');
+    const create = (entity: number, project: number, status: string): StoredWrite => ({
+      change: { label: `${status} ${entity}`, project_id: project },
+      entity,
+      status,
+      table: 'tasks',
+    });
+    await storeWrites(engine, [
+      create(40, 7, 'confirmed'),
+      create(40, 8, 'rejected'),
+      create(41, 8, 'confirmed'),
+      create(41, 7, 'rejected'),
+    ]);
+    const revoked = await revokeProject(engine, asProjectId('7'), tables);
+    expect(await idsLeft(engine, commentIds)).toEqual(['6', '10']);
+    expect(await logged(engine)).toEqual(['confirmed 41', 'rejected 41']);
+    expect(revoked.incomplete).toEqual([]);
+    await engine.close();
+  });
+
+  it('keeps the conflicts on rows known to be in no project, and no other without a project', async () => {
+    const engine = await seedIntegerIds();
+    await engine.exec(`
+      ALTER TABLE tasks ALTER project_id DROP NOT NULL;
+      ALTER TABLE comments ALTER task_id DROP NOT NULL;
+      INSERT INTO tasks VALUES (1, NULL), (2, NULL);
+      INSERT INTO comments VALUES (11, 1), (12, NULL), (13, NULL), (14, 50), (15, 99);
+    `);
+    const conflicted = (
+      table: string,
+      entity: number,
+      label: string,
+      value: Record<string, unknown>
+    ): StoredWrite => ({ change: { label }, entity, revision: 1, snapshot: { value }, table });
+    await storeWrites(engine, [
+      conflicted('tasks', 1, 'by its row', { id: 1, project_id: null }),
+      conflicted('tasks', 50, 'by the row of the server', { id: 50, project_id: null }),
+      conflicted('comments', 11, 'by its task', { id: 11, task_id: 1 }),
+      conflicted('comments', 12, 'on no task', { id: 12, task_id: null }),
+      conflicted('comments', 51, 'on a conflicted task', { id: 51, task_id: 50 }),
+      conflicted('tasks', 2, 'gone: moved into the project', { id: 2, project_id: 7 }),
+      conflicted('comments', 13, 'gone: on an unknown task now', { id: 13, task_id: 99 }),
+      conflicted('comments', 15, 'gone: a row on an unknown task', { id: 15 }),
+      conflicted('tasks', 52, 'gone: says nothing', { id: 52 }),
+    ]);
+
+    const revoked = await revokeProject(engine, asProjectId('7'), tables);
+
+    expect(await logged(engine)).toEqual([
+      'by its row',
+      'by the row of the server',
+      'by its task',
+      'on no task',
+      'on a conflicted task',
+    ]);
+    expect(await idsLeft(engine, taskIds)).toEqual(['1', '2', '5', '80']);
+    expect(await idsLeft(engine, commentIds)).toEqual(['6', '11', '12', '13', '14']);
+    expect(revoked.incomplete).toEqual(['comments']);
     await engine.close();
   });
 

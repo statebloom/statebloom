@@ -61,6 +61,7 @@ import {
   type SyncBaseEntry,
 } from './intent/machine.js';
 import { isSemanticAuditLabel } from './intent/coordinator.js';
+import { jsonChange } from './intent/json-change.js';
 import { checkCount } from './number-checks.js';
 import { logAtStep } from './time-travel.js';
 
@@ -128,7 +129,8 @@ export interface LocalStore<V extends object> {
   /** Adopt a surfaced conflict's server row, then clear the conflict: the row (`serverValue` at
    *  `serverRevision`) becomes the entity's base, as the synced tier's sync-back does, and the
    *  conflict and its rejected intent leave the log. A row older than the base already held is not
-   *  adopted, nor is a `serverValue` that is not an object (the conflict is still cleared). Writes still unsettled for the entity keep overlaying
+   *  adopted, nor is one the server deleted since (it acknowledged a delete after it reported the conflict),
+   *  nor a `serverValue` that is not an object (the conflict is still cleared). Writes still unsettled for the entity keep overlaying
    *  the new base. No-op if the id is not a surfaced conflict. */
   adoptConflict(intentId: IntentId): void;
   /** Apply a server result to a pending intent: confirm `{kind:'ack',serverRevision}`, reject
@@ -153,7 +155,11 @@ export interface LocalStore<V extends object> {
   /** Add a write, as `emit` of the synced store does: append + submit an already-built intent spec (the
    *  escape hatch that shares the synced tier's own `NewIntent` builders verbatim), a delete (`op`
    *  `'delete'`) for example. It is done when it returns, with the intent id, where that of the synced
-   *  store returns a promise. Throws for an id that a write in `log` or in the step history has. */
+   *  store returns a promise. Throws for an id that a write in `log` or in the step history has.
+   *
+   *  The log keeps a copy of `change`, the one the synced store keeps: keys holding `undefined` are dropped,
+   *  so the value below shows, and `-0` is `0`, at any depth. Throws, changing nothing, for a value JSON
+   *  cannot store, a `Date` or a `Map` for example. */
   emit(spec: NewIntent<V>): IntentId;
   /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base, put
    *  together when it is read (once per write; a reader of `log` re-runs on every write). This
@@ -188,10 +194,12 @@ export interface LocalStore<V extends object> {
   /** Subscribe to log changes (fires after every `update`/`emit` with the new log, which is then
    *  put together over every entity). Returns an
    *  unsubscribe. What a `listener` throws is logged with `console.error`: the write is made, and the
-   *  other listeners are called. Works with any `signalFactory`, including {@link plainSignalFactory}. */
+   *  other listeners are called. One that is subscribed during a call hears of the next change. Works
+   *  with any `signalFactory`, including {@link plainSignalFactory}. */
   subscribe(listener: (log: IntentLog<V>) => void): Unsubscribe;
   /** The one-line ergonomic path: append + submit an optimistic change to `entityId`, auto-assigning a
-   *  monotonic id/ts and defaulting the audit label + expected revision. Returns the intent id. */
+   *  monotonic id/ts and defaulting the audit label + expected revision. Returns the intent id. The
+   *  `change` is copied, and refused, as by `emit`. */
   update(entityId: EntityId, change: Partial<V>, meta?: LocalStoreUpdateMeta): IntentId;
 }
 
@@ -306,9 +314,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     return { ...(logs.get(key) ?? initial), base: rows };
   }
 
-  // Of an entity with a conflict, the revision at which a delete was acknowledged since: its row is gone, and
-  // the conflict's may be older.
-  const deletedAt = new Map<string, number>();
+  // The conflicts whose server row a delete acknowledged since has taken away. Kept by conflict and not by
+  // revision: a row made again may start at revision 1, and a conflict about it is not one of these.
+  const outlived = new Set<IntentId>();
 
   const listeners = new Set<(log: IntentLog<V>) => void>();
   // The `createdAt` of the newest intent. Each one is stored above it, whichever entity it is of and whether the
@@ -329,6 +337,15 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // with the newer log; the outer loop then stops so no listener's last call carries a superseded log.
   let generation = 0;
 
+  /** Wakes the readers of `cell`. An effect that throws from here costs neither the write nor its other readers. */
+  function wake(cell: WritableSignal<number> | undefined): void {
+    try {
+      cell?.set(version);
+    } catch (error) {
+      console.error('[store] a reader failed:', error);
+    }
+  }
+
   // Keep `next` as the log of the entity `key`, in place of `prev`, and wake its readers.
   function commit(key: string, prev: IntentLog<V>, next: IntentLog<V>): void {
     const mine = ++generation;
@@ -341,15 +358,16 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       else rows.set(key, row);
       if (next.intents.length + next.conflicts.length + next.rejects.length === 0) logs.delete(key);
       else logs.set(key, next);
-      if (next.conflicts.length === 0) deletedAt.delete(key);
       whole = undefined;
       version += 1;
       // A reader that writes from here re-enters; the later `set` then carries its version.
-      entityChanges.get(key)?.set(version);
-      changes.set(version);
+      wake(entityChanges.get(key));
+      wake(changes);
     }
-    for (const listener of listeners) {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: one that is added meanwhile is not called
+    for (const listener of [...listeners]) {
       if (generation !== mine) return;
+      if (!listeners.has(listener)) continue;
       try {
         listener(wholeLog());
       } catch (error) {
@@ -446,15 +464,13 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   /** `log` over the server row of `conflict`, or as it is when that row may not become the base. */
   function withServerRow(log: IntentLog<V>, conflict: IntentConflict<V>): IntentLog<V> {
-    const { entityId, entityTable, serverRevision, serverValue } = conflict;
+    const { entityId, entityTable, intentId, serverRevision, serverValue } = conflict;
+    if (outlived.has(intentId)) return log;
     // A custom submit port can report a conflict without a server row: there is none to adopt.
     const row: unknown = serverValue;
     if (typeof row !== 'object' || row === null || Array.isArray(row)) return log;
     // Nor is a row older than the live base's: the history must not take what the live base refuses.
-    const key = entityKey(conflict);
-    const isOlder =
-      serverRevision < (log.base.get(key)?.revision ?? 0) ||
-      serverRevision <= (deletedAt.get(key) ?? 0);
+    const isOlder = serverRevision < (log.base.get(entityKey(conflict))?.revision ?? 0);
     return isOlder ? log : syncBase(log, entityTable, entityId, serverValue, serverRevision);
   }
 
@@ -480,6 +496,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     const adopted = adopt ? withServerRow(prev, conflict) : prev;
     if (adopted !== prev) recordAdopted(key, adopted);
     const next = clearConflictTx(adopted, intentId);
+    outlived.delete(intentId);
     steps.delete(intentId); // it leaves the history as it leaves the live log
     record(next);
     commit(key, prev, next);
@@ -498,17 +515,20 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     if (intents.has(spec.id) || steps.has(spec.id)) {
       throw new Error(`an intent with id ${spec.id} is already in the log or its history`);
     }
+    // Before the log changes, so a refused change leaves nothing behind.
+    const change = jsonChange(spec.entityId, spec.change);
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);
     const createdAt = Math.max(spec.createdAt, clock + 1);
     // A write made on the row of a conflict ("keep mine") goes over that row: with the base left as it was, the
-    // ack would give the base's other fields the revision of a row that has other values.
+    // ack would give the base's other fields the revision of a row that has other values. The newest of them,
+    // since a row that was deleted and made again can come to a revision an older conflict has.
     const { revision = 0 } = prev.base.get(key) ?? {};
-    const answered = prev.conflicts.find(
+    const answered = prev.conflicts.findLast(
       (it) => it.serverRevision === spec.expectedRevision && it.serverRevision > revision
     );
     const over = answered === undefined ? prev : withServerRow(prev, answered);
-    const next = submitReleased(appendIntent(over, { ...spec, createdAt }));
+    const next = submitReleased(appendIntent(over, { ...spec, change, createdAt }));
     if (over !== prev) recordAdopted(key, over);
     clock = createdAt;
     record(next, spec.id);
@@ -584,8 +604,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       const prev = entityLog(key);
       const next = submitReleased(applyServerResult(prev, intentId, result));
       const settled = findIntent(next, intentId);
-      if (settled?.op === 'delete' && settled.serverRevision !== undefined) {
-        deletedAt.set(key, settled.serverRevision);
+      if (settled?.op === 'delete' && settled.status === 'confirmed') {
+        // One write of an entity is in flight at a time, so the server reported these before it deleted the row.
+        for (const it of prev.conflicts) outlived.add(it.intentId);
       }
       record(next);
       commit(key, prev, compact(next));
