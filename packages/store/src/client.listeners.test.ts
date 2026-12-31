@@ -44,6 +44,38 @@ afterEach(() => {
 const expectReported = (): void =>
   expect(console.error).toHaveBeenCalledWith('[store] a listener failed:', MISTAKE);
 
+describe('a listener that is unsubscribed while a delivery is under way', () => {
+  it('is not called any more: another listener ended it', async () => {
+    const { emit, posted, store } = await openStore();
+    let stop = (): void => {};
+    store.subscribeSyncState(() => stop());
+    const told = vi.fn();
+    stop = store.subscribeSyncState(told);
+    const asked = posted.find((req) => req.kind === 'subscribeSyncState');
+    if (asked === undefined) throw new Error('no subscription was posted');
+    const state = { conflicts: [], pending: 1, rejects: [], retrying: [] };
+    emit({ kind: 'syncState', state, subscriptionId: asked.subscriptionId });
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('is not given the other deltas of the frame: it ended itself', async () => {
+    const { emit, posted, store } = await openStore();
+    const seen: string[] = [];
+    const stop = store.source<object, { id: string }>('notes').subscribe({}, (delta) => {
+      seen.push(delta.kind);
+      stop();
+    });
+    const asked = posted.find((req) => req.kind === 'subscribe');
+    if (asked === undefined) throw new Error('no subscription was posted');
+    const { subscriptionId } = asked;
+    const result = { count: 1, rows: [{ id: 'a' }], start: 0 };
+    emit({ delta: { kind: 'reset', result }, kind: 'delta', subscriptionId });
+    emit({ delta: { changes: [], count: 2, kind: 'patch' }, kind: 'delta', subscriptionId });
+    await Promise.resolve(); // the frame, a microtask here
+    expect(seen).toEqual(['reset']);
+  });
+});
+
 describe('a listener that throws', () => {
   it('on the sync state leaves the next one told', async () => {
     const { emit, posted, store } = await openStore();

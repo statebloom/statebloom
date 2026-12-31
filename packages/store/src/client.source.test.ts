@@ -115,6 +115,34 @@ describe('setWindow is posted once per frame', () => {
     expect(windows(worker)).toEqual([expect.objectContaining({ start: 10, end: 60 })]);
   });
 
+  it('goes to the older of two subscriptions of a source once the newer one has ended', async () => {
+    const worker = fakeWorker();
+    const frames: Array<() => void> = [];
+    const store = await createSyncedStore({
+      userId: 'user-1',
+      worker,
+      workspaceId: WS,
+      schedule: (flush) => frames.push(flush),
+      watchdog: { startTimer: () => () => {} },
+    });
+    const notes = store.source<{ folder: string }, { id: string }>('notes');
+    notes.subscribe({ folder: 'inbox' }, () => {});
+    const endNewer = notes.subscribe({ folder: 'archive' }, () => {});
+    const [older, newer] = worker.posted.flatMap((m) =>
+      m.kind === 'subscribe' ? [m.subscriptionId] : []
+    );
+
+    notes.setWindow?.(0, 50);
+    for (const frame of frames.splice(0)) frame();
+    endNewer();
+    notes.setWindow?.(10, 60);
+    for (const frame of frames.splice(0)) frame();
+    expect(windows(worker)).toMatchObject([
+      { start: 0, subscriptionId: newer },
+      { start: 10, subscriptionId: older },
+    ]);
+  });
+
   it('drops a window whose subscription closed before the frame', async () => {
     const worker = fakeWorker();
     const frames: Array<() => void> = [];

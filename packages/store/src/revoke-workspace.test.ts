@@ -152,6 +152,25 @@ describe('revokeWorkspace', () => {
     await engine.close();
   });
 
+  it('sees that a second table in one block of the schema is not listed', async () => {
+    const { coordinator, engine } = await seed();
+    const sql = SCHEMA.sql.replace('\n);\n', '\n);\nCREATE TABLE drafts (workspace_id uuid);\n');
+    await expect(
+      revokeWorkspace({
+        coordinator,
+        engine,
+        schema: { ...SCHEMA, sql },
+        scopedTables: SCOPED,
+        workspaceId: WS,
+      })
+    ).rejects.toMatchObject({
+      failure: 'unlisted-table',
+      message: expect.stringContaining('drafts'),
+    });
+    expect(await contents(engine)).toEqual(EVERYTHING);
+    await engine.close();
+  });
+
   it('keeps the rows of a table that is not scoped to the workspace, in memory too', async () => {
     const { coordinator, engine } = await seed();
     await coordinator.applySync('notes', asEntityId(NOTE), { title: 'shared' }, 3);

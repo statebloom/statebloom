@@ -7,11 +7,11 @@
 // retry reaches the page as a write does. Each subscription whose projection reads one of the tables is
 // then due. A sync batch is stored in chunks, and makes them due once, after its last one. A projection
 // over the coordinator also follows its sync state, part of which (a failed attempt, a write listed as
-// unanswered) is in no table.
+// unanswered) is in no table. So is a write that is queued again after a failed attempt (`onRequeue`).
 //
-// The due subscriptions are read one after another, outside the request that caused it. A request that
-// comes in meanwhile waits for one query at most, and a subscription changed again before its turn is
-// read once. Closing the store waits for the one query that runs.
+// The due subscriptions are read one after another, outside the request that caused it, each in a task of
+// its own. A request that comes in meanwhile waits for one query at most, and a subscription changed again
+// before its turn is read once. Closing the store waits for the one query that runs.
 //
 // Two requests can be handled at once, one of each lane (`lanes.ts`). What a request changed
 // is therefore known by the kind of step that was stored, not by which request came last.
@@ -19,7 +19,7 @@
 // `writes` of a `delta`: the ids of the writes stored before its query ran. A write is noted on each
 // subscription that reads its table in the step that stores it, and named by the next event.
 import { asEntityId, asIntentId, type WorkspaceId } from '@statebloom/core';
-import type { ProjectionResult } from '@statebloom/boundaries';
+import type { ProjectionDelta, ProjectionResult } from '@statebloom/boundaries';
 import { answering, requestFailedEvent } from './answer.js';
 import { refusalOf, type StoreIdentity } from './auth-refusal.js';
 import { createBootTimer } from './boot.js';
@@ -52,7 +52,7 @@ import {
   type ProjectionWindow,
   type RegisteredProjection,
 } from './projection/registry.js';
-import { laneOf, type Lane } from './lanes.js';
+import { laneOf, nextTask, type Lane } from './lanes.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { PROJECTION_FAILURE } from './request-failure.js';
 import { revokeProject, revokeWorkspace } from './revoke.js';
@@ -231,19 +231,20 @@ function buildCore<V extends object, Table extends string>(
       const { params, subscriptionId } = it.req;
       const writes = it.writes.splice(0);
       let next: ProjectionResult<unknown>;
+      let delta: ProjectionDelta<unknown> | null;
       try {
         next =
           projection.kind === 'coordinator'
             ? projection.project(coordinator as never)
             : await projection.query(engine, params as never, window);
+        if (!isOpen(it)) return false;
+        delta = diffWindows(it.last, next, (a, b) => projection.rowEq(a, b));
       } catch (error) {
         it.writes.unshift(...writes);
         it.hasFailed = true;
         throw error;
       }
       it.hasFailed = false;
-      if (!isOpen(it)) return false;
-      const delta = diffWindows(it.last, next, (a, b) => projection.rowEq(a, b));
       it.last = next;
       if (delta === null && writes.length === 0) return false;
       if (delta !== null) it.lastChangeAt = Date.now();
@@ -278,9 +279,10 @@ function buildCore<V extends object, Table extends string>(
           kind: 'error',
           message: '[store] an open subscription could not be read again',
           context: { failure: PROJECTION_FAILURE, projection },
-          ...answering(it.req),
+          ...(it.trace !== undefined && { trace: it.trace }),
         });
       }
+      if (due.size > 0) await nextTask(); // a write posted during this query goes ahead of the next
     }
     reading = undefined; // in the same step as the last look at `due`
   }
@@ -365,6 +367,10 @@ function buildCore<V extends object, Table extends string>(
           lane && handling[lane]?.trace,
           committed.write
         );
+      });
+      internalsOf(coordinator).onRequeue(({ table }) => {
+        const changed = withIntents([table]);
+        refresh(store, (it) => it.kind === 'coordinator' && reads(it, changed));
       });
       if (projections.some((it) => it.kind === 'coordinator')) {
         coordinator.subscribeSyncState(() => refresh(store, (it) => it.kind === 'coordinator'));

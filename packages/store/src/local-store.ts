@@ -153,7 +153,7 @@ export interface LocalStore<V extends object> {
   /** Add a write, as `emit` of the synced store does: append + submit an already-built intent spec (the
    *  escape hatch that shares the synced tier's own `NewIntent` builders verbatim), a delete (`op`
    *  `'delete'`) for example. It is done when it returns, with the intent id, where that of the synced
-   *  store returns a promise. */
+   *  store returns a promise. Throws for an id that a write in `log` or in the step history has. */
   emit(spec: NewIntent<V>): IntentId;
   /** The live log: a plain `IntentLog<V>` of the writes still unsettled over the current base, put
    *  together when it is read (once per write; a reader of `log` re-runs on every write). This
@@ -187,7 +187,8 @@ export interface LocalStore<V extends object> {
   stepCount(): number;
   /** Subscribe to log changes (fires after every `update`/`emit` with the new log, which is then
    *  put together over every entity). Returns an
-   *  unsubscribe. Works with any `signalFactory`, including {@link plainSignalFactory}. */
+   *  unsubscribe. What a `listener` throws is logged with `console.error`: the write is made, and the
+   *  other listeners are called. Works with any `signalFactory`, including {@link plainSignalFactory}. */
   subscribe(listener: (log: IntentLog<V>) => void): Unsubscribe;
   /** The one-line ergonomic path: append + submit an optimistic change to `entityId`, auto-assigning a
    *  monotonic id/ts and defaulting the audit label + expected revision. Returns the intent id. */
@@ -349,7 +350,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     }
     for (const listener of listeners) {
       if (generation !== mine) return;
-      listener(wholeLog());
+      try {
+        listener(wholeLog());
+      } catch (error) {
+        console.error('[store] a listener failed:', error);
+      }
     }
   }
 
@@ -489,9 +494,9 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         `intent for ${spec.entityId} has a non-semantic auditLabel: "${spec.auditLabel}"`
       );
     }
-    // Every later call names an intent by its id alone.
-    if (intents.has(spec.id)) {
-      throw new Error(`an intent with id ${spec.id} is already in the log`);
+    // Every later call names an intent by its id alone, and so does the history.
+    if (intents.has(spec.id) || steps.has(spec.id)) {
+      throw new Error(`an intent with id ${spec.id} is already in the log or its history`);
     }
     const key = rowKey(spec.entityTable, spec.entityId);
     const prev = entityLog(key);

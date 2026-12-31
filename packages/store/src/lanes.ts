@@ -6,9 +6,9 @@
 //
 // Each runs one request at a time, in the order they arrived. A request of the sync's lane starts, and a
 // `sync` under way goes on to its next chunk, when no user request is left, or after
-// USER_REQUESTS_PER_CHUNK of them. A user request that arrives during a chunk therefore waits for that
-// chunk alone. A `flush` never passes a user request that arrived before it: `emit` then `flush` sends
-// the write.
+// USER_REQUESTS_PER_CHUNK of them. A user request that arrives during a chunk, or during one of several
+// small batches, therefore waits for that one alone. A `flush` never passes a user request that arrived
+// before it: `emit` then `flush` sends the write.
 //
 // What removes data or says who may send it (`revokeWorkspace`, `revokeProject` and `setAuth`), and `boot` and
 // `dispose`, runs alone: after every request before it and before every one after it, of both lanes.
@@ -84,6 +84,22 @@ interface Stretch {
   readonly user: Placed[];
 }
 
+/**
+ * Resolves in a task of its own. An engine in memory never leaves the microtask queue, so the requests posted
+ * to the worker meanwhile would not arrive before its work is over. Not with a timer: a browser makes nested
+ * ones wait 4 ms each.
+ */
+export function nextTask(): Promise<void> {
+  const { port1, port2 } = new MessageChannel();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  port1.onmessage = () => {
+    port1.close();
+    resolve();
+  };
+  port2.postMessage(null);
+  return promise;
+}
+
 export function createLanes(): Lanes {
   const stretches: [Stretch, ...Stretch[]] = [{ sync: [], user: [] }];
   let added = 0;
@@ -102,9 +118,7 @@ export function createLanes(): Lanes {
 
   async function betweenChunks(): Promise<void> {
     isPaused = true;
-    // A task of its own: an engine in memory never leaves the microtask queue, so the requests posted
-    // to the worker meanwhile would not arrive before the batch is over.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTask();
     const { promise, resolve } = Promise.withResolvers<void>();
     resume = resolve;
     pump();
@@ -132,7 +146,8 @@ export function createLanes(): Lanes {
       now.sync.shift();
       sinceTurn = 0;
       isSyncRunning = true;
-      void sync.step.run(betweenChunks).then(() => {
+      void sync.step.run(betweenChunks).then(async () => {
+        if (now.sync.length > 0) await nextTask();
         isSyncRunning = false;
         pump();
       });

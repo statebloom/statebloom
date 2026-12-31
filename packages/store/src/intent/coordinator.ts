@@ -34,6 +34,7 @@ import {
   requeue,
   rollbackEmit,
   submit,
+  supersede,
   supersededBy,
   syncOutcome,
   writeOutcome,
@@ -46,6 +47,7 @@ import {
   type SyncBaseEntry,
   type SyncBaseRow,
 } from './machine.js';
+import { tell } from '../listeners.js';
 import { checkCount, checkTimer, MAX_TIMER_MS } from '../number-checks.js';
 import type { EntityTables } from '../schema-loader.js';
 import { nextMoment } from '../sync/batch-arrival.js';
@@ -162,7 +164,8 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * (`queued` or `pending`) is remembered, in memory only, until a row for it arrives or none of
    * those writes is left. Its confirmed intents stay as long, a create among them: without a row or a
    * create nothing says which project the unanswered writes are of, and a revocation of any would take
-   * them. The next {@link collectGarbage} after the last answer collects them.
+   * them. The next {@link collectGarbage} after the last answer collects them. A create made after the
+   * delete makes the row again: it and the writes after it are not among them.
    */
   applySyncBatch(entries: ReadonlyArray<SyncBaseEntry<V>>): Promise<void>;
   /**
@@ -202,9 +205,10 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * appended. The writes it supersedes are given up in the same atomic write that stores it
    * (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
    * append is undone: the intent leaves the log (never sent) and the writes it superseded are
-   * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
-   * id is already in the log is ignored, and so is one that was accepted or replaced and has left it; while the first emit of that id is still persisting, a
-   * second one settles as the first does, so a resolved `emit` always means the write is stored.
+   * queued again, except one that a later emit supersedes too. `flush` does not send an intent until its
+   * emit has persisted it. An intent whose id is already in the log is ignored, and so is one that was
+   * accepted or replaced and has left it; while the first emit of that id is still persisting, a second one
+   * settles as the first does, so a resolved `emit` always means the write is stored.
    *
    * The log and `statebloom_intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
@@ -228,7 +232,8 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * verdict (a 429) ends the flush instead, and no flush sends anything until its delay is over. At
    * the retry cap an intent is surfaced on `listRejects`. A write whose submit threw is flushed again
    * after 2 s when the server decided another write in the same flush. When every submit throws, the
-   * device looks offline, and the application calls `flush` once the connection returns.
+   * device looks offline, and the application calls `flush` once the connection returns. A write that is
+   * on the wire at that call is sent once more, by the flush that sent it, when its submit throws after all.
    *
    * A write is sent, and shows as `pending`, once its row says so.
    *
@@ -426,6 +431,12 @@ interface CoordinatorInternals<V> {
    * run from then on sees the step. The listener must not throw.
    */
   onCommit(listener: (committed: Committed) => void): void;
+  /**
+   * Calls `listener` when writes of an entity are `queued` again in memory without a stored step: an attempt
+   * failed, or an emit that replaced them was not stored. As for {@link onCommit}, one listener that must
+   * not throw.
+   */
+  onRequeue(listener: (entity: RevokedEntity) => void): void;
   /** How many revocations the store has had since it was opened. */
   revocations(): number;
   /**
@@ -466,6 +477,17 @@ export function attemptLimits({
 
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
+): WritePathCoordinator<V, Table> {
+  return buildCoordinator(options, (_table, id) => id);
+}
+
+/**
+ * {@link createWritePathCoordinator} for a caller that knows the id columns. `idOf` gives an id of a table as
+ * the column prints it, so that the log names the row by the id its synced row and `statebloom_intents` have.
+ */
+export function buildCoordinator<V extends object, Table extends string = never>(
+  options: CoordinatorOptions<V, Table>,
+  idOf: (table: string, id: EntityId) => EntityId
 ): WritePathCoordinator<V, Table> {
   const { entities, persistence, submit: submitPort, workspaceId } = options;
   const { retryAttemptCap, submitTimeoutMs } = attemptLimits(options);
@@ -536,8 +558,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       const state = coordinator.syncState();
       if (toldSyncState !== undefined && sameSyncState(toldSyncState, state)) return;
       toldSyncState = state;
-      // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may (un)subscribe mid-delivery
-      for (const listener of [...syncStateListeners]) listener(state);
+      tell(syncStateListeners, state);
     });
   }
   // After a transition that may have changed how many writes are unanswered: sample the backlog and
@@ -565,10 +586,16 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     queuedSampled = queued;
     recordGauge('intent', 'queued', queued, tracing.sink, spanOptions(tracing));
   }
-  // The intent is back in the queue: its next submit's wait counts from now.
-  function requeued(id: IntentId): void {
-    const queued = intentTraces.get(id);
+  // Writes to the entity of `it` are queued again in memory, which no stored step tells of.
+  function returned(it: Intent<Partial<V>>): void {
+    sampleQueued();
+    requeueListener?.(entityOf(it));
+  }
+  // An attempt at the intent failed: its next submit's wait counts from now.
+  function requeued(it: Intent<Partial<V>>): void {
+    const queued = intentTraces.get(it.id);
     if (queued !== undefined && tracing !== null) queued.queuedAt = spanClock(tracing);
+    returned(it);
   }
   // Bumped by every `dropLog`. A flush captures this once per intent
   // and re-checks it after each await, so a flush parked across a revocation abandons the intent it
@@ -583,6 +610,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Bumped by every `discard` and `revoke`, once it is stored.
   let revocations = 0;
   let commitListener: ((committed: Committed) => void) | undefined;
+  let requeueListener: ((entity: RevokedEntity) => void) | undefined;
+  // How often the application has called `flush`.
+  let flushesAsked = 0;
   // The last stored step on the chain. It never rejects, so one step's failure rejects only its own
   // caller and the next still runs.
   let tail: Promise<void> = Promise.resolve();
@@ -655,7 +685,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     if (typeof entity !== 'object' || entity.parent === undefined) return undefined;
     const { column, table } = entity.parent;
     const id = (it.change as Record<string, unknown>)[column];
-    return typeof id === 'string' || typeof id === 'number' ? rowKey(table, String(id)) : undefined;
+    return typeof id === 'string' || typeof id === 'number'
+      ? rowKey(table, idOf(table, String(id) as EntityId))
+      : undefined;
   }
 
   // Whether the unacknowledged creates of `parent` and of the rows above it lead back to the row `key`,
@@ -682,6 +714,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Each intent an emit that is still persisting has superseded, with the id of that emit's intent.
   // A failed emit queues these writes again (`rollbackEmit`), so `collectGarbage` keeps them until it is stored.
   const supersededByUnpersisted = new Map<IntentId, IntentId>();
+  // The same by the id of the emit's intent: the writes its insert gives up.
+  const replacements = new Map<IntentId, IntentId[]>();
   // Writes superseded in memory by an emit still persisting whose rows a refused create has turned
   // `rejected`: if that emit fails, they come back as refused rather than queued.
   const refusedWhileSuperseded = new Set<IntentId>();
@@ -711,11 +745,22 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     return ownedBase;
   }
 
-  // Entities, by `rowKey`, the feed deleted while they still had writes the server had not answered.
-  // Their confirmed writes have no row coming to let them go, so `garbage` collects them once the last of
-  // those is answered. An entity leaves the set when a row for it arrives, or when none of its writes is
-  // unanswered any more.
-  const deletedWhileUnanswered = new Set<string>();
+  // Entities, by `rowKey`, the feed deleted while they still had writes the server had not answered, each with
+  // the writes it had then. Their confirmed writes have no row coming to let them go, so `garbage` collects
+  // them once the last of those is answered. An entity leaves the map when a row for it arrives, or when none
+  // of its writes is unanswered any more.
+  const deletedWhileUnanswered = new Map<string, ReadonlySet<IntentId>>();
+
+  // Whether `it`, a write in the log, was made on the row of its entity that the feed deleted. A create made
+  // since makes the row again, so a row is coming for it and for the writes after it.
+  function isOfDeletedRow(it: Intent<Partial<V>>): boolean {
+    const key = entityKey(it);
+    const held = deletedWhileUnanswered.get(key);
+    if (held === undefined) return false;
+    const { intents } = state.of(key);
+    const again = intents.findIndex((own) => own.op === 'create' && !held.has(own.id));
+    return again === -1 || intents.indexOf(it) < again;
+  }
   // Confirmed writes whose rows a step deleted while a write to their entity was emitted. They stay in the
   // log, and that emit stores them again with its own.
   const unstored = new Set<IntentId>();
@@ -765,7 +810,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       const { gone, rows } = outcome;
       const ids = garbage(
         { get: (key) => rows.get(key) ?? (gone.has(key) ? undefined : held(key)) },
-        (key) => gone.has(key) || (deletedWhileUnanswered.has(key) && !rows.has(key))
+        (key, it) => gone.has(key) || (isOfDeletedRow(it) && !rows.has(key))
       );
       const entities = new Map(entitiesOf(ids).map((it) => [rowKey(it.table, it.id), it]));
       for (const entry of entries) {
@@ -786,7 +831,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             conflicts: state.conflicts,
             rejects: state.rejects,
           };
-          for (const key of gone) deletedWhileUnanswered.add(key);
+          for (const key of gone) {
+            if (!isUnanswered(key)) continue;
+            deletedWhileUnanswered.set(key, new Set(state.of(key).intents.map((it) => it.id)));
+          }
           for (const key of rows.keys()) deletedWhileUnanswered.delete(key);
           dropCollected(ids);
           forgetAnsweredDeletes();
@@ -872,11 +920,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   }
 
   // The intents to collect over the rows `base` gives: what `collectGarbage` selects, except a write
-  // superseded by an emit still persisting, and the confirmed writes of the entities `isDeleted` says
-  // the feed deleted, unless a write to the entity is unanswered.
+  // superseded by an emit still persisting, and the confirmed writes whose row `isDeleted` says the feed
+  // deleted, unless a write to the entity is unanswered.
   function garbage(
     base: Pick<ReadonlyMap<string, SyncBaseRow<V>>, 'get'>,
-    isDeleted: (key: string) => boolean
+    isDeleted: (key: string, it: Intent<Partial<V>>) => boolean
   ): ReadonlyArray<IntentId> {
     const ids = garbageOver(state.log.intents, base).filter(
       (id) => !supersededByUnpersisted.has(id)
@@ -884,18 +932,18 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     for (const it of state.log.intents) {
       if (it.status !== 'confirmed') continue;
       const key = entityKey(it);
-      if (isDeleted(key) && !isUnanswered(key)) ids.push(it.id);
+      if (isDeleted(key, it) && !isUnanswered(key)) ids.push(it.id);
     }
     return ids;
   }
 
   function currentGarbage(): ReadonlyArray<IntentId> {
-    return garbage(state.base, (key) => deletedWhileUnanswered.has(key));
+    return garbage(state.base, (_key, it) => isOfDeletedRow(it));
   }
 
   // Forgets the deletes of entities none of whose writes is unanswered any more.
   function forgetAnsweredDeletes(): void {
-    for (const key of deletedWhileUnanswered) {
+    for (const key of deletedWhileUnanswered.keys()) {
       if (!isUnanswered(key)) deletedWhileUnanswered.delete(key);
     }
   }
@@ -949,8 +997,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   //
   // A conflict whose row names a project revoked since the write was sent is applied as a refusal:
   // the user still learns that the write did not go through, and the project's row is kept nowhere.
-  function settle(id: IntentId, answer: ServerResult<V>): Promise<void> {
-    return commit('answer', () => {
+  //
+  // Gives the `rowKey`s of the other entities whose writes it refused: what waited for those can be sent.
+  async function settle(id: IntentId, answer: ServerResult<V>): Promise<ReadonlySet<string>> {
+    const refusedKeys = new Set<string>();
+    await commit('answer', () => {
       const answering = state.get(id);
       if (answering === undefined) return undefined; // revoked while it was answered
       const { entityTable } = answering;
@@ -1012,6 +1063,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             state.update(key, (log) => applyServerResult(log, id, result, () => [], isWaiting));
           }
           for (const refusedId of refused) {
+            const dependent = state.get(refusedId);
+            if (dependent !== undefined) refusedKeys.add(entityKey(dependent));
             if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
             // It may have been sent before its parent was made.
             retries.forget(refusedId);
@@ -1026,6 +1079,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         changed: { entities: entitiesOf([id, ...refused]), tables: [] },
       };
     });
+    return refusedKeys;
   }
 
   // Has `namesProject` judge the answer to every write the server has been sent and not answered.
@@ -1080,7 +1134,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         deletedWhileUnanswered.has(key) &&
         !isUnanswered(key, new Set([id]))
       ) {
-        for (const own of state.of(key).intents) if (own.status === 'confirmed') ids.push(own.id);
+        for (const own of state.of(key).intents) {
+          if (own.status === 'confirmed' && isOfDeletedRow(own)) ids.push(own.id);
+        }
       }
       return {
         store: () => removeRows(ids),
@@ -1194,12 +1250,15 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // The flush rules. A flush sends, counts, holds and schedules by these alone.
   //  1. Order. It sends queued writes one at a time in log order, and a write only once nothing holds
   //     it (`heldBehind`): an earlier write to its entity, or the create of its parent. The flush that
-  //     settles a write sends those that were held behind it. A refused create refuses every write that
-  //     needs its row, in the same atomic write.
+  //     settles a write sends those that were held behind it, or behind a write refused with it. A refused
+  //     create refuses every write that needs its row, in the same atomic write.
   //  2. Outcome. A final verdict (ack, reject, conflict) settles the write. A `retry` verdict or a
   //     throw is a failed attempt: the write is queued again, marked sent, and the flush goes on. A
-  //     submit without an answer at the deadline is a throw.
-  //  3. Rate limit. A `rateLimited` verdict ends the flush, and no flush sends until its delay is over.
+  //     submit without an answer at the deadline is a throw. A flush makes one attempt at a write, and one
+  //     more after a throw when the application called `flush` during the attempt: that call passed the
+  //     write by, and nothing else would send it.
+  //  3. Rate limit. A `rateLimited` verdict ends the flush, and no flush sends until its delay is over, also
+  //     a write it has already claimed.
   //  4. Count. A failed attempt counts towards the cap if its flush got a final verdict on another write.
   //     After a `retry` verdict without `rateLimited`, one that any flush got since the attempt before
   //     will do (`onFailed`). Without a verdict it cannot tell a write that never works from a server or a
@@ -1214,7 +1273,12 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     // Let every emit already under way finish persisting first, so `void emit(); flush()`
     // still sends the write, and one whose persistence fails has been rolled back, not sent.
     await tail;
-    const round: Round<V> = { decided: false, failed: [], pauseMs: undefined };
+    const round: Round<V> = {
+      attempted: new Set(),
+      decided: false,
+      failed: [],
+      pauseMs: undefined,
+    };
     try {
       await sendQueued(round);
     } finally {
@@ -1271,6 +1335,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // is not claimed is still flushed by whichever call reaches it first.
       const it = state.get(id);
       if (it === undefined || it.status !== 'queued' || claimed.has(it.id)) continue;
+      // An overlapping flush can have held a write that this one reaches by itself too.
+      if (round.attempted.has(it.id)) continue;
       if (round.pauseMs !== undefined || pausedUntil > now()) break;
       // Its emit is still persisting it: an emit that started after the wait above. It stays
       // queued for the next flush, so a failed insert never leaves a sent write behind.
@@ -1302,6 +1368,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // in this stale snapshot is gone too.
       const generation = revocationGeneration;
       const sentBefore = awaitsAnswer(it);
+      const askedBefore = flushesAsked;
+      round.attempted.add(it.id);
       claimed.add(it.id);
       state.update(key, (log) => claim(log, it.id));
       // If its row cannot be written the port never saw it, so the next flush takes it again and a
@@ -1326,6 +1394,16 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       );
       if (revocationGeneration !== generation) return;
       if (revokedWhilePending(it.id)) continue;
+      if (pausedUntil > now()) {
+        // The server limited the rate of every write while the claim was stored. This one goes back unsent; its
+        // row stays `pending`, which an overlay shows the same way.
+        state.update(key, (log) => {
+          const queued = requeue(log, it.id);
+          return sentBefore ? queued : release(queued, it.id);
+        });
+        returned(it);
+        break;
+      }
       let result;
       try {
         result = await inSpan('submit', 'sync', intentTraces.get(it.id), () => submitInTime(it));
@@ -1343,8 +1421,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // held behind it (`awaitsEarlierWrite`). Whether it counts as a failed attempt is decided
         // once the flush knows whether the server decided another write.
         state.update(key, (log) => requeue(log, it.id));
-        requeued(it.id);
-        sampleQueued();
+        requeued(it);
         // Reported, not swallowed: the coordinator cannot tell offline from a port that
         // throws for this intent every time, so it hands the adopter the error to tell apart.
         failed(round, { it, rateLimited: false, retryAfterMs: undefined });
@@ -1352,6 +1429,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           options.onSubmitError?.(it.id, error);
         } catch (failure) {
           console.error('[store] onSubmitError failed:', failure);
+        }
+        if (flushesAsked !== askedBefore) {
+          round.attempted.delete(it.id);
+          work.push(it.id);
         }
         continue;
       }
@@ -1362,7 +1443,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       if (result.kind !== 'retry') {
         round.decided = true;
         decisions += 1;
-      } else if (result.rateLimited) round.pauseMs = timerDelay(result.retryAfterMs);
+      } else if (result.rateLimited) {
+        round.pauseMs = timerDelay(result.retryAfterMs);
+        // From now on, for the other flushes. The end of this one counts the delay anew.
+        pausedUntil = Math.max(pausedUntil, now() + round.pauseMs);
+      }
       if (revokedWhilePending(it.id)) continue;
 
       if (result.kind === 'retry') {
@@ -1371,8 +1456,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // row stays `pending` the same way. It waits out the delay, and unless the server limits
         // the rate of every write the flush goes on with the other entities' writes.
         state.update(key, (log) => applyServerResult(log, it.id, result));
-        requeued(it.id);
-        sampleQueued();
+        requeued(it);
         retries.verdict(it.id);
         failed(round, {
           it,
@@ -1382,23 +1466,25 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         continue;
       }
 
+      let refusedKeys;
       try {
-        await settle(it.id, result);
+        refusedKeys = await settle(it.id, result);
       } catch (error) {
         // The row still says `pending`: queue the intent again as after a lost response, so the next
         // flush replays it by its id, ahead of the later writes to its entity. Rethrown, so the
         // caller sees the persistence failure.
         state.update(key, (log) => requeue(log, it.id));
-        requeued(it.id);
-        sampleQueued();
+        requeued(it);
         throw error;
       }
       if (revocationGeneration !== generation) return;
-      // Writes held behind this one, by this flush or an overlapping one: send them now, in
-      // log order, rather than leaving them for a flush nobody may call.
-      const released = heldWrites.get(key);
-      heldWrites.delete(key);
-      if (released !== undefined) work.push(...released);
+      // Writes held behind this one or behind one refused with it, by this flush or an overlapping one: send
+      // them now, those of an entity in log order, rather than leaving them for a flush nobody may call.
+      for (const settledKey of new Set([key, ...refusedKeys])) {
+        const released = heldWrites.get(settledKey);
+        heldWrites.delete(settledKey);
+        if (released !== undefined) work.push(...released);
+      }
     }
   }
 
@@ -1410,7 +1496,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
 
     project(entityTable, entityId) {
-      return project(state.of(rowKey(entityTable, entityId)), entityTable, entityId);
+      const id = idOf(entityTable, entityId);
+      return project(state.of(rowKey(entityTable, id)), entityTable, id);
     },
 
     hasConflict() {
@@ -1508,7 +1595,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // The prior not-yet-submitted writes to the entity that this one supersedes, persisted with
       // its insert so the stored log matches the in-memory transition. `supersededBy` is the same
       // predicate `appendIntent` applies below, so the two cannot drift.
-      const key = rowKey(spec.entityTable, spec.entityId);
+      const entityId = idOf(spec.entityTable, spec.entityId);
+      const key = rowKey(spec.entityTable, entityId);
       if (
         spec.op === 'create' &&
         isAncestor(key, parentOf({ change, entityTable: spec.entityTable }))
@@ -1517,10 +1605,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           `the create of ${spec.entityId} names a parent whose own create waits for it: neither could be sent`
         );
       }
-      const superseded = supersededBy(state.of(key), key, spec.op, change);
+      const superseded = [...supersededBy(state.of(key), key, spec.op, change)];
       // `appendIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
       const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);
-      state.update(key, (log) => appendIntent(log, { ...spec, change, createdAt }));
+      state.update(key, (log) => appendIntent(log, { ...spec, change, createdAt, entityId }));
       // Captured here, in the same synchronous turn as `appendIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
       const created = state.get(spec.id);
@@ -1537,8 +1625,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         intentTraces.delete(id);
         supersededByUnpersisted.set(id, created.id);
       }
+      replacements.set(created.id, superseded);
       const settled = (): void => {
         unpersisted.delete(created.id);
+        replacements.delete(created.id);
         for (const id of superseded) {
           if (supersededByUnpersisted.get(id) === created.id) {
             supersededByUnpersisted.delete(id);
@@ -1588,13 +1678,29 @@ export function createWritePathCoordinator<V extends object, Table extends strin
           // put back the writes it superseded. In memory only: the failed write changed no row, so
           // theirs still say `queued`, or `rejected` when the create they waited for was refused
           // meanwhile.
-          state.log = rollbackEmit(
-            state.log,
-            created.id,
-            new Set(superseded),
-            refusedWhileSuperseded
-          );
+          const { intents } = state.of(key);
+          const later = intents.slice(intents.findIndex((it) => it.id === created.id) + 1);
+          const restored = new Set(superseded);
+          state.log = rollbackEmit(state.log, created.id, restored, refusedWhileSuperseded);
+          // One that a write made since replaces as well does not come back: that write's own insert, which
+          // is behind this one on the chain, gives it up instead.
+          for (const { change: over, id: by, op, status } of later) {
+            const givenUp = replacements.get(by);
+            if (givenUp === undefined || status === 'rejected') continue;
+            const log = state.of(key);
+            const before = log.intents.slice(
+              0,
+              log.intents.findIndex((it) => it.id === by)
+            );
+            const ids = supersededBy({ ...log, intents: before }, key, op, over).filter((id) =>
+              restored.has(id)
+            );
+            givenUp.push(...ids);
+            for (const id of ids) supersededByUnpersisted.set(id, by);
+            state.update(key, (it) => supersede(it, new Set(ids)));
+          }
           transitioned();
+          returned(created);
           intentTraces.delete(created.id);
           settled();
         }
@@ -1605,7 +1711,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       await persisted;
     },
 
-    flush,
+    flush() {
+      flushesAsked += 1;
+      return flush();
+    },
 
     async applySync(entityTable, entityId, value, revision) {
       await applySyncBatch([{ entityId, entityTable, value, revision }]);
@@ -1645,6 +1754,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     },
     onCommit(listener) {
       commitListener = listener;
+    },
+    onRequeue(listener) {
+      requeueListener = listener;
     },
     revocations: () => revocations,
     storeRows: (store, since, into) =>
@@ -1699,8 +1811,10 @@ function timerDelay(retryAfterMs: number): number {
   return retryAfterMs >= 1 && retryAfterMs <= MAX_TIMER_MS ? retryAfterMs : DEFAULT_RETRY_AFTER_MS;
 }
 
-/** What one flush learned from the server. */
+/** What one flush has done and learned from the server. */
 interface Round<V extends object> {
+  /** The writes it has sent, or was about to. */
+  readonly attempted: Set<IntentId>;
   /** Whether the server gave a final verdict, an ack, a reject or a conflict, on any write. */
   decided: boolean;
   readonly failed: Array<FailedAttempt<V>>;

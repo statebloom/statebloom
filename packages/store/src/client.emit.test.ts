@@ -165,6 +165,39 @@ describe('StoreHandle.emit', () => {
   });
 });
 
+describe('StoreHandle.emit made again after the worker did not answer', () => {
+  it('waits for its own answer when the first request turns out to have failed', async () => {
+    const fake = makeWorker();
+    const tick = { run: () => {} };
+    const store = await boot(fake, tick);
+    const first = track(store.emit(spec('i1')));
+    fake.alive = false;
+    for (let n = 0; n < 3; n += 1) tick.run();
+    await flushAsync();
+    expect(first).toMatchObject({ error: { failure: 'unresponsive' } });
+
+    const again = track(store.emit(spec('i1')));
+    const [failed, stored] = fake.requests.filter((r) => r.kind === 'emit');
+    fake.emit(rejected({ request: 'emit', intentId: 'i1' }, failed?.requestId));
+    await flushAsync();
+    expect(again.state).toBe('pending');
+
+    fake.emit({ kind: 'emitted', intentId: 'i1', requestId: stored?.requestId ?? '' });
+    await flushAsync();
+    expect(again.state).toBe('resolved');
+  });
+
+  it('rejects when its own request failed', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const failing = track(store.emit(spec('i1')));
+    const [request] = fake.requests.filter((r) => r.kind === 'emit');
+    fake.emit(rejected({ request: 'emit', intentId: 'i1' }, request?.requestId));
+    await flushAsync();
+    expect(failing).toMatchObject({ error: { failure: 'not-stored' }, state: 'rejected' });
+  });
+});
+
 describe('StoreHandle.revokeWorkspace and revokeProject', () => {
   const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
   const PROJECT = asProjectId('33333333-3333-4333-8333-333333333333');

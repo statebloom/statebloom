@@ -67,7 +67,7 @@ function setup() {
     }),
     (event) => events.push(event)
   );
-  const settle = () => waitFor(() => false, 1);
+  const settle = () => waitFor(() => false, 3); // the lanes wait a task between two batches
   return {
     /** Ends a request the core holds. */
     async end(name: string, error?: Error) {

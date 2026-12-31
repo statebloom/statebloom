@@ -101,6 +101,10 @@ store, which refuses any other.
 counts up for each entity. The write is then folded into the entity's row and leaves `log`. A write
 that nothing answers stays in the log and in memory.
 
+A write needs an id of its own: `update` and `emit` throw for one that a write in `log` or in the time-travel
+history has. When a listener of `subscribe` throws, the error is logged with `console.error`, and the write
+and the other listeners are not affected.
+
 The work of `update`, `applyServerResult` and `project` grows with the unsettled writes of their entity alone.
 The number of other entities does not add to it. `log` and the argument of `subscribe` list every entity, so they are built
 when they are read, once per write. `historyLimit` unset keeps that true: with a limit, a write may
@@ -400,8 +404,9 @@ only if the query reads that table itself. A projection without `tables` is run 
 schema does not define fails the boot.
 
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
-read by one more run, and a synced batch by one run after its last row. The queries run apart from the
-requests, so a write waits for one query at most.
+read by one more run, and a synced batch by one run after its last row. These runs are apart from the
+requests, so a write waits for one of them at most, however many subscriptions have changed. A write made
+after a `subscribe` or a `query` waits for that one too, since the page's requests are handled in order.
 When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
 `context.failure` `'projection'`, and the next change runs the query again. So does a `setWindow`, also
 for the window asked for last.
@@ -409,7 +414,8 @@ for the window asked for last.
 `setWindow(start, end)` on a source reaches the projection's `query` as its third argument. It is posted at
 the next animation frame, once, with the latest window asked for (`client.source.test.ts`, suite "setWindow
 is posted once per frame"), and one that waits in the worker is replaced by a later one. So a scroll
-leaves no queue of windows nobody will see. A projection of `kind`
+leaves no queue of windows nobody will see. When a source has several subscriptions, `setWindow` is for the
+newest one that is still open. A projection of `kind`
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the writes to one row that
 wait for an answer, which are in no table of yours. `setWindow` does nothing on it: the list is in memory
 already, so the page gets all of it. The conflicts are in the sync state already: see
@@ -535,7 +541,8 @@ core share the work out:
 - **Alone.** `setAuth`, `revokeWorkspace`, `revokeProject` and `dispose()` wait for both lanes, and what
   comes after them waits for them. So no write or batch moves across a revocation.
 - **Chunks.** The core stores a batch in transactions of at most 2,000 rows (`SYNC_CHUNK_ROWS`). A write
-  that arrives meanwhile is stored after the current one. `applyChanges` resolves after the last.
+  that arrives meanwhile is stored after the current one, also when small batches wait behind each other.
+  `applyChanges` resolves after the last.
 - **A fair share.** While requests of the page keep coming, one chunk runs after every 32 of them, so
   the feed goes on.
 
@@ -923,11 +930,13 @@ name of a table or an index twice (`schema-loader.test.ts`).
   store without the type argument accepts no write.
 - **Your id column decides the id scheme.** `statebloom_intents` holds ids as text. An entity id is read as the
   type of the id column of its table and stored as that column prints it, so `uuid`, `integer` and
-  `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. A
+  `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. So `08` names
+  row 8 of a table with an `integer` id, and the server gets `8` (`intent/table.test.ts`). A
   workspace id is text of any form. Two spellings of one UUID are the same workspace.
 
 `statebloom_intents` (`created_at` is the field `createdAt` of the write) can be read in a query of your own, but its columns may grow with a release. A write that is queued
-again after a failed attempt keeps the status `pending` there: it was sent.
+again after a failed attempt keeps the status `pending` there: it was sent. So does one whose turn had come
+when a 429 arrived, although it was not sent yet.
 
 Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
 before it fills it again, and a revocation deletes table by table, all of which a foreign key can refuse.
@@ -981,8 +990,8 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   floods the server nor stops the queue (`intent/coordinator.retry.test.ts`, suite "a delay no timer can
   wait out").
 - A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, and a
-  `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
-  queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
+  `flush` the application calls sooner sends nothing either, and neither does another flush under way; then
+  the coordinator goes on with the queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
   result (`intent/coordinator.retry.test.ts`, suite "a rate limit").
 - An attempt fails when `submit` throws or the server answers with a retryable status. It counts when the
   server accepted or refused another write in the same flush. An attempt answered with a retryable status
@@ -1007,7 +1016,8 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   same-field edits still supersede; durable rows match memory"). The replacement is stored and the
   replaced writes are given up in one statement: a failed save leaves the earlier writes
   stored and queued, and a rejected `emit` never costs a write saved before it
-  (`intent/bindings.test.ts`, suite "replacing an unsent write"). A create also replaces an unsent create of its
+  (`intent/bindings.test.ts`, suite "replacing an unsent write"). When a write made meanwhile replaces them as
+  well, they are given up with that one's own save. A create also replaces an unsent create of its
   row, whatever that one writes. An edit that stays beside a later create is sent after it
   (`intent/coordinator.test.ts`, "keeps an edit the store has when its create was not stored and is made
   again").
@@ -1059,7 +1069,8 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   its `confirmed` intents stay, so a created row the user has edited shows until the edit is decided, and a
   revocation can tell which project the edit is of. The `delete` is remembered in memory until a row for the
   entity arrives or none of those writes is left. The `confirmed` intents are then collected, at the end of
-  the flush that got the last answer or with the write the user discards
+  the flush that got the last answer or with the write the user discards. A create made after the `delete` is
+  not one of them: it shows until its own row arrives
   (`intent/bindings.unanswered-edit.test.ts`; `intent/bindings.test.ts`, suite "a delete that arrives while
   the create is unanswered").
 - A `reset` starts a snapshot of the table that may span several batches, and the feed ends it
@@ -1228,8 +1239,9 @@ user may read. For an application without deletes, `deletes: false` moves their 
   persisting each transition"). That does not mean the server has it, or that it survives a reload. When
   the write was not stored, `emit` rejects with `EmitError` (`failure` `'not-stored'`, fixed text). When
   the store closes or the worker stops answering first, `failure` is `'closed'` or `'unresponsive'`
-  (`client.emit.test.ts`). A change the browser cannot copy to the worker, one holding a function for
-  example, is `'not-stored'` too, with the browser's error as `cause`: emit a plain object under the same
+  (`client.emit.test.ts`). A change that cannot be copied to the worker as it is, is `'not-stored'` too, and
+  `cause` says why: the browser's error for one that holds a function, and a `TypeError` for one that holds a
+  class instance, which would arrive as a plain object. Emit a plain object under the same
   id (`client.post-failure.test.ts`).
 - A flush nobody awaits, the coordinator's own after a failed attempt, reports its failure (a store that
   cannot write an intent's status) to `onFlushError`; the writes stay queued
@@ -1242,7 +1254,9 @@ user may read. For an application without deletes, `deletes: false` moves their 
   and holds the later write to its own entity"). The coordinator runs that flush itself, 2 s later,
   when the server accepted or refused another write in the same flush. When every submit throws, the
   device looks offline: the application calls `flush` on reconnect
-  (`intent/coordinator.retry.test.ts`, suite "a write that is listed as retrying"). A throw counts toward
+  (`intent/coordinator.retry.test.ts`, suite "a write that is listed as retrying"). A write whose request
+  still hangs at that call is sent once more when the request fails
+  (`intent/coordinator.retry.test.ts`, suite "a submit that never settles"). A throw counts toward
   the retry cap only in a flush in which the server decided another write (see "Conflict policy"), so a
   write is not listed as unanswered for having been made offline ("does not count a throw while every submit of
   the flush throws: an offline write is never surfaced").
@@ -1464,8 +1478,8 @@ registry.
   [`examples/reference-consumer`](../../examples/reference-consumer) run an application on it in the same three
   browsers.
 - **Review.** Coding agents read the package in eight rounds on 2026-12-29, the last at `a3319d24`, for defects
-  that lose or expose data. They traced the code, and each such defect they found has a test. No person has
-  reviewed it, and the smaller defects they found are still open.
+  that lose or expose data. They traced the code, and each such defect they found has a test, as has each of
+  the smaller ones, which were fixed after those rounds (#1047). No person has reviewed it.
 - **Use.** No application outside this project has adopted it, and the API has not been through a public
   breaking-change cycle. What the page and its worker say to each other and the columns of the `statebloom_intents` table
   are no interface: any release may change them. An application whose worker is written as in "A store

@@ -17,6 +17,7 @@ import type {
 } from './projection/registry.js';
 import { type StoreCore, type StoreEvent, type StoreRequest } from './protocol.js';
 import { createStoreCore, type StoreCoreOptions } from './store-core.js';
+import { flushAsync } from './test/wait.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const PROJECT = asProjectId('00000000-0000-4000-8000-0000000000a1');
@@ -226,8 +227,12 @@ const write = (
 async function settled({ core, events }: { core: StoreCore; events: StoreEvent[] }) {
   for (let last = -1; last !== events.length;) {
     last = events.length;
-    // An engine's calls run in turn, so a read of its own comes after the ones under way.
-    for (let i = 0; i < 5; i++) await engines.at(-1)?.query('SELECT 1');
+    // An engine's calls run in turn, so a read of its own comes after the ones under way. The subscriptions
+    // are read in a task each.
+    for (let i = 0; i < 5; i++) {
+      await engines.at(-1)?.query('SELECT 1');
+      await flushAsync();
+    }
     await core.handle({ kind: 'inspect' });
     events.pop();
   }
@@ -499,6 +504,77 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
+  it('handles a request that arrives while several subscriptions are read again after one query', async () => {
+    const LISTS = 20;
+    let queries = 0;
+    let arrive = (): void => {};
+    const it = await booted({
+      projections: Array.from({ length: LISTS }, (_, n) => ({
+        name: `list ${n}`,
+        async query() {
+          queries += 1; // and it never leaves the microtask queue, as an engine in memory
+          if (queries === LISTS + 1) arrive();
+          return { count: queries, rows: [], start: 0 };
+        },
+        rowEq,
+        tables: ['notes'],
+      })),
+    });
+    for (let n = 0; n < LISTS; n += 1) await it.core.handle(subscribe(`list ${n}`));
+    it.events.length = 0;
+    arrive = () => void setImmediate(() => void it.core.handle({ kind: 'inspect' }));
+    await it.core.handle(sync(row(2, 'two')));
+    await vi.waitFor(() => expect(it.ofKind('delta')).toHaveLength(LISTS));
+    expect(it.events.at(-1)?.kind).toBe('delta');
+    expect(it.ofKind('inspection')).toHaveLength(1); // so it came between two of them
+    await it.core.dispose();
+  });
+
+  it('shows a write as queued again in a coordinator projection once its submit has failed', async () => {
+    const writes: CoordinatorProjectionDefinition<WritePathCoordinator<Note>, Row> = {
+      kind: 'coordinator',
+      name: 'writes',
+      project(coordinator) {
+        const rows = coordinator.snapshot().intents.map(({ id, status }) => ({ id, text: status }));
+        return { count: rows.length, rows, start: 0 };
+      },
+      rowEq,
+      tables: ['notes'],
+    };
+    const sent = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<never>();
+    const it = await booted({
+      projections: [writes],
+      submit: () => ({
+        submit() {
+          sent.resolve();
+          return answer.promise;
+        },
+      }),
+    });
+    const shown = () =>
+      it
+        .ofKind('delta')
+        .flatMap(({ delta }) => {
+          if (delta?.kind === 'reset') return delta.result.rows as Row[];
+          return delta?.kind === 'patch' ? delta.changes.map((change) => change.row as Row) : [];
+        })
+        .map(({ text }) => text);
+    await it.core.handle(subscribe('writes'));
+    await it.core.handle(write('i1', '1', 'mine', 0));
+    await settled(it);
+    await it.core.handle({ kind: 'flush', requestId: 'flush' });
+    await sent.promise;
+    await settled(it);
+    expect(shown()).toEqual(['queued', 'pending']);
+
+    answer.reject(new Error('offline'));
+    await vi.waitFor(() => expect(it.ofKind('answered')).toHaveLength(1));
+    await settled(it);
+    expect(shown()).toEqual(['queued', 'pending', 'queued']);
+    await it.core.dispose();
+  });
+
   it('tells an open subscription of an answer, a conflict and a delayed retry without a request', async () => {
     const it = await booted();
     await it.core.handle(sync(row(1, 'one'), row(2, 'two')));
@@ -572,6 +648,35 @@ describe('createStoreCore', () => {
     await settled(it);
     const mark = { kind: 'delta', subscriptionId: 'notes', writes: ['i2'] };
     expect(it.ofKind('delta')).toEqual([mark, mark]);
+    await it.core.dispose();
+  });
+
+  it('names a write whose read failed at `rowEq` in the next delta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const [notes] = projectionsCounting({}) as [ProjectionDefinition<unknown, Row>];
+    let isBroken = false;
+    const it = await booted({
+      projections: [
+        {
+          ...notes,
+          rowEq(a: Row, b: Row) {
+            if (isBroken) throw new Error('a mistake');
+            return rowEq(a, b);
+          },
+        },
+      ],
+    });
+    await it.core.handle(sync(row(1, 'one')));
+    await it.core.handle(subscribe('notes'));
+    it.events.length = 0;
+    isBroken = true;
+    await it.core.handle(write('i1', '1', 'edited'));
+    await settled(it);
+    expect(it.ofKind('delta')).toEqual([]);
+    isBroken = false;
+    await it.core.handle(sync(row(2, 'two')));
+    await settled(it);
+    expect(it.ofKind('delta')).toMatchObject([{ delta: { result: { count: 2 } }, writes: ['i1'] }]);
     await it.core.dispose();
   });
 
@@ -818,10 +923,10 @@ describe('createStoreCore', () => {
     await settled(it);
     expect(it.ofKind('error')).toEqual([
       {
+        // Without a `requestId`: it answers no request.
         context: { failure: 'projection', projection: 'notes' },
         kind: 'error',
         message: '[store] an open subscription could not be read again',
-        requestId: 'r-notes',
       },
     ]);
     expect(errors).toHaveBeenCalled();
@@ -1205,6 +1310,19 @@ describe('the table map of a store core', () => {
       message: expect.stringMatching(message),
     });
     expect(ofKind('ready')).toEqual([]);
+  });
+
+  it('boots with a second table in one block that the map lists', async () => {
+    const { schema } = altered(
+      '\n);\n\n',
+      '\n);\nCREATE TABLE tags (id text PRIMARY KEY, revision integer NOT NULL);\n\n'
+    );
+    const { core, ofKind } = setup({
+      schema,
+      tables: { ...TABLES, tags: { columns: [], project: null, workspace: null } },
+    });
+    await core.handle(BOOT);
+    expect(ofKind('ready')).toHaveLength(1);
   });
 
   it('boots with columns the store fills itself, and an id made unique by an index', async () => {

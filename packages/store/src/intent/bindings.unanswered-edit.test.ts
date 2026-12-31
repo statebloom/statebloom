@@ -120,6 +120,40 @@ async function open() {
   };
 }
 
+describe('a row made again after the feed deleted it', () => {
+  const row = (body: string): RowChange => ({
+    op: 'upsert',
+    row: { body, id: COMMENT, revision: 1, task_id: 'task' },
+  });
+
+  it.each<readonly [string, boolean, ReadonlyArray<string>]>([
+    ['replaces an unsent edit', false, []],
+    ['waits behind an edit that is then refused', true, ['edit']],
+  ])(
+    'keeps showing once the server has it, until its row arrives: one that %s',
+    async (_name, isSent, left) => {
+      const store = await open();
+      await store.feed([row('first')]);
+      await store.emit('edit', 'update', { body: 'edited' });
+      if (isSent) {
+        store.answers.set('edit', new Error('no answer'));
+        await store.coordinator.flush();
+      }
+      await store.feed([{ key: { id: COMMENT }, op: 'delete' }]);
+      await store.emit('again', 'create', { body: 'made again', task_id: 'task' });
+
+      store.answers.set('edit', { kind: 'reject' });
+      await store.coordinator.flush();
+      expect(store.shown()).toBe('made again');
+      expect(await store.held()).toEqual(['again', ...left]);
+
+      await store.feed([row('made again')]);
+      expect(store.shown()).toBe('made again');
+      expect(await store.held()).toEqual(left);
+    }
+  );
+});
+
 describe.each(GONE)('a confirmed create that %s leaves out', (_name, gone) => {
   it.each<readonly [IntentOp, Row]>([
     ['update', { body: 'edited' }],

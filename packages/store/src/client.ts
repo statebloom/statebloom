@@ -37,7 +37,9 @@ import {
 } from './trace.js';
 import type { BootTiming } from './boot.js';
 import { ClientSchemaError } from './client-schema-error.js';
+import { tell } from './listeners.js';
 import { checkCount, checkTimer } from './number-checks.js';
+import { isPlainObject } from './plain-object.js';
 import { createUnloadGuard } from './unload-guard.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
@@ -67,8 +69,9 @@ const EMIT_FAILURE_MESSAGES: Record<EmitFailure, string> = {
  * The rejection of {@link WritePath.emit}, with fixed text. `failure` says what is known of the
  * write:
  * - `'not-stored'`: the store core did not store it (a persistence failure), or the write could not
- *   be posted to the worker at all, when `cause` is what `postMessage` threw (a `DataCloneError` for
- *   a change that holds a function, say): it is not in the intent log and is never sent, and
+ *   be posted to the worker at all, when `cause` says why (the `DataCloneError` of `postMessage` for
+ *   a change that holds a function, or a `TypeError` for one that holds a class instance, which would
+ *   arrive as a plain object): it is not in the intent log and is never sent, and
  *   emitting it again is the application's choice.
  * - `'closed'`: the store closed before the core confirmed it (`dispose`).
  * - `'unresponsive'`: the worker stopped answering (the liveness watchdog fired). The write may
@@ -373,19 +376,17 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   return () => clearInterval(id);
 }
 
-/** Calls every one of the page's `listeners`. What one throws is reported, and stops nothing else. */
-function tell<Args extends unknown[]>(
-  listeners: Iterable<(...args: Args) => void>,
-  ...args: Args
-): void {
-  // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may change the list
-  for (const listener of [...listeners]) {
-    try {
-      listener(...args);
-    } catch (error) {
-      console.error('[store] a listener failed:', error);
-    }
+/**
+ * Throws for an object in `value` that is neither plain nor an array. The browser's copy makes a plain object of
+ * a class instance, and the store core, which refuses one, could not tell any more.
+ */
+function checkPlain(value: unknown, seen: Set<object> = new Set()): void {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return;
+  seen.add(value);
+  if (!Array.isArray(value) && !isPlainObject(value)) {
+    throw new TypeError('[store] a change holds an object that is not a plain one');
   }
+  for (const item of Object.values(value)) checkPlain(item, seen);
 }
 
 /** The default of {@link StoreOptions.schedule}. */
@@ -450,9 +451,9 @@ export function createSyncedStore<Table extends string = never>(
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
   >();
-  // The writes the worker has not told the outcome of, for the unload guard: a watchdog miss ends the wait of
-  // an `emit()`, and the write is still in the worker's queue.
-  const unheard = new Set<string>();
+  // The writes the worker has not told the outcome of, for the unload guard, each with the id of its last
+  // request: a watchdog miss ends the wait of an `emit()`, and the write is still in the worker's queue.
+  const unheard = new Map<string, string>();
   // `revokeWorkspace()` and `revokeProject()` calls waiting for the core's answer, by request
   // id: `answered` resolves one, the `'request'` error naming it rejects it, and `closed` or teardown
   // rejects all. A hung worker leaves them waiting, as it does the syncs: the request is still queued.
@@ -628,9 +629,13 @@ export function createSyncedStore<Table extends string = never>(
       read.resolve(state);
     } else if (subscriptionId === syncStateSubId) {
       latestSyncState = state;
+      updateUnloadGuard(); // first, since a listener may leave the page once nothing is pending
       tell(syncStateListeners, state);
     }
   }
+
+  /** Keeps the sync state subscribed for the unload guard, which `deliverSyncState` updates by itself. */
+  const followForGuard = (): void => {};
 
   /** The browser asks before the page unloads while the worker or the server has yet to answer a write. */
   function updateUnloadGuard(): void {
@@ -720,7 +725,7 @@ export function createSyncedStore<Table extends string = never>(
     pendingAnswers.delete(requestId);
     if (failure === undefined) {
       // What waits for a frame was read before the revocation: no subscriber may get it after the promise.
-      tell([...channels.keys()].map((id) => () => flush(id)));
+      tell(new Set([...channels.keys()].map((id) => () => flush(id))));
       waiter.resolve();
     } else waiter.reject(failure);
   }
@@ -746,6 +751,8 @@ export function createSyncedStore<Table extends string = never>(
     if (request === 'revokeWorkspace' || request === 'revokeProject') {
       if (requestId !== undefined) settleAnswer(requestId, 'not-deleted');
     } else if (request === 'emit' && typeof intentId === 'string') {
+      // An earlier `emit` of the id, which had no answer in time: the one made again since may be stored yet.
+      if (requestId !== undefined && requestId !== unheard.get(intentId)) return;
       settleEmit(intentId, new EmitError(intentId, 'not-stored'));
     } else if (request === 'inspect') {
       takeInspection(requestId)?.reject(new Error('[store] the store core failed to inspect'));
@@ -872,7 +879,8 @@ export function createSyncedStore<Table extends string = never>(
     return {
       ...(tracing === null ? {} : { trace: tracing }),
       source<Params, Row>(name: string): ProjectionSource<Params, Row> {
-        let activeSubId: string | null = null; // parse-once-exempt: worker-protocol sub id, re-branded in worker
+        // The live subscriptions, oldest first. `setWindow` is for the newest one still open.
+        const liveSubIds: string[] = []; // parse-once-exempt: worker-protocol sub ids, re-branded in worker
         // The window `setWindow` asked for since the last frame, posted once at the next frame: a
         // scroll asks for a window per row boundary, and only the latest one is worth a query.
         let requestedWindow: Extract<StoreRequest, { kind: 'setWindow' }> | null = null;
@@ -880,10 +888,12 @@ export function createSyncedStore<Table extends string = never>(
           const requested = requestedWindow;
           requestedWindow = null;
           // Dropped when its subscription closed or another live one replaced it meanwhile.
-          if (requested === null || destroyed || requested.subscriptionId !== activeSubId) return;
+          if (requested === null || destroyed || requested.subscriptionId !== liveSubIds.at(-1)) {
+            return;
+          }
           post(requested);
         };
-        // Opens worker subscription `id` without touching `activeSubId`, so a one-shot `query()`
+        // Opens worker subscription `id` without touching `liveSubIds`, so a one-shot `query()`
         // never takes the live subscription's `setWindow` slot.
         const open = (
           id: string,
@@ -922,9 +932,10 @@ export function createSyncedStore<Table extends string = never>(
         ): Unsubscribe => {
           const id = `sub-${nextId++}`;
           const off = open(id, params, onFrame);
-          activeSubId = id;
+          liveSubIds.push(id);
           return () => {
-            if (activeSubId === id) activeSubId = null;
+            const at = liveSubIds.indexOf(id);
+            if (at !== -1) liveSubIds.splice(at, 1);
             off();
           };
         };
@@ -965,15 +976,21 @@ export function createSyncedStore<Table extends string = never>(
             });
           },
           subscribe(params, onChange): Unsubscribe {
-            return live(params, (deltas) => {
-              for (const delta of deltas) onChange(delta);
+            let isOpen = true;
+            const off = live(params, (deltas) => {
+              for (const delta of deltas) if (isOpen) onChange(delta); // it may end inside `onChange`
             });
+            return () => {
+              isOpen = false;
+              off();
+            };
           },
           subscribeFrames: live,
           setWindow(start, end) {
-            if (!activeSubId) return;
+            const subscriptionId = liveSubIds.at(-1);
+            if (subscriptionId === undefined) return;
             const scheduled = requestedWindow !== null;
-            requestedWindow = { kind: 'setWindow', subscriptionId: activeSubId, start, end };
+            requestedWindow = { kind: 'setWindow', subscriptionId, start, end };
             if (!scheduled) schedule(postWindow);
           },
         };
@@ -1015,12 +1032,14 @@ export function createSyncedStore<Table extends string = never>(
         const waiting = pendingEmits.get(spec.id);
         if (waiting) return waiting.promise;
         const { promise, reject, resolve } = Promise.withResolvers<void>();
+        const requestId = newRequestId();
         pendingEmits.set(spec.id, { promise, reject, resolve });
-        unheard.add(spec.id);
+        unheard.set(spec.id, requestId);
         try {
+          checkPlain(spec.change);
           // From the first write on. Listening twice is listening once.
-          if (warnsBeforeUnload) subscribeSyncState(updateUnloadGuard);
-          send('intent', { kind: 'emit', spec });
+          if (warnsBeforeUnload) subscribeSyncState(followForGuard);
+          send('intent', { kind: 'emit', requestId, spec });
           updateUnloadGuard();
         } catch (error) {
           // It never reached the worker, so no answer will come, and the next emit of the id must be

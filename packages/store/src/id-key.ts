@@ -24,6 +24,14 @@ export function canonicalId(id: string): string {
   return key.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
 
+/**
+ * An id as an integer column prints it: `08` is `8`. One that is no decimal integer is returned as it is,
+ * for the column to judge.
+ */
+export function integerId(id: string): string {
+  return /^\s*[+-]?\d+\s*$/.test(id) ? String(BigInt(id)) : id;
+}
+
 /** One key for a row of `table`: ids are compared as {@link idKey}s, and only within their table. */
 export function rowKey(table: string, id: string): string {
   return JSON.stringify([table, idKey(id)]);

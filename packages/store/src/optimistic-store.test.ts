@@ -583,6 +583,62 @@ describe('a page and a worker that disagree about a projection', () => {
   });
 });
 
+describe('what waits for a frame when a write shows', () => {
+  it('goes on waiting for it: the rows of another subscription, and a window', async () => {
+    const posted: StoreRequest[] = [];
+    const frames: Array<() => void> = [];
+    const runFrame = (): void => {
+      for (const frame of frames.splice(0)) frame();
+    };
+    const worker: WorkerLike = {
+      onmessage: null,
+      postMessage(message) {
+        posted.push(message);
+        if (message.kind === 'boot') {
+          answer({ kind: 'ready', timing: { phases: {}, totalMs: 0 } });
+        }
+      },
+      terminate() {},
+    };
+    const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
+    const store = await createOptimisticStore<Table>({
+      optimistic: [titleRows],
+      schedule: (flush) => frames.push(flush),
+      userId: 'user-a',
+      watchdog: { startTimer: () => () => {} },
+      worker,
+      workspaceId: WS,
+    });
+    const seen = { plain: 0, titles: 0 };
+    const plain = store.source<object, TitleRow>('plain');
+    store.source<object, TitleRow>('titles').subscribe({}, () => (seen.titles += 1));
+    plain.subscribe({}, () => (seen.plain += 1));
+    const [titlesId = '', plainId = ''] = posted.flatMap((it) =>
+      it.kind === 'subscribe' ? [it.subscriptionId] : []
+    );
+    const rows = (subscriptionId: string): void =>
+      answer({
+        delta: { kind: 'reset', result: { count: 1, rows: [{ id: 1, title: 'one' }], start: 0 } },
+        kind: 'delta',
+        subscriptionId,
+      });
+    const windows = () => posted.filter((it) => it.kind === 'setWindow').length;
+    rows(titlesId);
+    runFrame();
+    expect(seen).toEqual({ plain: 0, titles: 1 });
+
+    rows(plainId);
+    plain.setWindow?.(0, 5);
+    void store.emit(write({ title: 'mine' }));
+    await beforePaint();
+    expect(seen).toEqual({ plain: 0, titles: 2 });
+    expect(windows()).toBe(0);
+    runFrame();
+    expect(seen).toEqual({ plain: 1, titles: 2 });
+    expect(windows()).toBe(1);
+  });
+});
+
 // What the core cannot be made to do at a chosen moment, with the worker's part written out.
 describe('a write the worker has not stored', () => {
   interface Scripted {

@@ -177,8 +177,20 @@ function overlay(
   const windows = new Map<string, OpenWindow>();
   /** The writes the store has not confirmed yet, which a new subscription takes over. */
   const unconfirmed = new Map<string, Write>();
-  /** The handle's flushes that wait for a frame. */
-  const waiting = new Set<() => void>();
+  /** The handle's flush of each subscription that waits for a frame. */
+  const waiting = new Map<string, () => void>();
+  /** The subscription whose `delta` the handle is being given, until it schedules the flush for it. */
+  let delivering: string | undefined; // parse-once-exempt: worker-protocol sub id
+
+  /** Gives `event` to the handle. */
+  function deliver(event: StoreEvent): void {
+    delivering = event.kind === 'delta' ? event.subscriptionId : undefined;
+    try {
+      page.onmessage?.({ data: event });
+    } finally {
+      delivering = undefined;
+    }
+  }
 
   /** Shows the rows of `entity` in `window` again, before the next paint. */
   function show(
@@ -189,10 +201,12 @@ function overlay(
     const changes = redraw(window, positionsOf(window, new Set([entity])));
     if (changes.length === 0) return;
     const delta = { changes, count: window.count, kind: 'patch' } as const;
-    page.onmessage?.({ data: { delta, kind: 'delta', subscriptionId } });
+    deliver({ delta, kind: 'delta', subscriptionId });
     // Not in the next frame, which is too late for a write made in a frame's own callback. A microtask
-    // runs before the paint in either case, and after the caller of `emit` is done.
-    for (const flush of waiting) queueMicrotask(flush);
+    // runs before the paint in either case, and after the caller of `emit` is done. What else waits for the
+    // frame, another subscription or a `setWindow`, goes on waiting.
+    const flush = waiting.get(subscriptionId);
+    if (flush !== undefined) queueMicrotask(flush);
   }
 
   /** Stops applying a write the store did not take. */
@@ -267,16 +281,24 @@ function overlay(
       const window = windows.get(event.subscriptionId);
       if (window !== undefined) event = received(window, event);
     }
-    if (event !== undefined) page.onmessage?.({ data: event });
+    if (event !== undefined) deliver(event);
   };
 
   return {
     forget,
     schedule(flush: () => void): void {
+      const subscriptionId = delivering;
+      delivering = undefined; // what the application asks for in that flush is not part of it
+      if (subscriptionId === undefined) {
+        frame(flush);
+        return;
+      }
       const run = (): void => {
-        if (waiting.delete(run)) flush();
+        if (waiting.get(subscriptionId) !== run) return; // run already, or replaced
+        waiting.delete(subscriptionId);
+        flush();
       };
-      waiting.add(run);
+      waiting.set(subscriptionId, run);
       frame(run);
     },
     worker: page,

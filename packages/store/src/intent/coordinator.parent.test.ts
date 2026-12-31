@@ -212,6 +212,16 @@ describe('a parent the server refuses', () => {
     ]);
   });
 
+  it('frees what waited behind a write it takes down, in the same flush', async () => {
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? REFUSED : CREATED));
+    await c.emit(edit('move', 'comments', '5', { task_id: '1' }));
+    await c.emit(edit('rename', 'comments', '5', { title: 'x' }));
+    await c.emit(create('tasks', '1'));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'rename']);
+    expect(statuses(c)).toEqual({ move: 'rejected', rename: 'confirmed', 'tasks 1': 'rejected' });
+  });
+
   it('refuses a child made while the refusal was being stored, which is never sent', async () => {
     const storing = Promise.withResolvers<void>();
     const stored = Promise.withResolvers<void>();
@@ -290,6 +300,33 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer, title text, revi
       ['tasks 7', { title: 'new' }],
       ['comments 1', { task_id: 7, title: 'new' }],
     ]);
+    await engine.close();
+  });
+
+  it('holds a write whose parent is spelled in another way than the id column prints it', async () => {
+    const sent: string[] = [];
+    const engine = await openEngine();
+    const c = await bootCoordinator<Row, 'comments' | 'tasks'>({
+      engine,
+      schema: {
+        entities: {
+          comments: { id: 'id', parent: { column: 'task_id', table: 'tasks' } },
+          tasks: 'id',
+        },
+        sql,
+      },
+      submit: {
+        async submit({ id }) {
+          sent.push(id);
+          return CREATED;
+        },
+      },
+      workspaceId: WS,
+    });
+    await c.emit({ ...create('comments', '1', { task_id: '07' }), entityTable: 'comments' });
+    await c.emit({ ...create('tasks', '7'), entityTable: 'tasks' });
+    await c.flush();
+    expect(sent).toEqual(['tasks 7', 'comments 1']);
     await engine.close();
   });
 
