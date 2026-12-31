@@ -23,8 +23,13 @@ overrides:
   nanoid: ^3.3.18
   # GHSA-mh99-v99m-4gvg and GHSA-rgw5-rvv9-x895, fixed in 5.0.9.
   brace-expansion: ^5.0.9
+  # Cache advisories fixed in 11.0.11 and 11.0.12; 11.0.22 is the newest release past the cooldown.
   # GHSA-3924-r96c-gp9w, fixed in 11.0.10.
-  minimatch: ^11.0.10
+  minimatch: ^11.0.22
+  # Six domutils and three css-what advisories, fixed in 4.1.0 and 8.1.0. svgo 4.1.0 (reached through
+  # astro) declares css-select 6, which accepts neither; remove these once svgo declares css-select 7.
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
   # GHSA-p4f5-76q4-ffq7 (the development server permits remote code execution): vite 8.0.0 to 8.1.6,
   # 8.2.0 to 8.2.4 and 8.3.0 to 8.3.6 are affected, fixed in 8.1.7, 8.2.5 and 8.3.7. One Vite 8 across
   # the workspace.
