@@ -351,6 +351,9 @@ jobs:
     #     after each input, then that each one fails with a planted mistake. It prints and records no
     #     time. Remedy: fix the interaction it names, or, when the page now shows something else on
     #     purpose, the expected text in benchmarks/interactions/driver.mjs and planted.mjs.
+    #   - bench:element-cost --smoke renders a small list in five ways (benchmarks/README.md,
+    #     "Element cost"), checks the text of every item after mount, update and removal, then that
+    #     each way fails with a planted mistake. It prints and records no number.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in
@@ -379,6 +382,7 @@ jobs:
       - run: pnpm run check:create-statebloom-nobuild
       - run: pnpm run check:bench-counts
       - run: pnpm run bench:interactions --smoke
+      - run: pnpm run bench:element-cost --smoke
 
   changes:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when

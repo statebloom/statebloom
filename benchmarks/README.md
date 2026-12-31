@@ -3,8 +3,9 @@
 This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
-that measure real components from an input to the painted result (see "Interactions"). No measured run
-of either kind has been made yet, so there are no results here.
+that measure real components from an input to the painted result (see "Interactions"), and one that
+measures what a list costs per element (see "Element cost"). No measured run of any kind has been made
+yet, so there are no results here.
 
 How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
 [the agent eval](agents/README.md).
@@ -137,6 +138,65 @@ requires each to fail with the wrong end state. CI runs it.
 **Budgets come before results.** There is no budget yet. Issue #663 has the owner agree on one for each
 scenario before the first measured run is read, so that no budget is fitted to its result. Until then
 nothing here says how fast StateBloom is.
+
+## Element cost
+
+`pnpm bench:element-cost` measures what a list costs per element in Playwright's Chromium, at 100,
+1,000 and 10,000 items. The same texts, one `<span>` per item, are rendered in five ways:
+
+| Variant        | An item is                                               |
+| -------------- | -------------------------------------------------------- |
+| `define-view`  | a `defineView` element, in light DOM                     |
+| `html-element` | a hand-written `HTMLElement`, in light DOM               |
+| `keyed-repeat` | a template function in one `defineView`, `keyedRepeat`   |
+| `lit`          | a `LitElement`, with its default shadow root (Lit 3.2.0) |
+| `react`        | a `memo` component with a `key` (React 19.2.0)           |
+
+Lit and React have the versions of the table above. Lit's `lit-element` and `lit-html` are the ones
+the workspace installs, which `@statebloom/view` renders with too. The three element variants are
+created, given their text and changed through the DOM, one element at a time. The template function and
+React own their list, so a change of one item goes through the list.
+
+```
+pnpm bench:element-cost --smoke     # a list of 100; checks, no number
+pnpm bench:element-cost --measure   # the measured run; ask the owner first
+```
+
+`--smoke` checks the text of every item after mount, update and removal for each variant, and prints
+and writes no number. Then it plays each variant again on a page with a planted mistake
+(`element-cost/planted.mjs`) and requires each to fail. CI runs it.
+
+A measured run has 10 rounds, with the preflight, the order, `--headless`, `--restart` and the
+continuation of the interactions. Each round measures every variant at every count in a browser of its
+own, and writes `benchmarks/results/element-cost-<time>-<sha>.json` with the samples, the settings, the
+environment and per variant, metric and count the median and the spread.
+
+| Metric   | What it is                                                                                |
+| -------- | ----------------------------------------------------------------------------------------- |
+| `mount`  | µs per element to create and connect the list, until it is rendered and laid out          |
+| `update` | µs to change the text of one item, until the page is laid out                             |
+| `remove` | µs per element to remove every item                                                       |
+| `memory` | bytes per element of heap that the mounted list keeps, above what the page held before it |
+
+`memory` is the difference of two readings of Chrome's `Runtime.getHeapUsage` after a garbage
+collection: the JavaScript heap, the heap of the DOM objects and the backing stores. Before the first
+reading the page has mounted and removed a list of the same size twice, and it holds the items' texts
+already. It is idle for 100 ms before each collection and reading. The first pair of readings is thrown
+away, and the second is the value.
+
+What it does not measure:
+
+- Painting, compositing and the style and layout memory of the renderer are in no value.
+- `memory` is not the memory of the process. It is one value per browser, and at 100 elements a
+  difference of a few kilobytes of heap moves it by tens of bytes per element.
+- `update` includes the layout of the whole list, which is the same work in every variant and grows
+  with the number of items.
+- One engine, at the full speed of the machine. Nothing here is known of Firefox or Safari.
+- One `<span>` of text and no attributes, listeners, slots or styles of an element's own. A larger
+  element spreads the fixed cost of an element over more work.
+
+**No rule judges the result yet.** The owner agrees on what result would lead to a change before the
+first measured run (issue #996). The rule goes into `element-cost/config.mjs`.
 
 ## Gates
 

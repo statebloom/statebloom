@@ -53,6 +53,7 @@
     "check:size-budget": "node scripts/statebloom-guards/size-budget.mjs",
     "bench": "node benchmarks/run.mjs",
     "bench:interactions": "node benchmarks/interactions/run.mjs",
+    "bench:element-cost": "node benchmarks/element-cost/run.mjs",
     "bench:gate": "node benchmarks/gate/timing.mjs",
     "bench:baseline": "node benchmarks/update-baseline.mjs",
     "eval:agents": "node benchmarks/agents/run.mjs",

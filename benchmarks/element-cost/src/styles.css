@@ -1,0 +1,4 @@
+/* Every item is laid out as a block, whatever element the variant makes it of. */
+.items > * {
+  display: block;
+}
