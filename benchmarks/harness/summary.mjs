@@ -1,11 +1,12 @@
-// benchmarks/harness/summary.mjs — the statistics of a results file and the verdict drawn from them.
-// Pure functions: the runner, the timing gate and the published-numbers guard all read results
+// benchmarks/harness/summary.mjs — the statistics of a results file and the verdicts drawn from them.
+// Pure functions: the runners, the timing gate and the published-numbers guard all read results
 // through this module, so there is one definition of every number.
 //
 // A results file holds `samples`: `{ round, library, benchmark, values }`, where `benchmark` is an
 // id of `UNITS` (config.mjs) or, in a run of the interactions, of `INTERACTION_UNITS`
 // (../interactions/config.mjs). Lower is better for every one of them.
 
+import { MEASURED, METRICS, PASS_RULE } from '../element-cost/config.mjs';
 import { INTERACTION_UNITS } from '../interactions/config.mjs';
 import {
   COMPARISON,
@@ -162,6 +163,48 @@ export function interactionStatistics(results) {
       return [id, { unit, cpuRate, ...statistics(results, SUBJECT, id) }];
     })
   );
+}
+
+/**
+ * Applies `PASS_RULE` to the statistics of a run of the element-cost scenario, which hold per variant
+ * and `<metric>.<count>` a `median`. `comparisons` has every metric at every count; `pass` is that of
+ * the judged ones. Throws when a figure the rule needs is missing, so that no verdict rests on less.
+ */
+export function elementCostVerdict(summary) {
+  const { subject, reference, maxRatio, counts, metrics } = PASS_RULE;
+  const comparisons = [];
+  for (const metric of Object.keys(METRICS)) {
+    for (const count of new Set([...MEASURED.counts, ...counts])) {
+      const id = `${metric}.${count}`;
+      const value = summary[subject]?.[id]?.median;
+      const against = summary[reference]?.[id]?.median;
+      const judged = metrics.includes(metric) && counts.includes(count);
+      if (!Number.isFinite(value) || !Number.isFinite(against)) {
+        if (!judged) continue;
+        throw new Error(`no verdict: ${id} of ${subject} or ${reference} is missing`);
+      }
+      comparisons.push({
+        metric,
+        count,
+        ratio: value / against,
+        judged,
+        pass: judged ? value <= maxRatio * against : null,
+      });
+    }
+  }
+  return { pass: comparisons.every((entry) => entry.pass !== false), comparisons };
+}
+
+/** The verdict of the element-cost scenario as lines for a terminal. */
+export function describeElementCostVerdict({ pass, comparisons }) {
+  const { subject, reference, maxRatio } = PASS_RULE;
+  return [
+    `pass: ${pass} (${subject} at most ${maxRatio}x ${reference})`,
+    ...comparisons.map(({ metric, count, ratio, judged, pass: held }) => {
+      const mark = judged ? (held ? 'ok  ' : 'FAIL') : 'info';
+      return `${mark} ${metric}.${count}: ${ratio.toFixed(2)}x${judged ? '' : ', not judged'}`;
+    }),
+  ];
 }
 
 /** The verdict as lines for a terminal. */

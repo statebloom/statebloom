@@ -1,8 +1,7 @@
 // benchmarks/element-cost/config.mjs — what the element-cost scenario is pinned to: its variants, its
-// counts, what is measured and the size of a run. A results file holds it as `settings`.
-//
-// No rule judges a result yet. The owner agrees on what result leads to a change before the first
-// measured run (issue #996), as `FAST_RULE` does in harness/config.mjs. That rule is added here.
+// counts, what is measured and the size of a run. A results file holds it as `settings`, and
+// `PASS_RULE` as `rule`. The rule was fixed on 2026-12-31, before the first measured run (issue #996);
+// change it only for a reason written down.
 
 /** The five ways the same list of texts is rendered (src/variants.ts). */
 export const VARIANTS = ['define-view', 'html-element', 'keyed-repeat', 'lit', 'react'];
@@ -17,6 +16,18 @@ export const METRICS = {
   remove: 'µs',
   /** Heap the mounted list keeps (JavaScript, DOM and backing stores); per element. */
   memory: 'bytes',
+};
+
+/**
+ * The verdict: at each of `counts` and for each of `metrics`, the median of `subject` is at most
+ * `maxRatio` times the median of `reference`. Every other figure is reported and not judged.
+ */
+export const PASS_RULE = {
+  subject: 'define-view',
+  reference: 'lit',
+  maxRatio: 1.5,
+  counts: [1000, 10_000],
+  metrics: ['mount', 'remove', 'memory'],
 };
 
 /**

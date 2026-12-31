@@ -169,7 +169,8 @@ and writes no number. Then it plays each variant again on a page with a planted 
 A measured run has 10 rounds, with the preflight, the order, `--headless`, `--restart` and the
 continuation of the interactions. Each round measures every variant at every count in a browser of its
 own, and writes `benchmarks/results/element-cost-<time>-<sha>.json` with the samples, the settings, the
-environment and per variant, metric and count the median and the spread.
+environment, per variant, metric and count the median and the spread, and the verdict, which the run
+also prints.
 
 | Metric   | What it is                                                                                |
 | -------- | ----------------------------------------------------------------------------------------- |
@@ -195,8 +196,10 @@ What it does not measure:
 - One `<span>` of text and no attributes, listeners, slots or styles of an element's own. A larger
   element spreads the fixed cost of an element over more work.
 
-**No rule judges the result yet.** The owner agrees on what result would lead to a change before the
-first measured run (issue #996). The rule goes into `element-cost/config.mjs`.
+A run passes when at 1,000 and at 10,000 elements the median of `define-view` is at most 1.5 times the
+median of `lit`, for each of `mount`, `remove` and `memory`. `update` and the count of 100 are reported
+and not judged. The rule was fixed before the first measured run (`PASS_RULE` in
+`element-cost/config.mjs`).
 
 ## Gates
 
