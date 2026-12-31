@@ -24,12 +24,15 @@ import {
   awaitsInsert,
   claim,
   appendIntent,
+  appendRefused,
   createLog,
   garbageOver,
   insertDependents,
+  isOnFirstRevision,
   isUnackedInsert,
   project,
   rebasedIds,
+  refuse,
   release,
   requeue,
   rollbackEmit,
@@ -87,8 +90,8 @@ export interface IntentRetrying<V> {
 
 /**
  * Why a write is on {@link WritePathCoordinator.listRejects}:
- * - `'refused'`: the server refused it. Its intent is `rejected` and its overlay already reverted;
- *   `acknowledgeReject` clears the notice.
+ * - `'refused'`: the server refused it, or it needs a row whose create was refused or dropped, and was not
+ *   sent. Its intent is `rejected` and its overlay already reverted; `acknowledgeReject` clears the notice.
  * - `'unanswered'`: the server never accepted or refused it, and the coordinator stopped sending it
  *   after the retry cap. Its intent is still `queued`, its overlay still shows, and later writes to
  *   its entity wait behind it, until the user chooses `retryUnanswered` or `discardUnanswered`.
@@ -192,7 +195,10 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   /**
    * The user's choice to drop a write surfaced as `'unanswered'`: its intent leaves the log and the
    * `statebloom_intents` table, so its optimistic overlay reverts to base, as for an acknowledged
-   * reject, and the writes to its entity held behind it go to the next flush. Until the row is
+   * reject, and the writes to its entity held behind it go to the next flush. Those that need the row of
+   * a dropped create do not: the server may never have made it, and a row with its id may be another
+   * client's. They are refused in the same atomic write, each listed on `listRejects`: the edits made at
+   * revision 1, and the writes that name the row as their parent. Until the row is
    * deleted the write stays listed and unsent, and `retryUnanswered` leaves it alone. If the delete
    * fails this rejects with the write still listed, and can be called again. A no-op for any other
    * id. Nothing else discards an unanswered write.
@@ -211,6 +217,12 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * emit has persisted it. An intent whose id is already in the log is ignored, and so is one that was
    * accepted or replaced and has left it; while the first emit of that id is still persisting, a second one
    * settles as the first does, so a resolved `emit` always means the write is stored.
+   *
+   * A write that needs a row whose create was refused or dropped is stored as refused, listed on
+   * `listRejects` and never sent: the page that made it may not have heard yet. That is an edit at
+   * revision 1, or a write that names the row as its parent. It ends once the notice of the create is
+   * dismissed and a row with the id has arrived, or the row is created again. An overwrite that repeats
+   * the change of a create answered with a conflict is sent.
    *
    * The log and `statebloom_intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
@@ -774,6 +786,50 @@ export function buildCoordinator<V extends object, Table extends string = never>
   // waiting, they leave the log. A revocation before then stores them first: it reads only the store.
   const unstored = new Set<IntentId>();
 
+  // Entities, by `rowKey`, whose refused or unanswered create the user dismissed, until a row for them arrives or
+  // they are created again. A page that has not heard, or a form left open, may still write to them.
+  const unmade = new Set<string>();
+
+  // Whether the row the page last made for the entity `key` does not exist. While the refusal of its create is
+  // listed, a row with the id does not say otherwise: the page may have made its write before it heard of either.
+  function isUnmade(key: string): boolean {
+    const insert = state.of(key).intents.findLast((it) => it.op === 'create');
+    if (insert !== undefined) return insert.status === 'rejected';
+    return unmade.has(key) && !state.base.has(key);
+  }
+
+  // Whether a new write to the entity `key` needs a row whose create did not happen, its own or its parent's.
+  function needsUnmade(
+    key: string,
+    write: Pick<NewIntent<V>, 'change' | 'entityTable' | 'expectedRevision' | 'op'>
+  ): boolean {
+    if (isOnFirstRevision(write) && isUnmade(key) && !overwritesConflict(key, write.change)) {
+      return true;
+    }
+    const parent = parentOf(write);
+    return parent !== undefined && parent !== key && isUnmade(parent);
+  }
+
+  // Whether `change` is that of a listed conflict of a create of `key`: the user has seen the server's row and
+  // chosen the own one.
+  function overwritesConflict(key: string, change: Partial<V>): boolean {
+    const text = JSON.stringify(change);
+    return state.conflicts.some(
+      (it) => it.op === 'create' && entityKey(it) === key && JSON.stringify(it.change) === text
+    );
+  }
+
+  // The unsent writes that need the row of `dropped`, which the user drops unanswered. With another create of
+  // the entity in the log they wait for that one's answer.
+  function dependentsOfDropped(dropped: Intent<Partial<V>>): ReadonlyArray<IntentId> {
+    if (!isUnackedInsert(dropped)) return [];
+    const { intents } = state.of(entityKey(dropped));
+    if (intents.some((it) => it.id !== dropped.id && isUnackedInsert(it))) return [];
+    return insertDependents(state.log, dropped, parentOf, true)
+      .filter(isWaiting)
+      .map((it) => it.id);
+  }
+
   // Whether the server has not answered some write to the entity `key`, leaving out the writes `without`.
   function isUnanswered(key: string, without?: ReadonlySet<IntentId>): boolean {
     return state
@@ -844,7 +900,10 @@ export function buildCoordinator<V extends object, Table extends string = never>
             if (!isUnanswered(key)) continue;
             deletedWhileUnanswered.set(key, new Set(state.of(key).intents.map((it) => it.id)));
           }
-          for (const key of rows.keys()) deletedWhileUnanswered.delete(key);
+          for (const key of rows.keys()) {
+            deletedWhileUnanswered.delete(key);
+            unmade.delete(key);
+          }
           dropCollected(ids);
           forgetAnsweredDeletes();
         },
@@ -923,6 +982,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
     confirmedAt.clear();
     unstored.clear();
     deletedWhileUnanswered.clear();
+    unmade.clear();
     for (const table of incomplete) if (!kept.has(table)) incomplete.delete(table);
     // Invalidate every flush currently parked mid-submit; see `revocationGeneration`.
     revocationGeneration += 1;
@@ -951,10 +1011,15 @@ export function buildCoordinator<V extends object, Table extends string = never>
     return garbage(state.base, (_key, it) => isOfDeletedRow(it));
   }
 
-  // Forgets the deletes of entities none of whose writes is unanswered any more.
+  // Forgets the deletes of entities none of whose writes is unanswered any more, once no confirmed write is left
+  // to collect: a dismissal can come between the last answer and the collection at the end of its flush.
   function forgetAnsweredDeletes(): void {
     for (const key of deletedWhileUnanswered.keys()) {
-      if (!isUnanswered(key)) deletedWhileUnanswered.delete(key);
+      const isDone = (it: Intent<Partial<V>>): boolean =>
+        it.status !== 'confirmed' || !isOfDeletedRow(it);
+      if (!isUnanswered(key) && state.of(key).intents.every(isDone)) {
+        deletedWhileUnanswered.delete(key);
+      }
     }
   }
 
@@ -1075,10 +1140,8 @@ export function buildCoordinator<V extends object, Table extends string = never>
           for (const refusedId of refused) {
             const dependent = state.get(refusedId);
             if (dependent !== undefined) refusedKeys.add(entityKey(dependent));
-            if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
-            // It may have been sent before its parent was made.
-            retries.forget(refusedId);
           }
+          tookDown(refused);
           retries.forget(id);
           revokedSinceSent.delete(id);
           if (result.kind === 'ack') {
@@ -1090,6 +1153,15 @@ export function buildCoordinator<V extends object, Table extends string = never>
       };
     });
     return refusedKeys;
+  }
+
+  // The bookkeeping of writes whose rows now say `rejected`, since they need a row that was never made.
+  function tookDown(ids: ReadonlyArray<IntentId>): void {
+    for (const id of ids) {
+      if (supersededByUnpersisted.has(id)) refusedWhileSuperseded.add(id);
+      // It may have been sent before its parent was made.
+      retries.forget(id);
+    }
   }
 
   // Has `namesProject` judge the answer to every write the server has been sent and not answered.
@@ -1114,6 +1186,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
       base.delete(key);
       deletedWhileUnanswered.delete(key);
       heldWrites.delete(key);
+      unmade.delete(key);
     }
     state.log = {
       base,
@@ -1130,31 +1203,43 @@ export function buildCoordinator<V extends object, Table extends string = never>
   }
 
   // Deletes the row of a listed write, then drops it from memory. A second call for the id joins the
-  // first. If the delete fails nothing was dropped, so the call can be made again. The last unanswered write
-  // of an entity the feed deleted takes the confirmed ones with it, since no flush may follow.
+  // first. If the delete fails nothing was dropped, so the call can be made again. The writes that need the
+  // row of a dropped create are refused with it. The last unanswered write of an entity the feed deleted
+  // takes the confirmed ones with it, since no flush may follow.
   function dismiss(id: IntentId): Promise<void> {
     const underWay = dismissals.get(id);
     if (underWay !== undefined) return underWay;
     const dismissed = commit('dismiss', () => {
-      const ids = [id];
       const it = state.get(id);
-      const key = it && entityKey(it);
-      if (
-        key !== undefined &&
-        deletedWhileUnanswered.has(key) &&
-        !isUnanswered(key, new Set([id]))
-      ) {
+      if (it === undefined) return undefined; // revoked while this waited
+      const ids = [id];
+      const refused = dependentsOfDropped(it);
+      const settled = new Set([id, ...refused]);
+      const entities = entitiesOf([...settled]);
+      for (const { id: entityId, table } of entities) {
+        const key = rowKey(table, entityId);
+        if (!deletedWhileUnanswered.has(key) || isUnanswered(key, settled)) continue;
         for (const own of state.of(key).intents) {
           if (own.status === 'confirmed' && isOfDeletedRow(own)) ids.push(own.id);
         }
       }
       return {
-        store: () => removeRows(ids),
+        store: () =>
+          persistence.write([
+            ...(refused.length > 0
+              ? [{ op: 'update' as const, ids: refused, set: { status: 'rejected' as const } }]
+              : []),
+            { op: 'remove', ids },
+          ]),
         apply() {
+          // With those made since: their own inserts, behind this step, store them as refused.
+          state.log = refuse(state.log, new Set([...refused, ...dependentsOfDropped(it)]));
+          tookDown(refused);
+          if (it.op === 'create') unmade.add(entityKey(it));
           dropCollected(ids);
           forgetAnsweredDeletes();
         },
-        changed: { entities: entitiesOf([id]), tables: [] },
+        changed: { entities, tables: [] },
       };
     }).finally(() => {
       dismissals.delete(id);
@@ -1635,10 +1720,12 @@ export function buildCoordinator<V extends object, Table extends string = never>
           `the create of ${spec.entityId} names a parent whose own create waits for it: neither could be sent`
         );
       }
-      const superseded = [...supersededBy(state.of(key), key, spec.op, change)];
+      const isRefused = needsUnmade(key, { ...spec, change });
+      const superseded = isRefused ? [] : [...supersededBy(state.of(key), key, spec.op, change)];
       // `appendIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
       const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);
-      state.update(key, (log) => appendIntent(log, { ...spec, change, createdAt, entityId }));
+      const append = isRefused ? appendRefused : appendIntent;
+      state.update(key, (log) => append<V>(log, { ...spec, change, createdAt, entityId }));
       // Captured here, in the same synchronous turn as `appendIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
       const created = state.get(spec.id);
@@ -1698,6 +1785,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
             store: () => inSpan('persist', 'intent', queued, () => persistence.write(changes)),
             apply() {
               for (const it of again) unstored.delete(it.id);
+              if (created.op === 'create') unmade.delete(key);
               settled();
             },
             changed: { entities: [entityOf(created)], tables: [], write: created.id },

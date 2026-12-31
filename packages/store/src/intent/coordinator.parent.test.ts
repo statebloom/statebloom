@@ -58,6 +58,7 @@ function setup(
   options: {
     entities?: EntityTables;
     intents?: ReadonlyArray<Intent<Partial<Row>>>;
+    retryAttemptCap?: number;
     write?: (changes: ReadonlyArray<IntentChange<Row>>) => Promise<void>;
   } = {}
 ) {
@@ -71,6 +72,7 @@ function setup(
       intents: options.intents ?? [],
     },
     persistence: { write: options.write ?? (async (changes) => void stored.push(changes)) },
+    ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
     submit: {
       async submit({ id }) {
         const attempt = (attempts.get(id) ?? 0) + 1;
@@ -380,6 +382,196 @@ describe('a parent the server refuses', () => {
       ['tasks 1', 'refused'],
       ['comments 1', 'refused'],
     ]);
+  });
+});
+
+// The page may emit before it has heard of the refusal, or save a form that was open all along.
+describe('a write that arrives after its create was refused', () => {
+  const T1 = asEntityId('1');
+  const listed = (c: WritePathCoordinator<Row>) =>
+    c.listRejects().map((it) => [it.intentId, it.reason]);
+
+  async function refused(answer = REFUSED) {
+    const store = setup((id) => (id === 'tasks 1' ? answer : { ...CREATED, serverRevision: 2 }));
+    await store.c.emit(create('tasks', '1'));
+    await store.c.flush();
+    store.stored.length = 0;
+    return store;
+  }
+
+  it.each([
+    ['no row has its id', false],
+    ['the row of another client has its id', true],
+  ])('is refused too while the refusal is listed: %s', async (_name, hasRow) => {
+    const { c, sent, stored } = await refused();
+    if (hasRow) await c.applySync('tasks', T1, { title: 'theirs' }, 1);
+    stored.length = 0;
+    await c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    await c.emit({ ...edit('delete', 'tasks', '1', {}), op: 'delete' });
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.emit(create('reactions', '1', { parent_id: '1' }));
+    await c.flush();
+
+    expect(sent).toEqual(['tasks 1']);
+    expect(listed(c)).toEqual(
+      ['tasks 1', 'edit', 'delete', 'comments 1', 'reactions 1'].map((id) => [id, 'refused'])
+    );
+    expect(
+      stored.flat().map((it) => (it.op === 'insert' ? [it.intent.id, it.intent.status] : it))
+    ).toEqual(['edit', 'delete', 'comments 1', 'reactions 1'].map((id) => [id, 'rejected']));
+  });
+
+  it('replaces no unsent write', async () => {
+    const { c, sent } = await refused();
+    await c.applySync('tasks', T1, { title: 'theirs' }, 3);
+    await c.emit({ ...edit('on their row', 'tasks', '1', { title: 'a' }), expectedRevision: 3 });
+    await c.emit(edit('late', 'tasks', '1', { title: 'b' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'on their row']);
+    expect(statuses(c)).toMatchObject({ late: 'rejected' });
+  });
+
+  it('is refused after the notice was dismissed until a row with the id arrives', async () => {
+    const { c, sent } = await refused();
+    await c.acknowledgeReject(asIntentId('tasks 1'));
+    await c.emit(edit('late', 'tasks', '1', { title: 'mine' }));
+    await c.applySync('tasks', T1, { title: 'theirs' }, 1);
+    await c.emit(edit('on their row', 'tasks', '1', { title: 'mine' }));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'on their row', 'comments 1']);
+    expect(listed(c)).toEqual([['late', 'refused']]);
+  });
+
+  it('is sent when the row was created again', async () => {
+    const { c, sent } = await refused();
+    await c.emit({ ...create('tasks', '1'), id: asIntentId('again') });
+    await c.acknowledgeReject(asIntentId('tasks 1'));
+    await c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'again', 'edit']);
+  });
+
+  it('is sent when it is the overwrite the user chose for a conflict', async () => {
+    const { c, sent } = await refused({
+      kind: 'conflict',
+      serverRevision: 1,
+      serverValue: { title: 'theirs' },
+    });
+    await c.emit(edit('late', 'tasks', '1', { title: 'late' }));
+    const [conflict] = c.listConflicts();
+    await c.emit(edit('keep mine', 'tasks', '1', conflict?.change ?? {}));
+    await c.clearConflict(asIntentId('tasks 1'));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'keep mine']);
+    expect(listed(c)).toEqual([['late', 'refused']]);
+  });
+});
+
+describe('an unanswered create the user drops', () => {
+  const T1 = asEntityId('1');
+  const TASK = asIntentId('tasks 1');
+
+  /** Task 1 has no answer at the retry cap. */
+  async function unanswered(write?: (changes: ReadonlyArray<IntentChange<Row>>) => Promise<void>) {
+    const store = setup((id) => (id === 'tasks 1' ? SHED : CREATED), {
+      retryAttemptCap: 1,
+      ...(write !== undefined && { write }),
+    });
+    await store.c.emit(create('tasks', '1'));
+    await store.c.emit(create('reactions', 'other'));
+    await store.c.flush();
+    expect(store.c.listRejects()).toMatchObject([{ intentId: TASK, reason: 'unanswered' }]);
+    store.sent.length = 0;
+    return store;
+  }
+
+  it('takes down what needs its row, in one write, and sends none of it to the row of another client', async () => {
+    const { c, sent, stored } = await unanswered();
+    await c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.emit(edit('comment edit', 'comments', '1', { title: 'edited' }));
+    await c.applySync('tasks', T1, { title: 'theirs' }, 1);
+    await c.emit(create('comments', '2', { task_id: 'old' }));
+    stored.length = 0;
+    await c.discardUnanswered(TASK);
+
+    const under = ['edit', 'comments 1', 'comment edit'];
+    expect(stored).toEqual([
+      [
+        { ids: under, op: 'update', set: { status: 'rejected' } },
+        { ids: [TASK], op: 'remove' },
+      ],
+    ]);
+    expect(c.listRejects().map((it) => [it.intentId, it.reason])).toEqual(
+      under.map((id) => [id, 'refused'])
+    );
+    await c.flush();
+    expect(sent).toEqual(['comments 2']);
+    expect(c.project('tasks', T1)).toMatchObject({ optimistic: false, value: { title: 'theirs' } });
+  });
+
+  it('leaves an edit made on a later revision of the row, and the edits made once it is dropped', async () => {
+    const { c, sent } = await unanswered();
+    await c.applySync('tasks', T1, { title: 'new' }, 2);
+    await c.emit({ ...edit('before', 'tasks', '1', { title: 'mine' }), expectedRevision: 2 });
+    await c.discardUnanswered(TASK);
+    await c.emit(edit('after', 'tasks', '1', { parent_id: 'old' }));
+    await c.flush();
+    expect(sent).toEqual(['before', 'after']);
+    expect(c.listRejects()).toEqual([]);
+  });
+
+  it('leaves the edits to another create of the row', async () => {
+    const { c, sent } = await unanswered();
+    await c.emit({ ...create('tasks', '1'), id: asIntentId('again') });
+    await c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    await c.discardUnanswered(TASK);
+    await c.flush();
+    expect(sent).toEqual(['again', 'edit']);
+  });
+
+  it('takes down an edit that arrives while it is dropped, and one that arrives after', async () => {
+    const storing = Promise.withResolvers<void>();
+    const inserted: Array<[string, string]> = [];
+    const { c, sent } = await unanswered(async (changes) => {
+      for (const it of changes) {
+        if (it.op === 'insert') inserted.push([it.intent.id, it.intent.status]);
+        if (it.op === 'remove' && it.ids.includes(TASK)) await storing.promise;
+      }
+    });
+    await c.emit(edit('before', 'tasks', '1', { title: 'a' }));
+    const dropped = c.discardUnanswered(TASK);
+    await vi.advanceTimersByTimeAsync(0);
+    // It replaces the first one, which the store is refusing.
+    const during = c.emit(edit('during', 'tasks', '1', { title: 'b' }));
+    storing.resolve();
+    await Promise.all([dropped, during]);
+    await c.emit(edit('after', 'tasks', '1', { title: 'c' }));
+    await c.flush();
+
+    expect(sent).toEqual([]);
+    expect(inserted.slice(-2)).toEqual([
+      ['during', 'rejected'],
+      ['after', 'rejected'],
+    ]);
+    expect(c.listRejects().map((it) => it.intentId)).toEqual(['during', 'after']);
+  });
+
+  it('stays with what needs its row when the store does not take the step', async () => {
+    let isBroken = false;
+    const { c } = await unanswered(async () => {
+      if (isBroken) throw new Error('not stored');
+    });
+    await c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    isBroken = true;
+    await expect(c.discardUnanswered(TASK)).rejects.toThrow('not stored');
+    expect(statuses(c)).toMatchObject({ edit: 'queued', 'tasks 1': 'queued' });
+    expect(c.listRejects().map((it) => it.reason)).toEqual(['unanswered']);
+
+    isBroken = false;
+    await c.discardUnanswered(TASK);
+    expect(c.listRejects().map((it) => [it.intentId, it.reason])).toEqual([['edit', 'refused']]);
   });
 });
 

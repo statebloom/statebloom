@@ -931,6 +931,9 @@ name of a table or an index twice (`schema-loader.test.ts`).
   the create, the comment is refused with it, in the same atomic write, and has its own entry on
   `listRejects`. So is every unsent edit of the task. This holds although the feed has a row with the id of the
   task: another client may have made it, and none of these writes is sent to that row.
+  A write that reaches the store after the refusal, from a page that has not heard of it or a form left open,
+  is stored as refused in the same way: an edit of the task at revision 1, or a comment on it. That ends once
+  the notice of the create is dismissed and a row with the id has arrived, or the task is created again.
   The same goes for the rows under that comment, if their table names it as parent.
   When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
@@ -1019,7 +1022,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   `reason` `'unanswered'`, beside the plain rejects (`reason` `'refused'`). It stays queued and its
   overlay stays, the later writes to its entity wait behind it (it was sent, so even a write over
   every field it wrote does not replace it), and no flush sends it until the user chooses: `retryUnanswered` sends it again with its attempts reset, `discardUnanswered` drops
-  it and reverts its overlay. `acknowledgeReject` does not drop it. In a worker, the store handle's
+  it and reverts its overlay. A dropped create takes down the edits made on it at revision 1 and the writes that
+  name its row as parent, each listed as refused: the server may never have made the row, and one with its id may
+  be another client's. An edit made on a later revision stays, and so does one made once the create is dropped and
+  a row is there (`intent/coordinator.parent.test.ts`, suite "an unanswered create the user drops"). `acknowledgeReject` does not drop it. In a worker, the store handle's
   `retryUnanswered` and `discardUnanswered` send requests of those kinds, which the store core
   passes to its coordinator, and the handle's `subscribeSyncState` lists the write (see "Showing it
   to the user") (`intent/coordinator.test.ts`, suite "a write that keeps failing").

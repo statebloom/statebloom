@@ -1,7 +1,8 @@
 // What `store-invariants.property.test.ts` generates, checks and counts (#691). The owner agreed the lists on
 // 2026-12-29. They are fixed here, apart from the test, and were committed before any run: one that is changed
 // to make a run pass shows in the history of this file. The defects of #1102 to #1109 added the second part of
-// `ACTIONS` and the last sentences of some invariants on 2026-12-31, and took nothing away.
+// `ACTIONS` and the last sentences of some invariants on 2026-12-31, and took nothing away. Those of #1121 and
+// #1122 added `droppedCreate` and `late` to it.
 
 /**
  * How many sequences a run plays, and how long each may be. The size of CI is the largest that keeps the test
@@ -52,8 +53,11 @@ export const ACTIONS = {
     'Another client makes a task with the id of a create the server refused or has not received, and a comment on it, which may arrive first.',
   crossed:
     'A project is revoked while tasks refer to tasks of other projects, in a column named like the key of a comment, and some tasks are in no project.',
+  droppedCreate:
+    'The user drops a create without an answer, with an unsent write to its row or to a child of it in the log.',
   during: 'The page writes, an answer arrives or a revocation is asked for while a step is stored.',
   failedEmit: 'An emit made while a step is stored fails.',
+  late: 'The store receives a write that the page made before it heard of the action between.',
   refusedParent:
     'The server refuses a create while a step is stored, with an unsent write to a child of it in the log.',
   remake:

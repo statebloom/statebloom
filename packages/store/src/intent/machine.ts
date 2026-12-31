@@ -303,6 +303,30 @@ export function appendIntent<V extends object>(
   log: IntentLog<V>,
   spec: NewIntent<V>
 ): IntentLog<V> {
+  const created = newIntent(log, spec);
+  const key = entityKey(created);
+  const { intents } = supersede(log, new Set(supersededBy(log, key, spec.op, spec.change)));
+  return { ...log, intents: [...intents, created] };
+}
+
+/**
+ * Append a write that needs a row whose create did not happen: `rejected` from the start, with its notice, so
+ * it replaces no other write. Throws as {@link appendIntent} does. Internal to the kernel, for the coordinator.
+ */
+export function appendRefused<V extends object>(
+  log: IntentLog<V>,
+  spec: NewIntent<V>
+): IntentLog<V> {
+  const refused = Object.freeze({ ...newIntent(log, spec), status: 'rejected' as const });
+  return {
+    ...log,
+    intents: [...log.intents, refused],
+    rejects: [...log.rejects, rejectOf(refused)],
+  };
+}
+
+/** The queued intent `spec` makes in `log`; see {@link appendIntent}. */
+function newIntent<V extends object>(log: IntentLog<V>, spec: NewIntent<V>): Intent<Partial<V>> {
   assertOp(spec);
   const key = rowKey(spec.entityTable, spec.entityId);
   if (overlayingIntents(log, key, log.base.get(key)).some((it) => it.op === 'delete')) {
@@ -313,13 +337,12 @@ export function appendIntent<V extends object>(
       `intent for ${spec.entityId} is a create of a row that exists: make it an update`
     );
   }
-  const { intents } = supersede(log, new Set(supersededBy(log, key, spec.op, spec.change)));
   const expectedRevision = rebaseOnOwnConfirmed(log, key, spec.expectedRevision);
   const newestAt = log.intents.reduce(
     (max, it) => Math.max(max, it.createdAt),
     Number.NEGATIVE_INFINITY
   );
-  const created: Intent<Partial<V>> = Object.freeze({
+  return Object.freeze({
     id: spec.id,
     entityTable: spec.entityTable,
     entityId: spec.entityId,
@@ -330,7 +353,6 @@ export function appendIntent<V extends object>(
     status: 'queued',
     createdAt: Math.max(spec.createdAt, newestAt + 1),
   });
-  return { ...log, intents: [...intents, created] };
 }
 
 /**
@@ -406,12 +428,36 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
 }
 
 /**
+ * Refuse the queued writes among `ids`, each with its notice, for a row that was never made. Internal to the
+ * kernel, for the coordinator.
+ */
+export function refuse<V extends object>(
+  log: IntentLog<V>,
+  ids: ReadonlySet<IntentId>
+): IntentLog<V> {
+  const rejects = [...log.rejects];
+  const intents = log.intents.map((it) => {
+    if (!ids.has(it.id) || it.status !== 'queued') return it;
+    rejects.push(rejectOf(it));
+    return Object.freeze({ ...it, status: 'rejected' as const });
+  });
+  return rejects.length === log.rejects.length ? log : { ...log, intents, rejects };
+}
+
+/**
+ * Whether `it` may have been made on the row of an unanswered insert: an edit or a delete at the revision
+ * `project` reports for one. At a later revision it was made on a row the server had.
+ */
+export function isOnFirstRevision(it: Pick<Intent<unknown>, 'expectedRevision' | 'op'>): boolean {
+  return it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION;
+}
+
+/**
  * Whether `it`, the write at `index` to the entity of the insert at `inserted`, needs the row of that insert:
- * one made after it, and an edit made on an insert it has replaced (see `supersededBy`), which expects the
- * revision `project` reports for an insert. An edit at a later revision was made on a row the server had.
+ * one made after it, and an edit made on an insert it has replaced (see `supersededBy`).
  */
 function isOnInsert(it: Intent<unknown>, index: number, inserted: number): boolean {
-  return index > inserted || (it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION);
+  return index > inserted || isOnFirstRevision(it);
 }
 
 /** The writes to `insert`'s entity that need its row, in log order. */
@@ -432,14 +478,21 @@ function writesOn<V extends object>(
  * these is itself a queued insert, those that need its row in turn. If the server refuses `insert`, an
  * insert it has not acknowledged, that row never exists, so none of them may be sent. For the
  * coordinator: it is apart from `applyServerResult` because `createLocalStore` has no parents.
+ *
+ * `isDropped`: the user drops `insert`, which the server may have applied. An edit of its entity made at a later
+ * revision was then made on a row the server has, and is none of them.
  */
 export function insertDependents<V extends object>(
   log: IntentLog<V>,
   insert: Intent<Partial<V>>,
-  parentOf: (it: Intent<Partial<V>>) => string | undefined
+  parentOf: (it: Intent<Partial<V>>) => string | undefined,
+  isDropped = false
 ): ReadonlyArray<Intent<Partial<V>>> {
-  // Each missing row with the place of its insert.
-  const missing = new Map([[entityKey(insert), log.intents.indexOf(insert)]]);
+  // Each missing row with the place of its insert. No write comes after a dropped one's, so that
+  // `isOnInsert` goes by the revision alone.
+  const missing = new Map([
+    [entityKey(insert), isDropped ? log.intents.length : log.intents.indexOf(insert)],
+  ]);
   const dependents = new Set<Intent<Partial<V>>>();
   let known: number;
   do {
