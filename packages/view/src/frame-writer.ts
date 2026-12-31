@@ -3,7 +3,8 @@
 // hundred of them between two frames render a view a hundred times for one picture.
 //
 // It holds one value per signal, not a queue of writes, so what it holds is bounded by the number of
-// signals however long no frame comes.
+// signals however long no frame comes. A signal has one queued value across all writers: a second
+// writer takes it over, so the latest write wins whichever writer's frame runs first.
 import { batch, untrack, type Signal } from './signals.js';
 
 /** Applies the writes it is given in one `batch()` per animation frame; see {@link createFrameWriter}. */
@@ -16,8 +17,8 @@ export interface FrameWriter {
   /** Applies what is pending now, in one `batch()`. */
   flush(): void;
   /**
-   * Queues `value` for `target`, in place of the value already queued. A direct `target.set()` made
-   * afterwards is newer and drops the queued value.
+   * Queues `value` for `target`, in place of the value already queued, by this writer or another. A
+   * direct `target.set()` made afterwards is newer and drops the queued value.
    */
   set<T>(target: Signal<T>, value: T): void;
   /**
@@ -28,12 +29,15 @@ export interface FrameWriter {
 }
 
 interface Pending {
-  /** Puts the signal's own `set` back. */
-  release(): void;
+  /** Forgets the queued value and puts the signal's own `set` back; a second call does nothing. */
+  drop(): void;
   value: unknown;
   /** Writes `value` to the signal. */
   write(value: unknown): void;
 }
+
+/** The queued entry of a signal, of whichever writer holds it. */
+const queued = new WeakMap<object, Pending>();
 
 /**
  * Creates a {@link FrameWriter}. Its writes are applied before the next paint, or after a timer where
@@ -90,7 +94,7 @@ export function createFrameWriter(): FrameWriter {
     untrack(() =>
       batch(() => {
         for (const entry of taken) {
-          entry.release();
+          entry.drop();
           entry.write(entry.value);
         }
       })
@@ -107,6 +111,8 @@ export function createFrameWriter(): FrameWriter {
       held.value = value;
       return;
     }
+    // Another writer's value is older than this one.
+    queued.get(target)?.drop();
     const own = target.set;
     const write = (next: unknown): void => {
       Reflect.apply(own, target, [next]);
@@ -114,23 +120,30 @@ export function createFrameWriter(): FrameWriter {
     // A direct write from now on is newer than the queued one. Comparing values would miss a write
     // of the value the signal already has, which changes nothing and still has to win.
     const direct = (next: T): void => {
-      pending.delete(target);
-      release();
+      entry.drop();
       write(next);
     };
-    // Another writer may have wrapped `direct` in turn: it then stays, and drops nothing.
-    const release = (): void => {
-      if (target.set === direct) target.set = own;
+    const entry: Pending = {
+      value,
+      write,
+      drop(): void {
+        if (queued.get(target) !== entry) return;
+        queued.delete(target);
+        pending.delete(target);
+        // Something else may have wrapped `direct` in turn: it then stays, and drops nothing.
+        if (target.set === direct) target.set = own;
+      },
     };
     target.set = direct;
-    pending.set(target, { value, release, write });
+    queued.set(target, entry);
+    pending.set(target, entry);
     schedule();
   }
 
   return {
     set: queue,
     update<T>(target: Signal<T>, change: (current: T) => T): void {
-      const held = pending.get(target);
+      const held = queued.get(target);
       // Only `queue` fills an entry, with the type of its signal.
       const current = held === undefined ? target.peek() : (held.value as T);
       queue(
