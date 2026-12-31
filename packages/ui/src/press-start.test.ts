@@ -14,7 +14,12 @@ beforeAll(async () => {
   defineNumberInput();
   defineSlider();
 });
-afterEach(() => document.body.replaceChildren());
+afterEach(async () => {
+  document.body.replaceChildren();
+  // A text drag leaves WebKit's button down until the next press, and the page serves the next test
+  // files too: the first press of one of them would arrive as a `pointermove` (#1078).
+  await userEvent.click(document.documentElement, { force: true, position: { x: 5, y: 5 } });
+});
 
 const inside = <E extends HTMLElement>(host: Element, selector: string): E =>
   host.querySelector<E>(selector)!;
