@@ -187,9 +187,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       <code>expectedRevision</code> is stale with a conflict that carries the current row, reports
       the revision a write produced, and applies a repeated <code>intent_id</code> once,
       because a write whose answer was lost is sent again. What it answers to the repeat is under
-      <a href="/sync-policy/#server">The server is bring-your-own</a>. When an id is deleted and
-      created again, its revision goes on above the last one it had and does not start at 1 again:
-      the store could not tell the new row from an older version of the deleted one.
+      <a href="/sync-policy/#server">The server is bring-your-own</a>.
     </li>
     <li>
       A <code>SyncSource</code>: the feed of the server's rows. Its <code>start(sink)</code> calls
@@ -294,9 +292,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       comes back online.
     </li>
     <li>
-      The package has no server, so the check of a write's revision is your server's to make.
-      <code>examples/reference-server</code> is a small one to read, for a single process; see
-      <a href="/sync-policy/#server">The server is bring-your-own</a>.
+      The package has no server, so no server-side revision check ships with it.
     </li>
   </ul>
 
