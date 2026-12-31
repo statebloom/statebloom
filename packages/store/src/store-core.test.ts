@@ -5,7 +5,7 @@ import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { expectStoreCore, scriptedSubmitPort } from '@statebloom/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryBuilder } from './client-db.js';
-import { compileTables, type StoreTables } from './core-tables.js';
+import { compileTables, type StoreTable, type StoreTables } from './core-tables.js';
 import { openEngine, type PgliteEngine } from './engine.js';
 import type { WritePathCoordinator } from './intent/coordinator.js';
 import { CREATE_INTENTS_TABLE } from './intent/table.js';
@@ -1251,6 +1251,27 @@ describe('the table map of a store core', () => {
     tables: { ...TABLES, notes: { ...TABLES.notes, ...entry } },
   });
 
+  /** `SCHEMA` and `TABLES` with one more table, whose rows belong to the project of a note. */
+  const withDependents = (table: string, columns: string, project: StoreTable['project']) => ({
+    schema: {
+      ...SCHEMA,
+      sql: `${SCHEMA.sql}\nCREATE TABLE ${table} (id text PRIMARY KEY, revision integer NOT NULL, ${columns});\n`,
+    },
+    tables: { ...TABLES, [table]: { columns: [], project, workspace: null } },
+  });
+
+  it('boots with keys of different types that Postgres compares, and revokes by them', async () => {
+    const { core, ofKind } = setup(
+      withDependents('comments', 'note_id bigint', { column: 'note_id', through: 'notes' })
+    );
+    await core.handle(BOOT);
+    await core.handle(sync(row(1, 'one')));
+    await engines[0]?.query(`INSERT INTO comments VALUES ('c', 1, 1)`);
+    await core.handle({ kind: 'revokeProject', requestId: 'r', scope: { projectId: PROJECT } });
+    expect(ofKind('answered')).toHaveLength(1);
+    expect((await engines[0]?.query('SELECT id FROM comments'))?.rows).toEqual([]);
+  });
+
   it.each<[string, Partial<StoreCoreOptions<Note, 'notes'>>, RegExp]>([
     [
       'an unlogged table that the map leaves out',
@@ -1301,6 +1322,24 @@ describe('the table map of a store core', () => {
       'workspace: null beside an overlay with workspace_id',
       altered('', '', { workspace: null }),
       /notes has workspace: null/,
+    ],
+    [
+      'a workspace column that can be NULL',
+      altered('workspace_id uuid NOT NULL', 'workspace_id uuid'),
+      /workspace_id of notes can be NULL/,
+    ],
+    [
+      'a dependent key that Postgres cannot compare with the id of its pivot',
+      withDependents('comments', 'note_id text', { column: 'note_id', through: 'notes' }),
+      /compare the column note_id of comments with id of notes/,
+    ],
+    [
+      'a link whose second key Postgres cannot compare with the id of its pivot',
+      withDependents('links', 'from_id bigint, to_id uuid', {
+        columns: ['from_id', 'to_id'],
+        through: 'notes',
+      }),
+      /compare the column to_id of links with id of notes/,
     ],
   ])('fails the boot for %s', async (_name, options, message) => {
     const { core, ofKind } = setup(options);

@@ -60,7 +60,8 @@ const write = (
     pick,
     table,
   });
-const sync = (foreign: fc.Arbitrary<'delete' | 'edit' | 'none'>) =>
+type Foreign = Extract<Action, { kind: 'sync' }>['foreign'];
+const sync = (foreign: fc.Arbitrary<Foreign>) =>
   fc.record({
     foreign,
     isRepeated: fc.boolean(),
@@ -80,6 +81,19 @@ const revoke = fc.record({
   scope: fc.constantFrom(1 as const, 1 as const, 2 as const, 2 as const, 'workspace' as const),
 });
 
+const foreign: fc.Arbitrary<Foreign> = fc.constantFrom(
+  'none',
+  'none',
+  'none',
+  'edit',
+  'edit',
+  'delete',
+  'delete',
+  'remake',
+  'restart',
+  'claim'
+);
+
 const action: fc.Arbitrary<Action> = fc.oneof(
   { arbitrary: write(fc.boolean()), weight: 8 },
   {
@@ -93,12 +107,13 @@ const action: fc.Arbitrary<Action> = fc.oneof(
         'busy',
         'limited',
         'lost',
-        'unheard'
+        'unheard',
+        'blank'
       ),
     }),
     weight: 8,
   },
-  { arbitrary: sync(fc.constantFrom('none', 'none', 'edit', 'delete')), weight: 5 },
+  { arbitrary: sync(foreign), weight: 5 },
   { arbitrary: settle, weight: 4 },
   {
     arbitrary: fc.record({
@@ -117,23 +132,182 @@ const answer = (...verdicts: Extract<Action, { kind: 'answer' }>['verdict'][]) =
 const sent = fc.constant(true);
 const update = fc.constant('update' as const);
 
+const patternAt = (at: number): string => STATEMENTS[at]?.source ?? '';
+
 /** A fault that waits for one of the statements whose pattern `isMeant`. */
 const faultAt = (isMeant: (pattern: string) => boolean) =>
   fc
-    .constantFrom(...STATEMENTS.keys().filter((at) => isMeant(STATEMENTS[at]?.source ?? '')))
+    .constantFrom(...STATEMENTS.keys().filter((at) => isMeant(patternAt(at))))
     .map((at): Action => ({ after: 0, at, isLasting: false, kind: 'fault' }));
+
+const statement = (pattern: string): number => {
+  const at = STATEMENTS.findIndex((it) => it.source === pattern);
+  if (at < 0) throw new Error(`no statement has the pattern ${pattern}`);
+  return at;
+};
+/** The statements of a sync step that delete, of its rows and of the log. */
+const DELETES_TASK = statement('^DELETE FROM "tasks" WHERE "id"');
+const COLLECTS = statement('^DELETE FROM statebloom_intents WHERE id');
+const project = fc.constantFrom(1 as const, 2 as const);
+const other = (it: 1 | 2): 1 | 2 => (it === 1 ? 2 : 1);
+
+/** What was behind the defects of #1102 to #1109. */
+const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
+  // Another client deletes the row of a confirmed write and makes it again, and changes it once more before
+  // the next write of the page.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constantFrom('update', 'update', 'delete')),
+        sync(fc.constantFrom('remake', 'restart', 'restart', 'restart')),
+        write(sent, update),
+        answer('judge', 'overtaken', 'overtaken')
+      )
+      .map(([it, batch, next, verdict]): Action[] => {
+        const { pick: row, table: of } = it;
+        // The last of the deleted rows is the one the page deleted.
+        const remade = { ...batch, pick: it.op === 'delete' ? -1 : row, table: of };
+        return [
+          { ...it, isStale: false },
+          { kind: 'answer', verdict: 'judge' },
+          { ...remade, what: 'changes' },
+          ...(batch.isSplit ? [{ ...remade, foreign: 'none' as const }] : []),
+          { ...next, isStale: false, pick: row, table: of },
+          verdict,
+        ];
+      }),
+    weight: 6,
+  },
+  // A port that resolves without a verdict.
+  {
+    arbitrary: fc.tuple(write(sent), answer('blank')).map((its): Action[] => its),
+    weight: 2,
+  },
+  // An edit fails while the feed's delete of its row is stored, and a revocation waits behind it.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constant('create' as const)),
+        write(fc.boolean(), update),
+        // The edit stores the confirmed create again with itself.
+        faultAt((it) => it === '^WITH .*INSERT INTO statebloom_intents .*"tasks"'),
+        project,
+        fc.nat({ max: 3 }),
+        sync(fc.constant('delete'))
+      )
+      .map(([it, edit, fault, scope, n, batch]): Action[] => [
+        { ...it, pick: scope - 1, table: 'tasks' },
+        { kind: 'answer', verdict: 'judge' },
+        ...(n > 0 ? [fault] : []),
+        { ...edit, during: COLLECTS, pick: -1, table: 'tasks' },
+        ...(n !== 1 ? [{ during: COLLECTS, kind: 'revoke' as const, scope }] : []),
+        { ...batch, isSplit: false, pick: -1, table: 'tasks', what: 'changes' },
+      ]),
+    weight: 7,
+  },
+  // Two flushes: one repeats the create of a task whose id another client took, and one has reached the
+  // comment on it. The server refuses the create while the feed's delete of the other task is stored.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constant('create' as const)),
+        write(fc.constant(false), update),
+        write(fc.constant(false), fc.constant('create' as const)),
+        sync(fc.constant('claim'))
+      )
+      .map(([task, edit, comment, batch]): Action[] => {
+        const feed = {
+          ...batch,
+          isSplit: false,
+          pick: -1,
+          table: 'tasks',
+          what: 'changes',
+        } as const;
+        return [
+          { ...task, table: 'tasks' },
+          { kind: 'answer', verdict: 'unheard' },
+          feed,
+          { ...edit, pick: 0, table: 'tasks' },
+          { ...comment, pick: -1, table: 'comments' },
+          { isUp: true, kind: 'connection' },
+          { isUp: true, kind: 'connection' },
+          { during: DELETES_TASK, kind: 'answer', verdict: 'refuse' },
+          { during: DELETES_TASK, kind: 'answer', verdict: 'unheard' },
+          { ...feed, foreign: 'delete' },
+        ];
+      }),
+    weight: 5,
+  },
+  // Another client takes the id of a refused create, for a task of another project, and its comment arrives.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constant('create' as const)),
+        answer('refuse', 'refuse', 'unheard'),
+        sync(fc.constant('claim')),
+        project,
+        fc.boolean()
+      )
+      .map(([task, verdict, batch, scope, isFirst]): Action[] => [
+        { ...task, pick: other(scope) - 1, table: 'tasks' },
+        verdict,
+        { ...batch, isSplit: false, pick: scope - 1, table: 'comments', what: 'changes' },
+        { kind: 'revoke', scope: isFirst ? scope : other(scope) },
+      ]),
+    weight: 3,
+  },
+  // A new task that refers to one of another project, and a comment on it, beside a conflict that makes the
+  // revocation look at the whole log.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, update),
+        write(fc.boolean(), fc.constant('create' as const)),
+        write(fc.boolean(), fc.constant('create' as const)),
+        project
+      )
+      .map(([it, task, comment, scope]): Action[] => [
+        { ...it, isStale: false },
+        { kind: 'answer', verdict: 'overtaken' },
+        { ...task, table: 'tasks' },
+        { ...comment, pick: -1, table: 'comments' },
+        { kind: 'revoke', scope },
+      ]),
+    weight: 2,
+  },
+  // An answer, a write or a revocation in the middle of a step.
+  {
+    arbitrary: fc
+      .tuple(
+        fc.oneof(write(sent), answer('judge', 'refuse', 'blank', 'lost'), revoke),
+        fc.constantFrom(...STATEMENTS.keys()),
+        fc.oneof(sync(foreign), answer('judge', 'overtaken'))
+      )
+      .map(([it, during, step]): Action[] => [{ ...it, during }, step]),
+    weight: 3,
+  }
+);
 
 /** Actions that seldom come together by chance. */
 const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   { arbitrary: action.map((it) => [it]), weight: 12 },
   // A fault that waits for one statement.
-  { arbitrary: faultAt(() => true).map((it) => [it]), weight: 6 },
+  { arbitrary: faultAt(() => true).map((it) => [it]), weight: 9 },
   // A project's revocation that fails half-way, with a conflict or a create to attribute.
   {
     arbitrary: fc
       .tuple(
         write(sent, fc.constantFrom('update', 'update', 'create')),
-        faultAt((it) => /SELECT|RETURNING|\(id = |\\\("(?:task_id|id|project_id)/.test(it)),
+        fc.oneof(
+          {
+            arbitrary: faultAt((it) =>
+              /SELECT|RETURNING|\(id = |\\\("(?:task_id|id|project_id)/.test(it)
+            ),
+            weight: 9,
+          },
+          // The one that deletes a conflict alone.
+          { arbitrary: faultAt((it) => it.includes('(id = ')), weight: 1 }
+        ),
         fc.constantFrom(1 as const, 2 as const)
       )
       .map(([it, fault, scope]): Action[] => [
@@ -143,7 +317,7 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         { kind: 'revoke', scope },
         { kind: 'revoke', scope: scope === 1 ? 2 : 1 },
       ]),
-    weight: 6,
+    weight: 8,
   },
   // The same for the workspace.
   {
@@ -204,13 +378,13 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   {
     arbitrary: fc
       .tuple(
-        faultAt((it) => /^\^(?:WITH|UPDATE)/.test(it)),
+        faultAt((it) => /^\^(?:WITH|UPDATE|INSERT INTO statebloom_intents)/.test(it)),
         write(fc.boolean(), update),
         fc.constantFrom('both', 'note', 'title'),
-        answer('judge')
+        answer('judge', 'judge', 'blank')
       )
       .map(([fault, it, field, verdict]): Action[] => [fault, it, { ...it, field }, verdict]),
-    weight: 4,
+    weight: 6,
   },
   // A comment on a task the server refuses.
   {
@@ -229,26 +403,39 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         verdict,
       ]),
     weight: 4,
-  }
+  },
+  { arbitrary: scenario, weight: 4 }
 );
 
-/** `overlap`: how often of 4 an action starts before the store has come to rest from the one before. */
+/**
+ * `overlap`: how often of 4 an action starts before the store has come to rest from the one before. With 0,
+ * none starts in the middle of a step either.
+ */
 const sequence = (overlap: number): fc.Arbitrary<Sequence> =>
   fc.record({
     actions: fc
-      .array(fc.tuple(phrase, fc.nat({ max: 3 })), {
-        maxLength: SIZE.maxActions,
-        minLength: 1,
-        size: 'max',
-      })
-      .map((phrases) =>
-        phrases
+      .tuple(
+        // Most sequences open with a scenario: a revocation before it leaves little to play it on.
+        fc.oneof(
+          { arbitrary: fc.constant([]), weight: 1 },
+          { arbitrary: fc.tuple(fc.tuple(scenario, fc.nat({ max: 3 }))), weight: 5 }
+        ),
+        fc.array(fc.tuple(phrase, fc.nat({ max: 3 })), {
+          maxLength: SIZE.maxActions,
+          minLength: 1,
+          size: 'max',
+        })
+      )
+      .map(([opening, phrases]) =>
+        [...opening, ...phrases]
           .flatMap(([its, n]) =>
             its.map((it): Action => (n < overlap ? { ...it, overlaps: true } : it))
           )
+          .filter((it) => overlap > 0 || it.during === undefined)
           .slice(0, SIZE.maxActions)
       ),
     ids: fc.constantFrom('integer', 'uuid'),
+    isCrossed: fc.boolean(),
   });
 
 /** The seeded fault each invariant has to find, in the engine or the server of the test. */

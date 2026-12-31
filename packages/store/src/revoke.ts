@@ -28,7 +28,7 @@ export interface RevokeProjectOptions<V extends object> {
  * sibling of {@link revokeWorkspace}.
  *
  * One transaction deletes the project's rows, every intent for its entities, queued and unsent writes
- * included, and every conflict not known to be another project's (`deleteProject` says how each is found).
+ * included, and every conflict not known to be of another project or of none (`deleteProject` says how each is found).
  * Once it is stored, the coordinator drops all of it from memory: none of those writes is sent, overlays
  * or is listed as a conflict or a reject, and a flush parked on a submit of one of them drops the server's
  * answer and goes on with the other writes. A write of another entity that was sent before this and is

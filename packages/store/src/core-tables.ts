@@ -2,6 +2,7 @@
 // tables whose batches the coordinator adopts, and what a revocation deletes. Each names a table's id
 // and revision columns, so they are read from one place, and a contradiction is an error of the boot.
 import type { TableFacts } from './catalog.js';
+import type { PgliteTransaction } from './engine.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import type {
   RevokeProjectScopedTables,
@@ -13,7 +14,7 @@ import type { EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
 import type { StoreRequest } from './protocol.js';
 import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
-import { LIBRARY_TABLES } from './store-tables.js';
+import { LIBRARY_TABLES, quoteIdent } from './store-tables.js';
 import type { BaseTableSinkEntry } from './sync/base-table-sink.js';
 
 /**
@@ -55,7 +56,8 @@ export interface StoreTable {
   /** The table's version column. Default: the overlay's, or else `'revision'`. */
   readonly revisionColumn?: string;
   /**
-   * The column with the workspace id, or null for a table that is not scoped to the workspace: a
+   * The column with the workspace id, which must be NOT NULL: a revocation would leave a row that names no
+   * workspace. Or null for a table that is not scoped to the workspace: a
    * workspace the user lost access to then leaves the table's rows in place. Null is refused when the
    * overlay has the scope column `workspace_id`.
    */
@@ -216,14 +218,45 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
   return { entities, projectTables, scopedTables, sink };
 }
 
+/** SQLSTATE of `=` between two types that have none. */
+const UNDEFINED_FUNCTION = '42883';
+
+/** Throws when Postgres cannot compare a column with the id it refers to, which every revocation of a project does. */
+async function checkPivotKeys(
+  db: Pick<PgliteTransaction, 'query'>,
+  projectTables: RevokeProjectScopedTables
+): Promise<void> {
+  for (const [table, resolution] of Object.entries(projectTables)) {
+    if (!('pivot' in resolution)) continue;
+    const { pivot } = resolution;
+    const columns = resolution.kind === 'via-pivot' ? [resolution.column] : resolution.columns;
+    for (const column of columns) {
+      try {
+        await db.query(
+          `SELECT true FROM ${quoteIdent(table)} WHERE ${quoteIdent(column)} IN ` +
+            `(SELECT ${quoteIdent(pivot.idColumn)} FROM ${quoteIdent(pivot.table)}) LIMIT 0`
+        );
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== UNDEFINED_FUNCTION) throw error;
+        throw new ClientSchemaError(
+          `[store] Postgres cannot compare the column ${column} of ${table} with ${pivot.idColumn} of ` +
+            `${pivot.table}, which it refers to, so no project could be revoked: give both the same type`
+        );
+      }
+    }
+  }
+}
+
 /**
- * Throws `ClientSchemaError` for a table of the database that `sink` does not list, since a revocation would
- * leave its rows, and for one that a sync cannot write as `sink` says. `found` is the database's tables.
+ * Throws `ClientSchemaError` for a table of the database `db` that `tables` does not list, since a revocation
+ * would leave its rows, for one that a sync cannot write as `tables` says, and for one whose rows a revocation
+ * could not find. `found` is the database's tables.
  */
-export function checkDatabase(
+export async function checkDatabase(
+  db: Pick<PgliteTransaction, 'query'>,
   found: ReadonlyMap<string, TableFacts>,
-  sink: CoreTables['sink']
-): void {
+  { projectTables, scopedTables, sink }: CoreTables
+): Promise<void> {
   const listed = new Set([...LIBRARY_TABLES, ...sink.map((it) => it.table)]);
   const unlisted = [...found.keys()].filter((table) => !listed.has(table));
   if (unlisted.length > 0) {
@@ -255,6 +288,13 @@ export function checkDatabase(
           'remove it'
       );
     }
+    const workspace = scopedTables[table];
+    if (typeof workspace === 'string' && !facts.notNull.includes(workspace)) {
+      throw new ClientSchemaError(
+        `[store] the workspace column ${workspace} of ${table} can be NULL, and a revocation would leave ` +
+          'such a row: make the column NOT NULL'
+      );
+    }
     // An empty `deleted_at` is right for a feed that sends a `delete` in its place.
     const dropped = facts.plain.filter((it) => it !== 'deleted_at' && !written.includes(it));
     if (dropped.length > 0) {
@@ -264,6 +304,7 @@ export function checkDatabase(
       );
     }
   }
+  await checkPivotKeys(db, projectTables);
 }
 
 /**

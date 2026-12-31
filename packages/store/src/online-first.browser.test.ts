@@ -16,9 +16,12 @@ const TIMEOUT = scaled(90_000);
 
 describe.each([chromium, firefox, webkit])('a synced store', (type) => {
   const suite = browserSuite(type, served);
+  // Playwright's WebKit fails `getDirectory()` in a context without a profile on disk, so there the test
+  // cannot look at the private file system, and its name does not say that it did.
+  const withFiles = type !== webkit;
 
   it(
-    `writes nothing to IndexedDB, OPFS or localStorage in ${type.name()}`,
+    `writes nothing to ${withFiles ? 'IndexedDB, OPFS' : 'IndexedDB'} or localStorage in ${type.name()}`,
     async () => {
       const page = await suite.tab();
       await page.evaluate(async () => {
@@ -32,16 +35,23 @@ describe.each([chromium, firefox, webkit])('a synced store', (type) => {
         await harness.emit('unsent');
       });
       await expect.poll(() => page.evaluate(() => harness.titles())).toEqual(['answered']);
-      expect(await page.evaluate(() => harness.stored())).toEqual([]);
+      const stored = () => page.evaluate((options) => harness.stored(options), { withFiles });
+      expect(await stored()).toEqual([]);
 
       // The scan does see what a page stores.
-      await page.evaluate(async () => {
-        localStorage.setItem('a', '1');
-        const { promise, resolve } = Promise.withResolvers<void>();
-        indexedDB.open('b').onsuccess = () => resolve();
-        await promise;
-      });
-      expect(await page.evaluate(() => harness.stored())).toEqual(['database b', 'item a']);
+      await page.evaluate(
+        async (options) => {
+          localStorage.setItem('a', '1');
+          const { promise, resolve } = Promise.withResolvers<void>();
+          indexedDB.open('b').onsuccess = () => resolve();
+          await promise;
+          if (!options.withFiles) return;
+          const root = await navigator.storage.getDirectory();
+          await root.getFileHandle('c', { create: true });
+        },
+        { withFiles }
+      );
+      expect(await stored()).toEqual(['database b', ...(withFiles ? ['file c'] : []), 'item a']);
     },
     TIMEOUT
   );

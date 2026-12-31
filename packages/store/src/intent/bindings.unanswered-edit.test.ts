@@ -22,6 +22,8 @@ CREATE TABLE comments (id text PRIMARY KEY, task_id text, body text, revision in
 const PIVOT = { idColumn: 'id', projectColumn: 'project_id', table: 'tasks' };
 const ACK: ServerResult<Row> = { kind: 'ack', rebaseSiblings: true, serverRevision: 1 };
 const COMMENT = asEntityId('new');
+/** JSON holds it, and `jsonb` refuses it. */
+const UNSTORABLE = '\u0000';
 
 /** Two ways the feed says that the comment is gone. The snapshot was taken before the server had it. */
 const GONE: ReadonlyArray<readonly [string, ReadonlyArray<RowChange>]> = [
@@ -103,11 +105,11 @@ async function open() {
       ).toEqual(stored);
       return stored;
     },
-    revokeOther: () =>
+    revoke: (projectId = 'other') =>
       revokeProject({
         coordinator,
         engine,
-        projectId: asProjectId('other'),
+        projectId: asProjectId(projectId),
         scopedTables: {
           comments: { column: 'task_id', idColumn: 'id', kind: 'via-pivot', pivot: PIVOT },
           tasks: { column: 'project_id', idColumn: 'id', kind: 'direct' },
@@ -163,7 +165,7 @@ describe.each(GONE)('a confirmed create that %s leaves out', (_name, gone) => {
     await store.emit('later', op, change);
 
     await store.feed(gone);
-    await store.revokeOther();
+    await store.revoke();
 
     expect(await store.held()).toEqual(['create', 'later']);
     expect(store.shown()).toBe(change['body']);
@@ -209,11 +211,66 @@ describe.each(GONE)('a confirmed create that %s leaves out', (_name, gone) => {
 
     await store.feed(gone);
     await edited;
-    await store.revokeOther();
+    await store.revoke();
 
     expect(await store.held()).toEqual(['create', 'edit']);
     expect(store.shown()).toBe('edited');
     await store.coordinator.flush();
     expect(await store.held()).toEqual([]);
   });
+
+  it('goes with an edit made while the batch is stored that cannot be stored itself', async () => {
+    const store = await open();
+    let edited: Promise<unknown> | undefined;
+    store.whileStoring(() => {
+      edited = store.emit('edit', 'update', { body: UNSTORABLE }).catch((error: unknown) => error);
+    });
+
+    await store.feed(gone);
+    expect(await edited).toBeInstanceOf(Error);
+
+    expect(store.shown()).toBeUndefined();
+    expect(await store.held()).toEqual([]);
+    // A later edit does not bring it back.
+    await store.emit('later', 'update', { body: 'later' });
+    expect(await store.held()).toEqual(['later']);
+  });
+
+  it('stays while another edit made during the batch is still to be stored', async () => {
+    const store = await open();
+    let edits: Promise<unknown> | undefined;
+    store.whileStoring(() => {
+      edits = Promise.allSettled([
+        store.emit('refused', 'update', { body: UNSTORABLE }),
+        store.emit('edit', 'update', { body: 'edited' }),
+      ]);
+    });
+
+    await store.feed(gone);
+    expect(await edits).toMatchObject([{ status: 'rejected' }, { status: 'fulfilled' }]);
+
+    expect(await store.held()).toEqual(['create', 'edit']);
+    expect(store.shown()).toBe('edited');
+  });
+
+  it.each<readonly [string, ReadonlyArray<string>]>([
+    ['kept', []],
+    ['other', ['create', 'edit']],
+  ])(
+    'is judged by a revocation of the project %s that comes before an edit made during the batch',
+    async (project, left) => {
+      const store = await open();
+      let steps: Promise<unknown> | undefined;
+      store.whileStoring(() => {
+        const revoked = store.revoke(project);
+        steps = Promise.all([revoked, store.emit('edit', 'update', { body: 'edited' })]);
+      });
+
+      await store.feed(gone);
+      await steps;
+
+      expect(await store.held()).toEqual(left);
+      expect(store.shown()).toBe(left.length > 0 ? 'edited' : undefined);
+    }
+  );
 });

@@ -436,6 +436,31 @@ describe('an onSubmitError that throws', () => {
   });
 });
 
+describe('a submit that resolves without a verdict', () => {
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['an answer of another kind', { kind: 'ok' }],
+  ])('is a failed attempt: %s', async (_name, answer) => {
+    const errors: unknown[] = [];
+    const { c, edit, sentNow } = setup(
+      ['a', 'b'],
+      // What a port without types can give.
+      (id, attempt) => (id === 'a' && attempt === 1 ? (answer as unknown as Answer) : ACK),
+      { onSubmitError: (id, error) => errors.push([id, error]) }
+    );
+    await edit('a', 'b');
+    await c.flush();
+    expect(sentNow()).toEqual(['a', 'b']);
+    expect(statuses(c)).toEqual(['queued', 'confirmed']);
+    expect(errors).toEqual([['a', expect.any(TypeError)]]);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sentNow()).toEqual(['a']);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
+  });
+});
+
 describe('a submit that never settles', () => {
   it('is given up at the deadline: its write is queued again and the next one is sent', async () => {
     const errors: Array<[string, unknown]> = [];

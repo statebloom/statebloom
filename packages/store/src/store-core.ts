@@ -335,7 +335,7 @@ function buildCore<V extends object, Table extends string>(
         ...(tracing && { trace: tracing.settings }),
       });
       const columns = await readTables(engine);
-      checkDatabase(columns, tables.sink);
+      await checkDatabase(engine, columns, tables);
       if (req.optimistic) numbered = [...integerIdTables(schema.entities, columns)];
       timer.mark('schema-loaded');
       const store: Opened<V, Table> = {

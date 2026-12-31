@@ -53,6 +53,11 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   revision INTEGER NOT NULL CHECK (revision >= 1)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS bookmarks_workspace ON bookmarks (workspace_id);
+-- The last revision of each deleted bookmark: one created again under its id goes on from there.
+CREATE TABLE IF NOT EXISTS deleted_bookmarks (
+  id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS applied_intents (
   workspace_id TEXT NOT NULL,
   intent_id TEXT NOT NULL,
@@ -75,7 +80,11 @@ export function openBookmarks(file: string): Bookmarks {
     held: db.prepare('SELECT * FROM bookmarks WHERE id = ?'),
     insert: db.prepare(
       `INSERT INTO bookmarks (id, workspace_id, folder_id, title, url, sort_order, revision)
-       VALUES (?, ?, ?, ?, ?, ?, 1) RETURNING *`
+       VALUES (?, ?, ?, ?, ?, ?,
+         coalesce((SELECT revision + 1 FROM deleted_bookmarks WHERE id = ?), 1)) RETURNING *`
+    ),
+    keepRevision: db.prepare(
+      'INSERT OR REPLACE INTO deleted_bookmarks SELECT id, revision FROM bookmarks WHERE id = ?'
     ),
     remember: db.prepare(
       'INSERT INTO applied_intents (workspace_id, intent_id, revision) VALUES (?, ?, ?)'
@@ -96,10 +105,18 @@ export function openBookmarks(file: string): Bookmarks {
     if (write.op === 'create') {
       if (held !== undefined) return { answer: { reason: 'exists', kind: 'refused' } };
       const { folder_id, sort_order, title, url } = write.row;
-      const row = sql.insert.get(id, workspaceId, folder_id, title, url, sort_order) as unknown;
+      const row = sql.insert.get(
+        id,
+        workspaceId,
+        folder_id,
+        title,
+        url,
+        sort_order,
+        id
+      ) as unknown as Row;
       return {
-        answer: { revision: 1, kind: 'accepted' },
-        change: { op: 'upsert', row: row as Row },
+        answer: { revision: row.revision, kind: 'accepted' },
+        change: { op: 'upsert', row },
       };
     }
     // A bookmark of another workspace is none that this user may hear of.
@@ -113,6 +130,7 @@ export function openBookmarks(file: string): Bookmarks {
       return { answer: { current, revision, kind: 'conflict' } };
     }
     if (write.op === 'delete') {
+      sql.keepRevision.run(id);
       sql.remove.run(id);
       return {
         answer: { revision: undefined, kind: 'accepted' },

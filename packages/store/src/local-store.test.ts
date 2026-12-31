@@ -231,6 +231,29 @@ describe('createLocalStore — reactivity', () => {
     expect(runs).toBe(1);
   });
 
+  it('an effect that throws is reported, and costs neither the write nor the other readers', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mistake = new Error('a mistake in the application');
+    const { effect, factory } = trackingSignals();
+    const store = createLocalStore<Doc>({ signalFactory: factory });
+    let isArmed = false;
+    effect(() => {
+      store.project(DOC);
+      if (isArmed) throw mistake;
+    });
+    const read: number[] = [];
+    effect(() => void read.push(store.log.intents.length));
+    const told: number[] = [];
+    store.subscribe((log) => told.push(log.intents.length));
+    isArmed = true;
+    const id = store.update(DOC, { title: 'first', status: 'todo' });
+    expect(store.log.intents.map((it) => it.id)).toEqual([id]);
+    expect(read).toEqual([0, 1]);
+    expect(told).toEqual([1]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith('[store] a reader failed:', mistake);
+    logged.mockRestore();
+  });
+
   it('a read inside an effect still subscribes it to the log', () => {
     const { effect, factory } = trackingSignals();
     const store = createLocalStore<Doc>({ signalFactory: factory });
@@ -292,6 +315,53 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
     expect(syncedProjection).toEqual(localProjection);
     expect(syncedProjection?.optimistic).toBe(true);
     expect(syncedProjection?.value.status).toBe('blocked');
+  });
+});
+
+describe('the change of a write', () => {
+  interface Note {
+    at?: Date;
+    status?: string | undefined;
+    tags?: string[];
+    title: string;
+  }
+  const seeded = () =>
+    createLocalStore<Note>({
+      base: { [DOC]: { revision: 5, value: { status: 'open', title: 'base' } } },
+      signalFactory: plainSignalFactory,
+    });
+
+  it('is kept as it was when update was called', () => {
+    const store = seeded();
+    const change = { tags: ['a'], title: 'first' };
+    store.update(DOC, change);
+    change.title = 'mutated';
+    change.tags.push('b');
+    expect(store.project(DOC)?.value).toEqual({ status: 'open', tags: ['a'], title: 'first' });
+  });
+
+  it('leaves a field that holds undefined as it was, as in the synced tier', async () => {
+    const store = seeded();
+    const coordinator = createWritePathCoordinator<Note, string>({
+      entities: { local: 'id' },
+      initial: store.log,
+      persistence: inMemoryPersistence<Note>(),
+      submit: neverSettlingPort<Note>(),
+      workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
+    });
+    store.update(DOC, { status: undefined, title: 'x' });
+    const [intent] = store.log.intents;
+    if (intent === undefined) throw new Error('nothing was written');
+    expect(intent.change).toStrictEqual({ title: 'x' });
+    await coordinator.emit({ ...intent, change: { status: undefined, title: 'x' } });
+    expect(store.project(DOC)?.value).toStrictEqual({ status: 'open', title: 'x' });
+    expect(store.project(DOC)).toStrictEqual(coordinator.project('local', DOC));
+  });
+
+  it('is refused, changing nothing, when JSON cannot store it', () => {
+    const store = seeded();
+    expect(() => store.update(DOC, { at: new Date(0) })).toThrow(/JSON cannot store.*"at"/);
+    expect(store.stepCount()).toBe(0);
   });
 });
 
@@ -690,6 +760,33 @@ describe('the live log lets go of settled intents', () => {
     logged.mockRestore();
   });
 
+  it('a listener that subscribes itself again is called once per write', () => {
+    const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
+    let calls = 0;
+    let off = (): void => {};
+    const listener = (): void => {
+      calls += 1;
+      if (calls > 10) return; // else a failure would never end
+      off();
+      off = store.subscribe(listener);
+    };
+    off = store.subscribe(listener);
+    store.update(DOC, { title: 'x' });
+    expect(calls).toBe(1);
+    store.update(DOC, { title: 'y' });
+    expect(calls).toBe(2);
+  });
+
+  it('a listener that another one unsubscribes meanwhile is not called', () => {
+    const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
+    let calls = 0;
+    let off = (): void => {};
+    store.subscribe(() => off());
+    off = store.subscribe(() => (calls += 1));
+    store.update(DOC, { title: 'x' });
+    expect(calls).toBe(0);
+  });
+
   it('without reentrancy each listener is called once per write', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     let a = 0;
@@ -798,6 +895,68 @@ describe('surfaced conflicts (clearConflict / adoptConflict)', () => {
     expect(store.log.conflicts).toEqual([]);
     expect(store.project(DOC)).toBeUndefined();
     expect(store.projectionAt(DOC, store.stepCount())).toBeUndefined();
+  });
+
+  describe('about a row that was deleted and made again, beside an older conflict', () => {
+    /** The server starts again at revision 1; its row is then changed by somebody else, to revision 2. */
+    function recreated(oldRevision = 5) {
+      const store = createLocalStore<Doc>({
+        signalFactory: plainSignalFactory,
+        base: { 'doc-1': { revision: 1, value: { title: 'base', status: 'open' } } },
+      });
+      const old = store.update(DOC, { title: 'mine' });
+      store.applyServerResult(old, {
+        kind: 'conflict',
+        serverRevision: oldRevision,
+        serverValue: { title: 'deleted since', status: 'deleted since' },
+      });
+      const remove = store.emit({
+        auditLabel: 'doc.delete',
+        change: {},
+        entityId: DOC,
+        entityTable: 'local',
+        expectedRevision: oldRevision,
+        id: asIntentId('remove'),
+        op: 'delete',
+        createdAt: 1,
+      });
+      store.applyServerResult(remove, { kind: 'ack', serverRevision: 7, rebaseSiblings: true });
+      const again = store.update(DOC, { title: 'again', status: 'open' });
+      store.applyServerResult(again, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
+      const edit = store.update(DOC, { title: 'mine again' });
+      store.applyServerResult(edit, {
+        kind: 'conflict',
+        serverRevision: 2,
+        serverValue: { title: 'again', status: 'theirs' },
+      });
+      return { edit, old, store };
+    }
+
+    it('adoptConflict takes the new row, and never the deleted one', () => {
+      const { edit, old, store } = recreated();
+      store.adoptConflict(edit);
+      const value = { title: 'again', status: 'theirs' };
+      const adopted = { optimistic: false, revision: 2, value };
+      expect(store.project(DOC)).toEqual(adopted);
+      expect(store.projectionAt(DOC, store.stepCount())).toEqual(adopted);
+      store.adoptConflict(old);
+      expect(store.project(DOC)).toEqual(adopted);
+      expect(store.log.conflicts).toEqual([]);
+    });
+
+    // At 2 the deleted row had the revision the new one has now.
+    it.each([5, 2])('a write that keeps mine goes over the new row (deleted at %d)', (revision) => {
+      const { edit, store } = recreated(revision);
+      const mine = store.update(DOC, { title: 'mine again' }, { expectedRevision: 2 });
+      store.clearConflict(edit);
+      store.applyServerResult(mine, { kind: 'ack', serverRevision: 3, rebaseSiblings: true });
+      expect(store.project(DOC)).toEqual({
+        optimistic: false,
+        revision: 3,
+        value: { title: 'mine again', status: 'theirs' },
+      });
+      expect(store.projectionAt(DOC, store.stepCount())?.value).toEqual(store.project(DOC)?.value);
+    });
   });
 
   it('a later write after adopting is computed against the adopted revision', () => {

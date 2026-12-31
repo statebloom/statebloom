@@ -92,7 +92,7 @@ describe.each([chromium, firefox, webkit])('a store whose WebAssembly file', (ty
       let answer: unknown;
       const booting = boot(page, { bootTimeoutMs: scaled(60_000) }).then((it) => (answer = it));
       await asked;
-      await page.evaluate(() => harness.stored()); // the page answers meanwhile
+      await page.evaluate(() => harness.stored({ withFiles: false })); // the page answers meanwhile
       expect(answer).toBeUndefined();
       release();
       expect(await booting).toBe('ready');

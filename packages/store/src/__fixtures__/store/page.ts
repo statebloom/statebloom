@@ -77,14 +77,16 @@ const harness = {
   flush: () => opened().flush(),
   /** How many writes have no answer from the server. */
   pending: async (): Promise<number> => (await opened().syncState()).pending,
-  /** The names of all that the browser stores for the origin. */
-  async stored(): Promise<string[]> {
+  /** The names of all that the browser stores for the origin, with the files of its private file system when
+   * `withFiles`. It rejects when the browser does not let the page look at one of them. */
+  async stored({ withFiles }: { withFiles: boolean }): Promise<string[]> {
     const databases = (await indexedDB.databases()).map(({ name }) => `database ${name}`);
     const items = Object.keys(localStorage).map((key) => `item ${key}`);
     const files: string[] = [];
-    // Playwright's WebKit fails this call in a context without a profile on disk.
-    const root = await navigator.storage.getDirectory().catch(() => undefined);
-    if (root !== undefined) for await (const name of root.keys()) files.push(`file ${name}`);
+    if (withFiles) {
+      const root = await navigator.storage.getDirectory();
+      for await (const name of root.keys()) files.push(`file ${name}`);
+    }
     return [...databases, ...files, ...items].sort();
   },
 };

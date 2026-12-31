@@ -54,7 +54,7 @@ const edit = (id: string, table: string, entityId: string, change: Partial<Row>)
 });
 
 function setup(
-  answer: (id: string, attempt: number) => Answer,
+  answer: (id: string, attempt: number) => Answer | Promise<Answer>,
   options: {
     entities?: EntityTables;
     intents?: ReadonlyArray<Intent<Partial<Row>>>;
@@ -89,6 +89,89 @@ const statuses = (c: WritePathCoordinator<Row>) =>
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
+
+// Whether the parent is there is read when a flush takes the write, and again when the claim has its turn
+// behind the steps ahead of it.
+describe('a write whose parent goes while its claim waits', () => {
+  /**
+   * The answer to the create of task 1 was lost, and the feed has its row. One flush repeats the create.
+   * Another one takes the comment on the task while the feed's delete of the row is being stored.
+   */
+  async function claimDuringDelete(onDelete: (answerTask: (answer: Answer) => void) => void) {
+    const repeated = Promise.withResolvers<Answer>();
+    const other = Promise.withResolvers<Answer>();
+    const stored: Array<IntentChange<Row>> = [];
+    let isDeleting = false;
+    const { c, sent } = setup(
+      (id, attempt) => {
+        if (id === 'other') return other.promise;
+        if (id !== 'tasks 1') return id === 'settled' ? { ...CREATED, serverRevision: 2 } : CREATED;
+        return attempt === 1 ? Promise.reject(new Error('lost')) : repeated.promise;
+      },
+      {
+        async write(changes) {
+          if (isDeleting && changes.some((it) => it.op === 'remove')) {
+            isDeleting = false;
+            onDelete(repeated.resolve);
+            other.reject(new Error('lost'));
+            await vi.advanceTimersByTimeAsync(0);
+          }
+          stored.push(...changes);
+        },
+      }
+    );
+    await c.emit(create('tasks', '1'));
+    await c.flush();
+    await c.applySync('tasks', asEntityId('1'), { title: 'new' }, 1);
+    await c.applySync('tasks', asEntityId('2'), { title: 'two' }, 1);
+    await c.emit(edit('settled', 'tasks', 'old', { title: 'mine' }));
+    await c.emit(edit('other', 'tasks', '2', { title: 'mine' }));
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    const flushes = [c.flush(), c.flush()];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(['tasks 1', 'tasks 1', 'settled', 'other']);
+
+    isDeleting = true;
+    await c.applySyncBatch([
+      { deleted: true, entityId: asEntityId('1'), entityTable: 'tasks' },
+      { entityId: asEntityId('old'), entityTable: 'tasks', revision: 2, value: { title: 'mine' } },
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    /** The last status its row got. */
+    const statusStored = (id: string) =>
+      stored
+        .flatMap((it) => {
+          if (it.op === 'insert') return it.intent.id === id ? [it.intent.status] : [];
+          if (it.op === 'remove' || it.set.status === undefined) return [];
+          return it.ids.some((own) => own === id) ? [it.set.status] : [];
+        })
+        .at(-1);
+    return { answerTask: repeated.resolve, c, flushes, sent, statusStored };
+  }
+
+  it('is not sent when it was refused with the parent', async () => {
+    const { c, flushes, sent, statusStored } = await claimDuringDelete((answerTask) =>
+      answerTask(REFUSED)
+    );
+    await Promise.all(flushes);
+    expect(sent).not.toContain('comments 1');
+    expect(c.listRejects().map((it) => it.intentId)).toEqual(['tasks 1', 'comments 1']);
+    expect(statuses(c)).toMatchObject({ 'comments 1': 'rejected' });
+    expect(statusStored('comments 1')).toBe('rejected');
+  });
+
+  it('waits for the answer to the create of the parent', async () => {
+    const { answerTask, c, flushes, sent, statusStored } = await claimDuringDelete(() => {});
+    expect(sent).not.toContain('comments 1');
+    expect(statusStored('comments 1')).toBe('queued');
+
+    answerTask(CREATED);
+    await Promise.all(flushes);
+    expect(sent.at(-1)).toBe('comments 1');
+    expect(statuses(c)).toMatchObject({ 'comments 1': 'confirmed' });
+    expect(statusStored('comments 1')).toBe('confirmed');
+  });
+});
 
 describe('a write that names a parent the server does not have yet', () => {
   it('is sent once the parent is confirmed, while an unrelated write goes in the same flush', async () => {

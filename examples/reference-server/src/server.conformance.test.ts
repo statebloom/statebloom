@@ -108,6 +108,29 @@ describe('the reference server', () => {
     expect(mine.status).toBe(409); // it is still there
   });
 
+  it('goes on with the revisions of a bookmark that is deleted and created again', async () => {
+    const path = `${BOOKMARKS}/folders/${FOLDER}/bookmarks`;
+    const id = crypto.randomUUID();
+    const change = (expected_revision: number) => ({
+      expected_revision,
+      intent_id: crypto.randomUUID(),
+    });
+    const at = (rev: number) => ({ body: { bookmark: { rev } } });
+    const item = `${BOOKMARKS}/bookmarks/${id}`;
+
+    expect(await request(path, { body: create(id) })).toMatchObject(at(1));
+    const edited = await request(item, { body: { ...change(1), title: 'New' }, method: 'PATCH' });
+    expect(edited).toMatchObject(at(2));
+    for (const revision of [3, 4]) {
+      const removed = await request(item, { body: change(revision - 1), method: 'DELETE' });
+      expect(removed.status).toBe(204);
+      expect(await request(path, { body: create(id) })).toMatchObject(at(revision));
+    }
+    // An edit made on the first bookmark does not land on the last.
+    const stale = await request(item, { body: { ...change(1), title: 'Old' }, method: 'PATCH' });
+    expect(stale.status).toBe(409);
+  });
+
   it('refuses a request it cannot read, and one with a field it would drop', async () => {
     const path = `${BOOKMARKS}/folders/${FOLDER}/bookmarks`;
     const id = crypto.randomUUID();

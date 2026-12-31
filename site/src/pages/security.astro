@@ -329,7 +329,8 @@ const value = policyHeader({
     its worker, with the writes that are not sent yet. It writes nothing to IndexedDB, the origin private
     file system or <code>localStorage</code>, and the copy ends with the page
     (<a href={at('store/src/online-first.browser.test.ts')}><code>online-first.browser.test.ts</code></a>,
-    "writes nothing to IndexedDB, OPFS or localStorage").
+    "writes nothing to IndexedDB, OPFS or localStorage"). In WebKit the test does not cover the private file
+    system, which Playwright's build does not let it read.
   </p>
   <p><strong>What StateBloom does not protect:</strong></p>
   <ul>
@@ -399,7 +400,7 @@ const value = policyHeader({
       and the data goes with it
       (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>shutDown</code>;
       <a href={at('store/src/client.emit.test.ts')}><code>client.emit.test.ts</code></a>,
-      "settles every pending emit on destroy").
+      "settles every pending emit on dispose").
       <a href={storeReadme('users-and-sign-out')}>Users and sign-out</a> has the details.
     </li>
     <li>

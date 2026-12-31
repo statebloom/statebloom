@@ -156,7 +156,9 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * looping `applySync` when reconciling more than one authoritative row from the same sync batch.
    * An entry older than the row held for its entity, in base or earlier in the batch, is ignored.
    * A delete entry drops the entity's base row, and when the batch ends with the entity deleted and none of
-   * its writes unanswered, its confirmed intents are collected. The intents {@link collectGarbage} collects go in
+   * its writes unanswered, its confirmed intents are collected. So are they when a row follows the delete, in
+   * the batch or in a later one, whatever is unanswered: they were made on the row that is gone.
+   * The intents {@link collectGarbage} collects go in
    * the same delete. The delete comes first: if it fails this rejects with the base and the
    * log as they were, and the same batch applied again collects them.
    *
@@ -225,7 +227,8 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * table (`EntityTable.parent`). When the server refuses a create, the writes held behind it are
    * refused with it, each listed on `listRejects`.
    *
-   * A failed attempt (the submit throws, or the server answers `retry`) leaves the intent queued and
+   * A failed attempt (the submit throws or resolves without a verdict, or the server answers `retry`)
+   * leaves the intent queued and
    * the flush goes on with the other entities' writes; that entity's later writes stay held. After a
    * `retry` verdict the intent waits out the verdict's delay, counted from the end of the flush, then
    * the coordinator flushes it again; a flush that runs before then does not send it. A `rateLimited`
@@ -300,7 +303,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    */
   onFlushError?: (error: unknown) => void;
   /**
-   * Told about every exception the submit port threw: a transport failure, after which `flush`
+   * Told about every exception the submit port threw, and with a `TypeError` about a port that resolved
+   * with no {@link ServerResult}: a transport failure, after which `flush`
    * queues the intent again, holds the later writes to its entity behind it and goes on with the
    * other entities. The coordinator cannot tell offline from a port that throws for one intent on
    * every attempt; such an intent reaches the retry cap once the server answers other writes and is
@@ -767,7 +771,8 @@ export function buildCoordinator<V extends object, Table extends string = never>
     return again === -1 || intents.indexOf(it) < again;
   }
   // Confirmed writes whose rows a step deleted while a write to their entity was emitted. They stay in the
-  // log, and that emit stores them again with its own.
+  // log, and that emit stores them again with its own. If it fails and no other emit of the entity is
+  // waiting, they leave the log. A revocation before then stores them first: it reads only the store.
   const unstored = new Set<IntentId>();
 
   // Whether the server has not answered some write to the entity `key`, leaving out the writes `without`.
@@ -812,10 +817,10 @@ export function buildCoordinator<V extends object, Table extends string = never>
         return row?.entityTable === reset ? undefined : row;
       };
       const outcome = syncOutcome({ get: held }, entries);
-      const { gone, rows } = outcome;
+      const { gone, remade, rows } = outcome;
       const ids = garbage(
         { get: (key) => rows.get(key) ?? (gone.has(key) ? undefined : held(key)) },
-        (key, it) => gone.has(key) || (isOfDeletedRow(it) && !rows.has(key))
+        (key, it) => gone.has(key) || remade.has(key) || isOfDeletedRow(it)
       );
       const entities = new Map(entitiesOf(ids).map((it) => [rowKey(it.table, it.id), it]));
       for (const entry of entries) {
@@ -926,20 +931,21 @@ export function buildCoordinator<V extends object, Table extends string = never>
 
   // The intents to collect over the rows `base` gives: what `collectGarbage` selects, except a write
   // superseded by an emit still persisting, and the confirmed writes whose row `isDeleted` says the feed
-  // deleted, unless a write to the entity is unanswered.
+  // deleted. While a write to the entity is unanswered they stay, since they alone say which project it
+  // is of, until a new row says so.
   function garbage(
     base: Pick<ReadonlyMap<string, SyncBaseRow<V>>, 'get'>,
     isDeleted: (key: string, it: Intent<Partial<V>>) => boolean
   ): ReadonlyArray<IntentId> {
-    const ids = garbageOver(state.log.intents, base).filter(
-      (id) => !supersededByUnpersisted.has(id)
+    const ids = new Set(
+      garbageOver(state.log.intents, base).filter((id) => !supersededByUnpersisted.has(id))
     );
     for (const it of state.log.intents) {
       if (it.status !== 'confirmed') continue;
       const key = entityKey(it);
-      if (isDeleted(key, it) && !isUnanswered(key)) ids.push(it.id);
+      if (isDeleted(key, it) && (base.get(key) !== undefined || !isUnanswered(key))) ids.add(it.id);
     }
-    return ids;
+    return [...ids];
   }
 
   function currentGarbage(): ReadonlyArray<IntentId> {
@@ -1298,7 +1304,8 @@ export function buildCoordinator<V extends object, Table extends string = never>
   }
 
   // Hands `it` to the port, and rejects when the port has not answered by the deadline: a request can
-  // hang for as long as the browser allows, and the queue would wait with it.
+  // hang for as long as the browser allows, and the queue would wait with it. Also rejects when the port
+  // resolves without a verdict: the server may have applied the write, so it is sent again.
   async function submitInTime(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
     const { promise: expired, reject } = Promise.withResolvers<never>();
     const controller = new AbortController();
@@ -1308,7 +1315,13 @@ export function buildCoordinator<V extends object, Table extends string = never>
       controller.abort(error);
     }, submitTimeoutMs);
     try {
-      return await Promise.race([submitPort.submit(it, controller.signal), expired]);
+      const answer = await Promise.race([submitPort.submit(it, controller.signal), expired]);
+      if (!isVerdict(answer)) {
+        throw new TypeError(
+          '[store] the submit port resolved without a verdict: resolve with an ack, a conflict, a reject or a retry'
+        );
+      }
+      return answer;
     } finally {
       clearTimeout(timer);
     }
@@ -1377,28 +1390,42 @@ export function buildCoordinator<V extends object, Table extends string = never>
       round.attempted.add(it.id);
       claimed.add(it.id);
       state.update(key, (log) => claim(log, it.id));
+      const unclaim = (): void => {
+        claimed.delete(it.id);
+        if (!sentBefore) state.update(key, (log) => release(log, it.id));
+      };
       // If its row cannot be written the port never saw it, so the next flush takes it again and a
       // later write may supersede it. The caller sees the failure.
       await commit(
         'claim',
-        () => ({
-          store: () =>
-            persistence.write([{ op: 'update', ids: [it.id], set: { status: 'pending' } }]),
-          apply() {
-            claimed.delete(it.id);
-            retries.sent(it.id);
-            state.update(key, (log) => submit(log, it.id));
-            sampleQueued();
-          },
-          changed: { entities: [entityOf(it)], tables: [] },
-        }),
         () => {
-          claimed.delete(it.id);
-          if (!sentBefore) state.update(key, (log) => release(log, it.id));
-        }
+          // A step ahead of this one may have refused the write with its parent, revoked it, or left it
+          // waiting for a parent whose row has gone.
+          if (state.get(it.id)?.status !== 'queued' || heldBehind(it) !== undefined) {
+            unclaim();
+            return undefined;
+          }
+          return {
+            store: () =>
+              persistence.write([{ op: 'update', ids: [it.id], set: { status: 'pending' } }]),
+            apply() {
+              claimed.delete(it.id);
+              retries.sent(it.id);
+              state.update(key, (log) => submit(log, it.id));
+              sampleQueued();
+            },
+            changed: { entities: [entityOf(it)], tables: [] },
+          };
+        },
+        unclaim
       );
       if (revocationGeneration !== generation) return;
-      if (revokedWhilePending(it.id)) continue;
+      if (state.get(it.id)?.status !== 'pending') {
+        // Not claimed after all: the loop looks at it again as the log has it now.
+        round.attempted.delete(it.id);
+        work.push(it.id);
+        continue;
+      }
       if (pausedUntil > now()) {
         // The server limited the rate of every write while the claim was stored. This one goes back unsent; its
         // row stays `pending`, which an overlay shows the same way.
@@ -1704,6 +1731,11 @@ export function buildCoordinator<V extends object, Table extends string = never>
             for (const id of ids) supersededByUnpersisted.set(id, by);
             state.update(key, (it) => supersede(it, new Set(ids)));
           }
+          // The writes this emit was to store again: with no other emit to do it, only the log has them.
+          if (!isUnanswered(key)) {
+            const { intents: left } = state.of(key);
+            dropIntents(left.filter((it) => unstored.has(it.id)).map((it) => it.id));
+          }
           transitioned();
           returned(created);
           intentTraces.delete(created.id);
@@ -1745,6 +1777,12 @@ export function buildCoordinator<V extends object, Table extends string = never>
       let revoked!: RevokedWrites; // `commit` rejects when `purge` does
       return commit('revoke', () => ({
         async store() {
+          // `purge` reads from the store which writes are of the project.
+          const again = [...unstored].flatMap((id) => state.get(id) ?? []);
+          if (again.length > 0) {
+            await persistence.write(again.map((intent) => ({ op: 'insert', intent })));
+            for (const { id } of again) unstored.delete(id);
+          }
           revoked = await purge();
         },
         apply() {
@@ -1814,6 +1852,23 @@ export function internalsOf<V extends object>(
  */
 function timerDelay(retryAfterMs: number): number {
   return retryAfterMs >= 1 && retryAfterMs <= MAX_TIMER_MS ? retryAfterMs : DEFAULT_RETRY_AFTER_MS;
+}
+
+const VERDICTS: Readonly<Record<ServerResult<object>['kind'], true>> = {
+  ack: true,
+  conflict: true,
+  reject: true,
+  retry: true,
+};
+/** Whether a submit port resolved with a {@link ServerResult}: one without types may forget to return it. */
+function isVerdict(answer: unknown): boolean {
+  return (
+    typeof answer === 'object' &&
+    answer !== null &&
+    'kind' in answer &&
+    typeof answer.kind === 'string' &&
+    Object.hasOwn(VERDICTS, answer.kind)
+  );
 }
 
 /** What one flush has done and learned from the server. */

@@ -25,7 +25,8 @@ and what your server has to do.
 - **A reload starts empty.** The store syncs again from your server. A write the server has not answered
   is lost with the page. The browser asks the user first (see "When the user leaves with unsaved writes").
 - **Nothing is written to browser storage**: no IndexedDB, no origin private file system, no
-  `localStorage` (`online-first.browser.test.ts`, in Chromium, Firefox and WebKit).
+  `localStorage`. `online-first.browser.test.ts` checks it in Chromium, Firefox and WebKit, except for the
+  private file system in WebKit, which Playwright's build does not let the test read.
 - **Two tabs share nothing.** Each syncs from the server by itself, and a write in one reaches the other
   through the server. An application with many tabs open can share the connection to its server in a
   `SharedWorker` of its own.
@@ -102,8 +103,13 @@ counts up for each entity. The write is then folded into the entity's row and le
 that nothing answers stays in the log and in memory.
 
 A write needs an id of its own: `update` and `emit` throw for one that a write in `log` or in the time-travel
-history has. When a listener of `subscribe` throws, the error is logged with `console.error`, and the write
-and the other listeners are not affected.
+history has. When a listener of `subscribe`, or an effect that reads the store, throws during a write, the error
+is logged with `console.error`, and the write and the other listeners are not affected. Inside `batch()` the
+effects run when the batch ends, so there the error comes from `batch()`.
+
+The store keeps a copy of the `change`, under the rule of the synced store (see "While the connection is
+down"): a field that holds `undefined` is left as it was, and `update` and `emit` throw for a value JSON cannot
+store, such as a `Date`.
 
 The work of `update`, `applyServerResult` and `project` grows with the unsettled writes of their entity alone.
 The number of other entities does not add to it. `log` and the argument of `subscribe` list every entity, so they are built
@@ -392,6 +398,9 @@ fails for:
   `deleted_at` alone may be left out, for a feed that sends a `delete` when a row is deleted;
 - `workspace: null` on a table whose overlay has the scope column `workspace_id`, since a revocation would
   leave its rows;
+- a `workspace` column that is not `NOT NULL`, since a revocation would leave a row that names no workspace;
+- a column that refers to another table by `through`, whose type Postgres cannot compare with that table's id,
+  such as `text` with `uuid`: every revocation of a project would fail;
 - a foreign key.
 
 ### When a query runs again
@@ -400,8 +409,9 @@ The core runs the query of an open subscription again after a write, an answer o
 retry, a synced batch or a revocation, whether or not a page asked for it. A projection that lists its
 `tables` is run only when one of them changed. List the base table of each overlay it reads, and `statebloom_intents`
 only if the query reads that table itself. A projection without `tables` is run after every change. One with
-`tables: []` says that its rows depend on no table, so no change runs it again. A name the
-schema does not define fails the boot.
+`tables: []` says that its rows depend on no table, so no write, answer or sync runs it again. A revocation
+runs the query of every open subscription again, whatever its `tables` list. A name the schema does not define
+fails the boot.
 
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
 read by one more run, and a synced batch by one run after its last row. These runs are apart from the
@@ -1072,9 +1082,11 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   revocation can tell which project the edit is of. The `delete` is remembered in memory until a row for the
   entity arrives or none of those writes is left. The `confirmed` intents are then collected, at the end of
   the flush that got the last answer or with the write the user discards. A create made after the `delete` is
-  not one of them: it shows until its own row arrives
-  (`intent/bindings.unanswered-edit.test.ts`; `intent/bindings.test.ts`, suite "a delete that arrives while
-  the create is unanswered").
+  not one of them: it shows until its own row arrives. A row for the entity after the `delete`, in the same
+  batch or a later one, is a new row. The `confirmed` intents made on the deleted one are then collected
+  at once, so they neither hide the new row nor rebase an edit of it (`intent/delete.test.ts`, suite "a row
+  that is deleted and made again"; `intent/bindings.unanswered-edit.test.ts`; `intent/bindings.test.ts`,
+  suite "a delete that arrives while the create is unanswered").
 - A `reset` starts a snapshot of the table that may span several batches, and the feed ends it
   with a `snapshot-end` change after the snapshot's last row (`RowChange` in
   `sync/sync-source.ts`). `createSyncBackSink` records the entities the snapshot delivers. At
@@ -1163,6 +1175,11 @@ and HTTP, and its README names the code for each. The application supplies:
   so a base row or synced row at revision 0 is refused (`createLog`, `syncBase`, `createLocalStore`),
   and an update with `expectedRevision` 0 throws. A server that numbers from 0 must
   add one before its rows reach the client.
+- Revisions of an id that keep rising when its row is deleted and created again: the new row is at a
+  higher revision than the deleted one ever had. Keep the last revision of a deleted row, or number
+  all rows from one sequence. When the feed connects again it sends a snapshot, without the `delete`. A row that
+  restarted at 1 then looks like an older version of the row the user edited: the user's confirmed write goes on
+  hiding it, and their next edit can overwrite another user's without a conflict.
 - For deletes, a server that takes a `DELETE` at the adapter's `updatePath`, with `expected_revision` and
   `intent_id` in the body as for a PATCH. `createHttpIntentSubmitPort` hands both to your `send`, which can
   move them to headers when something between drops the body of a DELETE. Answer 204 without a body, or
@@ -1232,7 +1249,8 @@ It prints each case with its rule and what the server did, and throws the same r
 Four rules stay with you, since no answer of a server shows whether it keeps them. The report lists them:
 how long an `intent_id` is remembered, that it is recorded in the transaction of its write, that a server
 which may have committed never answers with a refusal, and that conflicts and the feed hold only rows the
-user may read. For an application without deletes, `deletes: false` moves their cases to that list.
+user may read. Nor does a case create a deleted id again, so test yourself that its revisions keep rising.
+For an application without deletes, `deletes: false` moves their cases to that list.
 
 ### While the connection is down
 
@@ -1248,8 +1266,9 @@ user may read. For an application without deletes, `deletes: false` moves their 
 - A flush nobody awaits, the coordinator's own after a failed attempt, reports its failure (a store that
   cannot write an intent's status) to `onFlushError`; the writes stay queued
   (`intent/coordinator.test.ts`, suite "flush failures reach the application").
-- If `submit` throws, the intent returns to `queued`, the error goes to `onSubmitError`, and the
-  flush goes on with other entities' writes; later writes to the same entity wait behind it. An error
+- If `submit` throws, or resolves without one of the four results, the intent returns to `queued`, the error
+  goes to `onSubmitError`, and the flush goes on with other entities' writes; later writes to the same
+  entity wait behind it. An error
   that `onSubmitError` itself throws is logged with `console.error` and stops nothing. The
   next `flush` replays the write (`intent/coordinator.test.ts`, "requeues a pending intent when the
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
@@ -1301,7 +1320,8 @@ and its rows in the tables listed with a column. The coordinator drops the works
 that has committed (`revoke-workspace.test.ts`).
 
 - `scopedTables` lists every table of the schema: the column with the workspace id, or `null` for a
-  table that is not scoped to the workspace, whose rows stay.
+  table that is not scoped to the workspace, whose rows stay. Declare the column `NOT NULL`, as `createStoreCore`
+  requires: a row that names no workspace stays.
 - It rejects with `RevokeWorkspaceError`, whose `failure` says why, and deletes nothing.
   `'unlisted-table'` means that the list leaves out a table the schema defines, and `'other-workspace'`
   that the id is not that of the store's workspace.
@@ -1314,21 +1334,25 @@ reject (`revoke-delete.test.ts`, "revokeProject and the intent log").
 
 - **Its entities** are those of its rows (the project itself, a `kind: 'self'` entry such as `projects`,
   and the likes of its `tasks` and their `comments`), and its creates that have not synced yet, found by
-  the project column or pivot key in their `change`. Once an entity has a synced row, the row decides: a
+  the project column or pivot key in their `change`. Only the columns that the map gives for the create's own
+  table count. Once an entity has a synced row, the row decides: a
   task that moved to another project keeps its writes, even with its create still in the log.
 - **Ids are compared within their table.** A write names its table (`entityTable`), and the map says what
   its columns refer to. So with integer ids, revoking project 7 leaves alone task 7 of another project,
   and a comment with the id of one of its tasks (`revoke-delete.test.ts`, "with ids that are unique only per
-  table"). In a column the map does not declare, a UUID or another string counts when it is an id of the
-  project, and a number never does. A UUID matches in every spelling; any other id matches exactly.
+  table"). In a server's row, a column that only other tables of the map
+  declare is read as theirs. In a column the map does not declare at all, a UUID or another string counts when it is
+  an id of the project, and a number never does. A UUID matches in every spelling; any other id matches exactly.
 - **A synced row whose pivot has no row here**, such as a comment that arrived before its task, goes when
   a create of the pivot in the log puts it in the project (`revoke-delete.test.ts`, "revokeProject and rows on a
-  task with no synced row").
-- **A row of unknown project.** A comment whose task has neither a row nor a create here may be the
-  project's, so it goes, whichever project it is of. So does every write to it, sent or not, refused ones
+  task with no synced row"). A create the server refused is no such proof: a synced row that names its id is
+  one of unknown project.
+- **A row of unknown project.** A comment whose task has neither a row nor a create here, refused ones apart,
+  may be the project's, so it goes, whichever project it is of. So does every write to it, sent or not, refused ones
   included, and every write to a comment that has neither a row nor a create itself. The same goes for each
   `kind: 'via-pivot'` table. A conflict whose row names another project keeps the entity. A comment that names
-  no task stays. The feed brings back the rows of other projects: see "Start the feed again" below. It
+  no task stays. So does the user's own create of a comment on a task whose create was refused, unless that was in
+  the project. The feed brings back the rows of other projects: see "Start the feed again" below. It
   cannot bring back a write the server never accepted, so an unsent or refused write to such a comment of
   another project is lost.
 - **What it cannot see.** An edit of a `kind: 'direct'` entity, a task for example, with no row and no
@@ -1340,7 +1364,9 @@ reject (`revoke-delete.test.ts`, "revokeProject and the intent log").
 - **Conflicts.** A conflict holds the server's row, and that row can be in the project when the local one
   is gone or still names another project. The conflict is deleted when its row names the project or one of
   its entities, and when it cannot be attributed to any project, such as a comment whose task is not in
-  the store. A conflict of a table with `project: null` goes only when its row names the project. It stays when it is attributable to another project. An entity whose own row is in another
+  the store. It stays when its entity is known to be in another project, or in none: its row, or without one the
+  server's, has NULL for the project or the task, or names a task that is in no project. A conflict of a table with
+  `project: null` goes only when its row names the project. An entity whose own row is in another
   project keeps its other writes, and only the conflicted one goes. An entity with no row that a conflict
   puts in the project loses all its writes (`revoke-delete.test.ts`, "revokeProject and the conflicts of the
   project").
@@ -1442,8 +1468,8 @@ turns it off.
   `conflictNotice` shows it.
 - A navigation inside the page, by a router, unloads nothing and asks nothing. The store goes on sending.
 - It costs one subscription to the sync state from the first write on, the one `subscribeSyncState`
-  listeners share: a message from the worker each time the number of unanswered writes, the rejects or the
-  retried writes change.
+  listeners share: a message from the worker when the number of unanswered writes, the conflicts, the rejects
+  or the retried writes change. Changes made together share one message.
 
 ### Open limitations
 

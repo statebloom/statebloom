@@ -45,13 +45,17 @@ async function boot(options: Partial<StoreOptions> = {}): Promise<StoreHandle<st
   return store;
 }
 
-const write = (it: StoreHandle<string>, id = 'w-1'): Promise<unknown> =>
+const write = (
+  it: StoreHandle<string>,
+  id = 'w-1',
+  change: Record<string, unknown> = { title: 'typed' }
+): Promise<unknown> =>
   it
     .emit({
       id,
       entityTable: 'notes',
       entityId: 'note-1',
-      change: { title: 'typed' },
+      change,
       op: 'update',
       expectedRevision: 1,
       auditLabel: 'note.title.update',
@@ -151,7 +155,8 @@ describe('asking before the page unloads', () => {
     expect(asks()).toBe(false);
   });
 
-  it('goes on asking when a worker that does not answer has the write', async () => {
+  /** A store whose worker has the write `w-1` and did not answer in time. */
+  async function silent(): Promise<StoreHandle<string>> {
     let tick = (): void => {};
     const watchdog = {
       missThreshold: 1,
@@ -165,8 +170,30 @@ describe('asking before the page unloads', () => {
     tick();
     tick();
     expect(await written).toMatchObject({ failure: 'unresponsive' });
+    return opened;
+  }
+
+  it('goes on asking when a worker that does not answer has the write', async () => {
+    await silent();
     expect(asks()).toBe(true); // it may still be stored and sent
     answer({ kind: 'emitted', intentId: 'w-1' });
+    expect(asks()).toBe(false);
+  });
+
+  it('goes on asking for that write when the page refuses the same id with another change', async () => {
+    const opened = await silent();
+    const refused = await write(opened, 'w-1', { at: new Date(0) });
+    expect(refused).toMatchObject({ failure: 'not-stored' });
+    const posted = requests.filter((req) => req.kind === 'emit');
+    expect(posted).toHaveLength(1);
+    expect(asks()).toBe(true);
+    // The answer to the request that was posted still counts as one.
+    answer({
+      context: { failure: 'request', intentId: 'w-1', request: 'emit' },
+      kind: 'error',
+      message: '[store] the store core failed to handle a request',
+      requestId: posted[0]?.requestId ?? '',
+    });
     expect(asks()).toBe(false);
   });
 
