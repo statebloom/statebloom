@@ -1,7 +1,7 @@
-// What `pnpm changeset version` makes of the packages with a peer on `@statebloom/view`, by the
-// repository's own `.changeset/config.json` and manifests (ADR-0040, Decision 3). A copy of them in a
-// temporary workspace gets one changeset and the real command, with the `private` flags off, as they
-// are at a release.
+// What `pnpm changeset version` makes of the packages with a peer on `@statebloom/view` or
+// `@statebloom/store`, by the repository's own `.changeset/config.json` and manifests (ADR-0040,
+// Decision 3). A copy of them in a temporary workspace gets one changeset and the real command, with
+// the `private` flags off, as they are at a release.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { readWorkspaceManifests } from '../lib/publish.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const VIEW = '@statebloom/view';
+const STORE = '@statebloom/store';
 
 interface Manifest {
   name: string;
@@ -31,12 +32,25 @@ const manifests = [...readWorkspaceManifests(REPO_ROOT).values()]
     dir,
     manifest: readJson(join(REPO_ROOT, dir, 'package.json')) as Manifest,
   }));
-const dependents = manifests
-  .filter(({ manifest }) => manifest.peerDependencies?.[VIEW] !== undefined)
-  .map(({ manifest }) => manifest.name);
+const dependentsOf = (peer: string): string[] =>
+  manifests
+    .filter(({ manifest }) => manifest.peerDependencies?.[peer] !== undefined)
+    .map(({ manifest }) => manifest.name);
+const dependents = dependentsOf(VIEW);
+const before = Object.fromEntries(
+  manifests.map(({ manifest }) => [manifest.name, manifest.version])
+);
+const nextMinor = (version: string): string => {
+  const [major, minor] = version.split('.').map(Number);
+  return `${major}.${(minor ?? 0) + 1}.0`;
+};
 
-/** The version of each package after a release of `bumps`, with its peer range on view if it has one. */
-function released(name: string, bumps: Record<string, string>): Record<string, string[]> {
+/** The version of each package after a release of `bumps`, with its range on `peer` if it has one. */
+function released(
+  name: string,
+  bumps: Record<string, string>,
+  peer = VIEW
+): Record<string, string[]> {
   const root = join(scratch, name);
   const write = (path: string, text: string): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -62,21 +76,13 @@ function released(name: string, bumps: Record<string, string>): Record<string, s
         peerDependencies,
         version,
       } = readJson(join(root, dir, 'package.json')) as Manifest;
-      const range = peerDependencies?.[VIEW];
+      const range = peerDependencies?.[peer];
       return [of, range === undefined ? [version] : [version, range]];
     })
   );
 }
 
 describe('a release of @statebloom/view', () => {
-  const before = Object.fromEntries(
-    manifests.map(({ manifest }) => [manifest.name, manifest.version])
-  );
-  const nextMinor = (version: string): string => {
-    const [major, minor] = version.split('.').map(Number);
-    return `${major}.${(minor ?? 0) + 1}.0`;
-  };
-
   it('has the dependents the group of the config names', () => {
     expect(dependents.toSorted()).toEqual([
       '@statebloom/devtools',
@@ -106,5 +112,29 @@ describe('a release of @statebloom/view', () => {
     const ui = released('ui', { '@statebloom/ui': 'minor' });
     expect(ui['@statebloom/ui']?.[0]).toBe(nextMinor(before['@statebloom/ui'] ?? ''));
     expect(ui[VIEW]).toEqual([before[VIEW]]);
+  });
+});
+
+describe('a release of @statebloom/store', () => {
+  const devtools = '@statebloom/devtools';
+
+  it('has devtools as its one dependent', () => {
+    expect(dependentsOf(STORE)).toEqual([devtools]);
+  });
+
+  it('with a minor gives devtools a minor, with the new peer range', () => {
+    const after = released('store-minor', { [STORE]: 'minor' }, STORE);
+    const highest = [before[STORE] ?? '', before[devtools] ?? '']
+      .toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .at(-1);
+    const version = nextMinor(highest ?? '');
+    expect(after[STORE]).toEqual([version]);
+    expect(after[devtools]).toEqual([version, `workspace:^${version}`]);
+    expect(after[VIEW]).toEqual([before[VIEW]]);
+  });
+
+  it('with a patch releases no new devtools', () => {
+    const after = released('store-patch', { [STORE]: 'patch' }, STORE);
+    expect(after[devtools]?.[0]).toBe(before[devtools]);
   });
 });

@@ -6,6 +6,17 @@ StateBloom apps.
 Dev-only overlays for StateBloom: the inspector (⌥⇧I), the render HUD (⌥⇧P), the time-travel panel
 (⌥⇧T) and the signal graph (⌥⇧G).
 
+## Install
+
+```sh
+npm install @statebloom/view @statebloom/store
+npm install --save-dev @statebloom/devtools
+```
+
+`@statebloom/view` and `@statebloom/store` are peer dependencies: the panels read the views and stores of
+your application, so it has one copy of each. Both are required, also for an application that creates no
+store.
+
 ## Setup (one call)
 
 ```ts
