@@ -458,10 +458,10 @@ importers:
       '@statebloom/observe':
         specifier: workspace:*
         version: link:../observe
+    devDependencies:
       '@statebloom/store':
         specifier: workspace:*
         version: link:../store
-    devDependencies:
       '@statebloom/view':
         specifier: workspace:*
         version: link:../view
