@@ -117,6 +117,23 @@ describe('asking before the page unloads', () => {
     expect(asked).toEqual([false]);
   });
 
+  it('no longer asks once a one-shot read reports nothing pending', async () => {
+    const opened = await boot();
+    void write(opened);
+    answer({ kind: 'emitted', intentId: 'w-1' });
+    tellPending(1);
+    const read = opened.syncState();
+    const asked = requests.findLast((req) => req.kind === 'subscribeSyncState');
+    if (asked === undefined) throw new Error('nothing was read');
+    answer({
+      kind: 'syncState',
+      subscriptionId: asked.subscriptionId,
+      state: { conflicts: [], pending: 0, rejects: [], retrying: [] },
+    });
+    await read;
+    expect(asks()).toBe(false);
+  });
+
   it('asks the worker for the sync state once, however many writes there are', async () => {
     const opened = await boot();
     for (const id of ['w-1', 'w-2', 'w-3']) void write(opened, id);

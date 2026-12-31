@@ -626,6 +626,12 @@ export function createSyncedStore<Table extends string = never>(
     if (read !== undefined) {
       pendingSyncStateReads.delete(subscriptionId);
       post({ kind: 'unsubscribeSyncState', subscriptionId });
+      // It can arrive before the one for the shared subscription, and whoever reads nothing pending
+      // may leave the page at once.
+      if (syncStateSubId !== null) {
+        latestSyncState = state;
+        updateUnloadGuard();
+      }
       read.resolve(state);
     } else if (subscriptionId === syncStateSubId) {
       latestSyncState = state;
