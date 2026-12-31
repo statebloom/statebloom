@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-04
 - Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
-  `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export)
+  `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export);
+  2026-12-31 (#1081: `@statebloom/store` is a peer of `devtools`)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -125,13 +126,22 @@ Alternatives:
   one upgrade, for example when the replacement needs a staged migration in the consumer.
 - **A minor of `@statebloom/view` is a minor of the packages with a peer on it** (`ui`, `router`,
   `devtools`, `vite-plugin`, `template-check`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
-  a consumer who stays on the old `view`, so it must not ship in a patch. The six packages are a
-  `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
-  bump and version, so a changeset for `view` alone takes all six from `0.1.0` to `0.2.0`
+  a consumer who stays on the old `view`, so it must not ship in a patch. `view`, those five and `store` are
+  a `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
+  bump and version, so a changeset for `view` alone takes it and the five from `0.1.0` to `0.2.0`
   (`scripts/statebloom-guards/changeset-peers.test.ts`). A patch of `view` releases no dependent, and a
   minor of a dependent does not release `view`. After such a minor the versions of the group differ,
   and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
   so give `view` a `minor` in that release, also when its change is a fix.
+- **A minor of `@statebloom/store` is a minor of `@statebloom/devtools`,** which has a peer on it, for the
+  same reason and by the same group (#1081). `store` is a peer because an application already has it, and
+  the panels read the store handles and intent logs the application made. As an exact dependency, an
+  application on any other `store` version would install two copies. The peer is required, not optional:
+  the entry of `devtools` imports `store` when it loads. Without `store` in the group, `changeset version`
+  would give `devtools` a patch with the new range. A patch of `store` releases no dependent, so an
+  installed `devtools` has to work with every patch of its `store` minor, also in what it imports from
+  `@statebloom/store/internal/inspect` (ADR-0044 §4). As with `view`, a `store` release while the versions
+  of the group differ is a `minor`. `core` and `observe` stay exact dependencies of `devtools`.
 - **Versions stay independent, and the starter is released with what it carries.** `create-statebloom`
   carries a built copy of `view` and names StateBloom packages in its two template `package.json` files. A
   release of any of those, or of what they depend on, needs a changeset of `create-statebloom`, and

@@ -67,6 +67,12 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
 
   <CodeBlock lang="ts" code={devtoolsSample} />
 
+  <p>
+    Install it with <code>npm install --save-dev @statebloom/devtools</code>. It takes
+    <code>@statebloom/view</code> and <code>@statebloom/store</code> as peer dependencies, so the panels
+    read the same copies as your app. Both are required, also for an app that creates no store.
+  </p>
+
   <ul>
     <li>
       <strong>Inspector</strong> (<kbd>⌥⇧I</kbd>): the <a href="/glossary/#intent">intents</a>,

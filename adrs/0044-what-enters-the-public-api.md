@@ -76,6 +76,9 @@ so in its description, and answers the test there. A reviewer declines a name wi
   carries no promise of stability and its documentation says so. An application needs nothing from it: a name
   one does need moves to a supported entry. The module of a store worker imports from `@statebloom/store`
   and `@statebloom/store/worker` (#1026).
+- One `/internal` entry crosses a version range: `@statebloom/devtools` takes `store` as a peer and imports
+  `@statebloom/store/internal/inspect`. A change there that an installed `devtools` cannot take ships in a
+  minor of `store`, not in a patch (ADR-0040, Decision 3).
 
 ### 5. A name without a user is marked
 
