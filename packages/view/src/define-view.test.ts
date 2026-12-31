@@ -6,14 +6,15 @@
 // `define-view-render.test.ts`, `define-view-content.test.ts`, `define-view-cleanup.test.ts` and
 // `define-view-channels.test.ts`.
 import { afterEach, describe, expect, it } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
 import { signal } from './signals.js';
 import { defineView } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
@@ -193,7 +194,7 @@ describe('defineView', () => {
   });
 
   it('a throwing HMR re-derive leaves no controllers from the failed attempt', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       let connects = 0;
@@ -211,25 +212,25 @@ describe('defineView', () => {
       expect(connects).toBe(1);
       // A throwing re-derive is reported as `reload`; the instance is left torn down on its
       // previous generation's state. The failed attempt's controller must not stay attached.
-      expect(applyDefineViewHotUpdate(tag, makeOpts(true)).kind).toBe('reload');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts(true)).kind).toBe('reload');
       connects = 0;
       el.remove();
       // The reconnect retries the swapped-in `state()` (the instance never derived it), which
       // throws again; neither attempt leaves a controller behind to be acquired.
-      expect(() => surfaceReactionErrors(() => document.body.append(el))).toThrow('bad swap');
+      expect(containedErrors(() => document.body.append(el))).toMatchObject([
+        { message: 'bad swap' },
+      ]);
       expect(connects).toBe(0);
-      // Once the edit is fixed, the next reconnect attaches exactly one controller.
-      expect(applyDefineViewHotUpdate(tag, makeOpts(false)).kind).toBe('swapped');
-      el.remove();
-      document.body.append(el);
+      // The edit that fixes it reaches the element, with exactly one controller.
+      expect(applyDefineViewHmrUpdate(tag, makeOpts(false)).kind).toBe('swapped');
       expect(connects).toBe(1);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
   it('still re-derives a state() that returns undefined on an HMR swap', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const runs: string[] = [];
@@ -243,11 +244,11 @@ describe('defineView', () => {
       defineView(makeOpts('gen1'));
       const el = document.createElement(tag);
       mountElement(el, { parent: document.body });
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       expect(runs).toEqual(['gen1', 'gen2']); //
       expect(el.querySelector('.v')?.textContent).toBe('gen2');
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 

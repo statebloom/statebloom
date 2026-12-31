@@ -5,8 +5,8 @@
 //   - the "How do I…?" page (src/pages/how-do-i.astro) renders `HOW_DO_I` itself;
 //   - the table under "What the framework handles for you" in both StateBloom skill copies
 //     (packages/view/skills/statebloom/SKILL.md and the scaffold template's copy) is stamped from it
-//     into a `<!-- generated:how-do-i -->` region by scripts/gen-statebloom-how-do-i.mjs.
-// `node scripts/check-statebloom-generated.mjs` fails when a skill copy's table differs from the
+//     into a `<!-- generated:how-do-i -->` region by scripts/gen-how-do-i.mjs.
+// `node scripts/check-generated.mjs` fails when a skill copy's table differs from the
 // rows or when the page stops rendering them. Edit a row here, then run it with `--write`.
 //
 // A link is checked by site/scripts/lib/link-check.mjs: a `guide` path must be a page (and an
@@ -99,7 +99,7 @@ export const HOW_DO_I = [
     need: 'Routing, and focus, title and announcement on navigation',
     guide: { title: 'Routing', path: '/routing/' },
     example: { label: 'router-demo', repoPath: 'examples/router-demo', tree: true },
-    exports: ['matchRoutes', 'currentMatch', 'createRouteTransition'],
+    exports: ['startRouter'],
     from: '@statebloom/router',
   },
   {
@@ -122,6 +122,13 @@ export const HOW_DO_I = [
     example: { label: 'rename-title.ts', repoPath: 'packages/create-statebloom/template/src/rename-title.ts' },
     exports: ['announce'],
     from: '@statebloom/view',
+  },
+  {
+    need: 'Keyboard shortcuts, and their text for each platform',
+    guide: { title: 'Keyboard shortcuts', path: '/shortcuts/' },
+    example: { label: 'shortcuts.ts', repoPath: 'examples/devtools-demo/src/docs/shortcuts.ts' },
+    exports: ['bindShortcuts', 'shortcutText', 'shortcutAria'],
+    from: '@statebloom/view/shortcuts',
   },
   {
     need: 'Arrow-key focus in a listbox, or in a toolbar or list (set its role)',
@@ -151,11 +158,21 @@ export const HOW_DO_I = [
     from: '@statebloom/testing',
   },
   {
-    need: 'Local-first data with optimistic writes and surfaced conflicts',
-    guide: { title: 'Local-first data', path: '/local-first-data/' },
+    need: "Tests of an application's store, with a scripted server",
+    guide: { title: 'Test a store', path: '/testing/#store' },
+    example: {
+      label: 'todo-store.test.ts',
+      repoPath: 'packages/create-statebloom/template/src/todo-store.test.ts',
+    },
+    exports: ['scriptedSubmitPort', 'pushedSyncSource', 'storeSettled'],
+    from: '@statebloom/testing',
+  },
+  {
+    need: 'A data store with optimistic writes and surfaced conflicts',
+    guide: { title: 'Data store', path: '/data-store/' },
     example: { label: 'todo-store.ts', repoPath: 'packages/create-statebloom/template/src/todo-store.ts' },
     exports: ['createLocalStore'],
-    from: '@statebloom/local-first',
+    from: '@statebloom/store',
   },
   {
     need: 'Escaping untrusted text in templates',
@@ -163,6 +180,41 @@ export const HOW_DO_I = [
     example: { label: 'hello-counter.ts', repoPath: 'packages/create-statebloom/template/src/hello-counter.ts' },
     exports: ['html'],
     from: '@statebloom/view',
+  },
+  {
+    need: 'Elements inside React, Vue, Svelte, Solid, Angular or Preact',
+    guide: { title: 'The components in React', path: '/coming-from-react/#components' },
+    example: { label: 'react.tsx', repoPath: 'examples/framework-interop-conformance/src/samples/react.tsx' },
+    exports: ['defineInput'],
+    from: '@statebloom/ui',
+  },
+  {
+    need: "Properties, attributes and events of an element in a framework's template",
+    guide: { title: 'The components in Vue', path: '/coming-from-vue/#components' },
+    example: { label: 'ProfileForm.vue', repoPath: 'examples/framework-interop-conformance/src/samples/ProfileForm.vue' },
+    exports: ['defineInput', 'definePagination'],
+    from: '@statebloom/ui',
+  },
+  {
+    need: 'Types for the tags in JSX',
+    guide: { title: 'Types for the tags', path: '/coming-from-react/#jsx-types' },
+    example: { label: 'solid.tsx', repoPath: 'examples/framework-interop-conformance/src/samples/solid.tsx' },
+    exports: ['ReactUiElements'],
+    from: '@statebloom/ui/jsx/react',
+  },
+  {
+    need: 'The stylesheet of the elements in an existing application',
+    guide: { title: 'Getting Started', path: '/getting-started/' },
+    example: { label: 'ProfileForm.vue', repoPath: 'examples/framework-interop-conformance/src/samples/ProfileForm.vue' },
+    exports: ['styles.css'],
+    from: '@statebloom/ui',
+  },
+  {
+    need: 'An element in a page that a server renders (defer-hydration)',
+    guide: { title: 'Pages rendered on a server', path: '/coming-from-react/#server-rendering' },
+    example: { label: 'react.tsx', repoPath: 'examples/framework-interop-conformance/src/samples/react.tsx' },
+    exports: ['defineInput'],
+    from: '@statebloom/ui',
   },
   {
     need: 'Inspecting signals, renders and store history',

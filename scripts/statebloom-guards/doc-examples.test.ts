@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkDocExamples } from '../check-doc-examples.mjs';
 import { exampleFromText } from '../../site/scripts/lib/doc-examples.mjs';
-import { documentedClasses, isCheckedClass, utilityOf } from '../lib/statebloom-doc-examples.mjs';
+import { documentedClasses, isCheckedClass, utilityOf } from '../lib/doc-examples.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const tokens = readFileSync(join(ROOT, 'packages/ui/tokens.css'), 'utf8');
 const variants = readFileSync(join(ROOT, 'packages/ui/variants.css'), 'utf8');
 const layout = readFileSync(join(ROOT, 'packages/ui/layout.css'), 'utf8');
 const stylesheets = [tokens, variants, layout];
-const scratch = mkdtempSync(join(tmpdir(), 'statebloom-doc-examples-'));
+const scratch = mkdtempSync(join(tmpdir(), 'doc-examples-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe('documentedClasses', () => {
@@ -69,7 +69,7 @@ describe('checkDocExamples', () => {
   it('passes the spellings the tokens bridge, variants.css states included', async () => {
     const { missing, stale } = await checkDocExamples({
       docs: docs(
-        'Use `bg-success-strong`, `text-app-fg`, `bg-destructive` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
+        'Use `bg-success-strong`, `text-app-fg`, `bg-danger` and class="state-on:bg-surface data-[selected]:bg-accent-soft shadow-raised z-overlay".'
       ),
       stylesheets,
     });
@@ -78,7 +78,7 @@ describe('checkDocExamples', () => {
 
   it('fails a layout class that layout.css does not have, in a class value only', async () => {
     const { missing } = await checkDocExamples({
-      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-vlist">.'),
+      docs: docs('`sb-button` here, and <ul class="sb-cluster sb-colum gallery-virtual-list">.'),
       stylesheets,
     });
     expect(missing.map((m: { cls: string }) => m.cls)).toEqual(['sb-colum']);

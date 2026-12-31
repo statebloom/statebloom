@@ -15,7 +15,7 @@
   "engines": {
     "node": "^22.18 || ^24 || >=26"
   },
-  "description": "StateBloom's dev-only debugging surface as a shippable package: the owned <sb-inspector> (intents/traces/subs/components), the <sb-render-hud> profiler, the <sb-time-travel-panel> scrubber over an IntentLog, and the <sb-signal-graph-panel> (sources, dependents and last change of a signal) — enabled with a single installStatebloomDevtools() call. Depends on @statebloom/view + @statebloom/local-first; dev-only, zero production cost.",
+  "description": "StateBloom's dev-only debugging surface as a shippable package: the owned <sb-inspector> (intents/traces/subs/components), the <sb-render-hud> profiler, the <sb-time-travel-panel> scrubber over an IntentLog, and the <sb-signal-graph-panel> (sources, dependents and last change of a signal) — enabled with a single installStatebloomDevtools() call. Takes @statebloom/view and @statebloom/store as peers; dev-only, zero production cost.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -46,13 +46,14 @@
   },
   "dependencies": {
     "@statebloom/core": "workspace:*",
-    "@statebloom/local-first": "workspace:*",
     "@statebloom/observe": "workspace:*"
   },
   "peerDependencies": {
+    "@statebloom/store": "workspace:^0.1.0",
     "@statebloom/view": "workspace:^0.1.0"
   },
   "devDependencies": {
+    "@statebloom/store": "workspace:*",
     "@statebloom/view": "workspace:*",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/node": "^26.6.5",

@@ -6,11 +6,12 @@ import { defineBreadcrumb } from './breadcrumb.js';
 import { defineCallout } from './callout.js';
 import { defineCard } from './card.js';
 import { defineDataList } from './data-list.js';
-import { defineEmptyState } from './emptyState.js';
-import { defineErrorState } from './errorState.js';
+import { defineEmptyState } from './empty-state.js';
+import { defineErrorState } from './error-state.js';
 import { defineItem } from './item.js';
 import { definePagination } from './pagination.js';
 import { defineProgress } from './progress.js';
+import { defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice } from './reject-notice.js';
 import { defineSideNav } from './side-nav.js';
 import { defineSkeleton } from './skeleton.js';
@@ -26,6 +27,7 @@ type Tag =
   | 'sb-breadcrumb'
   | 'sb-callout'
   | 'sb-card'
+  | 'sb-conflict-notice'
   | 'sb-data-list'
   | 'sb-empty-state'
   | 'sb-error-state'
@@ -71,6 +73,7 @@ const fixture = <K extends Tag>(
 });
 
 const store = { acknowledgeReject: () => {} };
+const conflictStore = { clearConflict: () => {} };
 const crumbs = [
   { href: '#home', label: 'Home' },
   { href: '#reports', label: 'Reports' },
@@ -155,9 +158,22 @@ export const FIXTURES: readonly Fixture[] = [
     [{ label: 'Upload', value: 60 }, 'aria-valuenow="60"']
   ),
   fixture(
+    'sb-conflict-notice',
+    defineConflictNotice,
+    '[data-conflict-notice]',
+    [
+      { conflicts: [{ fields: [], intentId: 'a' }], keepMine: () => {}, store: conflictStore },
+      'data-conflict-id="a"',
+    ],
+    [
+      { conflicts: [{ fields: [], intentId: 'b' }], keepMine: () => {}, store: conflictStore },
+      'data-conflict-id="b"',
+    ]
+  ),
+  fixture(
     'sb-reject-notice',
     defineRejectNotice,
-    '[data-sb-reject-notice]',
+    '[data-reject-notice]',
     [{ reapply: () => {}, rejects: [{ intentId: 'a' }], store }, 'data-reject-id="a"'],
     [{ reapply: () => {}, rejects: [{ intentId: 'b' }], store }, 'data-reject-id="b"']
   ),
@@ -172,8 +188,8 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-skeleton',
     defineSkeleton,
     '[aria-hidden]',
-    [{ shape: 'block' }, 'h-24'],
-    [{ shape: 'circle' }, 'w-10']
+    [{ shape: 'block' }, 'sb:h-24'],
+    [{ shape: 'circle' }, 'sb:w-10']
   ),
   fixture(
     'sb-sparkline',

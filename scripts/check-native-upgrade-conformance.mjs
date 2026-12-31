@@ -19,7 +19,7 @@
 // runtime package, serves it, drives each engine, and asserts every recorded scenario passed.
 //
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`) on every push and pull request, and
-// on demand as `pnpm check:native-upgrade`. It needs the three Playwright engines:
+// on demand as `pnpm check:native-upgrade-conformance`. It needs the three Playwright engines:
 // `pnpm exec playwright install chromium firefox webkit`.
 //
 // When an engine's fixture never reaches its ready condition, the failure lists the page errors,
@@ -29,17 +29,17 @@
 // No extra dependencies: `@playwright/test` (chromium/firefox/webkit) is an existing root
 // devDependency. Scratch content lives under `os.tmpdir()` only and is removed on every exit path:
 // a passing run, a failing run and an interrupt. Server/browser cleanup closes the exact handles
-// this script started, never a `pkill -f` pattern match (see `create-statebloom-smoke.mjs`'s
+// this script started, never a `pkill -f` pattern match (see `check-create-statebloom-smoke.mjs`'s
 // `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
-import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { constants as osConstants, tmpdir } from 'node:os';
-import { dirname, extname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInherit } from './lib/run.mjs';
+import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -54,7 +54,7 @@ const FIXTURE_DIR = join(__dirname, 'native-upgrade-conformance');
 // `node_modules` (its real, pinned dependency, not this script's), so these are the same bytes any
 // consumer's bundler would use. It is vendored whole-package into the scratch server root with a
 // trailing-slash import map entry, so every subpath resolves without enumerating each one. Unlike
-// `create-statebloom-nobuild-check.mjs`'s CDN approach, this never touches the network, so the
+// `check-create-statebloom-nobuild.mjs`'s CDN approach, this never touches the network, so the
 // check does not depend on esm.sh being reachable.
 // lit-html is the runtime's only bare import on this page: `flush-trace.js` loads
 // `@statebloom/observe` only where `process.env.NODE_ENV` can be read, which a browser page without
@@ -79,14 +79,6 @@ async function findLitHtmlPackageDir() {
     dir = parent;
   }
 }
-
-const CONTENT_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-};
 
 // The nine required scenarios, plus the pre-upgrade rich-property replay check the fixture proves
 // through real interaction rather than a plain read-back, plus scenario 10: a compound part whose
@@ -115,14 +107,6 @@ const ENGINES = [
   { name: 'firefox', launcher: firefox },
   { name: 'webkit', launcher: webkit },
 ];
-
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
 
 async function buildRuntimeDist() {
   runInherit('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], repoRoot);
@@ -160,38 +144,6 @@ async function stageServerRoot(scratchRoot) {
   await writeFile(join(serverRoot, 'fixture.html'), rewrittenHtml, 'utf8');
 
   return serverRoot;
-}
-
-function startStaticServer(serverRoot) {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((req, res) => {
-      (async () => {
-        try {
-          const url = new URL(req.url ?? '/', 'http://localhost');
-          const requestPath = url.pathname === '/' ? '/fixture.html' : url.pathname;
-          const filePath = join(serverRoot, decodeURIComponent(requestPath));
-          const body = await readFile(filePath);
-          const contentType = CONTENT_TYPES[extname(filePath)] ?? 'application/octet-stream';
-          res.writeHead(200, { 'Content-Type': contentType });
-          res.end(body);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('not found');
-        }
-      })();
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => {
-      if (error) reject(error);
-      else resolvePromise();
-    });
-  });
 }
 
 /**
@@ -341,7 +293,9 @@ async function main() {
     });
   }
 
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const engineResults = [];
   try {

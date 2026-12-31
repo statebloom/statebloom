@@ -109,7 +109,7 @@ describe('the table of accessibility features', () => {
       ...sources,
       checkExceptions: [{ check: 'target-size', issue: 56, section: 'badge' }],
     };
-    expect(statuses(evidenceOf(), excepted)['Target size']).toBe(
+    expect(statuses(evidenceOf(), excepted as never)['Target size']).toBe(
       `tested with open bugs ${bug(56)}`
     );
   });
@@ -117,7 +117,12 @@ describe('the table of accessibility features', () => {
   it.each([
     [
       'a gallery check that is no longer listed',
-      { gallery: sources.gallery.replace("'target-size',", '') },
+      {
+        gallery: {
+          ...sources.gallery,
+          checks: sources.gallery.checks.filter((name) => name !== 'target-size'),
+        },
+      },
       'no longer runs "target-size"',
     ],
     ['a test that is gone', { test: () => null }, 'has no test of'],

@@ -63,12 +63,88 @@ describe('guard options', () => {
   });
 });
 
+describe('agent-guidance', () => {
+  const budget = (ceiling: number, reason = 'why') => ({
+    'AGENTS.md': 'é\n',
+    'scripts/statebloom-guards/agent-guidance-budget.json': JSON.stringify({
+      'AGENTS.md': { ceiling, reason },
+    }),
+  });
+
+  it('counts bytes, and prints the size and the ceiling of a file that is over', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3))]).status).toBe(0);
+    const over = guard('agent-guidance', ['--root', fixture(budget(2))]);
+    expect(over.status).toBe(1);
+    expect(over.out).toContain('AGENTS.md: 3 bytes, ceiling 2, 1 over');
+  });
+
+  it('does not pass without a reason, or without the file', () => {
+    expect(guard('agent-guidance', ['--root', fixture(budget(3, ''))]).status).toBe(2);
+    const { 'AGENTS.md': _, ...noFile } = budget(3);
+    expect(guard('agent-guidance', ['--root', fixture(noFile)]).status).toBe(2);
+  });
+});
+
+describe('removed-exports', () => {
+  const entry =
+    '**Breaking:** Renamed export: `createCell` from `@statebloom/view` to `signal` from\n  `@statebloom/view`. Migration: call `signal`\n  with the value.';
+  const changelog = `# @statebloom/view\n\n## 0.2.0\n\n### Minor Changes\n\n- abc1234: ${entry}\n\n## 0.1.0\n\nFirst.\n`;
+  const row = {
+    name: 'createCell',
+    importPath: '@statebloom/view',
+    version: '0.2.0',
+    replacement: { name: 'signal', importPath: '@statebloom/view' },
+    migration: 'call `signal` with the value.',
+  };
+  const tree = (rows: object[], files: Record<string, string>) =>
+    fixture({
+      'packages/view/package.json': '{"name":"@statebloom/view","version":"0.2.0"}',
+      'packages/view/removed-exports.json': JSON.stringify(rows),
+      '.changeset/README.md': 'Renamed export: `old` from `@statebloom/view`.',
+      ...files,
+    });
+  const check = (rows: object[], files: Record<string, string>) =>
+    guard('removed-exports', ['--root', tree(rows, files)]);
+  const released = { 'packages/view/CHANGELOG.md': changelog };
+
+  it('passes when every marked export has its row, and with an empty table', () => {
+    expect(check([row], released).out).toContain('OK removed-exports');
+    expect(check([], {}).status).toBe(0);
+  });
+
+  it.each([
+    ['no row', [], 'has no row'],
+    ['a row of another version', [{ ...row, version: '0.3.0' }], '"version" must be "0.2.0"'],
+    ['another replacement', [{ ...row, replacement: undefined }], '"replacement" must be'],
+    ['another migration', [{ ...row, migration: 'Nothing.' }], '"migration" must be'],
+    ['a row no entry marks', [row, { ...row, name: 'other' }], 'no changelog entry'],
+  ])('fails on %s', (_, rows, message) => {
+    const result = check(rows, released);
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain(message);
+  });
+
+  it('reads a pending changeset, whose version is the next one of the package', () => {
+    const pending = {
+      '.changeset/cell.md': `---\n'@statebloom/view': minor\n---\n\n${entry}\n`,
+    };
+    expect(check([], pending).out).toContain('has no row');
+    expect(check([{ ...row, version: '0.3.0' }], pending).status).toBe(0);
+    expect(check([row], pending).out).toContain('later than 0.2.0');
+  });
+
+  it('fails on a mark it cannot read', () => {
+    const unread = changelog.replace('`createCell` from `@statebloom/view` to', 'createCell to');
+    expect(check([], { 'packages/view/CHANGELOG.md': unread }).out).toContain('cannot read');
+  });
+});
+
 describe('design-tokens', () => {
   // The shipped tokens.css: every named z-*/shadow-* utility is compiled against it.
   const tokensCss = readFileSync(join(REPO_ROOT, 'packages/ui/tokens.css'), 'utf8');
   const ok = {
     'packages/ui/tokens.css': tokensCss,
-    'packages/ui/src/a.ts': "export const c = 'bg-success-soft z-overlay ms-2';\n",
+    'packages/ui/src/a.ts': "export const c = 'sb:bg-success-soft sb:z-overlay sb:ms-2';\n",
   };
 
   it('passes semantic utilities, comments that name a banned one, tag names and the icon registry', () => {
@@ -85,11 +161,12 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts': [
-        "export const z = 'z-base z-raised z-sticky md:z-overlay z-toast z-dev z-auto';",
-        "export const s = 'shadow-raised shadow-sticky shadow-overlay shadow-toast';",
-        "export const t = 'hover:shadow-md shadow-none shadow-accent-strong';",
+        "export const z = 'sb:z-base sb:z-raised sb:z-sticky sb:md:z-overlay sb:z-toast sb:z-dev sb:z-auto';",
+        "export const s = 'sb:shadow-raised sb:shadow-sticky sb:shadow-overlay sb:shadow-toast';",
+        "export const t = 'sb:hover:shadow-md sb:shadow-none sb:shadow-accent-strong';",
         "export const css = 'z-index: 1; box-shadow: none';",
-        "export const f = 'drop-shadow-md inset-shadow-sm';",
+        "export const style = { 'z-index': '1' };",
+        "export const f = 'sb:drop-shadow-md sb:inset-shadow-sm';",
         '',
       ].join('\n'),
       // Test files do not ship and are not compiled into styles.css.
@@ -101,9 +178,9 @@ describe('design-tokens', () => {
   });
 
   it.each([
-    ['a layer tier', 'z-foo'],
-    ['a layer tier behind a variant', 'md:z-foo'],
-    ['an elevation token', 'shadow-foo'],
+    ['a layer tier', 'sb:z-foo'],
+    ['a layer tier behind a variant', 'sb:md:z-foo'],
+    ['an elevation token', 'sb:shadow-foo'],
   ])('fails on %s with no theme key (%s)', (_, cls) => {
     const rel = 'packages/view/src/x.ts';
     const root = fixture({ ...ok, [rel]: `export const a = 1;\nexport const c = '${cls} p-2';\n` });
@@ -169,9 +246,9 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts':
-        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--sb-focus-ring)] " +
-        'ring-offset-2 group-focus-within:outline-focus ' +
-        "forced-colors:aria-expanded:outline-2 bg-overlay';\n",
+        "export const c = 'sb:focus-visible:ring-focus sb:focus:ring-[color:var(--sb-focus-ring)] " +
+        'sb:ring-offset-2 sb:group-focus-within/sb:outline-focus ' +
+        "sb:forced-colors:aria-expanded:outline-2 sb:bg-overlay';\n",
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);
   });
@@ -215,6 +292,8 @@ describe('design-tokens', () => {
     ['design-token-inline-svg', 'packages/ui/src/x.ts', 'export const s = `<svg>`;\n'],
     ['design-token-z-index', 'packages/ui/src/x.ts', "export const c = 'z-[100]';\n"],
     ['design-token-logical-properties', 'packages/ui/src/x.ts', "export const c = 'ml-2';\n"],
+    ['design-token-class-prefix', 'packages/ui/src/x.ts', "export const c = 'px-4';\n"],
+    ['design-token-class-prefix', 'packages/view/src/x.ts', 'html`<b class="flex p-2">`;\n'],
   ])('fails on a planted %s violation', (id, rel, content) => {
     const result = guard('design-tokens', ['--root', fixture({ ...ok, [rel]: content })]);
     expect(result.status).toBe(1);
@@ -339,7 +418,7 @@ describe('layout-animations', () => {
 describe('aria-styling', () => {
   const ok = {
     'packages/ui/src/a.ts':
-      "// never aria-[invalid=true]: as a style\nexport const c = 'data-[invalid]:border-destructive';\nexport const a = 'aria-invalid=\"true\"';\n",
+      "// never aria-[invalid=true]: as a style\nexport const c = 'data-[invalid]:border-danger';\nexport const a = 'aria-invalid=\"true\"';\n",
     'packages/ui/src/a.test.ts': "expect(cls).not.toContain('aria-[invalid');\n",
   };
 
@@ -383,7 +462,7 @@ describe('aria-styling', () => {
         'packages/ui/variants.css':
           '/* never styled off [aria-invalid]\n   nor .x[aria-invalid="true"] { }\n*/\n.y { color: red; }\n',
         'packages/ui/src/b.ts':
-          '/**\n * Do not write [&[aria-invalid=true]]:border-destructive.\n */\nexport const b = 1;\n',
+          '/**\n * Do not write [&[aria-invalid=true]]:border-danger.\n */\nexport const b = 1;\n',
       }),
     ]);
     expect(result.status).toBe(0);
@@ -391,8 +470,8 @@ describe('aria-styling', () => {
 
   // Both spellings, in TypeScript and in the real stylesheets under `packages/ui`.
   it.each([
-    ['packages/view/src/x.ts', "export const c = 'aria-[invalid=true]:border-destructive';\n"],
-    ['packages/ui/src/x.ts', "export const c = '[&[aria-invalid=true]]:border-destructive';\n"],
+    ['packages/view/src/x.ts', "export const c = 'aria-[invalid=true]:border-danger';\n"],
+    ['packages/ui/src/x.ts', "export const c = '[&[aria-invalid=true]]:border-danger';\n"],
     ['packages/ui/src/x.ts', "export const c = 'has-[[aria-invalid]]:ring-1';\n"],
     ['packages/ui/src/x.css', '.f[aria-invalid="true"] { outline: 1px dashed; }\n'],
     ['packages/ui/variants.css', '.f[aria-invalid="true"] { outline: 1px dashed; }\n'],
@@ -482,7 +561,7 @@ describe('built-in-text', () => {
   });
 
   it('asks for every file of its developer list once one is there', () => {
-    const rel = 'packages/view/src/strict-read-check.ts';
+    const rel = 'packages/view/src/top-level-signal-read-check.ts';
     const root = fixture({ ...files, [rel]: "export const message = 'Read it later.';\n" });
     const result = guard('built-in-text', ['--root', root]);
     expect(result.status).toBe(1);
@@ -792,10 +871,60 @@ describe('element-registration', () => {
   });
 });
 
+describe('component-names', () => {
+  const manifest = (path: string, ...tags: string[]) =>
+    JSON.stringify({
+      modules: [{ declarations: tags.map((tagName) => ({ tagName })), path }],
+    });
+  const tree = (tags: string[], source = '') => ({
+    'packages/ui/custom-elements.json': manifest('src/a.ts', ...tags),
+    'packages/ui/src/a.ts': source,
+    'packages/view/custom-elements.json': JSON.stringify({ modules: [] }),
+  });
+  const factory = (name: string) =>
+    `export const ${name} = /* @__PURE__ */ elementFactory(El, 'x');\n`;
+
+  it('passes a head noun, a part, one word and the listed factory exception', () => {
+    const files = {
+      ...tree(['sb-number-input', 'sb-select', 'sb-select-item']),
+      'packages/view/custom-elements.json': manifest('src/switch.ts', 'sb-switch'),
+      'packages/view/src/switch.ts': factory('switchControl'),
+    };
+    const result = guard('component-names', ['--root', fixture(files)]);
+    expect(result.out).toContain('4 element(s) and 1 factory(ies)');
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    ['a kind after its head noun', tree(['sb-input', 'sb-input-phone']), '<sb-input-phone>'],
+    [
+      'a part with an unlisted part word',
+      tree(['sb-accordion', 'sb-accordion-header']),
+      '<sb-accordion-header>',
+    ],
+    [
+      'a factory that does not match its tag',
+      tree(['sb-otp-input'], factory('codeInput')),
+      'the factory `codeInput` does not match its tag',
+    ],
+    [
+      'a hand-written factory that does not match its tag',
+      tree(['sb-badge'], 'export function pill(): TemplateResult {}\n'),
+      'the factory `pill` does not match its tag',
+    ],
+  ])('fails %s, with the rule and both ways out', (_, files, message) => {
+    const result = guard('component-names', ['--root', fixture(files)]);
+    expect(result.out).toContain(message);
+    expect(result.out).toContain('the head noun last');
+    expect(result.out).toContain('Rename it, or add');
+    expect(result.status).toBe(1);
+  });
+});
+
 describe('component-elements', () => {
   const manifest = (declarations: object[]) => JSON.stringify({ modules: [{ declarations }] });
   const MAP = 'site/scripts/lib/component-pages.mjs';
-  const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+  const EXCLUSIONS = 'scripts/component-elements-exceptions.json';
   const ALIASES = 'scripts/component-element-aliases.json';
   const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
   const demo = {
@@ -927,7 +1056,7 @@ describe('docs-site-build-output', () => {
     'conformance',
     'conformance/features',
     'api/view',
-    'api/local-first',
+    'api/store',
     'api/boundaries',
     'api/core',
     'api/observe',
@@ -935,7 +1064,7 @@ describe('docs-site-build-output', () => {
     'api/ui',
     'api/testing',
     'api/devtools',
-    'api/vite-hmr',
+    'api/vite-plugin',
   ];
   const CSP =
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'";
@@ -972,6 +1101,7 @@ describe('docs-site-build-output', () => {
           'api/view/pre-upgrade',
           'api/view/primitives',
           'api/view/shadow',
+          'api/view/shortcuts',
           'api/view/signals',
           'api/view/table',
           'api/view/virtual-list',
@@ -1732,7 +1862,10 @@ describe('size-budget', async () => {
 
   it('splits a key into its subpath and the export it names', () => {
     expect(splitBudgetKey('./view')).toEqual({ subpath: './view', name: undefined });
-    expect(splitBudgetKey('.#createStore')).toEqual({ subpath: '.', name: 'createStore' });
+    expect(splitBudgetKey('.#createSyncedStore')).toEqual({
+      subpath: '.',
+      name: 'createSyncedStore',
+    });
   });
 
   it('resolves a subpath through an exact exports key or a * pattern', () => {
@@ -1749,22 +1882,22 @@ describe('size-budget', async () => {
 
   // Two exports, one much larger than the other: text that gzip cannot shrink to nothing.
   const bulk = Array.from({ length: 200 }, (_, i) => ((i + 1) * 2_654_435_761).toString(36));
-  const localFirstEntry = [
+  const storeEntry = [
     'export const small = () => 1;',
     `export const large = () => '${bulk.join('')}';`,
   ].join('\n');
-  const localFirstBudget = '{"entries": {".#small": 1000000}}';
+  const storeBudget = '{"entries": {".#small": 1000000}}';
 
   // A tree with every package's budget file, measured for real.
-  const budgetTree = (uiBudget: string, localFirst = localFirstBudget) =>
+  const budgetTree = (uiBudget: string, store = storeBudget) =>
     fixture({
-      'packages/local-first/package.json': JSON.stringify({
-        name: '@statebloom/local-first',
+      'packages/store/package.json': JSON.stringify({
+        name: '@statebloom/store',
         exports: { '.': { default: './dist/index.js' } },
         sideEffects: false,
       }),
-      'packages/local-first/dist/index.js': localFirstEntry,
-      'packages/local-first/size-budget.json': localFirst,
+      'packages/store/dist/index.js': storeEntry,
+      'packages/store/size-budget.json': store,
       'packages/view/package.json': JSON.stringify({
         name: '@statebloom/view',
         exports: { './signals': { default: './dist/signals.js' } },
@@ -1810,9 +1943,9 @@ describe('size-budget', async () => {
       '--root',
       budgetTree('{"entries": {"./input": 1}}', '{"entries": {".#small": 60, ".#large": 60}}'),
     ]);
-    expect(result.out).toContain('size-budget: @statebloom/local-first#small: budget too loose');
-    expect(result.out).toContain('size-budget: @statebloom/local-first#large: over budget');
-    expect(result.out).toContain('".#large" in packages/local-first/size-budget.json');
+    expect(result.out).toContain('size-budget: @statebloom/store#small: budget too loose');
+    expect(result.out).toContain('size-budget: @statebloom/store#large: over budget');
+    expect(result.out).toContain('".#large" in packages/store/size-budget.json');
   });
 
   it('cannot run on an export the entry point does not have', () => {
@@ -1822,7 +1955,7 @@ describe('size-budget', async () => {
     ]);
     expect(result.status).toBe(2);
     expect(result.out).toContain(
-      'packages/local-first/size-budget.json: @statebloom/local-first "." has no export "absent"'
+      'packages/store/size-budget.json: @statebloom/store "." has no export "absent"'
     );
   });
 

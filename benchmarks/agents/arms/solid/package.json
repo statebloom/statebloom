@@ -1,0 +1,21 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check:types": "tsc --noEmit",
+    "verify": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.7"
+  }
+}

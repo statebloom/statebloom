@@ -32,6 +32,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 import type { AppShellMessages } from './messages.js';
 
 const appShellText: MessageSource<AppShellMessages> = /* @__PURE__ */ messageSource({
@@ -41,7 +42,7 @@ const appShellText: MessageSource<AppShellMessages> = /* @__PURE__ */ messageSou
 /** What `<sb-app-shell>` takes: the shared options of every element. The rest is its children. */
 export const appShellDeclaration = /* @__PURE__ */ declareElement({
   children: 'content',
-  display: 'grid',
+  display: 'sb:grid',
   messages: appShellText,
   names: '[data-app-shell-toggle]',
 });
@@ -51,31 +52,31 @@ export type AppShellOptions = FactoryOptions<typeof appShellDeclaration>;
 
 // The header is as high as the button with its margins, in both forms.
 const shellBase = [
-  '[&>*]:col-span-full',
-  '[&>header]:min-h-[calc(max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))+var(--spacing)*4)]',
-  '[&>header:not([hidden])]:flex [&>header]:flex-wrap [&>header]:items-center [&>header]:gap-3',
-  '[&>header]:border-b [&>header]:border-border [&>header]:px-4 [&>header]:py-2',
-  '[&>nav]:p-3 [&>nav]:overflow-y-auto',
+  'sb:[&>*]:box-border sb:[&>*]:col-span-full',
+  'sb:[&>header]:min-h-[calc(max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))+var(--spacing)*4)]',
+  'sb:[&>header:not([hidden])]:flex sb:[&>header]:flex-wrap sb:[&>header]:items-center sb:[&>header]:gap-3',
+  'sb:[&>header]:border-b sb:[&>header]:border-border sb:[&>header]:px-4 sb:[&>header]:py-2',
+  'sb:[&>nav]:p-3 sb:[&>nav]:overflow-y-auto',
 ].join(' ');
 
 // The element after the `<nav>` is the second column, so a page can have a banner above and a footer below.
 const columnClass =
-  'grid-cols-[15rem_minmax(0,1fr)] [&>nav]:[grid-column:1] [&>nav+*]:[grid-column:2] [&>nav]:sticky [&>nav]:top-0 [&>nav]:max-h-dvh [&>nav]:self-start';
+  'sb:grid-cols-[15rem_minmax(0,1fr)] sb:[&>nav]:[grid-column:1] sb:[&>nav+*]:[grid-column:2] sb:[&>nav]:sticky sb:[&>nav]:top-0 sb:[&>nav]:max-h-dvh sb:[&>nav]:self-start';
 
 const narrowClass =
-  'grid-cols-[minmax(0,1fr)] [&>header]:ps-[calc(max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))+var(--spacing)*6)]';
+  'sb:grid-cols-[minmax(0,1fr)] sb:[&>header]:ps-[calc(max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))+var(--spacing)*6)]';
 
 // `:popover-open` and not the `[popover]` rule of the browser alone: an author's `flex` on the `<nav>` would
 // show a closed panel. The width leaves some of the page to press.
 const panelClass =
-  '[&>nav:not(:popover-open)]:hidden [&>nav]:fixed [&>nav]:start-0 [&>nav]:end-auto [&>nav]:top-[calc(var(--app-shell-top,0px)+var(--spacing)*2)] [&>nav]:bottom-0 [&>nav]:m-0 [&>nav]:h-auto [&>nav]:w-80 [&>nav]:max-w-[calc(100vw-3rem)] [&>nav]:border [&>nav]:border-border [&>nav]:bg-surface [&>nav]:text-app-fg [&>nav]:shadow-overlay';
+  'sb:[&>nav:not(:popover-open)]:hidden sb:[&>nav]:fixed sb:[&>nav]:start-0 sb:[&>nav]:end-auto sb:[&>nav]:top-[calc(var(--sb-app-shell-top,0px)+var(--spacing)*2)] sb:[&>nav]:bottom-0 sb:[&>nav]:m-0 sb:[&>nav]:h-auto sb:[&>nav]:w-80 sb:[&>nav]:max-w-[calc(100vw-3rem)] sb:[&>nav]:border sb:[&>nav]:border-border sb:[&>nav]:bg-surface sb:[&>nav]:text-app-fg sb:[&>nav]:shadow-overlay';
 
 const toggleClass =
-  'z-raised m-0 inline-flex size-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] cursor-pointer items-center justify-center rounded-control border-0 bg-transparent p-0 text-app-fg transition-colors duration-fast ease-standard hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring print:hidden';
+  'sb:z-raised sb:m-0 sb:inline-flex sb:size-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:active:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden';
 
 // Three bars, drawn with borders, which forced colors keep.
 const barsClass =
-  "relative block h-3.5 w-4.5 border-y-2 border-current before:absolute before:inset-x-0 before:top-1 before:border-t-2 before:border-current before:content-['']";
+  "sb:relative sb:block sb:h-3.5 sb:w-4.5 sb:border-y-2 sb:border-current sb:before:absolute sb:before:inset-x-0 sb:before:top-1 sb:before:border-t-2 sb:before:border-current sb:before:content-['']";
 
 /** The width of `[data-app-shell-measure]`, in px, when the shell is as wide as the breakpoint. */
 const AT_BREAKPOINT = 1;
@@ -113,12 +114,15 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   #nav: HTMLElement | null = null;
   #narrow = false;
   #open = false;
+  /** Escape was pressed in the panel, which stays until the focus is on the button. */
+  #closing = false;
   /** Ends the listeners of an open panel. */
   #whileOpen: AbortController | undefined;
   #sizes: ResizeObserver | undefined;
   #parts: MutationObserver | undefined;
 
   protected override decorateTag(): Additions {
+    stylesheetCheck?.();
     const popover = hasPopover();
     return {
       attributes: { 'data-testid': this.testId },
@@ -126,7 +130,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
         shellBase,
         this.#narrow ? narrowClass : columnClass,
         this.#narrow && popover && panelClass,
-        this.#narrow && !popover && !this.#open && '[&>nav]:hidden'
+        this.#narrow && !popover && !this.#open && 'sb:[&>nav]:hidden'
       ),
     };
   }
@@ -165,11 +169,13 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
 
   #renderBar(besideHeader: boolean): void {
     const bar = this.#bar!;
-    bar.className = besideHeader ? 'relative h-0' : 'relative';
+    bar.className = besideHeader ? 'sb:relative sb:h-0' : 'sb:relative';
     const toggle = (): TemplateResult => {
       const id = this.#nav!.id;
       const popover = hasPopover();
-      const place = besideHeader ? 'absolute start-3 top-2' : 'relative ms-3 mt-2';
+      const place = besideHeader
+        ? 'sb:absolute sb:start-3 sb:top-2'
+        : 'sb:relative sb:ms-3 sb:mt-2';
       return html`<button
         type="button"
         class=${cx(toggleClass, place)}
@@ -178,7 +184,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
         aria-label=${this.text.menu}
         data-app-shell-toggle
         data-state=${this.#open ? 'open' : 'closed'}
-        popovertarget=${popover ? id : nothing}
+        popovertarget=${popover && !this.#closing ? id : nothing}
         @click=${popover ? nothing : this.#toggleInPage}
       >
         <span class=${barsClass}></span>
@@ -186,7 +192,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     };
     render(
       html`<div
-          class="invisible absolute h-1 w-[calc(100%-48rem+1px)]"
+          class="sb:invisible sb:absolute sb:h-1 sb:w-[calc(100%-48rem+1px)]"
           data-app-shell-measure
         ></div>
         ${this.#narrow && this.#nav !== null ? toggle() : nothing}`,
@@ -199,6 +205,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const previous = this.#nav;
     this.#whileOpen?.abort();
     this.#open = false;
+    this.#closing = false;
     if (previous !== null) {
       previous.removeEventListener('beforetoggle', this.#beforeToggle);
       previous.removeEventListener('toggle', this.#toggled);
@@ -242,6 +249,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
       nav?.removeAttribute('popover');
       this.#whileOpen?.abort();
       this.#open = false;
+      this.#closing = false;
     }
     this.requestUpdate();
     this.flushUpdate();
@@ -263,7 +271,7 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const toggle = this.#toggle;
     if (toggle === null) return;
     const top = Math.max(0, toggle.getBoundingClientRect().bottom);
-    this.style.setProperty('--app-shell-top', `${top}px`);
+    this.style.setProperty('--sb-app-shell-top', `${top}px`);
   }
 
   #setOpen(open: boolean): void {
@@ -283,7 +291,12 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
   };
 
   readonly #toggled = (event: ToggleEvent): void => {
-    this.#setOpen(this.#narrow && event.newState === 'open');
+    const open = event.newState === 'open';
+    if (!open && this.#closing) {
+      this.#closing = false;
+      this.requestUpdate();
+    }
+    this.#setOpen(this.#narrow && open && !this.#closing);
   };
 
   readonly #toggleInPage = (): void => {
@@ -302,14 +315,18 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     const root = this.ownerDocument;
     root.addEventListener('focusin', this.#focusMoved, { signal });
     root.addEventListener('scroll', () => this.#place(), { capture: true, passive: true, signal });
-    // The browser closes a popover on Escape itself.
-    if (!hasPopover()) root.addEventListener('keydown', this.#escaped, { signal });
+    // On the window, after the overlays inside the panel, which listen on the document.
+    root.defaultView!.addEventListener('keydown', this.#escaped, { signal });
   }
 
   /** Before the panel is hidden: focus inside it goes to the button. */
   #leave(): void {
     this.#whileOpen?.abort();
-    if (this.#narrow && this.#nav?.contains(this.#active) === true) this.#toggle?.focus();
+    if (!this.#narrow || this.#nav?.contains(this.#active) !== true) return;
+    // The button says collapsed before it takes the focus, or a screen reader can say "expanded".
+    this.#setOpen(false);
+    this.flushUpdate();
+    this.#toggle?.focus();
   }
 
   #close(): void {
@@ -330,10 +347,34 @@ export class AppShellElement extends /* @__PURE__ */ declaredElement(appShellDec
     this.#close();
   };
 
+  /**
+   * Escape in the panel. A browser tells a screen reader of a new state with the next frame, and of the
+   * focus at once, so with both together the reader says "expanded" for the button. And it takes the state
+   * of a button with `popovertarget` from the panel, whatever `aria-expanded` is. So the button first gives
+   * up the attribute and says collapsed, then it takes the focus, and then the panel goes.
+   */
   readonly #escaped = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const nav = this.#nav!;
+    if (!hasPopover()) {
+      event.preventDefault();
+      this.#close();
+      return;
+    }
+    // The browser closes the panel itself, and a popover inside it first.
+    if (!nav.contains(this.#active) || nav.querySelector(':popover-open') !== null) return;
     event.preventDefault();
-    this.#close();
+    if (this.#closing) return;
+    this.#closing = true;
+    this.#setOpen(false);
+    this.flushUpdate();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!this.#closing) return;
+        this.#toggle?.focus();
+        nav.hidePopover();
+      })
+    );
   };
 
   /** A followed link closes the panel, also one that a router handles. One that opens elsewhere does not. */

@@ -4,13 +4,13 @@
 //   <!-- standalone -->
 //   <sb-toggle pressed @change=${onChange}>Bold</sb-toggle>
 //   <!-- grouped -->
-//   <sb-toggle-group aria-label="Alignment" type="single" value="left" @change=${onChange}>
+//   <sb-toggle-group aria-label="Alignment" value="left" @change=${onChange}>
 //     <sb-toggle value="left">Left</sb-toggle>
 //     <sb-toggle value="center">Center</sb-toggle>
 //     <sb-toggle value="right">Right</sb-toggle>
 //   </sb-toggle-group>
 //   <!-- grouped, multiple: a comma-separated value presses each listed toggle -->
-//   <sb-toggle-group aria-label="Text style" type="multiple" value="bold,italic" @change=${onChange}>
+//   <sb-toggle-group aria-label="Text style" multiple value="bold,italic" @change=${onChange}>
 //     <sb-toggle value="bold">Bold</sb-toggle>
 //     <sb-toggle value="italic">Italic</sb-toggle>
 //     <sb-toggle value="underline">Underline</sb-toggle>
@@ -24,7 +24,7 @@
 // drives `pressed`/tabindex through the context's `ReadonlySignal`s and clicks/keys ask the Root to
 // act. A standalone toggle whose enclosing group starts providing later (the group's tag defined
 // after the toggle's) is answered then and switches to grouped. Parts and context follow ADR-0010
-// and design_system_authoring.md §5d.
+// and design-system-authoring.md §5d.
 //
 // Pattern: WAI-ARIA APG "Toolbar", not a radiogroup. `role="toolbar"` + `aria-orientation` on the
 // Root (the consumer supplies `aria-label`), `role="button"` + `aria-pressed` on each toggle. An
@@ -40,7 +40,7 @@
 // `orientation` (default `horizontal`) picks the axis: a horizontal group moves on Left/Right and
 // leaves Up/Down to the page, a `vertical` one moves on Up/Down and leaves Left/Right, as `sb-tabs`
 // does. Under `dir=rtl` the horizontal pair inverts; the vertical pair and Home/End never do (see
-// `text-direction.ts` and design_system_authoring.md §5j). Disabled toggles (their own `disabled` or
+// `text-direction.ts` and design-system-authoring.md §5j). Disabled toggles (their own `disabled` or
 // the group's) are skipped by arrows and reject click/Enter/Space.
 //
 // Keys reach the model only from a toggle or its decorative content (an icon, a label span). A
@@ -49,17 +49,19 @@
 // region or form-associated custom element, see `editable-control.ts`): its keys and clicks neither
 // toggle nor move focus.
 //
-// `type="single"` behaves like RadioGroup with one difference: it is deselectable (pressing the
-// pressed toggle clears it to `null`). `type="multiple"` tracks an independent pressed set.
+// Without `multiple` it behaves like RadioGroup with one difference: it is deselectable (pressing the
+// pressed toggle clears it to `null`). `multiple` tracks an independent pressed set.
 //
 // The keyboard model is hand-rolled here, as in `radio-group.ts`. The Root is not form-associated;
 // its `ElementInternals` handle only reflects the role and orientation defaults. Imports only sibling
 // `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `toggle-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
+import { choiceValue } from './invalid-value.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining, parseValueList, toggleInList } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
@@ -136,10 +138,11 @@ export class ToggleGroupElement extends CompoundHostElement {
   readonly #tabStopSig: Signal<string | null> = signal<string | null>(null);
   readonly #disabledSig: Signal<boolean> = signal(false);
 
-  #type: 'multiple' | 'single' = 'single';
+  #multiple = false;
+  #orientation: 'horizontal' | 'vertical' = 'horizontal';
   // The array last parsed from the `value` attribute. While `#pressedSig` still holds this exact
   // reference the pressed set is attribute-derived (no press, setter or `values` write replaced it), so a
-  // `type` change can re-parse the authored pair without clobbering user state.
+  // `multiple` change can re-parse the authored pair without clobbering user state.
   #attributeParsed: readonly string[] | null = null;
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
@@ -159,27 +162,30 @@ export class ToggleGroupElement extends CompoundHostElement {
   };
 
   public static get observedAttributes(): readonly string[] {
-    return ['type', 'value', 'disabled', 'orientation'];
+    return ['multiple', 'value', 'disabled', 'orientation'];
   }
 
-  /** `"horizontal"` (default) or `"vertical"`; mirrors the `orientation` attribute. It picks the arrow
+  /** `"horizontal"` (default) or `"vertical"`, from the `orientation` attribute or a write; not
+   * reflected. It picks the arrow
    * keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also
    * exposes it as `aria-orientation`. */
   public get orientation(): 'horizontal' | 'vertical' {
-    return this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal';
+    return this.#orientation;
   }
 
   public set orientation(next: 'horizontal' | 'vertical') {
-    reflectAttribute(this, 'orientation', next);
+    // `''` is how a framework clears a property.
+    this.#setOrientation(next || undefined);
   }
 
-  /** `"single"` (default) or `"multiple"`; mirrors the `type` attribute. */
-  public get type(): 'multiple' | 'single' {
-    return this.#type;
+  /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a
+   * write; not reflected. */
+  public get multiple(): boolean {
+    return this.#multiple;
   }
 
-  public set type(next: 'multiple' | 'single') {
-    reflectAttribute(this, 'type', next);
+  public set multiple(next: boolean) {
+    this.#setMultiple(Boolean(next));
   }
 
   /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
@@ -191,11 +197,11 @@ export class ToggleGroupElement extends CompoundHostElement {
     reflectAttribute(this, 'disabled', next);
   }
 
-  /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"`
-   * use {@link values}. As the initial state, a `type="multiple"` group also reads a comma-separated
-   * `value` attribute: `<sb-toggle-group type="multiple" value="bold,italic">` presses `bold` and
+  /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple`
+   * use {@link values}. As the initial state, a `multiple` group also reads a comma-separated
+   * `value` attribute: `<sb-toggle-group multiple value="bold,italic">` presses `bold` and
    * `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same
-   * two values. A `type="single"` group takes the whole attribute as one value. */
+   * two values. Any other group takes the whole attribute as one value. */
   public get value(): string {
     return this.#pressedSig.peek()[0] ?? '';
   }
@@ -205,7 +211,7 @@ export class ToggleGroupElement extends CompoundHostElement {
     this.#recomputeTabStop();
   }
 
-  /** Controlled pressed set: the `type="multiple"` analog of {@link value}. */
+  /** Controlled pressed set: the `multiple` analog of {@link value}. */
   public get values(): readonly string[] {
     return this.#pressedSig.peek();
   }
@@ -216,8 +222,7 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'orientation', 'disabled');
-    this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
+    this.upgradeProperties('multiple', 'orientation', 'disabled');
     // The authored `value` is the initial state, read on the first connect only. A later
     // re-insertion must keep what the user did (including clearing a deselectable selection, which
     // "the set is empty" cannot tell apart from "never touched"). A `value` attribute written later
@@ -262,19 +267,8 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
-    if (name === 'type') {
-      this.#type = value === 'multiple' ? 'multiple' : 'single';
-      // `value` may have been parsed while the mode was still the default: re-parse the authored
-      // pair so attribute order never changes the result. Skipped once a user press/setter replaced it.
-      const attrValue = this.getAttribute('value');
-      if (
-        attrValue !== null &&
-        attrValue !== '' &&
-        this.#pressedSig.peek() === this.#attributeParsed
-      ) {
-        this.#applyValueAttribute(attrValue);
-        this.#recomputeTabStop();
-      }
+    if (name === 'multiple') {
+      this.#setMultiple(value !== null);
     } else if (name === 'value') {
       if (value === null || value === '') {
         this.#attributeParsed = null;
@@ -286,8 +280,35 @@ export class ToggleGroupElement extends CompoundHostElement {
     } else if (name === 'disabled') {
       this.#disabledSig.set(value !== null);
     } else if (name === 'orientation') {
-      this.#syncOrientation();
+      this.#setOrientation(value);
     }
+  }
+
+  // Neither setter is reflected (ADR-0041 §2), so the field is what the group goes by.
+  #setMultiple(multiple: boolean): void {
+    this.#multiple = multiple;
+    // `value` may have been parsed while the mode was still the default: re-parse the authored
+    // pair so attribute order never changes the result. Skipped once a user press/setter replaced it.
+    const attrValue = this.getAttribute('value');
+    if (
+      attrValue !== null &&
+      attrValue !== '' &&
+      this.#pressedSig.peek() === this.#attributeParsed
+    ) {
+      this.#applyValueAttribute(attrValue);
+      this.#recomputeTabStop();
+    }
+  }
+
+  #setOrientation(raw: unknown): void {
+    this.#orientation = choiceValue(
+      this,
+      'orientation',
+      raw,
+      ['horizontal', 'vertical'],
+      'horizontal'
+    );
+    this.#syncOrientation();
   }
 
   /** Only a toolbar gets `aria-orientation`: an author role such as `group` does not support it. */
@@ -297,48 +318,23 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #applyValueAttribute(raw: string): void {
-    const parsed = this.#parseValueAttribute(raw);
+    const parsed = parseValueList(raw, this.#multiple);
     this.#attributeParsed = parsed;
     this.#pressedSig.set(parsed);
   }
 
-  /** `type="multiple"` accepts a comma-separated initial value list; `type="single"` takes the whole
-   * attribute as one value. */
-  #parseValueAttribute(raw: string): readonly string[] {
-    if (this.#type !== 'multiple') return [raw];
-    return raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v !== '');
-  }
-
-  /** Registered toggles in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered toggles in DOM order. */
   #orderedItems(): ToggleGroupItemHandle[] {
-    return [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#items);
   }
 
   #enabledItems(): ToggleGroupItemHandle[] {
     return this.#orderedItems().filter((item) => !item.disabled());
   }
 
-  /** The registered handle whose element is `node`, or `undefined` when `node` is not one of ours
-   * (or not an element at all, e.g. `document.activeElement` is `null` before any focus). A node
-   * inside a toggle (an icon, a label span) resolves to that toggle; a node in an editable control
-   * nested in a toggle does not, because the control owns its keys. */
+  /** The toggle that `node` is in; see {@link itemContaining}. */
   #itemAt(node: EventTarget | null): ToggleGroupItemHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const item of this.#items) {
-      if (item.element.contains(target)) {
-        return isInsideEditableControl(target, item.element) ? undefined : item;
-      }
-    }
-    return undefined;
+    return itemContaining(this.#items, node);
   }
 
   #recomputeTabStop(): void {
@@ -375,14 +371,8 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #toggle(value: string): void {
-    const current = this.#pressedSig.peek();
-    const on = current.includes(value);
-    if (this.#type === 'multiple') {
-      this.#pressedSig.set(on ? current.filter((v) => v !== value) : [...current, value]);
-    } else {
-      // Single mode is deselectable.
-      this.#pressedSig.set(on ? [] : [value]);
-    }
+    // Single mode is deselectable.
+    this.#pressedSig.set(toggleInList(this.#pressedSig.peek(), value, this.#multiple));
     this.#recomputeTabStop();
     reportChoice(this);
   }
@@ -510,13 +500,14 @@ export class ToggleElement extends CompoundHostElement {
     return ['pressed', 'value', 'disabled'];
   }
 
-  /** The value this toggle registers under when grouped (ignored when standalone). */
+  /** The value this toggle registers under when grouped (ignored when standalone), from the `value`
+   * attribute or a write; not reflected. */
   public get value(): string {
-    return this.getAttribute('value') ?? '';
+    return this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#setValue(String(next ?? ''));
   }
 
   /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group
@@ -588,15 +579,19 @@ export class ToggleElement extends CompoundHostElement {
       this.#pressedSig.set(value !== null);
       this.#syncStandalone();
     } else if (name === 'value') {
-      // Re-keyed part (a recycled node re-bound to another option): re-run the grouped sync
-      // effect and let the Root move the roving tab stop. Standalone ignores `value`.
-      this.#valueSig.set(value ?? '');
-      this.#groupContext?.itemDisabledChanged();
+      this.#setValue(value ?? '');
     } else if (name === 'disabled') {
       this.#ownDisabledSig.set(value !== null);
       if (this.#groupContext !== null) this.#groupContext.itemDisabledChanged();
       else if (this.isConnected) this.#syncStandalone();
     }
+  }
+
+  // A re-keyed part (a recycled node re-bound to another option): re-run the grouped sync effect
+  // and let the Root move the roving tab stop. Standalone ignores `value`.
+  #setValue(value: string): void {
+    this.#valueSig.set(value);
+    this.#groupContext?.itemDisabledChanged();
   }
 
   #receiveGroup(context: ToggleGroupContext): void {
@@ -605,7 +600,6 @@ export class ToggleElement extends CompoundHostElement {
     this.removeEventListener('keydown', this.#onKeydown);
     this.#groupContext = context;
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
-    this.#valueSig.set(this.value);
     this.setAttribute('data-toggle-item', '');
     this.#unregister = context.registerItem({
       disabled: () => this.hasAttribute('disabled'),
@@ -631,7 +625,7 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   #syncGrouped(context: ToggleGroupContext): void {
-    const value = this.#valueSig(); // tracked: the part's own `value` attribute
+    const value = this.#valueSig(); // tracked: the part's own `value`
     const pressed = context.pressedValues().includes(value); // tracked: reactive membership
     const isTabStop = context.tabStopValue() === value;
     const groupDisabled = context.disabled();

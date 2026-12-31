@@ -23,7 +23,7 @@ import {
   prepackFinding,
   PUBLIC_PACKAGES,
   readWorkspaceManifests,
-} from '../../../scripts/lib/statebloom-publish.mjs';
+} from '../../../scripts/lib/publish.mjs';
 import { PUBLIC_REPO } from '../../../site/scripts/lib/public-repo.mjs';
 import { SITE_URL } from '../../../site/scripts/lib/site-url.mjs';
 import { detectPackageManager, nextSteps, run } from './create-statebloom.mjs';
@@ -53,7 +53,7 @@ const THIRD_PARTY_REPOSITORIES: Record<string, string> = {
   'catppuccin/palette':
     "The source of the palette behind `@statebloom/ui`'s optional Catppuccin themes; the attribution in NOTICE and the stylesheet header names it.",
   'ast-grep/ast-grep':
-    "Each statebloom-lint-preset rule's `$schema` line names ast-grep's own rule schema.",
+    "Each @statebloom/lint-preset rule's `$schema` line names ast-grep's own rule schema.",
 };
 
 /**
@@ -66,6 +66,7 @@ const HOSTED_DOMAIN =
 const THIRD_PARTY_HOSTS: Record<string, string> = {
   'ast-grep.github.io':
     'ast-grep runs the lint preset rules; the scaffold README and diagnostics page link its docs.',
+  'microsoft.github.io': 'The Language Server Protocol, which the template check speaks.',
 };
 const STATEBLOOM_HOST = /https?:\/\/([a-z0-9.-]*statebloom[a-z0-9.-]*)/gi;
 const GITHUB_LINK = /(?:github\.com|raw\.githubusercontent\.com)[/:]([\w.-]+)(?:\/([\w.-]+))?/gi;
@@ -193,7 +194,7 @@ describe('create-statebloom publish readiness', () => {
     expect(packageJson.engines?.node).toBeTruthy();
   });
 
-  // `PUBLIC_PACKAGES` is the intended-public list `pnpm release` and `pnpm pack:check` share. The
+  // `PUBLIC_PACKAGES` is the intended-public list `pnpm release` and `pnpm check:pack` share. The
   // packages are still `"private": true` before the first release; `pnpm release` refuses to
   // publish until none is, so these two tests hold the rules that are true today.
   const workspace = readWorkspaceManifests(REPO_ROOT);
@@ -365,8 +366,24 @@ describe('create-statebloom publish readiness', () => {
     expect(skills('.claude/skills')).toEqual(skills('.agents/skills'));
     expect(skills('.claude/skills').map(([file]) => file)).toContain('statebloom/SKILL.md');
     expect(readFileSync(join(target, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
+    expect(readFileSync(join(target, 'AGENTS.md'), 'utf8')).toBe(
+      readFileSync(join(REPO_ROOT, 'packages/create-statebloom/template/AGENTS.md'), 'utf8')
+    );
     // Generated, so the template holds one copy of the skill.
     expect(existsSync(join(REPO_ROOT, 'packages/create-statebloom/template/.claude'))).toBe(false);
+  });
+
+  it('configures the MCP server at the bin of a package the project installs', () => {
+    const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
+    const template = 'packages/create-statebloom/template';
+    const { bin, name } = read('packages/mcp/package.json');
+    const server = {
+      args: [`node_modules/${name}/${bin['statebloom-mcp'].replace('./', '')}`],
+      command: 'node',
+    };
+    expect(read(`${template}/.mcp.json`).mcpServers.statebloom).toEqual(server);
+    expect(read(`${template}/.vscode/mcp.json`).servers.statebloom).toMatchObject(server);
+    expect(read(`${template}/package.json`).devDependencies).toHaveProperty([name]);
   });
 
   it('prints next steps for the package manager that launched it', () => {

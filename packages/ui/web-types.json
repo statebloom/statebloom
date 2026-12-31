@@ -162,7 +162,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -195,7 +195,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "label",
@@ -322,7 +322,7 @@
               "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
               "value": {
                 "kind": "plain",
-                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -423,7 +423,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
-                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               {
                 "name": "size",
@@ -489,7 +489,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -564,7 +564,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent. It gives the colours, the icon and the word a screen reader hears.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "heading",
@@ -651,7 +651,7 @@
               "default": "'neutral'",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -681,7 +681,7 @@
               {
                 "name": "tone",
                 "description": "Semantic intent.",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               },
               {
                 "name": "testId",
@@ -1162,6 +1162,96 @@
                 "name": "change",
                 "description": "The native event.",
                 "type": "Event"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-conflict-notice",
+          "description": "Default tag registered by `defineConflictNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "conflicts",
+                "description": "Every conflict to list, in order.",
+                "type": "ReadonlyArray<ConflictNoticeConflict> | undefined"
+              },
+              {
+                "name": "store",
+                "description": "The store calls behind the buttons.",
+                "type": "ConflictNoticeStore | undefined"
+              },
+              {
+                "name": "keepMine",
+                "description": "Writes the change again against the server's revision. A returned promise is awaited before the conflict is cleared.",
+                "type": "((conflict: never) => unknown) | undefined"
+              },
+              {
+                "name": "describe",
+                "description": "What a conflict is about, in the user's terms. Default: the `conflict` message, or `deleteConflict` for a delete.",
+                "type": "((conflict: never) => string) | undefined"
+              },
+              {
+                "name": "fieldLabel",
+                "description": "The name of a field, in the user's terms. Default: the name in the data.",
+                "type": "((field: string, conflict: never) => string) | undefined"
+              },
+              {
+                "name": "formatValue",
+                "description": "Shows a value that is no text, for example a date or a list.",
+                "type": "| ((value: unknown, field: string, conflict: never) => unknown) | undefined"
+              },
+              {
+                "name": "returnFocus",
+                "description": "Where focus goes when the last conflict is settled: usually the control the change came from.",
+                "type": "(() => HTMLElement | null | undefined) | undefined"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ConflictNoticeMessages> | undefined"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
               }
             ]
           }
@@ -1659,7 +1749,7 @@
             },
             {
               "name": "heading-level",
-              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+              "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
               "default": "3",
               "value": {
                 "kind": "plain",
@@ -1723,7 +1813,7 @@
               },
               {
                 "name": "headingLevel",
-                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title.",
+                "description": "Rank of the heading, 2 to 6. Heading levels must not skip, so pick the one that follows the page's outline; an empty state is never the page title. The element defaults to `3`, so that markup without the attribute still shows its message; `emptyState()` requires it.",
                 "type": "number"
               },
               {
@@ -1901,7 +1991,7 @@
               {
                 "name": "action-activate",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<ErrorStateActionDetail>"
+                "type": "CustomEvent<ErrorStateActionActivateDetail>"
               }
             ]
           }
@@ -2243,6 +2333,23 @@
               }
             },
             {
+              "name": "hide-actions",
+              "description": "Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "form-id",
+              "description": "The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
               "name": "name",
               "description": "The name the form around the element submits the values under, as JSON.",
               "default": "''",
@@ -2314,6 +2421,16 @@
                 "name": "hideCancel",
                 "description": "Leaves the cancel button out.",
                 "type": "boolean"
+              },
+              {
+                "name": "hideActions",
+                "description": "Leaves both buttons out, so that buttons elsewhere act on the form, such as those in the footer of a dialog. Give the form a `formId` for them to name.",
+                "type": "boolean"
+              },
+              {
+                "name": "formId",
+                "description": "The `id` of the `<form>` the element renders. A button anywhere in the same tree submits or resets the form when its `form` attribute names it.",
+                "type": "string | undefined"
               },
               {
                 "name": "name",
@@ -2430,268 +2547,29 @@
                 "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by `configure`. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, the first `configure`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, files, buffers, nested objects and arrays), and serialises nothing. A file counts as another one when its name, size, type or date differs. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
                 "type": "boolean",
                 "read-only": true
+              },
+              {
+                "name": "loading",
+                "description": "Whether a commit is in flight: the element is `:state(loading)` then. Read-only; `loading-change` fires when it changes.",
+                "type": "boolean",
+                "read-only": true
               }
             ],
             "events": [
               {
                 "name": "draft-change",
                 "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<Readonly<DeclarativeDraft>>"
+                "type": "CustomEvent<DeclarativeFormDraftChangeDetail>"
               },
               {
                 "name": "form-cancel",
                 "description": "bubbles: true, cancelable: false, composed: true",
                 "type": "CustomEvent"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sb-input-otp",
-          "description": "Default tag registered by `defineInputOtp()`. The tag is configurable — pass a different value to the factory to override it.",
-          "attributes": [
-            {
-              "name": "label",
-              "description": "The visible `<label>` of the field, and its name.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "labelledby",
-              "description": "Ids of the elements that name the field, in place of `label`.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "describedby",
-              "description": "Ids of elements that describe the field.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "hint",
-              "description": "Help that is always there, under the boxes and in the field's description.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "error-message",
-              "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "invalid",
-              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
-              "default": "false",
-              "value": {
-                "kind": "no-value",
-                "type": "boolean"
-              }
-            },
-            {
-              "name": "name",
-              "description": "The name the form submits the code under.",
-              "default": "''",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "value",
-              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
-              "default": "''",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "required",
-              "description": "The form needs a code here. Shows a ` *` after the label.",
-              "default": "false",
-              "value": {
-                "kind": "no-value",
-                "type": "boolean"
-              }
-            },
-            {
-              "name": "disabled",
-              "default": "false",
-              "value": {
-                "kind": "no-value",
-                "type": "boolean"
-              }
-            },
-            {
-              "name": "length",
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
-              "default": "6",
-              "value": {
-                "kind": "plain",
-                "type": "number"
-              }
-            },
-            {
-              "name": "root-class",
-              "description": "Classes for the root the element renders.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "test-id",
-              "description": "The `data-testid` of the root the element renders.",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            },
-            {
-              "name": "defer-hydration",
-              "description": "Keeps the element inactive until the attribute is removed.",
-              "value": {
-                "kind": "no-value",
-                "type": "boolean"
-              }
-            }
-          ],
-          "js": {
-            "properties": [
-              {
-                "name": "label",
-                "description": "The visible `<label>` of the field, and its name.",
-                "type": "string | undefined"
               },
               {
-                "name": "labelledby",
-                "description": "Ids of the elements that name the field, in place of `label`.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "describedby",
-                "description": "Ids of elements that describe the field.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "hint",
-                "description": "Help that is always there, under the boxes and in the field's description.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "errorMessage",
-                "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "invalid",
-                "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
-                "type": "boolean"
-              },
-              {
-                "name": "name",
-                "description": "The name the form submits the code under.",
-                "type": "string"
-              },
-              {
-                "name": "value",
-                "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
-                "type": "string"
-              },
-              {
-                "name": "defaultValue",
-                "description": "The `value` until it is changed, and after a form reset.",
-                "type": "string"
-              },
-              {
-                "name": "required",
-                "description": "The form needs a code here. Shows a ` *` after the label.",
-                "type": "boolean"
-              },
-              {
-                "name": "disabled",
-                "type": "boolean"
-              },
-              {
-                "name": "length",
-                "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
-                "type": "number"
-              },
-              {
-                "name": "rootClass",
-                "description": "Classes for the root the element renders.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "testId",
-                "description": "The `data-testid` of the root the element renders.",
-                "type": "string | undefined"
-              },
-              {
-                "name": "updateComplete",
-                "description": "Resolves after the pending render.",
-                "type": "Promise<void>",
-                "read-only": true
-              },
-              {
-                "name": "form",
-                "description": "The form the element belongs to, or `null`.",
-                "type": "HTMLFormElement | null",
-                "read-only": true
-              },
-              {
-                "name": "labels",
-                "description": "The `<label>` elements of the element.",
-                "type": "NodeList",
-                "read-only": true
-              },
-              {
-                "name": "validity",
-                "description": "Which constraints the value fails.",
-                "type": "ValidityState",
-                "read-only": true
-              },
-              {
-                "name": "validationMessage",
-                "description": "The text the browser shows for a failed constraint, or `''`.",
-                "type": "string",
-                "read-only": true
-              },
-              {
-                "name": "willValidate",
-                "description": "Whether the element takes part in validation: `false` while it is disabled.",
-                "type": "boolean",
-                "read-only": true
-              },
-              {
-                "name": "type",
-                "description": "`'text'`: the type of the native control inside.",
-                "type": "'text'",
-                "read-only": true
-              }
-            ],
-            "events": [
-              {
-                "name": "input",
-                "description": "The native event.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The native event.",
-                "type": "Event"
+                "name": "loading-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<DeclarativeFormLoadingChangeDetail>"
               }
             ]
           }
@@ -3490,6 +3368,256 @@
           }
         },
         {
+          "name": "sb-otp-input",
+          "description": "Default tag registered by `defineOtpInput()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "label",
+              "description": "The visible `<label>` of the field, and its name.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "labelledby",
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "describedby",
+              "description": "Ids of elements that describe the field.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "hint",
+              "description": "Help that is always there, under the boxes and in the field's description.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "error-message",
+              "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "invalid",
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "name",
+              "description": "The name the form submits the code under.",
+              "default": "''",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "required",
+              "description": "The form needs a code here. Shows a ` *` after the label.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "length",
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
+              "default": "6",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "label",
+                "description": "The visible `<label>` of the field, and its name.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "labelledby",
+                "description": "Ids of the elements that name the field, in place of `label`.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "describedby",
+                "description": "Ids of elements that describe the field.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "hint",
+                "description": "Help that is always there, under the boxes and in the field's description.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "errorMessage",
+                "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "invalid",
+                "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+                "type": "boolean"
+              },
+              {
+                "name": "name",
+                "description": "The name the form submits the code under.",
+                "type": "string"
+              },
+              {
+                "name": "value",
+                "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+                "type": "string"
+              },
+              {
+                "name": "defaultValue",
+                "description": "The `value` until it is changed, and after a form reset.",
+                "type": "string"
+              },
+              {
+                "name": "required",
+                "description": "The form needs a code here. Shows a ` *` after the label.",
+                "type": "boolean"
+              },
+              {
+                "name": "disabled",
+                "type": "boolean"
+              },
+              {
+                "name": "length",
+                "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
+                "type": "number"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              },
+              {
+                "name": "form",
+                "description": "The form the element belongs to, or `null`.",
+                "type": "HTMLFormElement | null",
+                "read-only": true
+              },
+              {
+                "name": "labels",
+                "description": "The `<label>` elements of the element.",
+                "type": "NodeList",
+                "read-only": true
+              },
+              {
+                "name": "validity",
+                "description": "Which constraints the value fails.",
+                "type": "ValidityState",
+                "read-only": true
+              },
+              {
+                "name": "validationMessage",
+                "description": "The text the browser shows for a failed constraint, or `''`.",
+                "type": "string",
+                "read-only": true
+              },
+              {
+                "name": "willValidate",
+                "description": "Whether the element takes part in validation: `false` while it is disabled.",
+                "type": "boolean",
+                "read-only": true
+              },
+              {
+                "name": "type",
+                "description": "`'text'`: the type of the native control inside.",
+                "type": "'text'",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The native event.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The native event.",
+                "type": "Event"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-pagination",
           "description": "Default tag registered by `definePagination()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
@@ -3524,6 +3652,15 @@
               "value": {
                 "kind": "plain",
                 "type": "string"
+              }
+            },
+            {
+              "name": "silent",
+              "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -3572,6 +3709,11 @@
                 "name": "label",
                 "description": "Accessible name for the `<nav>` landmark. Default: the `label` message, \"Pagination\".",
                 "type": "string | undefined"
+              },
+              {
+                "name": "silent",
+                "description": "Do not announce the page the user chose, for an application that announces the change itself. By default it is announced politely, with `compactPageLabel`. A page set from code is never announced.",
+                "type": "boolean"
               },
               {
                 "name": "pageLabel",
@@ -3665,7 +3807,7 @@
               "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
               "value": {
                 "kind": "plain",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'"
               }
             },
             {
@@ -3721,7 +3863,7 @@
               {
                 "name": "tone",
                 "description": "Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`. Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must carry the meaning, such as \"Upload failed, 40 percent\".",
-                "type": "'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+                "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger' | undefined"
               },
               {
                 "name": "rootClass",
@@ -4679,14 +4821,6 @@
           "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
-              "name": "durability",
-              "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.",
-              "value": {
-                "kind": "plain",
-                "type": "'best-effort' | 'memory' | 'persistent'"
-              }
-            },
-            {
               "name": "offline",
               "description": "No connection.",
               "default": "false",
@@ -4749,11 +4883,6 @@
           ],
           "js": {
             "properties": [
-              {
-                "name": "durability",
-                "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.",
-                "type": "'best-effort' | 'memory' | 'persistent' | undefined"
-              },
               {
                 "name": "offline",
                 "description": "No connection.",
@@ -4924,14 +5053,9 @@
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The native event.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The native event.",
-                "type": "Event"
+                "name": "tab-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<TabsTabChangeDetail>"
               }
             ]
           }

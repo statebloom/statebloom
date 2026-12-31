@@ -9,7 +9,7 @@
 // Root-level, not an overlay: a radio group has no popover or anchoring, so it lives at the package
 // root and is exported from the main barrel.
 //
-// Parts and context (ADR-0010, design_system_authoring.md §5d): the Root (`RadioGroupElement`) owns
+// Parts and context (ADR-0010, design-system-authoring.md §5d): the Root (`RadioGroupElement`) owns
 // all state and provides it through one `ContextProvider` over `RADIO_GROUP_CONTEXT`, a stable handle
 // whose reactive fields are `ReadonlySignal`s. Each `RadioElement` registers once on connect and
 // re-syncs its `aria-checked`/`tabindex`/custom states through its own `effect()`.
@@ -23,7 +23,7 @@
 //   ArrowUp / ArrowLeft      focus and select the previous enabled radio (wraps)
 //   Space                    select the focused radio
 // Under `dir=rtl` the horizontal pair inverts; the vertical pair and Space never do (see
-// `text-direction.ts` and design_system_authoring.md §5j). Disabled radios (their own `disabled` or
+// `text-direction.ts` and design-system-authoring.md §5j). Disabled radios (their own `disabled` or
 // the group's) are skipped by arrows and reject click/Space.
 //
 // Keys reach the model only from a radio or its decorative content (an icon, a label span). A control
@@ -42,12 +42,14 @@
 // A `<label>` of the Root names the group, unless it has `aria-label` or `aria-labelledby`, and a click on
 // it focuses the radio that holds the tab stop.
 //
-// Imports only sibling `@statebloom/view` modules and ships no human text.
+// Imports only sibling `@statebloom/view` modules. Its one text of its own, for a missing choice, comes
+// from the message catalog.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
+import { inDocumentOrder, itemContaining } from './compound-items.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -65,7 +67,9 @@ import {
   formControl,
   type FormSubmission,
 } from './forms/form-control.js';
+import { formMessageSource } from './forms/form-text.js';
 import { reportChoice } from './forms/value-events.js';
+import { type ControlMessages, InstanceMessages } from './messages.js';
 import { resolveTextDirection } from './text-direction.js';
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation). Supplied by `RadioElement` on registration. */
@@ -135,6 +139,9 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   #contextProvider: ContextProvider<RadioGroupContext> | null = null;
   readonly #labelName = new LabelName();
   readonly #labels = new OutsideLabelWatch(this, () => this.#nameFromLabel());
+  readonly #messages = new InstanceMessages<ControlMessages>(formMessageSource, () =>
+    this.syncValidity()
+  );
 
   readonly #context: RadioGroupContext = {
     disabled: readonly(this.#disabledSig),
@@ -151,6 +158,15 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   public static get observedAttributes(): readonly string[] {
     return ['value', 'disabled', 'name', 'required'];
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ControlMessages> | undefined) {
+    this.#messages.override = messages;
   }
 
   /** The selected value (empty string ⇒ nothing selected). Writing it leaves {@link defaultValue}
@@ -200,6 +216,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     // selection the user (or `value = ''`) cleared rather than resurrect the attribute.
     if (!this.#initialised) {
       this.#initialised = true;
+      this.upgradeProperties('messages');
       this.upgradeFormProperties();
       const attrValue = this.getAttribute('value');
       if (attrValue !== null && attrValue !== '' && this.#selectedSig.peek() === null) {
@@ -221,6 +238,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     }
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('click', this.#onLabelClick, true);
+    this.#messages.connect();
     this.connectHost();
     this.#recomputeTabStop();
     this.syncForm();
@@ -231,6 +249,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     this.removeEventListener('keydown', this.#onKeydown);
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
+    this.#messages.disconnect();
     this.disconnectHost();
   }
 
@@ -280,7 +299,7 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   }
 
   protected override formViolation(): ConstraintViolation | null {
-    return this.formValue === null ? this.missingValue() : null;
+    return this.formValue === null ? this.missingValue('', this.#messages.text) : null;
   }
 
   #nameFromLabel(): void {
@@ -297,33 +316,18 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     this.syncForm();
   }
 
-  /** Registered radios in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered radios in DOM order. */
   #orderedItems(): RadioItemHandle[] {
-    return [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    );
+    return inDocumentOrder(this.#items);
   }
 
   #enabledItems(): RadioItemHandle[] {
     return this.#orderedItems().filter((item) => !item.disabled());
   }
 
-  /** The registered handle whose element is `node`, or `undefined` when `node` is not one of ours
-   * (or not an element at all — e.g. `document.activeElement` is `null` before any focus). A node
-   * inside a radio (a label span, an icon) resolves to that radio; a node in an editable control
-   * nested in a radio does not, because the control owns its keys. */
+  /** The radio that `node` is in; see {@link itemContaining}. */
   #itemAt(node: EventTarget | null): RadioItemHandle | undefined {
-    const target = node as Node | null;
-    if (target === null || typeof target.nodeType !== 'number') return undefined;
-    for (const item of this.#items) {
-      if (item.element.contains(target)) {
-        return isInsideEditableControl(target, item.element) ? undefined : item;
-      }
-    }
-    return undefined;
+    return itemContaining(this.#items, node);
   }
 
   #recomputeTabStop(): void {
@@ -439,12 +443,14 @@ export class RadioElement extends CompoundHostElement {
     return ['value', 'disabled'];
   }
 
+  /** The value the group selects this radio by, from the `value` attribute or a write; not
+   * reflected. */
   public get value(): string {
-    return this.getAttribute('value') ?? '';
+    return this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#setValue(String(next ?? ''));
   }
 
   /** Whether this radio is disabled: mirrors its own `disabled` boolean attribute. A disabled group
@@ -473,19 +479,21 @@ export class RadioElement extends CompoundHostElement {
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (name === 'value') {
-      this.#valueSig.set(value ?? '');
+      this.#setValue(value ?? '');
     } else if (name === 'disabled') {
       this.#ownDisabledSig.set(value !== null);
-    } else {
-      return;
+      this.#groupContext?.itemDisabledChanged();
     }
+  }
+
+  #setValue(value: string): void {
+    this.#valueSig.set(value);
     this.#groupContext?.itemDisabledChanged();
   }
 
   #receive(context: RadioGroupContext): void {
     this.#groupContext = context;
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
-    this.#valueSig.set(this.value);
     this.ariaDefaults.set('role', 'radio');
     this.setAttribute('data-radio', '');
     this.addEventListener('click', this.#onClick);

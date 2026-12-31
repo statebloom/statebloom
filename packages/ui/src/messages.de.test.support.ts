@@ -9,7 +9,7 @@ export const de: MessageCatalog = {
   appShell: { menu: 'Menü' },
   breadcrumb: { label: 'Navigationspfad' },
   callout: {
-    destructive: 'Fehler',
+    danger: 'Fehler',
     dismiss: 'Schließen',
     info: 'Information',
     neutral: 'Hinweis',
@@ -26,6 +26,18 @@ export const de: MessageCatalog = {
     empty: 'Keine passenden Befehle',
     more: (count) => `${count} weitere Befehle`,
     results: (count) => (count === 1 ? '1 Befehl' : `${count} Befehle`),
+  },
+  conflictNotice: {
+    announce: (count) => `Konflikt mit einer neueren Fassung: ${changes(count)}.`,
+    conflict: 'Dies wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    deleteConflict:
+      'Sie haben dies gelöscht, aber es wurde inzwischen auf dem Server geändert. Wählen Sie, welche Fassung bleibt.',
+    empty: 'leer',
+    keepMine: 'Meine behalten',
+    label: 'Änderungen mit Konflikt',
+    mine: 'Ihre Fassung:',
+    theirs: 'Auf dem Server:',
+    useTheirs: 'Andere übernehmen',
   },
   datePicker: {
     chooseDate: 'Datum wählen',
@@ -100,7 +112,7 @@ export const de: MessageCatalog = {
         : `Geben Sie eine Zahl von ${min} bis ${max} ein.`;
     },
   },
-  overlay: { close: 'Dialog schließen' },
+  dialog: { close: 'Dialog schließen' },
   pagination: {
     compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,
     label: 'Seitennavigation',
@@ -119,18 +131,14 @@ export const de: MessageCatalog = {
     unanswered: 'Eine Änderung ist noch nicht gespeichert. Der Server hat nicht geantwortet.',
   },
   resizable: { decrease: 'Verkleinern', increase: 'Vergrößern' },
+  shortcut: { keyName: (name) => (name === 'Control' ? 'Strg' : name) },
   slider: { lower: 'Minimum (von)', upper: 'Maximum (bis)' },
   spinner: { label: 'Wird geladen' },
   syncStatus: {
-    offline: (pending, mayBeDeleted) => {
-      if (pending === 0) {
-        return mayBeDeleted
-          ? 'Offline. Änderungen sind auf diesem Gerät gespeichert, der Browser kann sie aber löschen.'
-          : 'Offline. Änderungen bleiben auf diesem Gerät.';
-      }
-      const waiting = `Offline. Ausstehend: ${changes(pending)}.`;
-      return mayBeDeleted ? `${waiting} Der Browser kann sie bis dahin löschen.` : waiting;
-    },
+    offline: (pending) =>
+      pending === 0
+        ? 'Offline. Änderungen werden gesendet, sobald Sie wieder online sind.'
+        : `Offline. Ausstehend: ${changes(pending)}.`,
     retrying: () => 'Der Server hat nicht geantwortet. Neuer Versuch läuft.',
     saving: (pending) => `Wird gespeichert: ${changes(pending)}.`,
     stalled: (unanswered) => `Nicht gesendet: ${changes(unanswered)}.`,

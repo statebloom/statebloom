@@ -55,17 +55,27 @@ const fixed = (units: number) => `calc(var(--sb-unit) * ${units})`;
 /** Lines of the library's own text, `rem` high, and `units` of the space around them. */
 const text = (rem: number, units: number) => `calc(${rem}rem + var(--sb-unit) * ${units})`;
 
+/** The width under which `sb-app-shell` hides its links behind a button. */
+const NARROW_SHELL = '48rem';
+
+/** The text of an attribute, so that it takes the room, and the lines, it will take. */
+const content = (attribute: string): readonly string[] => [
+  `content: attr(${attribute})`,
+  'display: block',
+];
+
+/** Text of the library's size `sm`. */
+const SMALL_TEXT = ['font-size: 0.875rem', 'line-height: 1.25rem'];
+
+const borderedMessage = ['display: block', 'border: 1px solid transparent'];
+
 /**
  * A form field: a label row, a control and the notes under it, in spacing units. It applies to the
  * attribute form and to a `<label>` the author wrote. A rule per attribute changes its own row. The
  * height is that of the control per `size`.
  */
-function field(
-  label: string,
-  height: (size: 'lg' | 'md' | 'sm') => string,
-  unless = ''
-): PreUpgradeRule[] {
-  const at = (attributes: string) => `${unless}${attributes}${FIELD_FORM}`;
+function field(label: string, height: (size: 'lg' | 'md' | 'sm') => string): PreUpgradeRule[] {
+  const at = (attributes: string) => `${attributes}${FIELD_FORM}`;
   const control = (size: 'lg' | 'md' | 'sm') => `--sb-control: ${height(size)}`;
   return [
     {
@@ -91,13 +101,52 @@ function field(
 const CONTROL_STEPS = { lg: 12, md: 10, sm: 8 } as const;
 const controlOf = (size: 'lg' | 'md' | 'sm') => controlHeight(size, CONTROL_STEPS[size]);
 const TEXTAREA_STEPS = { lg: 36, md: 27.5, sm: 20 } as const;
+/** The padding above and under the text of a textarea, in spacing units. */
+const TEXTAREA_PADDING = { lg: 5, md: 4, sm: 2 } as const;
+/** The line of a textarea: `text-base`, and from 48rem `md:text-sm`. */
+const TEXTAREA_LINE = 'clamp(1.25rem, (48rem - 100vw) * 999, 1.5rem)';
+/** `rows` above this many are not reserved: CSS cannot compute with an attribute. */
+const TEXTAREA_ROWS = 20;
+
+/** The higher of the textarea's smallest height and its `rows` (`--sb-rows`) lines with their space. */
+const textareaControl = (size: 'lg' | 'md' | 'sm') => {
+  const line = size === 'lg' ? '1.5rem' : TEXTAREA_LINE;
+  const space = `var(--sb-unit) * ${TEXTAREA_PADDING[size]} + 2px`;
+  return `max(${fixed(TEXTAREA_STEPS[size])}, calc(var(--sb-rows, 0) * ${line} + ${space}))`;
+};
+
+const ROOMY_RANGE = "[mode='range']:not([data-density='compact'] *)";
+const COMPACT_RANGE = "[mode='range']:is([data-density='compact'] *)";
+/** What a typed range adds when its button, or its second field, is on a row of its own. */
+const TRIGGER_ROW = 'var(--sb-control) + var(--sb-unit) * 2';
+const FIELD_ROW = `${text(1, 3)} + var(--sb-control)`;
+
+/** The height of a typed date field, with `more` under it. */
+const typed = (more: string): string =>
+  `calc(var(--sb-label) + var(--sb-control) + var(--sb-hint) + var(--sb-error) + ${text(1, 1)} + ${more})`;
+
+/** The same, where the picker is narrower than `below`: an empty box as high as all of it. */
+const typedAt = (below: string, at: string, more: string): PreUpgradeRule => ({
+  at: `[text-entry]${at}${ATTRIBUTE_FORM}`,
+  below,
+  part: '::after',
+  style: ["content: ''", 'display: block', `height: ${typed(more)}`],
+});
 
 /** The elements of `@statebloom/ui`. */
 export const UI_PRE_UPGRADE: PreUpgradeElements = {
   // The column, in reading order: header, navigation, main. It wraps at the width at which the shell opens
-  // the narrow form, 15rem and 33rem, so the links show above the page there until the shell hides them.
+  // the narrow form, 15rem and 33rem, where the links are out of sight as in the defined shell.
   'app-shell': [
-    { style: ['display: flex', 'flex-wrap: wrap', 'align-items: flex-start'] },
+    {
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'align-items: flex-start',
+        // For the narrow form below.
+        'container-type: inline-size',
+      ],
+    },
     { part: '> *', style: ['box-sizing: border-box', 'flex: 1 0 100%', 'min-width: 0'] },
     {
       part: '> header',
@@ -113,6 +162,14 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     },
     { part: '> nav', style: ['flex: 1 0 15rem', 'padding: calc(var(--sb-unit) * 3)'] },
     { part: '> nav + *', style: ['flex: 9999 1 33rem'] },
+    // Narrow, the links are behind a button. Beside a header it takes no room of its own.
+    { below: NARROW_SHELL, hide: '> nav' },
+    {
+      at: ':not(:has(> header))',
+      below: NARROW_SHELL,
+      part: '> nav + *',
+      style: [`margin-top: calc(${controlHeight('md', 10)} + var(--sb-unit) * 2)`],
+    },
   ],
   avatar: [
     { style: ['display: inline-block', TOP, ...square(10)] },
@@ -149,8 +206,33 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { part: '> [data-card-media]:is(img, video)', style: cover },
     { part: '> [data-card-media] :is(img, video)', style: cover },
   ],
-  // Its text wraps, and its action is set by a script.
-  callout: [],
+  // The text is in attributes, drawn here as the element will draw it, beside the space of the icon.
+  // An action is set by a script.
+  callout: [
+    {
+      style: [
+        ...borderedMessage,
+        ...SMALL_TEXT,
+        'overflow-wrap: anywhere',
+        'padding: calc(var(--sb-unit) * 3)',
+        'padding-inline-start: calc(var(--sb-unit) * 6 + 1.25rem)',
+      ],
+    },
+    {
+      at: '[dismissible]',
+      style: [
+        `padding-inline-end: calc(var(--sb-unit) * 6 + ${controlHeight('sm', 8)})`,
+        `min-height: calc(${controlHeight('sm', 8)} + var(--sb-unit) * 6 + 2px)`,
+        'box-sizing: border-box',
+      ],
+    },
+    { part: '::before', style: [...content('heading'), 'font-weight: 600'] },
+    {
+      at: '[description]',
+      part: '::after',
+      style: [...content('description'), 'margin-top: var(--sb-unit)'],
+    },
+  ],
   // Its options are data that a script sets.
   'checkbox-group': [],
   checkbox: [
@@ -163,25 +245,82 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
       style: block('calc(1.25rem + var(--sb-unit) * 6 + 2px)'),
     },
   ],
+  // It shows the conflicts a script gives it.
+  'conflict-notice': [],
   'data-list': [],
   'date-picker': [
     ...field(text(1.25, 2), controlOf),
-    // The typed field adds its format hint under the control. A typed range has two fields, which
-    // wrap with the width of the page.
+    // The typed field adds its format hint under the control.
+    // A typed range labels each of its two fields. They stand side by side where there is room.
     {
-      at: `[text-entry]:not([mode='range'])${ATTRIBUTE_FORM}`,
-      style: [`--sb-hint: ${text(1, 1)}`],
+      at: `[text-entry]${ATTRIBUTE_FORM}`,
+      style: ['container-type: inline-size', `min-height: ${typed('0px')}`],
+    },
+    {
+      at: `[text-entry][mode='range']${ATTRIBUTE_FORM}`,
+      style: [`--sb-label: ${text(2.25, 3)}`],
+    },
+    // Narrow, the button and then the second field go to rows of their own, and the format hint to a
+    // second line under 20rem. The fields and the button are steps of the spacing scale, so the widths
+    // are those of each density. The later rule wins, so they go from wide to narrow.
+    typedAt('23.5rem', ROOMY_RANGE, TRIGGER_ROW),
+    typedAt('20.5rem', ROOMY_RANGE, FIELD_ROW),
+    typedAt('20rem', '', '1rem'),
+    typedAt('20rem', ROOMY_RANGE, `${FIELD_ROW} + 1rem`),
+    typedAt('18.8rem', COMPACT_RANGE, `${TRIGGER_ROW} + 1rem`),
+    typedAt('16.4rem', COMPACT_RANGE, `${FIELD_ROW} + 1rem`),
+  ],
+  // Heading and description are in attributes. An icon and an action are set by a script.
+  'empty-state': [
+    { style: [...borderedMessage, 'text-align: center', 'padding: calc(var(--sb-unit) * 12)'] },
+    { at: "[size='sm']", style: ['padding: calc(var(--sb-unit) * 6)'] },
+    {
+      part: '::before',
+      style: [
+        ...content('heading'),
+        'font-size: 1.125rem',
+        'line-height: 1.75rem',
+        'font-weight: 600',
+        'margin-bottom: calc(var(--sb-unit) * 2)',
+      ],
+    },
+    { at: "[size='sm']", part: '::before', style: [...SMALL_TEXT, 'margin-bottom: 0'] },
+    {
+      at: '[description]',
+      part: '::after',
+      style: [
+        ...content('description'),
+        ...SMALL_TEXT,
+        'max-width: 60ch',
+        'margin-inline: auto',
+        'text-align: start',
+      ],
     },
   ],
-  // The empty state, error state, item and reject notice hold text that wraps and regions that
-  // may or may not be filled.
-  'empty-state': [],
-  'error-state': [],
+  // The message is in an attribute, and each action that has a label is a button under it.
+  'error-state': [
+    { style: ['display: block', 'text-align: center', 'padding: calc(var(--sb-unit) * 8)'] },
+    {
+      at: "[layout='banner']",
+      style: [...SMALL_TEXT, 'text-align: start', 'padding: calc(var(--sb-unit) * 3)'],
+    },
+    { part: '::before', style: content('message') },
+    {
+      at: ':is([action-label], [secondary-action-label])',
+      part: '::after',
+      style: [
+        "content: ''",
+        'display: block',
+        `height: ${controlHeight('sm', 8)}`,
+        'margin-top: calc(var(--sb-unit) * 3)',
+      ],
+    },
+  ],
   // It renders the fields a script gives it.
   'declarative-form': [],
   // The files are chosen later. The button is a step under its label.
   'file-input': field(`calc(${row(5)} + var(--sb-unit))`, () => controlOf('md')),
-  'input-otp': field('1.25rem', () => 'calc(var(--sb-unit) * 12 + 6px - 1.25rem)'),
+  'otp-input': field('1.25rem', () => 'calc(var(--sb-unit) * 12 + 6px - 1.25rem)'),
   input: [
     ...field(row(5), controlOf),
     {
@@ -189,15 +328,21 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
       style: block(controlOf('md')),
     },
   ],
-  item: [],
+  // Heading and description are in attributes. Media and actions are set by a script.
+  item: [
+    { style: ['display: block'] },
+    { part: '::before', style: [...content('heading'), 'font-weight: 600'] },
+    { at: '[description]', part: '::after', style: [...content('description'), ...SMALL_TEXT] },
+  ],
   'number-input': field(row(5), controlOf),
-  // Its rows wrap with the number of pages and with the width of the page.
-  pagination: [],
+  // One row of small buttons: where it is narrow it shows the previous and next page only.
+  pagination: [{ style: block(controlHeight('sm', 8)) }],
   progress: [
     { at: ':not([root-class])', style: ['display: block', ...height(2)] },
     { at: "[size='sm']:not([root-class])", style: height(1) },
     { at: "[size='lg']:not([root-class])", style: height(3) },
   ],
+  // It shows the changes a script gives it.
   'reject-notice': [],
   // The list as it will be, without the mark on the current link.
   'side-nav': [
@@ -223,9 +368,11 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     },
     { part: 'a', style: ['display: flex', 'align-items: center'] },
   ],
+  // With `root-class` the page sizes it, and this keeps the size of its shape until then.
   skeleton: [
-    { at: ':not([root-class])', style: ['display: block', ...height(4)] },
-    { at: "[shape='circle']:not([root-class])", style: square(10) },
+    { style: ['display: block', ...height(4)] },
+    { at: "[shape='block']", style: height(24) },
+    { at: "[shape='circle']", style: square(10) },
   ],
   // The band around the track that takes a press is as high as the smallest target.
   slider: [
@@ -244,21 +391,22 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='lg']", style: square(12) },
   ],
   switch: [{ style: [...inline(row(6)), TOP] }, targetRow],
-  // It shows nothing while there is nothing to report.
-  'sync-status': [],
-  // The tabs and the data list hold data that a script sets.
+  // One line of its own, whether it has anything to report or not.
+  'sync-status': [{ style: [...inline(fixed(5)), TOP] }],
+  // Its tabs are data that a script sets.
   tabs: [],
-  // `rows` sets the height itself, and CSS cannot compute with it.
-  textarea: field(
-    row(5),
-    (size) => fixed(TEXTAREA_STEPS[size]),
-    ':not([rows]):not(:has(textarea[rows]))'
-  ),
+  textarea: [
+    ...field(row(5), textareaControl),
+    ...Array.from({ length: TEXTAREA_ROWS - 1 }, (_, i): PreUpgradeRule => ({
+      at: `:is([rows='${i + 2}'], :has(> label textarea[rows='${i + 2}']))`,
+      style: [`--sb-rows: ${i + 2}`],
+    })),
+  ],
 };
 
 /**
  * `@statebloom/ui/pre-upgrade.css` for the elements registered under `prefix`, the value given to
- * `configureTagPrefix`.
+ * `setTagPrefix`.
  */
 export function preUpgradeCss(prefix = 'sb'): string {
   return preUpgradeStylesheet({ ...VIEW_PRE_UPGRADE, ...UI_PRE_UPGRADE }, prefix);

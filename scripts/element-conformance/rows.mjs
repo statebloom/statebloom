@@ -66,6 +66,12 @@ export const ROWS = [
       ['menuitem', 'Rename', hidden],
     ],
   }),
+  row('sb-conflict-notice', {
+    roles: [
+      ['list', 'Changes in conflict'],
+      ['button', 'Keep mine'],
+    ],
+  }),
   row('sb-data-list', { roles: [['term'], ['definition']], text: 'Ada' }),
   row('sb-date-picker', {
     roles: [['button', 'Due date Mar 14, 2026']],
@@ -85,13 +91,18 @@ export const ROWS = [
   }),
   // Files cannot come from markup, so there is no entry. An authored input submits an empty file.
   row('sb-file-input', { roles: [['button', 'Attachments']] }),
-  authored('sb-file-input', { roles: [['button', 'Photo']], entries: { photo: [{}] } }),
+  authored('sb-file-input', {
+    // The input refers to the label around it. The engines leave the input itself out of that name, and
+    // Playwright adds what it says of the button.
+    roles: [['button', /^Photo(?: Choose File)?$/]],
+    entries: { photo: [{}] },
+  }),
   row('sb-input', { roles: [['textbox', 'Email']], entries: { email: ['ada@example.com'] } }),
   authored('sb-input', {
     roles: [['textbox', 'Work email']],
     entries: { work: ['ada@example.org'] },
   }),
-  row('sb-input-otp', { roles: [['textbox', 'Code']], entries: { code: ['123456'] } }),
+  row('sb-otp-input', { roles: [['textbox', 'Code']], entries: { code: ['123456'] } }),
   row('sb-item', { text: 'Quarterly report' }),
   row('sb-menu', {
     roles: [
@@ -115,7 +126,7 @@ export const ROWS = [
     ],
     entries: { weight: ['1234.5'] },
   }),
-  row('sb-overlay', {
+  row('sb-dialog', {
     roles: [
       ['dialog', 'Delete project'],
       ['button', 'Close dialog'],

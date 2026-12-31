@@ -8,17 +8,38 @@ It is deliberately un-opinionated about composition: it gives you the matcher, t
 implementations, and the active-match signal, and leaves _how you wire them_ (singleton navigator,
 environment detection, dependency-injection binder) entirely to the host.
 
+## Start the router
+
+```ts
+const stop = startRouter({
+  navigator: createHistoryNavigator(),
+  container: document.querySelector('main')!,
+  routes: [
+    { path: '/', mount: mountHome },
+    { path: '/settings', lazy: () => import('./settings-page.js') },
+  ],
+  loadError: mountLoadError,
+  title: (match) => (match?.route.path === '/settings' ? 'Settings' : 'Home'),
+});
+```
+
+`startRouter` matches each location, mounts the route's view, moves focus, announces the page, sets
+`document.title` and follows clicks on same-origin links. A `lazy` route names a module that exports
+`mount`; the old view stays until it has loaded, and the scroll position is restored after that. The
+parts below stay exported for a loop of your own. The
+[Routing guide](https://docs.statebloom.dev/routing/) shows both.
+
 ## Seven concerns, one flat public surface
 
-| Concern        | Exports                                                                                                                                                                     | For                                                                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `location`     | `parsePath`, `createPath`, `joinPaths`, `stripBasename`, `resolveTo`, `Location`, `To`                                                                                      | Pure string functions that parse, build, join, and resolve the pieces of a URL. No DOM.                                                    |
-| `intercept`    | `shouldHandleLinkClick`, `shouldInterceptNavigateEvent`                                                                                                                     | The two predicates that decide whether a link click / a `navigate` event should be handled as an in-app (SPA) transition.                  |
-| `navigator`    | `createMemoryNavigator`, `createHistoryNavigator`, `createNavigationApiNavigator`, `RouterNavigator`, `NavigateOptions`                                                     | Three interchangeable `RouterNavigator` implementations behind one interface — in-memory (tests), the History API, and the Navigation API. |
-| `match`        | `matchRoutes`, `matchPath`, `compilePath`, `listRoutePaths`, `RouteObject`, `RouteMatch`, `MountLayout`, `ParamsFromPath`, `RouteParamKeys`                                 | A `RouteObject[]` matcher: ranked-branch matching, type-level param-key extraction, and optional per-route Zod param validation.           |
-| `urlCodec`     | `urlCodec`, `bindUrlCodec`, `UrlCodec`, `UrlParam`, `UrlParamsFor`, `ParsedUrlState`, `BoundUrlState`, `UrlStateNavigator`                                                  | The inverse of `match`: a bidirectional codec between a query string and typed state, with a Zod schema per field.                         |
-| `currentMatch` | `currentMatch`, `setCurrentMatch`, `RouteMatchState`                                                                                                                        | A module-level signal holding the active route match — written by the host's router loop, read reactively by param accessors / views.      |
-| `transition`   | `createRouteTransition`, `RouteTransitionController`, `RouteTransitionMeta`, `RouteTransitionOptions`, `RouteTransitionOutcome`, `RouteFocusTarget`, `RouteTransitionSpeak` | The route-change accessibility contract: focus move, polite announcement, `document.title`. Host-invoked per navigation.                   |
+| Concern        | Exports                                                                                                                                                                    | For                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `location`     | `parsePath`, `createPath`, `joinPaths`, `stripBasename`, `resolveTo`, `Location`, `To`                                                                                     | Pure string functions that parse, build, join, and resolve the pieces of a URL. No DOM.                                                    |
+| `intercept`    | `shouldHandleLinkClick`, `shouldInterceptNavigateEvent`                                                                                                                    | The two predicates that decide whether a link click / a `navigate` event should be handled as an in-app (SPA) transition.                  |
+| `navigator`    | `createMemoryNavigator`, `createHistoryNavigator`, `createNavigationApiNavigator`, `RouterNavigator`, `NavigateOptions`                                                    | Three interchangeable `RouterNavigator` implementations behind one interface — in-memory (tests), the History API, and the Navigation API. |
+| `match`        | `matchRoutes`, `matchPath`, `compilePath`, `listRoutePaths`, `RouteObject`, `RouteMatch`, `MountLayout`, `ParamsFromPath`, `RouteParamKeys`                                | A `RouteObject[]` matcher: ranked-branch matching, type-level param-key extraction, and optional per-route Zod param validation.           |
+| `urlCodec`     | `urlCodec`, `bindUrlCodec`, `UrlCodec`, `UrlParam`, `UrlParamsFor`, `ParsedUrlState`, `BoundUrlState`, `UrlStateNavigator`                                                 | The inverse of `match`: a bidirectional codec between a query string and typed state, with a Zod schema per field.                         |
+| `currentMatch` | `currentMatch`, `setCurrentMatch`, `RouteMatchState`                                                                                                                       | A module-level signal holding the active route match — written by the host's router loop, read reactively by param accessors / views.      |
+| `transition`   | `createRouteTransition`, `RouteTransitionController`, `RouteTransitionMeta`, `RouteTransitionOptions`, `RouteTransitionResult`, `RouteFocusTarget`, `RouteTransitionSpeak` | The route-change accessibility contract: focus move, polite announcement, `document.title`. Host-invoked per navigation.                   |
 
 Beyond the `intercept` predicates, `createNavigationApiNavigator` (`navigator.ts`) leaves every
 `reload` navigation to the platform, so `location.reload()` loads a new document.
@@ -290,13 +311,13 @@ is no retry or polling. Pinned by
 
 ## URL-state codecs and repeated query keys
 
-`urlCodec` (`urlCodec.ts`) pairs each query key's Zod schema with its `encode`, so `parse` and
-`unparse` are inverses, and `bindUrlCodec(...).canonicalize()` replaces a non-canonical URL with its
+`urlCodec` (`url-codec.ts`) pairs each query key's Zod schema with its `encode`, so `parse` and
+`serialize` are inverses, and `bindUrlCodec(...).canonicalize()` replaces a non-canonical URL with its
 canonical form. A field is single-valued by default: it reads the first occurrence of its key, and
 a URL that repeats the key (`?status=open&status=closed`) is left exactly as it is by `canonicalize()`,
 and by a `patch()` or `update()` of another field: `update({ page: 2 })` keeps both `status` values. A
 patch that names the field replaces all of them, also with the value the first one has: after
-`update({ status: 'open' })` there is one. `unparse(state, base)` and `href(pathname, state, base)` take a
+`update({ status: 'open' })` there is one. `serialize(state, base)` and `href(pathname, state, base)` take a
 whole state, which names every field, so they replace every value of each key the codec owns. Declare
 `multiple: true` on a field to model the repeated shape: its
 schema receives every raw value as a `string[]` (`[]` when absent) and `encode` returns the values to

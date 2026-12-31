@@ -20,13 +20,13 @@ function mount(options: PickerOptions): DatePickerElement {
 }
 
 const trigger = (el: DatePickerElement): HTMLElement => {
-  const node = el.querySelector<HTMLElement>('[data-dp-trigger]');
+  const node = el.querySelector<HTMLElement>('[data-date-picker-trigger]');
   if (!node) throw new Error('trigger not rendered');
   return node;
 };
 
 const fields = (el: DatePickerElement): HTMLElement[] =>
-  Array.from(el.querySelectorAll<HTMLElement>('[data-dp-input]'));
+  Array.from(el.querySelectorAll<HTMLElement>('[data-date-picker-input]'));
 
 const SIZES = ['sm', 'md', 'lg'] as const;
 

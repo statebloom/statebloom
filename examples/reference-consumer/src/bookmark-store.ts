@@ -1,37 +1,33 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The reference consumer's store: what a second app gives the default store core. An app has one such
 // module, which its store worker loads (store.worker.ts). It builds on
-// `@statebloom/local-first/internal`, the documented seam with the store core and the query builder;
-// feature code and the write path use the stable `@statebloom/local-first` barrel (see bookmark-app.ts).
+// `@statebloom/store/worker`, the entry with the store core and the query builder;
+// feature code and the write path use the stable `@statebloom/store` barrel (see bookmark-app.ts).
 //
 // The app says what is its own: its schema, its table with the overlay, its projections and how a write
-// reaches its server. Booting, sync, eviction, sign-out and the open subscriptions are the core's.
+// reaches its server. Booting, sync, revocation and the open subscriptions are the core's.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { optimisticEntity } from '@statebloom/local-first';
+import { optimisticEntity } from '@statebloom/store';
 import type {
-  CoordinatorProjectionDefinition,
   MutationSender,
   ProjectionDefinition,
   ProjectionResult,
   ProjectionWindow,
-  WritePathCoordinator,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   createQueryBuilder,
   createStoreCore,
   type PgliteEngine,
-  type StoreCoreOptions,
   type StoreSession,
   type StoreTables,
-} from '@statebloom/local-first/internal';
+} from '@statebloom/store/worker';
 import {
   bookmarkOverlay,
   BOOKMARK_OVERLAY_COLUMNS,
   createBookmarkSubmitPort,
   type BookmarkRow,
   type BookmarkValue,
-  type ConflictRow,
 } from './bookmark-app';
 import { bookmarkRows } from './bookmark-rows';
 import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
@@ -58,7 +54,7 @@ interface OverlaidBookmark {
 /**
  * Desktop engine: the `bookmarks` window, read through `optimisticEntity` so an in-flight intent
  * overlays the displayed title/url and a not-yet-synced create surfaces as a synthesized row. This
- * is the generic overlay from bookmark-app.ts's descriptor — no bookmark-specific SQL is forked.
+ * is the generic overlay from bookmark-app.ts's definition — no bookmark-specific SQL is forked.
  */
 async function queryBookmarks(
   engine: PgliteEngine,
@@ -66,7 +62,7 @@ async function queryBookmarks(
   window: ProjectionWindow = { end: params.start + params.limit, start: params.start }
 ): Promise<ProjectionResult<BookmarkRow>> {
   // The app's own tables would be typed here. It reads none but through the overlay, whose
-  // descriptor names its table and columns.
+  // definition names its table and columns.
   const qb = createQueryBuilder<object>();
   const overlaid = optimisticEntity(qb, bookmarkOverlay, BOOKMARK_OVERLAY_COLUMNS, [
     'sort_order',
@@ -112,26 +108,6 @@ const bookmarksProjection: ProjectionDefinition<BookmarksParams, BookmarkRow> = 
     a.optimistic === b.optimistic,
 };
 
-/** The conflicts waiting for the user, read from the coordinator: they are in no table of the app. */
-const conflictsProjection: CoordinatorProjectionDefinition<
-  WritePathCoordinator<BookmarkValue>,
-  ConflictRow
-> = {
-  kind: 'coordinator',
-  name: 'conflicts',
-  tables: ['bookmarks'],
-  project(coordinator) {
-    const rows = coordinator.listConflicts().map((it) => ({
-      bookmarkId: it.entityId,
-      intentId: it.intentId,
-      serverRevision: it.serverRevision,
-      serverTitle: it.serverValue.title,
-    }));
-    return { count: rows.length, rows, start: 0 };
-  },
-  rowEq: (a, b) => a.intentId === b.intentId,
-};
-
 /**
  * All the core has to know of the app's tables. What the sync feed writes, what a revoked workspace
  * deletes and what the overlay reads come from this one entry.
@@ -145,19 +121,13 @@ const TABLES = {
   },
 } satisfies StoreTables;
 
-export interface BookmarkCoreOptions extends Pick<
-  StoreCoreOptions<BookmarkValue, ReferenceTable>,
-  'onBootReport' | 'openEngine'
-> {
-  /** The transport to the app's bookmark API, for one booted store. */
-  send: (session: StoreSession) => MutationSender;
-}
-
-/** The app's store core, for `createMultiTabRuntime`'s `createCore`. */
-export function createBookmarkCore({ send, ...options }: BookmarkCoreOptions) {
+/**
+ * The app's store core, for `runStoreCore`. `send` gives the transport to the app's bookmark API, for one
+ * booted store.
+ */
+export function createBookmarkCore(send: (session: StoreSession) => MutationSender) {
   return createStoreCore<BookmarkValue, ReferenceTable>({
-    ...options,
-    projections: [bookmarksProjection, conflictsProjection],
+    projections: [bookmarksProjection],
     schema: REFERENCE_SCHEMA,
     submit: (session) => createBookmarkSubmitPort(send(session), session.workspaceId),
     tables: TABLES,

@@ -3,7 +3,7 @@
 // click with nothing explicitly selected keeps the cursor row selected as Ctrl/Cmd+Arrow does.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
@@ -11,7 +11,7 @@ interface Row {
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'title', cell: (r) => r.title },
   {
     key: 'status',
@@ -47,7 +47,7 @@ function mount(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {})
     status: 'todo',
     title: `Task ${i}`,
   }));
-  const delta: ProjectionDelta<Row> = { result: { count: 6, rows, start: 0 }, type: 'reset' };
+  const delta: ProjectionDelta<Row> = { result: { count: 6, rows, start: 0 }, kind: 'reset' };
   currentList.apply(delta);
   return currentList;
 }
@@ -75,7 +75,7 @@ const tap = (el: Element): void => {
 };
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -111,17 +111,17 @@ describe('double-click edits an editable cell', () => {
 
 describe('a touch tap on an editable cell', () => {
   it('first makes the cell active, then edits it on the next tap without opening the row again', () => {
-    const onActivate = vi.fn();
-    const list = mount({ onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ onRowActivate });
     tap(cell(3, 1));
     expect(list.selectedRank).toBe(3);
     expect(list.editing).toBeNull();
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-active-cell]')).toBe(cell(3, 1));
 
     tap(cell(3, 1));
     expect(list.editing).toEqual({ columnKey: 'status', rank: 3 });
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
   });
 
   it('does not edit a read-only cell, or the same column of another row', () => {
@@ -141,17 +141,17 @@ describe('a touch tap on an editable cell', () => {
 
 describe('a click with no press behind it on an editable cell', () => {
   it('first makes the cell active, then edits it on the next click, as a tap does', () => {
-    const onActivate = vi.fn();
-    const list = mount({ onActivate });
+    const onRowActivate = vi.fn();
+    const list = mount({ onRowActivate });
     (cell(3, 1) as HTMLElement).click();
     expect(list.selectedRank).toBe(3);
     expect(list.editing).toBeNull();
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-active-cell]')).toBe(cell(3, 1));
 
     (cell(3, 1) as HTMLElement).click();
     expect(list.editing).toEqual({ columnKey: 'status', rank: 3 });
-    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
   });
 });
 

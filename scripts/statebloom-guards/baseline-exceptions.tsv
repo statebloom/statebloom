@@ -17,7 +17,7 @@ overscroll-behavior	ignored-css	packages/ui/styles.css	Scrolling past the end of
 resize	ignored-css	packages/ui/styles.css	The user cannot drag a textarea larger; it scrolls.
 selection	ignored-css	packages/ui/styles.css	The one-time code input shows the browser's selection highlight over its boxes.
 cursor	ignored-css	packages/ui/styles.css|packages/devtools/src/styles.ts|packages/create-statebloom/template-app/src/task-table.css	The pointer keeps its default shape, or there is no pointer (iOS).
-overflow-anchor	ignored-css	packages/view/src/vlist-row-height.ts|packages/view/src/vlist-scaffold.ts|packages/view/src/vlist-scroll.ts	Nothing: an engine without the property does no scroll anchoring to turn off.
-wheel-events	named	packages/view/src/vlist-scroll.ts	Nothing: a browser without the event has no wheel to turn.
-touch-events	named	packages/view/src/vlist-scroll.ts	Nothing: a browser without the events has no touch screen.
+overflow-anchor	ignored-css	packages/view/src/virtual-list-row-height.ts|packages/view/src/virtual-list-scaffold.ts|packages/view/src/virtual-list-scroll.ts	Nothing: an engine without the property does no scroll anchoring to turn off.
+wheel-events	named	packages/view/src/virtual-list-scroll.ts	Nothing: a browser without the event has no wheel to turn.
+touch-events	named	packages/view/src/virtual-list-scroll.ts	Nothing: a browser without the events has no touch screen.
 hidden-until-found	named	packages/view/src/accordion.ts	Find-in-page does not reach the text of a collapsed panel.

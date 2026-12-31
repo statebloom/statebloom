@@ -1,5 +1,5 @@
-// Shared label and error markup for the form primitives (`input.ts`, `textarea.ts`, `input-otp.ts`,
-// `checkbox.ts`, `switch.ts`, `forms/declarative-form-element.ts`). A control with `required` set tells assistive tech through the native
+// Shared label and error markup for the form primitives (`input.ts`, `textarea.ts`, `otp-input.ts`,
+// `checkbox.ts`, `switch.ts`, `forms/declarative-form.ts`). A control with `required` set tells assistive tech through the native
 // attribute or `aria-required`, but sighted users get no cue until a failed submit (WCAG 3.3.2), so
 // the label carries a visible asterisk. It is the marker `field()` in `@statebloom/view/forms`
 // renders: an `aria-hidden` ` *` inside the label, so a screen reader hears "required" once, from
@@ -12,6 +12,13 @@ import {
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view';
+
+/**
+ * For the tag of an element that styles a control the author wrote: the author's `<label for>` beside
+ * it looks like one that wraps it. No specificity, so that a class of the author's wins.
+ */
+export const separateLabelClass =
+  'sb:[:where(&>label)]:text-sm sb:[:where(&>label)]:font-semibold sb:[:where(&>label)]:text-app-fg';
 
 /** The visible required marker: an `aria-hidden` ` *`, or nothing when the control is not required. */
 export function requiredMarker(required: boolean | undefined): TemplateResult | typeof nothing {
@@ -80,7 +87,7 @@ export function ownFieldLabel(
         ? nothing
         : fieldLabel({
             // Never `hidden`, which would take it out of the accessibility tree.
-            class: hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg',
+            class: hideLabel ? visuallyHiddenClass() : 'sb:text-sm sb:font-semibold sb:text-app-fg',
             for: id,
             label,
             required,
@@ -102,7 +109,10 @@ export function errorDescription(id: string, message: string): TemplateResult {
  * control's `aria-describedby` points at. */
 export function fieldErrorMessage(id: string, message: string, extraClass = ''): TemplateResult {
   return html`${errorDescription(id, message)}
-    <p class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
+    <p
+      class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text ${extraClass}"
+      role="alert"
+    >
       ${message}
     </p>`;
 }
@@ -130,7 +140,7 @@ export function fieldNotes(
     content: html`${
       hintId === undefined
         ? nothing
-        : html`<p class="mt-1 mb-0 text-xs text-text-muted" id=${hintId}>${hint}</p>`
+        : html`<p class="sb:mt-1 sb:mb-0 sb:text-xs sb:text-text-muted" id=${hintId}>${hint}</p>`
     }${errorId === undefined ? nothing : fieldErrorMessage(errorId, errorMessage!)}`,
     errorId,
     hintId,

@@ -5,12 +5,12 @@ import {
   plainSignalFactory,
   type InspectionSnapshot,
   StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
   entitiesInLog,
-  localStoreIntentLogSource,
-  staticIntentLogSource,
-  syncedStoreIntentLogSourceFromHandle,
+  createLocalStoreIntentLogSource,
+  createStaticIntentLogSource,
+  createSyncedStoreIntentLogSourceFromHandle,
 } from './intent-log-source.js';
 
 interface Todo {
@@ -31,10 +31,10 @@ function seededStore() {
   });
 }
 
-describe('localStoreIntentLogSource (full fidelity)', () => {
+describe('createLocalStoreIntentLogSource (full fidelity)', () => {
   it('exposes the live IntentLog and reports full fidelity', () => {
     const store = seededStore();
-    const source = localStoreIntentLogSource(store);
+    const source = createLocalStoreIntentLogSource(store);
     expect(source.fidelity).toBe('full');
     expect(source.getLog().intents).toHaveLength(0);
 
@@ -44,7 +44,7 @@ describe('localStoreIntentLogSource (full fidelity)', () => {
 
   it('fires subscribe on every update', () => {
     const store = seededStore();
-    const source = localStoreIntentLogSource(store);
+    const source = createLocalStoreIntentLogSource(store);
     const listener = vi.fn();
     const off = source.subscribe(listener);
 
@@ -58,11 +58,11 @@ describe('localStoreIntentLogSource (full fidelity)', () => {
   });
 });
 
-describe('staticIntentLogSource (fixed log)', () => {
+describe('createStaticIntentLogSource (fixed log)', () => {
   it('serves a fixed log with a no-op subscribe', () => {
     const store = seededStore();
     store.update(TASK_A, { status: 'done' });
-    const source = staticIntentLogSource(store.log);
+    const source = createStaticIntentLogSource(store.log);
     expect(source.fidelity).toBe('full');
     expect(source.getLog().intents).toHaveLength(1);
     // no-op subscribe never fires and unsubscribes cleanly
@@ -83,14 +83,15 @@ describe('entitiesInLog', () => {
 
   it('lists an id once for each table that has it', () => {
     const store = seededStore();
-    store.dispatch({
+    store.emit({
       auditLabel: 'note.create',
       change: { status: 'new' },
       entityId: TASK_A,
       entityTable: 'notes',
+      op: 'create',
       expectedRevision: 0,
       id: asIntentId('note-a'),
-      ts: 1,
+      createdAt: 1,
     });
     expect(entitiesInLog(store.log)).toEqual([
       { entityId: TASK_A, entityTable: 'local' },
@@ -100,7 +101,7 @@ describe('entitiesInLog', () => {
   });
 });
 
-describe('syncedStoreIntentLogSource (redaction boundary)', () => {
+describe('createSyncedStoreIntentLogSource (redaction boundary)', () => {
   const SNAP: InspectionSnapshot = {
     intents: [
       {
@@ -108,7 +109,7 @@ describe('syncedStoreIntentLogSource (redaction boundary)', () => {
         entityId: 'e1',
         auditLabel: 'task.status.update',
         status: 'rejected',
-        ts: 1,
+        createdAt: 1,
         change: {} as never,
       },
     ],
@@ -124,7 +125,7 @@ describe('syncedStoreIntentLogSource (redaction boundary)', () => {
 
   it('reports redacted fidelity and serves the redacted intent list', async () => {
     const { handle } = fakeHandle();
-    const source = syncedStoreIntentLogSourceFromHandle(handle);
+    const source = createSyncedStoreIntentLogSourceFromHandle(handle);
     expect(source.fidelity).toBe('redacted');
 
     // The first subscriber starts a real `setInterval` poll; it must stop with the test, not run on

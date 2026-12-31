@@ -1,5 +1,5 @@
 // a11y coverage for the generic Field primitive. field() owns label↔control association, the
-// aria-describedby chain (help + error), and aria-invalid.
+// aria-describedby chain (hint + error), and aria-invalid.
 import { afterEach, describe, expect, it } from 'vitest';
 import { html } from 'lit-html';
 import { render } from '../render.js';
@@ -51,7 +51,7 @@ describe('field — required state', () => {
 });
 
 describe('field — aria-describedby chaining', () => {
-  it('has no describedby when neither help nor error is set', () => {
+  it('has no describedby when neither hint nor error is set', () => {
     const el = mount(
       field(
         { id: 'f-plain', label: 'Title' },
@@ -60,37 +60,37 @@ describe('field — aria-describedby chaining', () => {
     );
     const input = el.querySelector('input')!;
     expect(input.getAttribute('aria-describedby')).toBe('');
-    expect(el.querySelector('#f-plain-help')).toBeNull();
+    expect(el.querySelector('#f-plain-hint')).toBeNull();
     expect(el.querySelector('#f-plain-error')).toBeNull();
   });
 
-  it('chains only the help id when help is set and there is no error', () => {
+  it('chains only the hint id when hint is set and there is no error', () => {
     const el = mount(
       field(
-        { help: 'Pick a date', id: 'f-help', label: 'Checkpoint' },
+        { hint: 'Pick a date', id: 'f-hint', label: 'Checkpoint' },
         (b) => html`<input id=${b.id} aria-describedby=${b.describedBy ?? ''} />`
       )
     );
     const input = el.querySelector('input')!;
-    expect(input.getAttribute('aria-describedby')).toBe('f-help-help');
-    expect(el.querySelector('#f-help-help')?.textContent?.trim()).toBe('Pick a date');
+    expect(input.getAttribute('aria-describedby')).toBe('f-hint-hint');
+    expect(el.querySelector('#f-hint-hint')?.textContent?.trim()).toBe('Pick a date');
   });
 
-  it('chains BOTH help and error ids (space-separated) when both are set', () => {
+  it('chains BOTH hint and error ids (space-separated) when both are set', () => {
     const el = mount(
       field(
-        { error: 'Required', help: 'Pick a date', id: 'f-both', label: 'Checkpoint' },
+        { errorMessage: 'Required', hint: 'Pick a date', id: 'f-both', label: 'Checkpoint' },
         (b) => html`<input id=${b.id} aria-describedby=${b.describedBy ?? ''} />`
       )
     );
     const input = el.querySelector('input')!;
-    expect(input.getAttribute('aria-describedby')).toBe('f-both-help f-both-error');
+    expect(input.getAttribute('aria-describedby')).toBe('f-both-hint f-both-error');
   });
 
-  it('renders the error text in a role="alert" element (announced) and keeps help visible alongside it', () => {
+  it('renders the error text in a role="alert" element (announced) and keeps hint visible alongside it', () => {
     const el = mount(
       field(
-        { error: 'Title is required', id: 'f-err', label: 'Title' },
+        { errorMessage: 'Title is required', id: 'f-err', label: 'Title' },
         (b) => html`<input id=${b.id} aria-describedby=${b.describedBy ?? ''} />`
       )
     );
@@ -118,7 +118,7 @@ describe('field — aria-invalid', () => {
   it('is "true" when an error is set', () => {
     const el = mount(
       field(
-        { error: 'Required', id: 'f-invalid', label: 'Title' },
+        { errorMessage: 'Required', id: 'f-invalid', label: 'Title' },
         (b) => html`<input aria-invalid=${b.ariaInvalid} id=${b.id} />`
       )
     );
@@ -128,11 +128,11 @@ describe('field — aria-invalid', () => {
 
 describe('fieldA11y — pure id computation', () => {
   it('matches what field() wires onto the control (no drift between the two)', () => {
-    const binding = fieldA11y({ error: 'bad', help: 'hint', id: 'f-pure' });
+    const binding = fieldA11y({ errorMessage: 'bad', hint: 'hint', id: 'f-pure' });
     expect(binding).toEqual({
       ariaInvalid: 'true',
       ariaRequired: 'false',
-      describedBy: 'f-pure-help f-pure-error',
+      describedBy: 'f-pure-hint f-pure-error',
       id: 'f-pure',
     });
   });

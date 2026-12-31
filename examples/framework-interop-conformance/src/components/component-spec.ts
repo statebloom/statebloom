@@ -19,10 +19,19 @@ import type { ComponentInputs } from './types.js';
 
 const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** Some elements render in a later task; wait for the answer, for at most a second. */
+/**
+ * Some elements render in a later task; wait for the answer, for at most a second. Others answer what the
+ * browser reports with a frame, such as a scroll, and a busy machine can take longer than that to draw one.
+ * So the wait also lasts until a frame has come: scroll events are sent before its callbacks run.
+ */
 async function settlesTo(read: () => string, expected: string, what: string): Promise<void> {
+  if (read() === expected) return;
   const deadline = performance.now() + 1000;
-  while (read() !== expected && performance.now() < deadline) await turn();
+  let drawn = false;
+  requestAnimationFrame(() => {
+    drawn = true;
+  });
+  while (read() !== expected && !(drawn && performance.now() >= deadline)) await turn();
   assertEqual(read(), expected, what);
 }
 
@@ -62,7 +71,10 @@ async function runComponent(
 
   // The user's focus and change survive a render with equal input.
   if (focus !== undefined) {
-    const control = assertNotNull(element.querySelector<HTMLElement>(focus), focus);
+    const control = assertNotNull(
+      element.matches(focus) ? element : element.querySelector<HTMLElement>(focus),
+      focus
+    );
     await handle.interact(() => control.focus());
     assertSameNode(document.activeElement, control, 'the focused element');
   }

@@ -48,9 +48,9 @@ async function mountCalendar(): Promise<HTMLElement> {
     value: '2026-06-17',
   });
   document.body.append(el);
-  el.querySelector<HTMLElement>('[data-dp-trigger]')!.click();
+  el.querySelector<HTMLElement>('[data-date-picker-trigger]')!.click();
   await el.updateComplete;
-  return el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')!;
+  return el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]')!;
 }
 
 const SLIDER_KEYS = [
@@ -106,7 +106,7 @@ describe.each(WIDGETS)('$name', ({ keys, mount }) => {
 
 describe('date picker calendar paging', () => {
   const focusedDate = (): string | undefined =>
-    document.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.dataset.date;
+    document.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]')?.dataset.date;
 
   it.each([
     ['PageUp', '2025-06-17'],

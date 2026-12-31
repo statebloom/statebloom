@@ -8,14 +8,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
   { key: 'status', cell: () => 'todo' },
@@ -47,13 +47,13 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
 /**
  * The DOM id of the row host at `rank`. Row ids are namespaced per list instance
- * (`sb-vlist-<n>-row-<pos>`), and `virtual-list.ts` documents that scheme as internal with
+ * (`sb-virtual-list-<n>-row-<pos>`), and `virtual-list.ts` documents that scheme as internal with
  * `data-rowindex` as the stable selector — so assertions resolve the id through the DOM instead of
  * pinning a literal.
  */
@@ -64,7 +64,7 @@ const rowIdAt = (rank: number): string => {
 };
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -74,7 +74,7 @@ describe('VirtualList — grid name (#399)', () => {
   it('names the grid from `label` and gives the container its own name back on destroy', () => {
     const list = mount({ label: 'Tasks' });
     expect(container.getAttribute('aria-label')).toBe('Tasks');
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(container.hasAttribute('aria-label')).toBe(false);
   });
@@ -82,7 +82,7 @@ describe('VirtualList — grid name (#399)', () => {
   it('leaves a name the caller set alone without `label`', () => {
     const list = mount();
     container.setAttribute('aria-label', 'Set by the caller');
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(container.getAttribute('aria-label')).toBe('Set by the caller');
   });
@@ -111,7 +111,7 @@ describe('VirtualList — ARIA grid multiselect + column identity', () => {
   });
 
   it('keeps aria-colindex correct on the inline-edit branch (editing cell replaces the read cell)', () => {
-    const editableColumns: Column<Row>[] = [
+    const editableColumns: VirtualListColumn<Row>[] = [
       { key: 'id', cell: (r) => r.id },
       {
         key: 'status',
@@ -167,7 +167,7 @@ describe('VirtualList — aria-activedescendant never names a missing row', () =
     list.selectIndex(50);
     expect(reference()).toBeNull();
 
-    list.apply({ type: 'window', start: 45, rows: mkRows(45, 12) });
+    list.apply({ kind: 'window', start: 45, rows: mkRows(45, 12) });
     expect(reference()).toBe(rowIdAt(50));
   });
 
@@ -266,7 +266,7 @@ describe('VirtualList — the row that has focus is named by its content', () =>
     }).apply(reset(0, mkRows(0, 5), 5));
     container.focus();
     expect(page.getByRole('row', { exact: true, name: 'Label t0' }).query()).not.toBeNull();
-    currentList?.destroy();
+    currentList?.dispose();
     container.remove();
     mount({ rowAttrs: () => ({ 'aria-labelledby': 'elsewhere' }) }).apply(
       reset(0, mkRows(0, 5), 5)
@@ -281,7 +281,7 @@ describe('VirtualList — the row that has focus is named by its content', () =>
 
 describe('VirtualList — labeled columnheader row', () => {
   it('renders a role="row" header of role="columnheader" cells above the data rows, aria-rowindex 1', () => {
-    const labeled: Column<Row>[] = [
+    const labeled: VirtualListColumn<Row>[] = [
       { key: 'id', header: 'ID', cell: (r) => r.id },
       { key: 'title', header: 'Title', cell: (r) => r.title },
       { key: 'status', cell: () => 'todo' }, // no header label — structural cell still renders
@@ -354,7 +354,7 @@ describe('VirtualList — pool hosts shed identity when hidden by a window shrin
     // 0-2 are reused for the new visible positions 5-7; pool hosts 3-7, which carried the ids for
     // ranks 3-7 while visible, are hidden. A hidden host must shed its `id`/`data-rowindex`, or
     // hosts 5-7 would keep the ids for ranks 5-7 and duplicate the ids just assigned to hosts 0-2.
-    list.apply({ type: 'window', start: 5, rows: mkRows(5, 3) });
+    list.apply({ kind: 'window', start: 5, rows: mkRows(5, 3) });
 
     // Selects on `data-rowindex`, not on an id prefix: the id scheme is internal, and a prefix
     // selector that matched nothing would pass vacuously.
@@ -387,7 +387,7 @@ describe('VirtualList — aria-rowcount counts the header row', () => {
     expect(Math.max(...indexes)).toBeLessThanOrEqual(rowcount);
     expect(Math.max(...indexes)).toBe(rowcount);
 
-    list.apply({ type: 'count', count: 7 });
+    list.apply({ kind: 'count', count: 7 });
     //
     expect(container.getAttribute('aria-rowcount')).toBe('8');
   });

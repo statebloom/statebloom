@@ -15,7 +15,7 @@
 //     The element's `onCountChange` property is left at its declared default in all three, so the
 //     callback silently never arrives. StateBloom's authoring contract names `onSearchChange`-style
 //     callback-props as the component-API convention
-// (`guides/statebloom_runtime_authoring_contract.md` §2), so this collision is on the
+// (`guides/runtime-authoring-contract.md` §2), so this collision is on the
 //     path every adopter walks; it is the most consequential finding in this matrix.
 //     Vue has a declarative way out (the `.prop` modifier, `'.onCountChange'`); React and Svelte
 //     have none, so they use the element reference, which is what this module is.
@@ -58,7 +58,7 @@ export function assignHostOwnedProperties(
 // as the control. The live values are `EventSubscriptionForm.reaches` on each host adapter, and
 // `conformance-spec.ts`'s `event-name-shapes-3647` case pins every one of them, including every
 // negative, so this table cannot drift from what the code asserts. Reproduce with `pnpm test`
-// here, or `pnpm check:framework-interop` for the real-browser leg.
+// here, or `pnpm check:framework-interop-conformance` for the real-browser leg.
 //
 // The derivation rules:
 //
@@ -99,7 +99,7 @@ export function assignHostOwnedProperties(
 //     bless the collision rather than resolve it. Vue reaches it only through the non-obvious
 //     `on:CountChange`.
 //   - `overlay:close` (namespaced) is unreachable from Svelte at all, the only hard exclusion in
-//     the matrix. This is why `OverlayElement` emits `overlay-close`: a Svelte adopter could not
+//     the matrix. This is why `DialogElement` emits `dialog-close`: a Svelte adopter could not
 //     subscribe to a namespaced name declaratively.
 //   - `countchange` (flat) is reachable everywhere but unreadable past two words, and it collides
 //     with the DOM's own all-lowercase event namespace.

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Reads the lint preset's fixtures through `node:fs`, so it does not run in a browser.
 //
-// The lint rules of `statebloom-lint-preset` report before the code runs what `render()` refuses for
+// The lint rules of `@statebloom/lint-preset` report before the code runs what `render()` refuses for
 // every value. This holds them to the guard: each position it always refuses needs a failing fixture.
 // The preset's `ast-grep test` shows that the rules report those fixtures.
 import { readFileSync } from 'node:fs';
@@ -10,10 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HTML_ATTRIBUTE, HTML_PROPERTY, SCRIPT_ADDRESS, templateSlots } from './script-sinks.js';
 
-const fixtures = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../statebloom-lint-preset/rule-tests'
-);
+const fixtures = join(dirname(fileURLToPath(import.meta.url)), '../../lint-preset/rule-tests');
 
 /** The strings a sink pattern matches, with `*` for any element. Fails on a construct it cannot read. */
 function alternatives(pattern: RegExp): string[] {

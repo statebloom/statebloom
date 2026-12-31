@@ -16,7 +16,7 @@ Two React-touching example packages exist, and they answer two different questio
 - **`examples/framework-interop-conformance`**: does the ownership contract _hold_ under each host
   framework's own reconciliation? This is the canonical interoperability story: one shared
   specification, 18 cases, eight hosts (plain DOM, React, Vue, Svelte, Solid, Angular, Lit, Preact), two legs
-  (happy-dom on every push, real browsers on demand via `pnpm check:framework-interop`).
+  (happy-dom on every push, real browsers on demand via `pnpm check:framework-interop-conformance`).
 - **this package**: what does a StateBloom element look like when its state lives in the kernel
   rather than inside the element?
 

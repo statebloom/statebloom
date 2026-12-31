@@ -93,9 +93,9 @@ describe('menu styling', () => {
     trigger.click();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(trigger.getAttribute('data-state')).toBe('open');
-    expect(trigger.className).toContain('data-[state=open]:after:rotate-[225deg]');
+    expect(trigger.className).toContain('sb:data-[state=open]:after:rotate-[225deg]');
     expect(items[0]!.hasAttribute('data-highlighted')).toBe(true);
-    expect(items[0]!.className).toContain('data-[highlighted]:bg-accent-soft');
+    expect(items[0]!.className).toContain('sb:data-[highlighted]:bg-accent-soft');
     expect(document.activeElement).toBe(items[0]);
   });
 
@@ -106,7 +106,7 @@ describe('menu styling', () => {
     trigger.click();
     key(items[0]!, 'End');
     expect(items[2]!.hasAttribute('data-highlighted')).toBe(true);
-    expect(items[2]!.className).toContain('aria-disabled:data-[highlighted]:text-text-muted');
+    expect(items[2]!.className).toContain('sb:aria-disabled:data-[highlighted]:text-text-muted');
     key(items[2]!, 'Enter');
     expect(archived).toBe(0);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -137,15 +137,15 @@ describe('context menu styling', () => {
     };
   }
 
-  it('the target area becomes a focusable button whose data-context-menu-open drives the open border', () => {
+  it('the target area becomes a focusable button whose data-context-menu-state drives the open border', () => {
     const { trigger, items } = mountContext();
     expect(trigger.getAttribute('role')).toBe('button');
     expect(trigger.getAttribute('tabindex')).toBe('0');
     trigger.focus();
     key(trigger, 'Enter');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.hasAttribute('data-context-menu-open')).toBe(true);
-    expect(trigger.className).toContain('data-[context-menu-open]:border-solid');
+    expect(trigger).toHaveAttribute('data-context-menu-state', 'open');
+    expect(trigger.className).toContain('sb:data-[context-menu-state=open]:border-solid');
     expect(items[0]!.hasAttribute('data-highlighted')).toBe(true);
   });
 });
@@ -180,7 +180,7 @@ describe('menubar styling', () => {
     const owner = bar.querySelectorAll<HTMLElement>('[data-menu-item]')[1]!;
     expect(owner.getAttribute('aria-haspopup')).toBe('menu');
     expect(owner.hasAttribute('data-submenu')).toBe(true);
-    expect(owner.className).toContain('data-[submenu]:after:-rotate-45');
+    expect(owner.className).toContain('sb:data-[submenu]:after:-rotate-45');
     const leaf = bar.querySelectorAll<HTMLElement>('[data-menu-item]')[0]!;
     expect(leaf.hasAttribute('aria-haspopup')).toBe(false);
     expect(leaf.hasAttribute('data-submenu')).toBe(false);

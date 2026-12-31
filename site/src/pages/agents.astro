@@ -1,9 +1,12 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
+import MovedSections from '../components/MovedSections.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // The page for coding agents and the people who run them. It says what the packages ship for an
 // agent, what `create-statebloom` sets up, the order in which an agent meets feedback, the starter
 // prompt and the machine-readable copies of these docs. Each claim names the file it comes from.
+// What the tools print for a program is on /agent-tools/; the anchors of those sections are kept at
+// the foot by MovedSections (scripts/lib/moved-anchors.mjs).
 //
 // The SB201 exchange is read at build time from the captured
 // fixtures through site/scripts/lib/intro.mjs, so it cannot drift from what the library emits
@@ -24,9 +27,12 @@ const HELP_CLI = publicSourceUrl('packages/view/src/help-cli.ts');
 const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: true });
 const TEMPLATE_APP = publicSourceUrl('packages/create-statebloom/template-app', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
-const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
+const LINT_PRESET = publicSourceUrl('packages/lint-preset/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
+const TESTING_README_CONTRACT = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#what-changed-in-the-elements-statebloom-contract',
+});
 const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   suffix: '#using-statebloom-with-a-coding-agent',
 });
@@ -81,7 +87,8 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       such as <code>listbox</code>, lists the exports whose description mentions it, and
       <code>--list</code> lists every code. It reads <code>help-exports.json</code>, the export index
       that ships in the package and is written from the same declarations as the
-      <a href="/api-reference/">API reference</a>, and it needs no network.
+      <a href="/api-reference/">API reference</a>, and it needs no network. With <code>--json</code> the answer is
+      one <a href="/agent-tools/#json">JSON document</a>.
     </li>
   </ul>
 
@@ -123,21 +130,35 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       fix. Its report lists what it could not check, and on every run the accessibility checks left to
       do by hand: keyboard operation, focus order, content that opens on interaction, other routes and
       the wording of alt text. <code>npm run verify -- --browser</code> also loads the dev server in
-      Chromium through Playwright.
+      Chromium through Playwright. There it walks Tab and Shift+Tab through each page of the router, opens each overlay it
+      finds from the keyboard, and checks that focus moves in, that Escape closes it and that focus comes back. What it
+      covered leaves the list of checks by hand for that run. The wording of names, the keys inside a control and what it
+      could not open stay on it, by name. <code>npx --no -- statebloom-verify --json</code> prints the report as one
+      <a href="/agent-tools/#json">JSON document</a>.
+    </li>
+    <li>
+      <strong><code>npm run contract</code></strong>, which runs <code>statebloom-contract</code> from
+      <code>@statebloom/testing</code>: the attributes, properties and events of each <code>defineView</code> element,
+      for the person who reviews what an agent wrote. With <code>--base origin/main</code> it lists what a branch added,
+      changed and removed, and with <code>--fail-on-removed</code> it fails on a removal. <code>--json</code> prints the same
+      as one document (<a href={TESTING_README_CONTRACT}>every field</a>). The scaffold's README has a workflow that
+      posts this report and the one of <code>verify</code> on a pull request.
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
-      <code>statebloom-templates</code>, then <code>ast-grep scan src</code>. The oxlint config extends
-      <a href={LINT_PRESET}><code>statebloom-lint-preset</code></a>, and <code>sgconfig.yml</code> points
+      <code>statebloom-template-check</code>, then <code>ast-grep scan src</code>. The oxlint config extends
+      <a href={LINT_PRESET}><code>@statebloom/lint-preset</code></a>, and <code>sgconfig.yml</code> points
       ast-grep at the preset's rules. A rule's finding carries its <code>SBnnn</code> code and a link
       to its section of <a href="/diagnostics/">Diagnostics</a>. An error fails the scan; a warning is
       advice.
     </li>
     <li>
       <strong>Template diagnostics.</strong> <code>tsc</code> never reads inside an
-      <code>html</code> template. <code>statebloom-templates</code>, from the same preset, hands every
+      <code>html</code> template. <code>statebloom-template-check</code>, from
+      <code>@statebloom/template-check</code>, hands every
       tag and binding to the project's own <code>tsc</code> as a typed expression. An unknown tag,
-      attribute, property or event, a missing import and a value of the wrong type are errors.
+      attribute, property or event, a missing import, a value of the wrong type and a signal that is not
+      called (SB201) are errors. With <code>--json</code> it prints the findings as one JSON document.
       <a href="/editor-support/">Editor Support</a> says what each layer catches.
     </li>
   </ul>
@@ -150,7 +171,7 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
 
   <ol>
     <li>
-      <strong>Types.</strong> <code>npm run typecheck</code> runs <code>tsc --noEmit</code> under
+      <strong>Types.</strong> <code>npm run check:types</code> runs <code>tsc --noEmit</code> under
       <code>strict</code>, plus <code>noUncheckedIndexedAccess</code> and
       <code>exactOptionalPropertyTypes</code>. The template
       diagnostics above extend it into <code>html</code> templates.
@@ -189,6 +210,10 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
   <p>The corrected line, as the counter has it:</p>
   <CodeBlock lang="html" code={exchange.corrected} />
   <p><a href="/diagnostics/">Diagnostics</a> lists every code with its rewrite and a fix section.</p>
+  <p>
+    <a href="/agent-tools/">Tools for agents</a> has the JSON output of the commands, the MCP server, and how an agent
+    reads what a running page did.
+  </p>
 
   <h2 id="prompts">Pointing an agent at StateBloom</h2>
 
@@ -260,6 +285,8 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       });
     })();
   </script>
+
+  <MovedSections page="/agents/" />
 
   <style>
     .notice {

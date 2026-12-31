@@ -45,13 +45,13 @@ function mountRange(overrides: PickerOptions = {}): DatePickerElement {
 }
 
 const day = (el: DatePickerElement, date: string): HTMLElement => {
-  const cell = el.querySelector<HTMLElement>(`[data-dp-day][data-date="${date}"]`);
+  const cell = el.querySelector<HTMLElement>(`[data-date-picker-day][data-date="${date}"]`);
   if (!cell) throw new Error(`day cell ${date} not rendered`);
   return cell;
 };
 
 const open = async (el: DatePickerElement): Promise<Promise<void>> => {
-  el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')?.click();
   await taskEnd();
   return taskEnd();
 };
@@ -68,7 +68,7 @@ describe('range commit announcement', () => {
     await taskEnd();
     day(el, '2026-06-24').click();
     await taskEnd();
-    const trigger = el.querySelector('[data-dp-trigger]');
+    const trigger = el.querySelector('[data-date-picker-trigger]');
     expect(document.activeElement).toBe(trigger);
     const from = performance.now();
     expect(announce).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('range commit announcement', () => {
     expect(announce).toHaveBeenCalledWith(
       'Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026'
     );
-    expect(el.querySelector('[data-dp-dialog]')).toBeNull(); // the dialog's own region is gone
+    expect(el.querySelector('[data-date-picker-dialog]')).toBeNull(); // the dialog's own region is gone
   });
 
   it('announces the swapped, ascending range for a reversed pick', async () => {
@@ -108,7 +108,7 @@ describe('range commit announcement', () => {
   it('announces a preset', async () => {
     const el = mountRange();
     await open(el);
-    el.querySelector<HTMLButtonElement>('[data-dp-preset]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-preset]')?.click();
     await taskEnd();
     await spoken();
     expect(announce.mock.calls[0]?.[0]).toMatch(/^Selected range: /);
@@ -116,8 +116,8 @@ describe('range commit announcement', () => {
 
   it('announces a typed range, which never opens the dialog', async () => {
     const el = mountRange({ textEntry: true });
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]')!;
-    const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]')!;
+    const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]')!;
+    const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]')!;
     for (const [input, text] of [
       [start, '2026-06-20'],
       [end, '2026-06-26'],

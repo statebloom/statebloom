@@ -5,7 +5,7 @@ import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
-type Align = 'center' | 'end' | 'start';
+type Placement = 'bottom' | 'bottom-end' | 'bottom-start';
 
 /**
  * Closes the popover that holds `event`'s target. The element has no close method, so a close
@@ -19,9 +19,9 @@ function closeFrom(event: Event): void {
   trigger?.focus();
 }
 
-function aligned(align: Align, label: string, text: string): TemplateResult {
-  const titleId = `popover-align-${align}-title`;
-  return html`<sb-popover align=${align}>
+function placed(placement: Placement, label: string, text: string): TemplateResult {
+  const titleId = `popover-${placement}-title`;
+  return html`<sb-popover placement=${placement}>
     <button type="button" data-popover-trigger data-gallery-open class=${popoverTriggerClass()}>
       ${label}
     </button>
@@ -31,8 +31,8 @@ function aligned(align: Align, label: string, text: string): TemplateResult {
       aria-labelledby=${titleId}
       class=${popoverContentClass()}
     >
-      <div id=${titleId} class="font-medium">${label}</div>
-      <div class="text-text-muted">${text}</div>
+      <div id=${titleId} class="sb:font-medium">${label}</div>
+      <div class="sb:text-text-muted">${text}</div>
     </div>
   </sb-popover>`;
 }
@@ -56,9 +56,9 @@ export const section: GallerySection = {
     definePopover(); // registers <sb-popover>
     const last = signal('none');
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">With controls and a close button</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">With controls and a close button</h3>
       <div class="sb-cluster">
-        <sb-popover align="start">
+        <sb-popover placement="bottom-start">
           <button
             type="button"
             data-popover-trigger
@@ -75,8 +75,8 @@ export const section: GallerySection = {
           >
             <div class="sb-stack">
               <div>
-                <div id="popover-share-title" class="font-medium">Share this document</div>
-                <div class="text-text-muted">Anyone with the link can view it.</div>
+                <div id="popover-share-title" class="sb:font-medium">Share this document</div>
+                <div class="sb:text-text-muted">Anyone with the link can view it.</div>
               </div>
               <div class="sb-cluster">
                 ${button({ size: 'sm', onClick: () => last.set('Copy link') }, 'Copy link')}
@@ -87,13 +87,13 @@ export const section: GallerySection = {
         </sb-popover>
         ${readout('Last action', () => last())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
-        Aligned to the start, center or end of the trigger
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+        Placed at the start, middle or end of the trigger
       </h3>
       <div class="sb-cluster">
-        ${aligned('start', 'Due date', 'Tasks without a due date are listed last.')}
-        ${aligned('center', 'Assignee', 'Only members of this project can be assigned.')}
-        ${aligned('end', 'Status', 'Closed tasks stay visible for 30 days.')}
+        ${placed('bottom-start', 'Due date', 'Tasks without a due date are listed last.')}
+        ${placed('bottom', 'Assignee', 'Only members of this project can be assigned.')}
+        ${placed('bottom-end', 'Status', 'Closed tasks stay visible for 30 days.')}
       </div>
     </div>`;
   },

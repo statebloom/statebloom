@@ -26,7 +26,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const navigatorPath = resolve(here, 'navigator.ts');
-const urlCodecPath = resolve(here, 'urlCodec.ts');
+const urlCodecPath = resolve(here, 'url-codec.ts');
 
 const entry = `
 import { createHistoryNavigator, createNavigationApiNavigator } from ${JSON.stringify(navigatorPath)};
@@ -308,7 +308,7 @@ describe('history entry state in a real browser', () => {
     '%s keeps a clone of the state through a bound canonicalize and replace update',
     async (factory) => {
       const states = await page.evaluate(async (name) => {
-        type Under = typeof import('./navigator.js') & typeof import('./urlCodec.js');
+        type Under = typeof import('./navigator.js') & typeof import('./url-codec.js');
         const under = (globalThis as unknown as { routerUnderTest: Under }).routerUnderTest;
         const nav = under[name]();
         const bound = under.bindUrlCodec(
@@ -349,7 +349,7 @@ describe('history entry state in a real browser', () => {
   );
 });
 
-type Under = typeof import('./navigator.js') & typeof import('./urlCodec.js');
+type Under = typeof import('./navigator.js') & typeof import('./url-codec.js');
 const DOM_NAVIGATORS = ['createHistoryNavigator', 'createNavigationApiNavigator'] as const;
 
 it.each(DOM_NAVIGATORS)(
@@ -585,7 +585,9 @@ async function installCodec(): Promise<void> {
   });
 }
 type WithCodec = {
-  codecFor(nav: import('./urlCodec.js').UrlStateNavigator): import('./urlCodec.js').BoundUrlState<{
+  codecFor(
+    nav: import('./url-codec.js').UrlStateNavigator
+  ): import('./url-codec.js').BoundUrlState<{
     q: string;
   }>;
 };
@@ -707,29 +709,42 @@ describe('createHistoryNavigator beside code that calls history.pushState itself
           main.innerHTML = '<div style="height:5000px"></div>';
         };
         mount();
+        let view = Promise.resolve();
         nav.subscribe(() => {
           main.replaceChildren();
-          return wait(50).then(mount);
+          return (view = wait(50).then(mount));
         });
-        const at = async (y: number, go: () => void) => {
+        const next = (type: string) =>
+          new Promise((resolve) => addEventListener(type, resolve, { once: true }));
+        const frames = () =>
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        // Each step goes on once the view is mounted, the navigator has scrolled for it, and, after a
+        // scroll of this test's own, the navigator has heard of it.
+        const at = async (y: number, go: () => void, traverses = false) => {
+          const popped = traverses ? next('popstate') : undefined;
           go();
-          await wait(120);
-          if (y >= 0) scrollTo(0, y);
-          await wait(50);
+          await popped;
+          await view;
+          await frames();
+          if (y >= 0 && y !== scrollY) {
+            const scrolled = next('scroll');
+            scrollTo(0, y);
+            await scrolled;
+          }
           return scrollY;
         };
         await at(1000, () => nav.navigate('/a'));
         await at(2000, () => nav.navigate('/b'));
         await at(0, () => nav.navigate('/c'));
-        await at(-1, () => history.back());
+        await at(-1, () => history.back(), true);
         await at(50, () => history.pushState(copy ? history.state : null, '', '/x'));
         if (how === 'navigate') {
           await at(0, () => nav.navigate('/d'));
-          const x = await at(-1, () => history.back());
-          return { x, b: await at(-1, () => history.back()) };
+          const x = await at(-1, () => history.back(), true);
+          return { x, b: await at(-1, () => history.back(), true) };
         }
-        const a = await at(-1, () => history.go(-2));
-        return { a, b: await at(-1, () => history.forward()) };
+        const a = await at(-1, () => history.go(-2), true);
+        return { a, b: await at(-1, () => history.forward(), true) };
       },
       [leave, copyState] as const
     );
@@ -792,10 +807,10 @@ describe('focus across a navigation, in a real browser', () => {
 
 /** The part of the bundled router these tests drive. */
 interface RouterUnderTest {
-  bindUrlCodec: typeof import('./urlCodec.js').bindUrlCodec;
+  bindUrlCodec: typeof import('./url-codec.js').bindUrlCodec;
   createHistoryNavigator: typeof import('./navigator.js').createHistoryNavigator;
   createNavigationApiNavigator: typeof import('./navigator.js').createNavigationApiNavigator;
-  urlCodec: typeof import('./urlCodec.js').urlCodec;
+  urlCodec: typeof import('./url-codec.js').urlCodec;
 }
 
 describe('bindUrlCodec on a path that starts with two slashes, in a real browser', () => {

@@ -25,6 +25,13 @@ export const PROPERTIES = {
     ],
   },
   'sb-command:attributes': { items: [{ id: 'open', label: 'Open file' }] },
+  'sb-conflict-notice:attributes': {
+    conflicts: [
+      { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'Title' }], intentId: 'a' },
+    ],
+    keepMine: noop,
+    store: { clearConflict: noop },
+  },
   'sb-data-list:attributes': { items: [{ term: 'Owner', values: ['Ada'] }] },
   'sb-declarative-form:attributes': {
     commit: noop,
@@ -32,7 +39,7 @@ export const PROPERTIES = {
     initialValues: { displayName: 'Ada' },
     parse: (data) => ({ data, success: true }),
   },
-  'sb-overlay:attributes': { body: 'The project and its files are removed.' },
+  'sb-dialog:attributes': { body: 'The project and its files are removed.' },
   'sb-reject-notice:attributes': {
     reapply: noop,
     rejects: [{ intentId: 'a' }],

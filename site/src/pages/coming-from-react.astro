@@ -10,9 +10,23 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // (scripts/lib/moved-anchors.mjs). #no-ssr is linked from the glossary ("island") and ADR-0017.
 import sampleSource from '../../../examples/framework-interop-conformance/src/samples/react.tsx?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'form');
 const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'hydration');
+const typesImport = `import type {} from '@statebloom/ui/jsx/react';
+import type {} from '@statebloom/view/jsx/react';`;
+const prefixSample = `import type { ReactUiElements } from '@statebloom/ui/jsx/react';
+
+type Prefixed<Elements, P extends string> = {
+  [Tag in keyof Elements as Tag extends \`sb-\${infer Name}\` ? \`\${P}-\${Name}\` : never]: Elements[Tag];
+};
+
+declare module 'react' {
+  namespace JSX {
+    interface IntrinsicElements extends Prefixed<ReactUiElements, 'acme'> {}
+  }
+}`;
 ---
 <DocsLayout
   title="Coming from React"
@@ -25,6 +39,12 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
     to the concept page that teaches it, with the worked example there. The rows that need the most
     care are lists, where <code>key</code> does nothing, and effects, which run as soon as a value
     changes rather than after a render.
+  </p>
+
+  <p>
+    To use StateBloom elements in a React application you have, start with
+    <a href="/getting-started/#existing"><code>create-statebloom --add</code></a>, which sets up a
+    Vite project, and read <a href="#components">The components in React</a>.
   </p>
 
   <h2 id="mapping">The mapping</h2>
@@ -54,8 +74,8 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
       </tr>
       <tr>
         <td><code>useEffect(fn, [])</code> in a component</td>
-        <td><a href="/controllers/#add-disposer"><code>host.addDisposer(effect(fn))</code></a></td>
-        <td>An effect is not tied to a component until you tie it.</td>
+        <td><a href="/signals/#effects-in-state"><code>effect(fn)</code> in <code>state()</code></a></td>
+        <td>It stops when the component is removed. It runs again when a signal it read changes.</td>
       </tr>
       <tr id="composition">
         <td>A custom hook <code>useThing()</code></td>
@@ -108,8 +128,8 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
         <td>The same arguments as <code>clsx</code>, with no dependency.</td>
       </tr>
       <tr id="styling">
-        <td>cva <code>variant="destructive"</code></td>
-        <td><code>button({'{'} variant: 'primary', tone: 'destructive' {'}'}, 'Delete')</code></td>
+        <td>cva <code>variant="danger"</code></td>
+        <td><code>button({'{'} variant: 'primary', tone: 'danger' {'}'}, 'Delete')</code></td>
         <td>Weight (<code>variant</code>) and intent (<code>tone</code>) are separate options;
           <code>data-state</code> and <code>data-disabled</code> work as in Radix.</td>
       </tr>
@@ -142,7 +162,27 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
 
   <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
 
-  <p>In JSX, listen with <code>on</code> and the event name as written: <code>oninput</code>, <code>onchange</code>, <code>onpage-change</code>. A value control fires <code>input</code> and <code>change</code> from its tag, with <code>event.currentTarget.value</code> already updated. A control you wrote fires React’s own events. TypeScript needs the <code>sb-*</code> tags declared in <code>JSX.IntrinsicElements</code>; <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> derives them from the package types.</p>
+  <p>In JSX, listen with <code>on</code> and the event name as written: <code>oninput</code>, <code>onchange</code>, <code>onpage-change</code>. A value control fires <code>input</code> and <code>change</code> from its tag, with <code>event.currentTarget.value</code> already updated. A control you wrote fires React’s own events.</p>
+
+  <h3 id="jsx-types">Types for the tags</h3>
+
+  <p>
+    Import the JSX types of each package you use, for their types only. They add nothing to the
+    bundle. A wrong option name or type on a tag then fails in <code>tsc</code>. TypeScript accepts
+    any attribute with a hyphen in JSX, so a misspelled <code>page-cuont</code> passes. Preact has the
+    same entries under <code>jsx/preact</code>.
+  </p>
+
+  <CodeBlock lang="ts" code={typesImport} />
+
+  <p>
+    The types cover the default <code>sb-</code> tags. If you register the elements under a prefix
+    of your own (<code>setTagPrefix('acme')</code>), add the tags under that name with this
+    helper. <code>ReactViewElements</code> from <code>@statebloom/view/jsx/react</code> works the
+    same way.
+  </p>
+
+  <CodeBlock lang="ts" code={prefixSample} />
 
   <CodeBlock lang="tsx" code={formSample} />
 
@@ -172,19 +212,30 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
     a server-rendered field your own control.
   </p>
 
+  <p>
+    A check in this repository builds a page with Next (App Router), and one with an Astro React island, and load it in Chromium, Firefox and WebKit
+    (<a href={publicSourceUrl('examples/framework-interop-ssr', { tree: true })}><code>framework-interop-ssr</code></a>). The server writes an
+    <code>sb-input</code> around an authored input, an <code>sb-button</code> around an authored
+    button and an <code>sb-pagination</code>, each with <code>defer-hydration</code>. The check types
+    before any script runs, then verifies that hydration reports nothing, that the text and the
+    server's attributes stay, and that events reach the framework. Importing the element modules on
+    the server works.
+  </p>
+
   <h2 id="limits">What doesn't map</h2>
 
   <ul>
     <li>
       <strong>Suspense.</strong> Nothing pauses a part of the page while data loads. A request's
-      loading, data and error are signals the template branches on
+      status, data and error are signals the template branches on
       (<a href="/async-resources/">Async resources</a>). For writes, the
       <a href="/glossary/#kernel">kernel</a> shows a pending change on top of the server's value
       until the server answers.
     </li>
     <li>
-      <strong>Error boundaries.</strong> No component catches a subtree's render error. An error
-      surfaces where it happens. In the data layer, a write the server rejects shows a notice and
+      <strong>Error boundaries.</strong> No component catches a subtree's render error. Each element
+      contains its own and shows its <code>fallback</code>
+      (<a href="/defining-components/#errors">When a component cannot render</a>). In the data layer, a write the server rejects shows a notice and
       is never reverted silently.
     </li>
     <li>
@@ -226,7 +277,7 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
     force a reject of the stubbed server's answer. A reject reverts the change and shows a notice, and
     the slider steps back through the store's log. None of that comes from React. The store is
     <code>createLocalStore</code>, and the same intents work with the synced store
-    (<a href="/local-first-data/">Local-first data</a>).
+    (<a href="/data-store/">Data store</a>).
   </p>
 
   <h2 id="interop">Verified interoperability</h2>

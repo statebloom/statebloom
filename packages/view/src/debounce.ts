@@ -1,7 +1,7 @@
 // `createDebouncedCallback()`: a debounce primitive for keystroke-driven filter/search inputs
 // (`ComboboxElement`, `CommandPaletteElement`, the workspace-dashboard/portfolio project search),
 // which would otherwise re-filter/re-render on every keystroke. See
-// `guides/statebloom_runtime_authoring_contract.md` §1 for how the wall-clock delay this
+// `guides/runtime-authoring-contract.md` §1 for how the wall-clock delay this
 // introduces relates to the two in-process clocks (signals/render) that doc names.
 //
 // Debounce, not throttle: a search-as-you-type box should act once after the user pauses typing,

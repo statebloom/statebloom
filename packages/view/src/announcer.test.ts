@@ -11,7 +11,7 @@ import {
   ANNOUNCE_REPEAT_DELAY_MS,
   announce,
   mountAnnouncer,
-  teardownAnnouncer,
+  unmountAnnouncer,
 } from './announcer.js';
 
 function politeRegion(): Element | null {
@@ -24,11 +24,11 @@ function assertiveRegion(): Element | null {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 afterEach(() => {
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
 });
 
@@ -46,8 +46,8 @@ describe('announce() — region lifecycle (AC1, AC2)', () => {
     expect(polite?.getAttribute('role')).toBe('status');
     // Visually hidden via the repo's existing sr-only convention — never `hidden`/`display:none`,
     // which would remove the node from the accessibility tree entirely.
-    expect(polite?.classList.contains('sr-only')).toBe(true);
-    expect(assertive?.classList.contains('sr-only')).toBe(true);
+    expect(polite?.classList.contains('sb:sr-only')).toBe(true);
+    expect(assertive?.classList.contains('sb:sr-only')).toBe(true);
     expect(polite?.hasAttribute('hidden')).toBe(false);
     expect(assertive?.hasAttribute('hidden')).toBe(false);
   });
@@ -190,7 +190,7 @@ describe('mountAnnouncer()', () => {
 describe('announce() — teardown (AC7)', () => {
   it('removes the mounted regions and leaves no pending timers', () => {
     announce('Hello');
-    teardownAnnouncer();
+    unmountAnnouncer();
     expect(politeRegion()).toBeNull();
     expect(assertiveRegion()).toBeNull();
     // Advancing time after teardown must not throw or write into a detached node.
@@ -201,7 +201,7 @@ describe('announce() — teardown (AC7)', () => {
 
   it('recreates a fresh region pair on the next announce() after teardown', () => {
     announce('Hello');
-    teardownAnnouncer();
+    unmountAnnouncer();
     announce('Hello again');
     vi.advanceTimersByTime(ANNOUNCE_REPEAT_DELAY_MS);
     expect(politeRegion()?.textContent).toBe('Hello again');
@@ -211,13 +211,13 @@ describe('announce() — teardown (AC7)', () => {
   it('tearing down mid-flight (before the deferred write fires) does not throw and does not leave a stale timer firing later', () => {
     announce('Mid-flight');
     // Deliberately do not advance timers before tearing down.
-    expect(() => teardownAnnouncer()).not.toThrow();
+    expect(() => unmountAnnouncer()).not.toThrow();
     expect(() => vi.runAllTimers()).not.toThrow();
   });
 });
 
 // Frameworks that swap the whole <body> (Turbo Drive, htmx, Astro view transitions) detach the
-// mounted regions without calling `teardownAnnouncer()`; the next `announce()` must put them back.
+// mounted regions without calling `unmountAnnouncer()`; the next `announce()` must put them back.
 describe('announce() — regions detached from the document', () => {
   function replaceBody(init?: (body: HTMLElement) => void): HTMLElement {
     const next = document.createElement('body');

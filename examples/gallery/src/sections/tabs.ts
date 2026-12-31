@@ -3,13 +3,10 @@ import { effect, html, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
-// `<sb-tabs>` renders only the tab strip and ships no appearance. These are utility classes that
-// the package's own modules already emit, keyed off `data-selected`.
-const TAB_LIST_CLASS =
-  'inline-flex flex-wrap gap-1 rounded-control border border-border bg-surface-muted p-1';
-// `gallery-tab` marks the selected tab under forced colors (gallery.css).
-const TAB_CLASS =
-  'gallery-tab inline-flex items-center gap-1 rounded-control bg-transparent px-3 py-1.5 text-sm text-app-fg hover:bg-accent-soft hover:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[selected]:font-medium';
+// `<sb-tabs>` renders only the tab strip and ships no appearance: gallery.css has the look, keyed off
+// `data-selected`.
+const TAB_LIST_CLASS = 'gallery-tabs';
+const TAB_CLASS = 'gallery-tab';
 
 interface Panel {
   readonly body: string;
@@ -57,7 +54,7 @@ function tabset(
       ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
     })),
   });
-  element.addEventListener('change', () => selected.set(element.value));
+  element.addEventListener('tab-change', () => selected.set(element.value));
   effect(() => {
     element.value = selected();
   });
@@ -107,11 +104,11 @@ export const section: GallerySection = {
   render: () =>
     html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Horizontal, with a disabled tab</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Horizontal, with a disabled tab</h3>
         ${tabset('tabs-h', 'Project sections', 'horizontal')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Vertical (Up and Down arrows)</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Vertical (Up and Down arrows)</h3>
         ${tabset('tabs-v', 'Project sections, vertical', 'vertical')}
       </div>
     </div>`,

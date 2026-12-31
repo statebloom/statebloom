@@ -2,8 +2,17 @@
 // (site/src/pages/forms.astro, site/src/pages/async-resources.astro), each a `docgen-example`
 // region (site/scripts/lib/doc-examples.mjs) the page prints as is. forms-and-data.test.ts checks
 // what the pages say each one does.
-import { computed, createRef, defineView, html, nothing, ref, signal } from '@statebloom/view';
-import { createAsyncResource, createLazyComponent } from '@statebloom/view/async';
+import {
+  computed,
+  createRef,
+  defineView,
+  html,
+  nothing,
+  ref,
+  signal,
+  type TemplateResult,
+} from '@statebloom/view';
+import { createAsyncResource, createLazyComponent, type AsyncState } from '@statebloom/view/async';
 import { field } from '@statebloom/view/forms';
 
 // docgen-example:start field
@@ -26,7 +35,7 @@ export const TitleForm = defineView({
       }}
     >
       ${field(
-        { id: 'docs-title', label: 'Title', required: true, error: error() },
+        { id: 'docs-title', label: 'Title', required: true, errorMessage: error() },
         ({ id, describedBy, ariaInvalid, ariaRequired }) =>
           html`<input
             id=${id}
@@ -51,6 +60,23 @@ const loadItems = async (signal: AbortSignal): Promise<string[]> => {
   return response.json();
 };
 
+// With a return type, a kind without a case is a type error.
+const notice = (status: AsyncState<string[], unknown>): TemplateResult | typeof nothing => {
+  switch (status.kind) {
+    case 'idle':
+    case 'success':
+      return nothing;
+    case 'loading':
+      return html`<p role="status">Loading the items…</p>`;
+    case 'refreshing':
+      return html`<p role="status">Refreshing ${status.data.length} items…</p>`;
+    case 'error':
+      return html`<p role="alert">The items could not be loaded.</p>`;
+    case 'stale':
+      return html`<p role="alert">The items could not be refreshed. They may be out of date.</p>`;
+  }
+};
+
 export const ItemList = defineView({
   tag: 'docs-item-list',
   state: (_inputs, host) => {
@@ -61,12 +87,7 @@ export const ItemList = defineView({
     return { items, reload };
   },
   template: ({ items, reload }) => html`
-    ${items.loading() ? html`<p role="status">Loading the items…</p>` : nothing}
-    ${
-      items.error() === undefined
-        ? nothing
-        : html`<p role="alert">The items could not be loaded.</p>`
-    }
+    ${notice(items.status())}
     <ul>
       ${(items.data() ?? []).map((item) => html`<li>${item}</li>`)}
     </ul>

@@ -1,6 +1,8 @@
 // The samples of the "Coming from React" page and of the `@statebloom/ui` README. The page reads the
 // marked blocks, and samples.test.ts runs them.
 /* oxlint-disable react/set-state-in-effect -- the effect is how React says the component has hydrated */
+import type {} from '@statebloom/ui/jsx/react';
+import type {} from '@statebloom/view/jsx/react';
 import { useEffect, useState } from 'react';
 
 interface Props {

@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { alertDialog, dialog } from '@statebloom/ui/dialog';
+import { openAlertDialog, openDialog } from '@statebloom/ui/dialog';
 import { input } from '@statebloom/ui/input';
 import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
@@ -26,7 +26,7 @@ export const section: GallerySection = {
 
     function openRename(): void {
       let draft = projectName();
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Rename project',
         description: 'Pick a name your team will recognise.',
         message: 'The new name shows in every list that mentions the project.',
@@ -40,75 +40,75 @@ export const section: GallerySection = {
           },
         }),
         actions: [
-          { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Cancel', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Save',
             onSelect: () => {
               if (draft.trim() !== '') projectName.set(draft.trim());
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
     function openDelete(): void {
-      const handle = alertDialog({
+      const handle = openAlertDialog({
         heading: 'Delete project?',
         description: 'This removes the project and its 12 tasks. You cannot undo it.',
         actions: [
-          { label: 'Keep project', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Keep project', variant: 'outline', onSelect: () => handle.dispose() },
           {
             label: 'Delete project',
-            tone: 'destructive',
+            tone: 'danger',
             onSelect: () => {
               deleted.set(true);
-              handle.destroy();
+              handle.dispose();
             },
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
     function openTerms(): void {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Terms of use',
         body: html`${Array.from(
           { length: 20 },
           (_, clause) => html`<p>Clause ${clause + 1}. Keep a copy of what you upload.</p>`
         )}`,
         actions: [
-          { label: 'Decline', variant: 'outline', onSelect: () => handle.destroy() },
-          { label: 'Accept', onSelect: () => handle.destroy() },
+          { label: 'Decline', variant: 'outline', onSelect: () => handle.dispose() },
+          { label: 'Accept', onSelect: () => handle.dispose() },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     }
 
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Dialog with a form control</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Dialog with a form control</h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openRename }, 'Rename project…')}
           ${live(() => html`<span>Current name: ${projectName()}</span>`)}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Long text</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Long text</h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openTerms }, 'Read the terms…')}
         </div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Alert dialog</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Alert dialog</h3>
         <div class="sb-cluster">
           ${button(
             {
               attrs: { 'data-gallery-open': '' },
               onClick: openDelete,
-              tone: 'destructive',
+              tone: 'danger',
               variant: 'outline',
             },
             'Delete project…'

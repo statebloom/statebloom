@@ -19,7 +19,7 @@
 //     presses Enter through Playwright, the page resumes.
 //
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`, with the native-upgrade and
-// island checks) and on demand as `pnpm check:framework-interop`; it needs the three Playwright
+// island checks) and on demand as `pnpm check:framework-interop-conformance`; it needs the three Playwright
 // engines (`pnpm exec playwright install chromium firefox webkit`). The happy-dom leg covers
 // sixteen of the eighteen fixture cases; this one covers all eighteen and the component cases.
 //
@@ -35,14 +35,13 @@
 // No extra dependencies: `@playwright/test`'s three launchers come from an existing root
 // devDependency. Scratch content stays under the example's own `dist-browser/`; the server and
 // browsers this script starts are the exact handles it stops (never a `pkill -f` pattern match;
-// see `create-statebloom-smoke.mjs`'s `bootCheck`).
+// see `check-create-statebloom-smoke.mjs`'s `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { dirname, extname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInherit } from './lib/run.mjs';
+import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +71,7 @@ const EXPECTED_CASES = [
   'a11y-real-enter-key-activates-the-control',
   'nested-callback-in-a-rich-object-prop-3650',
   'event-name-shapes-3647',
-  'real-primitive-overlay-close-3650',
+  'real-primitive-dialog-close-3650',
   'callback-prop-interception-diagnostic-3651',
 ];
 // One more case per component, from the list `check:component-elements` compares with the elements the
@@ -94,50 +93,6 @@ const ENGINES = [
 const USAGE = `usage: node scripts/check-framework-interop-conformance.mjs [--browser ${ENGINES.map(
   ({ name }) => name
 ).join(',')}]`;
-
-const CONTENT_TYPES = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-};
-
-function runInherit(cmd, args, cwd) {
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} (cwd=${cwd}) exited with code ${result.status}`);
-  }
-}
-
-function startStaticServer(serverRoot) {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((req, res) => {
-      (async () => {
-        try {
-          const url = new URL(req.url ?? '/', 'http://localhost');
-          const requestPath = url.pathname === '/' ? '/browser.html' : url.pathname;
-          const body = await readFile(join(serverRoot, decodeURIComponent(requestPath)));
-          const contentType = CONTENT_TYPES[extname(requestPath)] ?? 'application/octet-stream';
-          res.writeHead(200, { 'Content-Type': contentType });
-          res.end(body);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('not found');
-        }
-      })();
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function stopStaticServer(server) {
-  return new Promise((resolvePromise, reject) => {
-    server.close((error) => (error ? reject(error) : resolvePromise()));
-  });
-}
 
 /**
  * Renders what the page reported as a block for a failure message. Empty lists print as `none`, so
@@ -251,7 +206,9 @@ async function main() {
     process.exit(2);
   }
   const engines = ENGINES.filter(({ name }) => wanted.includes(name));
+  /** @type {string | null} */
   let failedStep = null;
+  /** @type {import('node:http').Server | null} */
   let server = null;
   const engineResults = [];
   try {

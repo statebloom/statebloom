@@ -23,28 +23,29 @@ interface Mounted {
 function mount(overrides: PickerOptions = {}): Mounted {
   const onChange = vi.fn();
   const el = mountPicker({ label: 'Checkpoint date', onChange, ...overrides });
-  const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+  const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, onChange, trigger };
 }
 
-const dialog = (el: DatePickerElement): HTMLElement | null => el.querySelector('[data-dp-dialog]');
+const dialog = (el: DatePickerElement): HTMLElement | null =>
+  el.querySelector('[data-date-picker-dialog]');
 
 const focusedDay = (el: DatePickerElement): HTMLElement | null =>
-  el.querySelector('[data-dp-day][tabindex="0"]');
+  el.querySelector('[data-date-picker-day][tabindex="0"]');
 
 const gridKey = async (
   el: DatePickerElement,
   key: string,
   init: KeyboardEventInit = {}
 ): Promise<void> => {
-  const target = focusedDay(el) ?? el.querySelector('[data-dp-dialog] tbody');
+  const target = focusedDay(el) ?? el.querySelector('[data-date-picker-dialog] tbody');
   target?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, ...init }));
   await taskEnd();
 };
 
 const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
-  const day = el.querySelector<HTMLElement>(`[data-dp-day][data-date="${date}"]`);
+  const day = el.querySelector<HTMLElement>(`[data-date-picker-day][data-date="${date}"]`);
   if (!day) throw new Error(`day cell ${date} not rendered`);
   return day;
 };
@@ -97,13 +98,13 @@ describe('DatePickerElement a11y', () => {
     const { el, trigger } = mount({ errorMessage: 'Pick a later date.', invalid: true });
     expect(trigger).not.toHaveAttribute('aria-invalid');
     expect(description(el, trigger)).toBe('Pick a later date.');
-    expect(el.querySelector('[data-dp-error]')).toHaveAttribute('role', 'alert');
+    expect(el.querySelector('[data-date-picker-error]')).toHaveAttribute('role', 'alert');
   });
 
   it('says an invalid trigger is invalid in its description when there is no error message', async () => {
     const byDefault = mount({ invalid: true });
     expect(description(byDefault.el, byDefault.trigger)).toBe('Invalid');
-    expect(byDefault.el.querySelector('[data-dp-error]')).toBeNull();
+    expect(byDefault.el.querySelector('[data-date-picker-error]')).toBeNull();
 
     const translated = mount({ invalid: true });
     translated.el.messages = { invalidValue: 'Ungültig' };
@@ -133,11 +134,11 @@ describe('DatePickerElement a11y', () => {
   it('styles the invalid trigger off data-invalid, never aria-invalid, and keeps the forced-colors affordance', () => {
     const { trigger } = mount({ invalid: true });
     const cls = trigger.className;
-    expect(cls).toContain('data-[invalid]:border-destructive');
-    // `border-destructive` vs. `border-border-control` is a colour-only distinction and both
+    expect(cls).toContain('sb:data-[invalid]:border-danger');
+    // `border-danger` vs. `border-border-control` is a colour-only distinction and both
     // collapse to the same border colour under forced colours. `border-style` is never
     // colour-adjusted, so the dashed border is what carries the invalid state there.
-    expect(cls).toContain('forced-colors:data-[invalid]:border-dashed');
+    expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
     // No ARIA attribute is used as a styling hook.
     expect(cls).not.toContain('aria-[invalid');
   });
@@ -288,7 +289,7 @@ describe('DatePickerElement a11y', () => {
     const { el, trigger, onChange } = mount({ value: '2026-06-20' });
     trigger.click();
     await taskEnd();
-    el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
     expect(onChange).toHaveBeenCalledWith('');
     expect(dialog(el)).toBeNull();
@@ -326,7 +327,7 @@ describe('DatePickerElement a11y', () => {
 
     el.remove();
     document.body.append(el);
-    const reTrigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+    const reTrigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
     expect(dialog(el)).toBeNull(); //
     expect(reTrigger).toHaveAttribute('aria-expanded', 'false'); //
 
@@ -366,7 +367,9 @@ describe('DatePickerElement a11y', () => {
     expect(el.querySelector('h2')?.textContent?.toLowerCase()).toContain('junio');
     // es-ES is a Monday-first locale, so the first column header's full (sr-only) name is Monday.
     const firstHeader = el.querySelector('[role="columnheader"]');
-    expect(firstHeader?.querySelector('.sr-only')?.textContent?.toLowerCase()).toBe('lunes');
+    expect(firstHeader?.querySelector(String.raw`.sb\:sr-only`)?.textContent?.toLowerCase()).toBe(
+      'lunes'
+    );
   });
 
   // `data-[today]` carries a neutral inset-boundary indicator that must never compete with
@@ -379,7 +382,7 @@ describe('DatePickerElement a11y', () => {
   // which state. Together they cover today-only, selected-only, and both at once never competing.
   describe('today vs. selected day-cell styling', () => {
     const dayCell = (el: DatePickerElement, date: string): HTMLElement => {
-      const day = el.querySelector<HTMLElement>(`[data-dp-day][data-date="${date}"]`);
+      const day = el.querySelector<HTMLElement>(`[data-date-picker-day][data-date="${date}"]`);
       if (!day) throw new Error(`day cell ${date} not rendered`);
       return day;
     };
@@ -391,9 +394,9 @@ describe('DatePickerElement a11y', () => {
       // Every cell shares one static class string; both mechanisms must be present in it, gated behind
       // their own `data-[…]:` variant so the two never resolve to the same CSS property/slot.
       const anyCell = dayCell(el, '2020-03-15');
-      expect(anyCell.className).toContain('data-[today]:border');
-      expect(anyCell.className).toContain('data-[today]:border-border-control');
-      expect(anyCell.className).toContain('data-[selected]:bg-[color:var(--sb-accent-strong)]');
+      expect(anyCell.className).toContain('sb:data-[today]:border');
+      expect(anyCell.className).toContain('sb:data-[today]:border-border-control');
+      expect(anyCell.className).toContain('sb:data-[selected]:bg-[color:var(--sb-accent-strong)]');
     });
 
     // `data-[selected]`'s only signal is `bg-[color:var(--sb-accent-strong)]`, which
@@ -405,7 +408,7 @@ describe('DatePickerElement a11y', () => {
       trigger.click();
       await taskEnd();
       const cls = dayCell(el, '2020-03-15').className;
-      expect(cls).toContain('forced-colors:data-[selected]:outline');
+      expect(cls).toContain('sb:forced-colors:data-[selected]:outline');
       expect(cls).toContain('[outline-color:Highlight]');
       expect(cls).not.toMatch(/forced-colors:data-\[today\]/);
       expect(cls).not.toContain('forced-color-adjust');
@@ -472,7 +475,7 @@ function mountRange(overrides: PickerOptions = {}): MountedRange {
     value: ['', ''],
     ...overrides,
   });
-  const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+  const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, onChange, trigger };
 }
@@ -545,7 +548,7 @@ describe('DatePickerElement range mode', () => {
     });
     trigger.click();
     await taskEnd();
-    const announcement = el.querySelector('[data-dp-range-announcement]');
+    const announcement = el.querySelector('[data-date-picker-range-announcement]');
     expect(announcement).not.toBeNull();
     expect(announcement).toHaveAttribute('aria-live', 'polite');
     expect(announcement?.textContent).toContain('June 20, 2026');
@@ -576,7 +579,7 @@ describe('DatePickerElement range mode', () => {
     });
     trigger.click();
     await taskEnd();
-    el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
     expect(onChange).toHaveBeenCalledWith(['', '']);
     expect(dialog(el)).toBeNull();
@@ -646,14 +649,14 @@ describe('DatePickerElement range mode — neutral presets', () => {
 
   // The coercive-language check on the default preset labels (`scanForCoerciveLanguage`) lives in
   // a consuming application's tests, not here: a generic styled package should not impose a
-  // calm/non-coercive copy policy on every adopter (design_system_authoring.md). The generic a11y
+  // calm/non-coercive copy policy on every adopter (design-system-authoring.md). The generic a11y
   // assertions (roles, keyboard, ARIA, native button semantics) live here.
 
   it('renders the four default neutral preset buttons as native <button type="button">', async () => {
     const { el, trigger } = mountRange();
     trigger.click();
     await taskEnd();
-    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-dp-preset]'));
+    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-date-picker-preset]'));
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(DEFAULT_PRESET_LABELS);
     for (const button of buttons) {
       expect(button.tagName).toBe('BUTTON');
@@ -668,9 +671,9 @@ describe('DatePickerElement range mode — neutral presets', () => {
     const today = civilToday();
     const expected = [isoOfCivil(addDaysCivil(today, -6)), isoOfCivil(today)];
 
-    const button = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-dp-preset]')).find(
-      (candidate) => candidate.textContent?.trim() === 'Last 7 days'
-    );
+    const button = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[data-date-picker-preset]')
+    ).find((candidate) => candidate.textContent?.trim() === 'Last 7 days');
     if (!button) throw new Error('"Last 7 days" preset button not rendered');
     button.click();
     await taskEnd();
@@ -689,9 +692,9 @@ describe('DatePickerElement range mode — neutral presets', () => {
       isoOfCivil(today),
     ];
 
-    const button = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-dp-preset]')).find(
-      (candidate) => candidate.textContent?.trim() === 'This month'
-    );
+    const button = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[data-date-picker-preset]')
+    ).find((candidate) => candidate.textContent?.trim() === 'This month');
     if (!button) throw new Error('"This month" preset button not rendered');
     button.click();
     await taskEnd();
@@ -703,7 +706,7 @@ describe('DatePickerElement range mode — neutral presets', () => {
     const { el, trigger } = mountRange({ presets: [] });
     trigger.click();
     await taskEnd();
-    expect(el.querySelector('[data-dp-presets]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-presets]')).toBeNull();
   });
 });
 
@@ -719,8 +722,8 @@ describe('DatePickerElement single-date mode', () => {
     await taskEnd();
     expect(onChange).toHaveBeenCalledWith('2026-06-21');
     expect(dialog(el)).toBeNull();
-    expect(el.querySelector('[data-dp-presets]')).toBeNull();
-    expect(el.querySelector('[data-dp-range-announcement]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-presets]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-range-announcement]')).toBeNull();
   });
 });
 
@@ -739,7 +742,11 @@ describe('DatePickerElement Escape from dialog controls', () => {
 
   it('Escape from the month-navigation and Clear buttons closes the calendar and returns focus to the trigger ', async () => {
     const { el, trigger, onChange } = mount({ value: '2026-06-20' });
-    for (const selector of ['[data-dp-prev-month]', '[data-dp-next-month]', '[data-dp-clear]']) {
+    for (const selector of [
+      '[data-date-picker-prev-month]',
+      '[data-date-picker-next-month]',
+      '[data-date-picker-clear]',
+    ]) {
       trigger.click();
       await taskEnd();
       expect(dialog(el)).not.toBeNull();
@@ -758,7 +765,7 @@ describe('DatePickerElement Escape from dialog controls', () => {
     const { el, trigger, onChange } = mountRange();
     trigger.click();
     await taskEnd();
-    const preset = el.querySelector<HTMLElement>('[data-dp-preset]');
+    const preset = el.querySelector<HTMLElement>('[data-date-picker-preset]');
     preset?.focus();
     const event = await escapeFrom(preset);
     expect(event.defaultPrevented).toBe(true);

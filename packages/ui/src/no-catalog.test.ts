@@ -48,12 +48,16 @@ async function openPicker(): Promise<DatePickerElement> {
   picker.label = 'Due';
   document.body.append(picker);
   await picker.updateComplete;
-  picker.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+  picker.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
   await picker.updateComplete;
   return picker;
 }
 
-const PARTS = ['[data-dp-trigger]', '[data-dp-prev-month]', '[data-dp-next-month]'] as const;
+const PARTS = [
+  '[data-date-picker-trigger]',
+  '[data-date-picker-prev-month]',
+  '[data-date-picker-next-month]',
+] as const;
 
 it('renders every tag with an empty catalog, and draws a registered icon over its own', async () => {
   const errors: unknown[] = [];

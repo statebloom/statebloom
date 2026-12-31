@@ -45,9 +45,9 @@ describe('the edit dialog', () => {
 
   it('names the field that is empty, and saves nothing', async () => {
     const before = task();
-    const { dialog, title, user } = await openDialog();
+    const { dialog, save, title, user } = await openDialog();
     await user.clear(title);
-    await user.keyboard('{Enter}');
+    await user.click(save);
     expect(within(dialog).getAllByText(/Enter a title\./).length).toBeGreaterThan(0);
     expect(title.getAttribute('aria-invalid')).toBe('true');
     expect(await violations()).toEqual([]);
@@ -58,7 +58,9 @@ describe('the edit dialog', () => {
     const before = task().title;
     const { dialog, save, title, user } = await openDialog();
     await user.clear(title);
-    await user.type(title, 'This will fail{Enter}');
+    await user.type(title, 'This will fail');
+    // A click, not Enter: user-event submits a form with Enter only through a button inside it, unlike a browser.
+    await user.click(save);
 
     const alert = await within(dialog).findByRole('alert', undefined, SAVED);
     expect(alert.textContent).toContain('The server did not save this task.');

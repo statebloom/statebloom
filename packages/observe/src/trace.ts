@@ -18,7 +18,7 @@ export interface TraceEventBase {
   /** Redacted params — PII is stripped by construction (see ./redact). */
   params: Redacted;
   /** Parent span id within the same trace; absent on a root span. */
-  parentId?: string | undefined; // parse-once-exempt: opaque telemetry correlation id, not a domain id
+  parentSpanId?: string | undefined; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   /** Time the op waited before it started running (enqueue → start), in ms. Absent when the op
    * was not queued or the enqueue time was not recorded. The op's full interval is
    * `[t - queuedMs, t + durationMs]`; `durationMs` is run time only. */
@@ -87,19 +87,16 @@ function className(error: Error): string {
   return constructor.name || 'Error';
 }
 
-// This package's one NODE_ENV probe. `@statebloom/view` has the same check in its internal
-// `environment.ts`; this package does not depend on view, so it keeps its own copy rather than
-// gain a dependency for it. The bare `process.env.NODE_ENV` expression is what bundlers statically
-// replace, so a production browser bundle (no `process` global) resolves to production. An
-// unbundled browser/worker with no `process` throws `ReferenceError`, caught here, and falls back to
-// a `globalThis` probe; with no signal there, it is not production.
-function isProduction(): boolean {
+// This package's one NODE_ENV probe. `@statebloom/devtools` has the same check in its internal
+// `environment.ts`; neither package depends on the other for it. The bare `process.env.NODE_ENV`
+// expression is what bundlers statically replace, so a browser bundle with no `process` global still
+// has the value of its build. An unbundled browser/worker with no `process` throws `ReferenceError`:
+// it cannot say that it is in development, so it does not count as development.
+function isDevelopment(): boolean {
   try {
-    return process.env.NODE_ENV === 'production';
+    return process.env.NODE_ENV !== 'production';
   } catch {
-    const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-      ?.env;
-    return env?.NODE_ENV === 'production';
+    return false;
   }
 }
 
@@ -130,7 +127,8 @@ function defaultNewId(): string {
   return `${realmPrefix}${idCounter.toString(36)}`;
 }
 
-const CONTEXT_PART = /^[A-Za-z0-9_]+$/;
+// A word, or a UUID: hyphens anywhere else are refused.
+const CONTEXT_PART = /^(\w+|[\da-f]{8}(-[\da-f]{4}){4}[\da-f]{8})$/i;
 
 /** Serialize a {@link TraceContext} for a worker message or intent record. */
 export function encodeTraceContext(ctx: TraceContext): string {
@@ -138,12 +136,12 @@ export function encodeTraceContext(ctx: TraceContext): string {
 }
 
 /** Parse {@link encodeTraceContext} output; `undefined` for anything malformed, so untrusted
- * input can never inject arbitrary text into trace events. */
+ * input can never inject arbitrary text into trace events. Each id must be letters, digits and `_`,
+ * or a UUID. */
 export function decodeTraceContext(encoded: string): TraceContext | undefined {
-  const [traceId, spanId, ...rest] = encoded.split('/');
-  if (rest.length > 0 || traceId === undefined || spanId === undefined) return undefined;
-  if (!CONTEXT_PART.test(traceId) || !CONTEXT_PART.test(spanId)) return undefined;
-  return { traceId, spanId };
+  const [traceId = '', spanId = '', ...rest] = encoded.split('/');
+  const isContext = rest.length === 0 && CONTEXT_PART.test(traceId) && CONTEXT_PART.test(spanId);
+  return isContext ? { traceId, spanId } : undefined;
 }
 
 /** Tuning knobs for {@link instrument} (and, via {@link SpanOptions}, {@link startSpan} and
@@ -152,10 +150,12 @@ export function decodeTraceContext(encoded: string): TraceContext | undefined {
 export interface InstrumentOptions {
   /** Monotonic clock for durations (injectable for tests). Default performance.now. */
   clock?: () => number;
-  /** Force tracing on/off. Default: on outside production, off in production. `true` records
-   * every span regardless of `sampleRate`. */
+  /** Force tracing on/off. Default: on where `process.env.NODE_ENV` can be read and is not
+   * `'production'`, off otherwise. `true` records every span regardless of `sampleRate`. */
   enabled?: boolean;
-  /** Span/trace id source (injectable for tests). Default: per-realm prefix + counter. */
+  /** Span/trace id source (injectable for tests). Default: per-realm prefix + counter. An id of
+   * letters, digits and `_`, or a UUID, crosses a worker boundary; {@link decodeTraceContext} refuses
+   * any other. */
   newId?: () => string;
   /** Wall clock for `t` (injectable for tests). Default Date.now. */
   now?: () => number;
@@ -244,7 +244,7 @@ export function startSpan(
   sink: TraceSink,
   options: SpanOptions = {}
 ): Span | undefined {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return undefined;
 
@@ -270,7 +270,7 @@ export function startSpan(
     params: redact(params),
     traceId,
     spanId,
-    ...(parent === undefined ? {} : { parentId: parent.spanId }),
+    ...(parent === undefined ? {} : { parentSpanId: parent.spanId }),
     ...(options.enqueuedAt === undefined ? {} : { queuedMs: Math.max(0, t0 - options.enqueuedAt) }),
   };
   let open = true;
@@ -313,7 +313,7 @@ export function instrument<Params, Row>(
   sink: TraceSink,
   options: InstrumentOptions = {}
 ): ProjectionSource<Params, Row> {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return source;
 
@@ -379,7 +379,7 @@ export function recordGauge(
   sink: TraceSink,
   options: GaugeOptions = {}
 ): void {
-  const enabled = options.enabled ?? !isProduction();
+  const enabled = options.enabled ?? isDevelopment();
   const sampleRate = options.sampleRate ?? 0;
   if (!enabled && sampleRate <= 0) return;
   const newId = options.newId ?? defaultNewId;

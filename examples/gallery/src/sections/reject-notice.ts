@@ -101,8 +101,8 @@ export const section: GallerySection = {
         },
       ]);
     };
-    return html`<div class="sb-stack w-full max-w-sm">
-      <h3 class="sb-heading text-sm text-text-muted">Refused and unanswered changes</h3>
+    return html`<div class="sb-stack sb:w-full sb:max-w-sm">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Refused and unanswered changes</h3>
       ${live(() =>
         rejectNotice({
           describe: describeTask,
@@ -116,7 +116,7 @@ export const section: GallerySection = {
         ${button({ onClick: () => rejects.set(examples), variant: 'ghost' }, 'Reset')}
       </div>
       ${readout('Last store calls', () => calls().join(', ') || 'none yet')}
-      <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
       ${elementNotice()}
     </div>`;
   },

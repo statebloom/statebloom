@@ -82,13 +82,33 @@ window.view = () => {
     .filter(({ bottom, height, top }) => height > 0 && bottom > 0.5 && top < box.bottom - head.bottom - 0.5)
     .sort((a, b) => a.rank - b.rank);
 };
-// How soon after a scroll the list wrote the position itself, which ends the momentum of a finger.
-let scrolled = -Infinity;
-grid.addEventListener('scroll', () => { scrolled = performance.now(); });
-const wrote = () => { if (window.state) window.state.soonest = Math.min(window.state.soonest, performance.now() - scrolled); };
+// How soon after a scroll the list wrote the position itself, which ends the momentum of a finger. The time
+// counts from when the list saw the scroll: the page hears of it after all that the list renders for it.
 const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
-Object.defineProperty(grid, 'scrollTop', { get, set(top) { wrote(); set.call(this, top); } });
-grid.scrollTo = function (options) { wrote(); Element.prototype.scrollTo.call(this, options); };
+let top = get.call(grid);
+let seen = -Infinity;
+const look = () => {
+  const now = get.call(grid);
+  if (now !== top) { top = now; seen = performance.now(); }
+  return now;
+};
+const write = (scroll) => {
+  look(); // a write over a scroll that the list has not seen is the soonest there is
+  if (window.state) window.state.soonest = Math.min(window.state.soonest, performance.now() - seen);
+  scroll();
+  top = get.call(grid);
+};
+Object.defineProperty(grid, 'scrollTop', { get: look, set(to) { write(() => set.call(this, to)); } });
+grid.scrollTo = function (options) { write(() => Element.prototype.scrollTo.call(this, options)); };
+// Resolves once the list is at rest: no row has moved for longer than it waits with its correction.
+window.rest = async () => {
+  const shown = () => JSON.stringify(window.view());
+  for (let before; before !== shown(); ) {
+    before = shown();
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  }
+};
 window.room = () => grid.getBoundingClientRect().top + grid.clientHeight - header.getBoundingClientRect().bottom;
 // What a frame moved, while recording: every row in view in two frames by the same distance.
 window.record = () => {
@@ -158,13 +178,15 @@ interface Shown {
 interface Fixture {
   change(what: string): Promise<void>;
   record(): void;
+  rest(): Promise<void>;
   room(): number;
   state: { bent: number; moved: number; soonest: number; stop: boolean };
   view(): Shown[];
 }
-const inPage = <T>(page: Page, read: (fixture: Fixture) => T): Promise<T> =>
+const inPage = <T>(page: Page, read: (fixture: Fixture) => T | Promise<T>): Promise<T> =>
   page.evaluate(`(${read.toString()})(globalThis)`) as Promise<T>;
 const view = (page: Page): Promise<Shown[]> => inPage(page, (fixture) => fixture.view());
+const rest = (page: Page): Promise<void> => inPage(page, (fixture) => fixture.rest());
 
 let server: PolicyPage;
 let browser: Browser | undefined;
@@ -217,12 +239,12 @@ describe.each(engines)('rows that grow in %s', (_name, type) => {
         (rank) => document.querySelector('sb-table')!.selectIndex(rank),
         COUNT * 0.7
       );
-      await page.waitForTimeout(300);
+      await rest(page);
       await page.mouse.move(150, 300);
       for (const what of ['nothing', 'insert', 'sort', 'width']) {
         const before = await view(page);
         await page.evaluate((change) => (globalThis as unknown as Fixture).change(change), what);
-        await page.waitForTimeout(300);
+        await rest(page);
         // What stays in place: every row when some are added above, else the first that is whole.
         const after = await view(page);
         const first = before.find(({ top }) => top >= 0)!;
@@ -236,17 +258,25 @@ describe.each(engines)('rows that grow in %s', (_name, type) => {
           await inPage(page, (fixture) => fixture.record());
           for (let i = 0; i < 20; i++) {
             await page.mouse.wheel(0, notch);
-            // Sometimes long enough for the late correction of `scrollTop` to come in between.
-            await page.waitForTimeout(i % 10 === 9 ? 300 : 40);
+            // Once for as long as the list takes to correct `scrollTop`. Else as a user turns a wheel, also with
+            // pauses in which it must not: WebKit loses a turn that comes with the write.
+            if (i === 9 && notch > 0) await rest(page);
+            else await page.waitForTimeout(i % 4 === 3 ? 110 + 3 * i : 40);
           }
-          await page.waitForTimeout(300);
+          // The browser scrolls in its own time after the last notch.
+          await expect
+            .poll(
+              async () => Math.abs((await inPage(page, ({ state }) => state.moved)) - 20 * notch),
+              { message: `${what}, ${notch}`, timeout: scaled(10_000) }
+            )
+            .toBeLessThanOrEqual(1);
           const { bent, moved, soonest } = await inPage(page, (fixture) => {
             fixture.state.stop = true;
             return fixture.state;
           });
-          // The list waits 120 ms after a scroll. A busy page hears the event some frames later than the
-          // list did, so half of that tells a late correction from a write within the gesture.
-          expect(soonest, 'no write during a scroll').toBeGreaterThan(60);
+          // The list waits a second after a scroll, and the clock of a page may be some milliseconds off.
+          expect(soonest, 'no write during a scroll').toBeGreaterThan(990);
+          if (notch > 0) expect(soonest, 'a write in the pause').toBeLessThan(Infinity);
           expect(bent, `${what}, ${notch}: rows in view move together`).toBeLessThanOrEqual(1);
           expect(Math.abs(moved - 20 * notch), `${what}, ${notch}`).toBeLessThanOrEqual(1);
         }

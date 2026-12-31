@@ -14,7 +14,7 @@ function span(
   spanId: string,
   t: number,
   durationMs: number,
-  extra: { parentId?: string; queuedMs?: number; traceId?: string } = {}
+  extra: { parentSpanId?: string; queuedMs?: number; traceId?: string } = {}
 ): TraceEvent {
   return {
     boundary: 'b',
@@ -25,7 +25,7 @@ function span(
     ok: true,
     traceId: extra.traceId ?? 'T',
     spanId,
-    ...(extra.parentId === undefined ? {} : { parentId: extra.parentId }),
+    ...(extra.parentSpanId === undefined ? {} : { parentSpanId: extra.parentSpanId }),
     ...(extra.queuedMs === undefined ? {} : { queuedMs: extra.queuedMs }),
   };
 }
@@ -38,8 +38,8 @@ describe('criticalPath', () => {
     // root [0,100]: a [10,40] then b [40,90]; root's own time is 10 + 10.
     const events = [
       span('root', 0, 100),
-      span('a', 10, 30, { parentId: 'root' }),
-      span('b', 40, 50, { parentId: 'root' }),
+      span('a', 10, 30, { parentSpanId: 'root' }),
+      span('b', 40, 50, { parentSpanId: 'root' }),
     ];
     expect(view(events)).toEqual([
       ['root', 20, 0],
@@ -54,8 +54,8 @@ describe('criticalPath', () => {
   it('keeps only the slower branch of a fan-out/join', () => {
     const events = [
       span('root', 0, 100),
-      span('fast', 10, 20, { parentId: 'root' }), // [10,30]
-      span('slow', 10, 80, { parentId: 'root' }), // [10,90]
+      span('fast', 10, 20, { parentSpanId: 'root' }), // [10,30]
+      span('slow', 10, 80, { parentSpanId: 'root' }), // [10,90]
     ];
     expect(view(events)?.map(([id]) => id)).toEqual(['root', 'slow']);
   });
@@ -64,8 +64,8 @@ describe('criticalPath', () => {
     // a [0,60] and b [50,100] overlap on [50,60]: b is last, so a owns only [0,50].
     const events = [
       span('root', 0, 100),
-      span('a', 0, 60, { parentId: 'root' }),
-      span('b', 50, 50, { parentId: 'root' }),
+      span('a', 0, 60, { parentSpanId: 'root' }),
+      span('b', 50, 50, { parentSpanId: 'root' }),
     ];
     expect(view(events)).toEqual([
       ['a', 50, 0],
@@ -85,7 +85,7 @@ describe('criticalPath', () => {
   });
 
   it('treats a span whose parent is missing as a root and reports gaps as untraced', () => {
-    const events = [span('x', 0, 10, { parentId: 'evicted' }), span('y', 30, 10)];
+    const events = [span('x', 0, 10, { parentSpanId: 'evicted' }), span('y', 30, 10)];
     const path = criticalPath(events, 'T');
     expect(path?.steps.map((s) => s.event.spanId)).toEqual(['x', 'y']);
     expect(path?.untracedMs).toBe(20);
@@ -93,7 +93,7 @@ describe('criticalPath', () => {
   });
 
   it('extends a parent to enclose a child that outlives it through clock skew', () => {
-    const events = [span('p', 0, 50), span('c', 40, 30, { parentId: 'p' })]; // c ends at 70
+    const events = [span('p', 0, 50), span('c', 40, 30, { parentSpanId: 'p' })]; // c ends at 70
     const path = criticalPath(events, 'T');
     // window is [0,70]; c is on the path for 40..70, p for 0..40.
     expect(path?.totalMs).toBe(70);
@@ -110,7 +110,7 @@ describe('criticalPath', () => {
   });
 
   it('survives a self-parented span', () => {
-    expect(view([span('loop', 0, 10, { parentId: 'loop' })])).toEqual([['loop', 10, 0]]);
+    expect(view([span('loop', 0, 10, { parentSpanId: 'loop' })])).toEqual([['loop', 10, 0]]);
   });
 });
 
@@ -144,7 +144,7 @@ describe('trace context through traced()', () => {
       { ...base }
     );
 
-    const [root] = buf.all().filter((e) => e.parentId === undefined);
+    const [root] = buf.all().filter((e) => e.parentSpanId === undefined);
     expect(root?.traceId).toBe('i1');
     const path = buf.criticalPath('i1');
     expect(path?.steps.map((s) => s.event.op)).toEqual(['submit', 'send']);
@@ -153,9 +153,14 @@ describe('trace context through traced()', () => {
   });
 
   it('round-trips and rejects malformed encoded contexts', () => {
-    const ctx = { traceId: 'abc1', spanId: 'def2' };
-    expect(decodeTraceContext(encodeTraceContext(ctx))).toEqual(ctx);
-    for (const bad of ['', 'a', 'a/b/c', 'a b/c', 'a/<script>', '/x'])
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    for (const ctx of [
+      { traceId: 'abc1', spanId: 'def_2' },
+      { traceId: uuid, spanId: uuid.toUpperCase() },
+    ])
+      expect(decodeTraceContext(encodeTraceContext(ctx))).toEqual(ctx);
+    const texts = ['', 'a', 'a/b/c', 'a b/c', 'a/<script>', '/x', 'call-me-at/noon', 'a/b\n'];
+    for (const bad of [...texts, `a/${uuid}-x`, `a/x${uuid}`, `${uuid}\n/a`])
       expect(decodeTraceContext(bad)).toBeUndefined();
   });
 });

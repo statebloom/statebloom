@@ -2,7 +2,7 @@
 // changes. The store shows a write at once, before the server has answered, and takes it back when the
 // server refuses it.
 import { asEntityId } from '@statebloom/core';
-import { createLocalStore } from '@statebloom/local-first';
+import { createLocalStore } from '@statebloom/store';
 import { computed, signal } from '@statebloom/view';
 import { putTask, storedTasks } from './server';
 import type { Task, TaskEdit } from './task';
@@ -22,9 +22,9 @@ export async function saveTask(id: string, edit: TaskEdit): Promise<void> {
   const write = store.update(asEntityId(id), edit);
   try {
     const serverRevision = await putTask(id, edit);
-    store.resolve(write, { rebaseSiblings: true, serverRevision, type: 'ack' });
+    store.applyServerResult(write, { rebaseSiblings: true, serverRevision, kind: 'ack' });
   } catch (error) {
-    store.resolve(write, { type: 'reject' });
+    store.applyServerResult(write, { kind: 'reject' });
     // The caller tells the user, so the store need not keep the refusal for a list of them.
     store.acknowledgeReject(write);
     throw error;

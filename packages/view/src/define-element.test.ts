@@ -1,10 +1,10 @@
 // Coverage for ADR-0006 §2 (adrs/0006-reactive-controller-protocol-scoped-registry.md,
 // "The default is a configurable prefix and a registration guard"). `defineElement`
 // is the single registration guard for custom elements (the `if (!customElements.get(name))`
-// pattern); `tag()` + `configureTagPrefix()` give templates a single source of truth for the tag
+// pattern); `tag()` + `setTagPrefix()` give templates a single source of truth for the tag
 // prefix (default `sb`, overridable once at bootstrap) instead of bare string literals.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TAG_PREFIX, configureTagPrefix, defineElement, tag } from './define-element.js';
+import { DEFAULT_TAG_PREFIX, setTagPrefix, defineElement, tag } from './define-element.js';
 import { withNodeEnv } from './environment.test.support.js';
 
 let tagSeq = 0;
@@ -13,7 +13,7 @@ const freshName = (): `${string}-${string}` => `sb-define-element-test-${tagSeq+
 // The prefix is module-level global state (the ADR's "single source of truth"); reset it after every
 // test so a test that reconfigures the prefix never leaks into an unrelated test in this file.
 afterEach(() => {
-  configureTagPrefix(DEFAULT_TAG_PREFIX);
+  setTagPrefix(DEFAULT_TAG_PREFIX);
 });
 
 describe('defineElement', () => {
@@ -204,7 +204,7 @@ describe('tag', () => {
   });
 
   it('reflects a bootstrap-time prefix override for subsequent calls', () => {
-    configureTagPrefix('acme');
+    setTagPrefix('acme');
     expect(tag('toaster')).toBe('acme-toaster');
   });
 });
@@ -215,11 +215,11 @@ describe('prefix is a single source of truth', () => {
     class CtorB extends HTMLElement {}
     const localName = `widget-${tagSeq++}`;
 
-    configureTagPrefix('prefix-a');
+    setTagPrefix('prefix-a');
     const nameA = tag(localName);
     defineElement(nameA, CtorA);
 
-    configureTagPrefix('prefix-b');
+    setTagPrefix('prefix-b');
     const nameB = tag(localName);
     defineElement(nameB, CtorB);
 

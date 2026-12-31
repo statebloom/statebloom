@@ -4,7 +4,7 @@
 ---
 
 Passwords, one-time codes and card numbers are empty after the user goes Back. Chromium filled them in
-again in `<sb-input>`, `<sb-textarea>`, `<sb-input-otp>`, the text fields of `<sb-date-picker>` and
+again in `<sb-input>`, `<sb-textarea>`, `<sb-otp-input>`, the text fields of `<sb-date-picker>` and
 `<sb-declarative-form>`, while the form submitted an empty value. A text field now always shows what the
 form submits.
 

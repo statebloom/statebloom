@@ -268,7 +268,7 @@ describe('rejectNotice: focus', () => {
     discard.focus();
     discard.click();
     await settle();
-    expect(document.activeElement).toBe(app.container.querySelector('[data-sb-reject-notice]'));
+    expect(document.activeElement).toBe(app.container.querySelector('[data-reject-notice]'));
   });
 
   it('leaves focus alone when the user moved it elsewhere while the action ran', async () => {

@@ -58,18 +58,27 @@ import {
 } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { nameCheck } from './name-check-gate.js';
+import { startsPress } from './press-start.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
-import { reportChange, reportChoice, reportInput } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
-import { reflectAttribute } from './reflect-attribute.js';
+import { choiceValue, numberValue } from './invalid-value.js';
 import { upgradeProperties } from './upgrade-properties.js';
 
 /** The separator's orientation, written verbatim into `aria-orientation`. `'vertical'` is a vertical
  * bar between side-by-side panes; `'horizontal'` is a horizontal bar between stacked panes. Read the
  * module header's vocabulary warning before mapping this onto shadcn's `direction`. */
 export type ResizableOrientation = 'horizontal' | 'vertical';
+
+/** Detail of the `size-change` event of `<sb-resizable>`. */
+export interface ResizableSizeChangeDetail {
+  /** Whether the user is still dragging the separator. The end of a drag that moved it fires once more,
+   * with `false`; so does every key press and step button, which fire once. */
+  readonly dragging: boolean;
+  /** The size of the primary pane, in percent: the element's `value`. */
+  readonly value: number;
+}
 
 const DEFAULT_VALUE = 50;
 const DEFAULT_MIN = 10;
@@ -104,13 +113,6 @@ interface Drag {
  * Same shape as `accordion.ts`'s own id sequence. */
 let paneIdSeq = 0;
 
-/** Parse a numeric attribute, falling back when absent, unparseable, or non-finite. */
-function numberAttribute(raw: string | null, fallback: number): number {
-  if (raw === null) return fallback;
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 /**
  * The split-pane host. Renders nothing of its own beyond the two step controls it generates when the
  * consumer authors none; the panes and handle are the consumer's light DOM. See the module header
@@ -132,6 +134,11 @@ export class ResizableElement extends HTMLElementBase {
   /** End the watch that makes each pane a Tab stop while it scrolls; empty while disconnected. */
   #scrollStops: Dispose[] = [];
   #value = DEFAULT_VALUE;
+  // From the attribute or a write; a write is not reflected (ADR-0041 §2).
+  #orientation: ResizableOrientation = 'vertical';
+  #min = DEFAULT_MIN;
+  #max = DEFAULT_MAX;
+  #step = DEFAULT_STEP;
   #decreaseLabel: string | undefined;
   #increaseLabel: string | undefined;
   /** The position to restore on the next `Enter`, or `null` when not collapsed. */
@@ -200,44 +207,50 @@ export class ResizableElement extends HTMLElementBase {
 
   /** The separator's orientation (see {@link ResizableOrientation}). Defaults to `'vertical'`. */
   public get orientation(): ResizableOrientation {
-    return this.getAttribute('orientation') === 'horizontal' ? 'horizontal' : 'vertical';
+    return this.#orientation;
   }
 
   public set orientation(next: ResizableOrientation) {
-    reflectAttribute(this, 'orientation', next);
+    // `''` is how a framework clears a property.
+    this.#setOrientation(next || undefined);
+    this.#applyLimits();
   }
 
   /** Smallest primary-pane percentage the separator can reach. */
   public get min(): number {
-    return numberAttribute(this.getAttribute('min'), DEFAULT_MIN);
+    return this.#min;
   }
 
   public set min(next: number) {
-    reflectAttribute(this, 'min', next);
+    this.#min = numberValue(this, 'min', next, DEFAULT_MIN);
+    this.#applyLimits();
   }
 
   /** Largest primary-pane percentage the separator can reach. */
   public get max(): number {
-    return numberAttribute(this.getAttribute('max'), DEFAULT_MAX);
+    return this.#max;
   }
 
   public set max(next: number) {
-    reflectAttribute(this, 'max', next);
+    this.#max = numberValue(this, 'max', next, DEFAULT_MAX);
+    this.#applyLimits();
   }
 
   /** Percentage points moved per arrow key or per step-control click. */
   public get step(): number {
-    return numberAttribute(this.getAttribute('step'), DEFAULT_STEP);
+    return this.#step;
   }
 
   public set step(next: number) {
-    reflectAttribute(this, 'step', next);
+    this.#step = numberValue(this, 'step', next, DEFAULT_STEP, true);
+    this.#applyLimits();
   }
 
   /** The primary pane's size, as a percentage of the host's content box along the split axis.
-   * Setting it clamps into `[min, max]` and emits `change` when the clamped value actually moves.
-   * Not reflected to the `value` attribute: the attribute is the initial/controlled input, the
-   * property is the live state (as `ToggleGroupElement.value`). */
+   * Setting it clamps into `[min, max]` and fires no event: `size-change` reports
+   * the user's moves only. Not reflected to the `value` attribute:
+   * the attribute is the initial/controlled input, the property is the live state (as
+   * `ToggleGroupElement.value`). */
   public get value(): number {
     return this.#value;
   }
@@ -280,11 +293,13 @@ export class ResizableElement extends HTMLElementBase {
       this.#initialised = true;
       // A property assigned earlier wins; either way bounds set meanwhile are applied, silently.
       this.#value = this.#clamp(
-        this.#assigned ? this.#value : numberAttribute(this.getAttribute('value'), DEFAULT_VALUE)
+        this.#assigned
+          ? this.#value
+          : numberValue(this, 'value', this.getAttribute('value'), DEFAULT_VALUE)
       );
     } else {
       // Bounds written while detached are not re-clamped by `attributeChangedCallback`; settle here,
-      // silently (no `change`).
+      // silently (no `size-change`).
       this.#value = this.#clamp(this.#value);
     }
     this.#start();
@@ -302,17 +317,21 @@ export class ResizableElement extends HTMLElementBase {
     // The fields, and no accessor: before the upgrade is done, an own property still shadows it.
     if (name === 'decrease-label') this.#decreaseLabel = value ?? undefined;
     else if (name === 'increase-label') this.#increaseLabel = value ?? undefined;
+    else if (name === 'orientation') this.#setOrientation(value);
+    else if (name === 'min') this.#min = numberValue(this, 'min', value, DEFAULT_MIN);
+    else if (name === 'max') this.#max = numberValue(this, 'max', value, DEFAULT_MAX);
+    else if (name === 'step') this.#step = numberValue(this, 'step', value, DEFAULT_STEP, true);
     // Before the first connect the element has no light DOM to act on, so every pre-connect mutation
     // is a no-op here (the first `connectedCallback` reads the attributes authoritatively). After it,
     // a `value` written while detached still lands, silently, with no listener to tell.
     if (!this.#connected) {
       if (this.#initialised && name === 'value') {
-        this.#value = this.#clamp(numberAttribute(value, DEFAULT_VALUE));
+        this.#value = this.#clamp(numberValue(this, 'value', value, DEFAULT_VALUE));
       }
       return;
     }
     if (name === 'value') {
-      this.#setValue(numberAttribute(value, DEFAULT_VALUE));
+      this.#setValue(numberValue(this, 'value', value, DEFAULT_VALUE));
       return;
     }
     if (name === 'decrease-label' || name === 'increase-label') {
@@ -323,8 +342,24 @@ export class ResizableElement extends HTMLElementBase {
       if (this.#handle) this.#nameHandle(this.#handle);
       return;
     }
-    // min/max/step/orientation: re-clamp (a tightened bound may strand the current value) and
-    // re-render the whole layout, since orientation swaps the flex axis and the handle's cursor.
+    this.#applyLimits();
+  }
+
+  #setOrientation(raw: unknown): void {
+    this.#orientation = choiceValue(
+      this,
+      'orientation',
+      raw,
+      ['vertical', 'horizontal'],
+      'vertical'
+    );
+  }
+
+  /** After a change of min, max, step or orientation: re-clamp (a tightened bound may strand the
+   * current value) and re-render the whole layout, since orientation swaps the flex axis and the
+   * handle's cursor. Before the first connect there is nothing to do. */
+  #applyLimits(): void {
+    if (!this.#connected) return;
     this.#value = this.#clamp(this.#value);
     this.#sync();
   }
@@ -361,6 +396,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#labelGeneratedSteps();
 
     handle.addEventListener('keydown', this.#onKeydown);
+    handle.addEventListener('mousedown', this.#onMouseDown);
     handle.addEventListener('pointerdown', this.#onPointerDown);
     handle.addEventListener('pointermove', this.#onPointerMove);
     handle.addEventListener('pointerup', this.#onPointerUp);
@@ -373,6 +409,7 @@ export class ResizableElement extends HTMLElementBase {
 
   #unwire(): void {
     this.#handle?.removeEventListener('keydown', this.#onKeydown);
+    this.#handle?.removeEventListener('mousedown', this.#onMouseDown);
     this.#handle?.removeEventListener('pointerdown', this.#onPointerDown);
     this.#handle?.removeEventListener('pointermove', this.#onPointerMove);
     this.#handle?.removeEventListener('pointerup', this.#onPointerUp);
@@ -459,9 +496,19 @@ export class ResizableElement extends HTMLElementBase {
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
 
+  #report(dragging: boolean): void {
+    this.dispatchEvent(
+      new CustomEvent<ResizableSizeChangeDetail>('size-change', {
+        bubbles: true,
+        composed: true,
+        detail: { dragging, value: this.#value },
+      })
+    );
+  }
+
   /** A step of the user's that is committed at once. */
   #userSet(next: number): void {
-    if (this.#setValue(next)) reportChoice(this);
+    if (this.#setValue(next)) this.#report(false);
   }
 
   /**
@@ -472,7 +519,7 @@ export class ResizableElement extends HTMLElementBase {
    */
   #setValue(next: number, options: { collapse?: boolean } = {}): boolean {
     const clamped = this.#clamp(next);
-    // A write that does not move the value (a host echoing `change` into the `value` attribute,
+    // A write that does not move the value (a host echoing `size-change` into the `value` attribute,
     // possibly asynchronously) must not discard the collapse memory.
     if (clamped === this.#value) return false;
     if (options.collapse !== true) this.#forgetCollapse();
@@ -501,7 +548,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
     this.customStates.set('collapsed', true);
-    reportChoice(this);
+    this.#report(false);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
@@ -683,7 +730,14 @@ export class ResizableElement extends HTMLElementBase {
     handle.focus({ preventScroll: true });
   };
 
+  // Only for a press that began with a `pointermove` ({@link startsPress}): a prevented `pointerdown`
+  // has no `mousedown`.
+  readonly #onMouseDown = (event: MouseEvent): void => {
+    if (this.#drag !== null) event.preventDefault();
+  };
+
   readonly #onPointerMove = (event: PointerEvent): void => {
+    if (this.#drag === null && startsPress(event)) this.#onPointerDown(event);
     if (event.pointerId !== this.#drag?.pointerId) return;
     this.#trackPointer(event, this.#drag);
     event.preventDefault();
@@ -710,7 +764,7 @@ export class ResizableElement extends HTMLElementBase {
   #commitDrag(): void {
     const start = this.#drag?.start;
     this.#endDrag();
-    if (start !== undefined && start !== this.#value) reportChange(this);
+    if (start !== undefined && start !== this.#value) this.#report(false);
   }
 
   #trackPointer(event: PointerEvent, drag: Drag): void {
@@ -722,7 +776,7 @@ export class ResizableElement extends HTMLElementBase {
     // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host. Back at the start the
     // value is the one it had there, which may be finer.
     const next = moved === 0 ? start : Math.round((start + (moved / size) * 100) * 100) / 100;
-    if (this.#setValue(next)) reportInput(this);
+    if (this.#setValue(next)) this.#report(true);
   }
 
   #endDrag(): void {
@@ -756,6 +810,9 @@ export function defineResizable(tag: `${string}-${string}` = resolveTag('resizab
 
 // The default-prefix tag (see `accordion.ts`).
 declare global {
+  interface HTMLElementEventMap {
+    'size-change': CustomEvent<ResizableSizeChangeDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-resizable': ResizableElement;
   }

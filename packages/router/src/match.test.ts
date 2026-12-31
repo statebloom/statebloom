@@ -5,25 +5,43 @@ import { matchPath, matchRoutes, type RouteObject } from './match.js';
 // Named mount stubs used as route identity markers in assertions.
 const mkMount = (label: string) => Object.assign(() => () => {}, { _label: label });
 
+describe('the note for statebloom-verify', () => {
+  it('has each route table that was matched against, in development', () => {
+    const routes: RouteObject[] = [{ path: '/' }, { path: '/summary' }];
+    matchRoutes(routes, '/');
+    const tables = (globalThis as Record<symbol, unknown>)[Symbol.for('statebloom.route-tables')];
+    expect(tables).toContain(routes);
+  });
+});
+
 describe('matchPath', () => {
+  it('takes a path or { path, end }, with end true unless set', () => {
+    expect(matchPath('/a/:id', '/a/1')?.params).toEqual({ id: '1' });
+    expect(matchPath('/a', '/a/b')).toBeNull();
+    expect(matchPath({ path: '/a' }, '/a/b')).toBeNull();
+    expect(matchPath({ path: '/a', end: false }, '/a/b')?.pathname).toBe('/a');
+  });
   it('matches static and extracts no params', () => {
-    expect(matchPath('projects', true, '/projects')).toMatchObject({
+    expect(matchPath('projects', '/projects')).toMatchObject({
       params: {},
       pathnameBase: '/projects',
     });
   });
   it('extracts a :param (decoded)', () => {
-    expect(matchPath('projects/:projectSlug', true, '/projects/a%20b')?.params).toEqual({
+    expect(matchPath('projects/:projectSlug', '/projects/a%20b')?.params).toEqual({
       projectSlug: 'a b',
     });
   });
   it('splat matches a prefix and exposes remainder + pathnameBase without it', () => {
-    const m = matchPath('workspaces/:workspaceSlug/*', false, '/workspaces/w1/projects/p');
+    const m = matchPath(
+      { path: 'workspaces/:workspaceSlug/*', end: false },
+      '/workspaces/w1/projects/p'
+    );
     expect(m?.params).toEqual({ workspaceSlug: 'w1', '*': 'projects/p' });
     expect(m?.pathnameBase).toBe('/workspaces/w1');
   });
   it('returns null on mismatch', () => {
-    expect(matchPath('projects', true, '/tasks')).toBeNull();
+    expect(matchPath('projects', '/tasks')).toBeNull();
   });
 });
 
@@ -194,7 +212,7 @@ describe('pathnameBase has no trailing slash', () => {
   });
 
   it('for a matched URL that ends in a slash', () => {
-    expect(matchPath('u/:id', true, '/u/x/')?.pathnameBase).toBe('/u/x');
+    expect(matchPath('u/:id', '/u/x/')?.pathnameBase).toBe('/u/x');
   });
 
   it('keeps the root as "/"', () => {

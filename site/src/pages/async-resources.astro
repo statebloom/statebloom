@@ -1,7 +1,7 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Async resources: createAsyncResource for a one-off request with loading, data, error and
+// Async resources: createAsyncResource for a one-off request with its status, data, error and
 // cancellation, and createLazyComponent for a component loaded on demand. The samples are
 // docgen-example regions of examples/devtools-demo/src/docs/forms-and-data.ts (site/scripts/lib/
 // doc-examples.mjs), read at build time; forms-and-data.test.ts beside it checks what this page says
@@ -16,23 +16,22 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
 ---
 <DocsLayout
   title="Async resources"
-  description="Load data with createAsyncResource, which gives loading, data and error signals and cancels a superseded request, and load a component on demand with createLazyComponent."
+  description="Load data with createAsyncResource, which gives its status, data and error as signals and cancels a superseded request, and load a component on demand with createLazyComponent."
 >
   <h1>Async resources</h1>
 
   <p>
     A request that a component starts and renders, such as a REST call or a search, needs a loading
     state, its data, its error and a way to cancel it. <code>createAsyncResource()</code> gives you
-    all four as <a href="/glossary/#signal">signals</a> and an abort signal, so the template
-    branches on them like on any other state.
+    the first three as <a href="/glossary/#signal">signals</a>, and passes your request an abort
+    signal. The template branches on them like on any other state.
   </p>
 
   <h2 id="fetch">Load data</h2>
 
   <p>
-    Call <code>run(fetcher)</code>. The fetcher receives an <code>AbortSignal</code>;
-    <code>loading()</code> is true until it settles, and then <code>data()</code> holds the result or
-    <code>error()</code> the failure. A new <code>run()</code> aborts the one still in flight, so a
+    Call <code>run(fetcher)</code>. The fetcher receives an <code>AbortSignal</code>, and
+    <code>status()</code> says how the request stands. A new <code>run()</code> aborts the one still in flight, so a
     slow, older answer never replaces a newer one. <code>fetch</code> resolves for an HTTP
     error such as 500, so the fetcher checks <code>response.ok</code> and throws.
     <code>dispose()</code> aborts without changing the signals; call it when the component goes away.
@@ -40,11 +39,67 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
 
   <CodeBlock lang="ts" code={sample('async-resource')} />
 
+  <h3 id="status">The six kinds of status</h3>
+
+  <p>
+    <code>status()</code> is an <code>AsyncState</code>, a union told apart by <code>kind</code>. In
+    a <code>switch</code>, each case can read only what its kind has. When the function has a return
+    type, as <code>notice</code> above does, TypeScript reports a kind you forgot.
+  </p>
+
+  <table>
+    <thead>
+      <tr><th><code>kind</code></th><th>When</th><th>Has</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>idle</code></td><td><code>run()</code> was never called</td><td>nothing</td></tr>
+      <tr>
+        <td><code>loading</code></td>
+        <td>a request runs, and none has succeeded yet</td>
+        <td>nothing</td>
+      </tr>
+      <tr>
+        <td><code>refreshing</code></td>
+        <td>a request runs after an earlier success</td>
+        <td><code>data</code>, the earlier result</td>
+      </tr>
+      <tr>
+        <td><code>success</code></td>
+        <td>the last request succeeded</td>
+        <td><code>data</code></td>
+      </tr>
+      <tr>
+        <td><code>error</code></td>
+        <td>the last request failed, and none has succeeded yet</td>
+        <td><code>error</code></td>
+      </tr>
+      <tr>
+        <td><code>stale</code></td>
+        <td>the last request failed after an earlier success</td>
+        <td><code>data</code>, the earlier result, and <code>error</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    A request that succeeds with <code>undefined</code> is a success like any other, so
+    <code>refreshing</code> or <code>stale</code> follows it. Replacing a running request does not change
+    the status. After <code>dispose()</code> it stays as it was, so a request that was running still
+    counts as running until you call <code>run()</code> again and that request settles.
+  </p>
+
+  <p>
+    <code>data()</code>, <code>loading()</code> and <code>error()</code> give the parts of the same
+    status, and never disagree with it. Use them where one part is enough. The list above reads
+    <code>data()</code>, so its rows stay in the page in every kind. A template that reads
+    <code>data()</code> alone never shows a failure.
+  </p>
+
   <p>
     There is no <code>&lt;Suspense&gt;</code>: nothing pauses a part of the page while data loads.
     The template shows the loading and error states itself, as above. The resource is for data that
     one component asks for. Data that several components share, that is kept across reloads or that a
-    server changes belongs in <a href="/local-first-data/">a local-first store</a>, whose reads are
+    server changes belongs in <a href="/data-store/">a data store</a>, whose reads are
     signals too. In a route, fetch the same way inside the view the route renders
     (<a href="/routing/">Routing</a>).
   </p>

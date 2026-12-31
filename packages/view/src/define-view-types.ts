@@ -12,6 +12,7 @@ import type {
   UpdateScheduler,
 } from './reactive-controller.js';
 import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
+import type { RenderCause } from './render-cause.js';
 import type { ViewShadow } from './shadow.js';
 import type { AttributeName, TemplateSurface } from './template-checks.js';
 
@@ -100,7 +101,7 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
   /**
    * Validate the value after conversion (built-in or `parse`-produced). Returning `false` triggers
    * the malformed-input policy exactly like a `parse` throw: dev/test throws {@link
-   * DefineViewInvalidAttributeError} naming the tag, attribute, prop key, and raw value (fail-loud in
+   * InvalidAttributeValueError} naming the tag, attribute, prop key, and raw value (fail-loud in
    * development and tests); production falls back to `default` and logs via `console.warn`
    * (fail-soft, like `define-element.ts`'s collision default and `icon.ts`'s unregistered-name
    * default). Never runs against `default` itself (see that field's doc), and is skipped on
@@ -225,7 +226,7 @@ export interface ViewEventDeclaration<D = void> {
   /**
    * Whether the dispatched event bubbles. Defaults to `true`, unlike the DOM's own `false`. A
    * declared event exists to be heard by an ancestor (that is what makes it the component's outward
-   * contract rather than an internal notification), and `overlay-element.ts`'s `overlay-close`
+   * contract rather than an internal notification), and `dialog.ts`'s `dialog-close`
    * dispatches with `{ bubbles: true, composed: true }` too. A component that wants a non-bubbling
    * signal opts out here.
    */
@@ -238,7 +239,7 @@ export interface ViewEventDeclaration<D = void> {
   readonly cancelable?: boolean;
   /**
    * Whether the event crosses a shadow boundary. Defaults to `true`, matching `bubbles` above and
-   * `overlay-close`'s init. The event starts at the element itself, so this never affects the element's
+   * `dialog-close`'s init. The event starts at the element itself, so this never affects the element's
    * own shadow root, if it has one; it decides whether a consumer who places the element inside their
    * shadow root can still hear the event from outside it.
    */
@@ -453,7 +454,7 @@ export type DefinedViewElement<
 /** What `defineView` returns: the element class, constructing a {@link DefinedViewElement}.
  * Assignable to `CustomElementConstructor`, so an existing annotation with that type still accepts
  * it. */
-export interface DefinedViewConstructor<
+export interface DefinedViewClass<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
@@ -518,12 +519,15 @@ export interface DefineViewInstrumentationTarget {
   readonly name: string;
   peekInput(name: string): InspectionValue;
   peekState(name: string): InspectionValue;
+  /** Why the instance rendered last: read it in `hostUpdated`. */
+  renderCauses(): readonly RenderCause[];
 }
 
 /**
  * The host object `state()` receives: the element itself (`ReactiveControllerHost & HTMLElement`)
- * plus `addDisposer`, a component-lifetime-scoped teardown registration for raw disposables (an
- * `effect()` call, a `setInterval`, an `AsyncResource.dispose`) created directly inside `state()`.
+ * plus `addDisposer`, a component-lifetime-scoped teardown registration for raw disposables (a
+ * `setInterval`, an `AsyncResource.dispose`) created directly inside `state()`. An `effect()` created
+ * while `state()` runs needs no registration: the element owns it and disposes it at the same time.
  * Ownership interval: `state()` runs once per element, so a registered disposer is scoped to the
  * element's whole lifetime and survives every connect/disconnect cycle. It runs when the element is
  * disconnected and still disconnected at the end of that microtask (a move, which reconnects within
@@ -538,7 +542,8 @@ export interface DefineViewHost<
   extends HTMLElement, ReactiveControllerHost {
   /**
    * Register a disposer to run exactly once (terminally, never re-armed) when this element is
-   * removed: it runs at the end of the microtask in which the element was disconnected, unless the
+   * removed. Not needed for an `effect()` created while `state()` runs, which the element already owns.
+   * It runs at the end of the microtask in which the element was disconnected, unless the
    * element was connected again by then. A DOM move (re-parent, keyed reorder) is a disconnect
    * immediately followed by a reconnect, so it does not end the registration. A disposer registered
    * after that terminal teardown has already run (e.g. an async resource's `.then` resolving
@@ -588,7 +593,7 @@ export interface DefineViewHost<
    *
    * Emitting a name the definition never declared is a type error; for a JS caller (or a stale
    * hand-written `.d.ts`) it throws in dev/test and warns-without-dispatching in production, the same
-   * fail-loud-dev/fail-soft-prod policy {@link DefineViewInvalidAttributeError} applies to a
+   * fail-loud-dev/fail-soft-prod policy {@link InvalidAttributeValueError} applies to a
    * malformed attribute.
    */
   emit<K extends keyof E & string>(type: K, ...detail: ViewEventDetailArgs<E[K]>): boolean;
@@ -636,6 +641,18 @@ export interface DefineViewOptions<
    * common shape). Omit for a component with no outward event contract.
    */
   events?: E;
+  /**
+   * What the element renders while it cannot render its template: `fallback: () => html`<p>Not available</p>``.
+   * Used when `template()` or `state()` throws, or a controller during an update. The error then stays in
+   * the element, with or without this option: it is reported in the console (SB107) and to
+   * `onRenderError()`, the write that caused the update returns, and the other elements update. Without a
+   * `fallback` the element renders nothing.
+   *
+   * The next change of a signal that the template read tries the template again. After a `state()` that threw,
+   * a change of an input or a new connect runs `state()` again. The function gets the error and the inputs,
+   * and no state, which may not exist. It should not depend on the data that failed.
+   */
+  fallback?: (error: unknown, inputs: InputAccessors<P, R>) => Renderable;
   /**
    * Make the element a form control: `formAssociated: formValue({ default: '' })`, with `formValue`
    * from `@statebloom/view/forms`. The element then submits, resets and validates with its `<form>`
@@ -690,6 +707,12 @@ export interface DefineViewOptions<
    * valid). A derived `computed` needs no `addDisposer`, even over a longer-lived signal: once the
    * element disconnects and its render stops reading it, its sources release it.
    *
+   * The element owns every `effect()` created while the factory runs: each stops when the element is
+   * removed (a move does not stop it) and does not start again when the element comes back; use a
+   * controller for work that has to. An effect created later, in an event handler or after an `await`,
+   * is not owned. Shared code that may first run inside a `state()`, such as a store created on first use,
+   * must create its effects in `unowned()` from `@statebloom/view/signals`, or they stop with that element.
+   *
    * Also receives `host`, the element itself, typed {@link DefineViewHost} (`ReactiveControllerHost
    * & HTMLElement`, plus `addDisposer`), so a self-contained primitive (e.g. a combobox or tooltip)
    * can create and attach its own reactive controller(s) (`new AnchorController(host, {...})`)
@@ -743,7 +766,7 @@ export interface DefineViewOptions<
 
 /** Narrow, per-live-instance controls the HMR module drives to refresh one element in place. Built
  * only by the element's development-only HMR steps, which a production build compiles out. */
-export interface HotReloadInstanceControls {
+export interface HmrInstanceControls {
   /** Install a fresh render effect bound to the current template + state, and fan `hostConnected`. */
   rebuild(): void;
   /** Re-run the current `activeOptions.state(...)`, replacing `viewState` (re-attaches self controllers). */
@@ -762,13 +785,13 @@ export interface HotReloadInstanceControls {
 /** What a `defineView` call hands the HMR hook: the definition's stable class, its declared-input key
  * sets, its declared `events`/`cssStates` (all four feed the compatibility gate), a writer that
  * repoints the stable class at new options, and the live-instance set the class maintains. */
-export interface DefineViewHotReloadRegistration {
+export interface DefineViewHmrRegistration {
   applyOptions(
     next: DefineViewOptions<unknown, ViewProps, ViewProperties, ViewEvents, ViewCssStates>
   ): void;
   readonly cssStates: ViewCssStates;
   readonly events: ViewEvents;
-  readonly instances: ReadonlySet<HotReloadInstanceControls>;
+  readonly instances: ReadonlySet<HmrInstanceControls>;
   readonly propertyKeys: readonly string[];
   readonly propKeys: readonly string[];
   readonly stableClass: CustomElementConstructor;
@@ -778,7 +801,7 @@ export interface DefineViewHotReloadRegistration {
 /** The hook's decision: `register` a first-seen tag (caller proceeds to `defineElement`), report a
  * `swapped` in-place update, or `reload` (incompatible edit → the caller returns the stable class and
  * the Vite glue triggers a full page reload). */
-export type DefineViewHotReloadDecision =
+export type DefineViewHmrDecision =
   | { readonly kind: 'register' }
   | { readonly kind: 'swapped'; readonly stableClass: CustomElementConstructor }
   | {
@@ -787,8 +810,8 @@ export type DefineViewHotReloadDecision =
       readonly stableClass: CustomElementConstructor;
     };
 
-/** The dev-only HMR hook. `null` in production and until `installDefineViewHotReload` sets it. */
-export type DefineViewHotReloadHook = (
-  registration: DefineViewHotReloadRegistration,
+/** The dev-only HMR hook. `null` in production and until `installDefineViewHmr` sets it. */
+export type DefineViewHmrHook = (
+  registration: DefineViewHmrRegistration,
   options: DefineViewOptions<unknown, ViewProps, ViewProperties, ViewEvents, ViewCssStates>
-) => DefineViewHotReloadDecision;
+) => DefineViewHmrDecision;

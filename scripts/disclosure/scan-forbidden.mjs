@@ -11,7 +11,7 @@
 //                  in GitHub Actions, whose logs are public
 //   --files        the files to scan, one per line or NUL-separated (`git ls-tree -r -z --name-only`);
 //                  by default `git ls-files` when <dir> is a work tree, else a walk of <dir>
-//   --allow        the allowlist (default: <dir>/scripts/disclosure/allow.tsv; absent means empty).
+//   --allow        the allowlist (default: <dir>/scripts/disclosure/disclosure-exceptions.tsv; absent means empty).
 //                  The pull request scan passes the base commit's file, so a pull request cannot
 //                  accept its own finding.
 //   --allow-stale  a row with no finding is reported but does not fail: the pull request scan
@@ -39,7 +39,7 @@ import { applyAllowlist, listFiles, readAllowlist } from './lib.mjs';
 
 const USAGE =
   'usage: scan-forbidden.mjs [--public-only | --show-private] [--files <list>] [--allow <tsv>] [--allow-stale] <dir> (exit 0 clean, 1 findings, 2 usage)';
-export const ALLOW_FILE = 'scripts/disclosure/allow.tsv';
+export const ALLOW_FILE = 'scripts/disclosure/disclosure-exceptions.tsv';
 const MAX_TEXT = 140;
 const RULE_ID = /^[\w.-]+$/;
 
@@ -63,7 +63,7 @@ export const PUBLIC_RULES = [
     'foreign-issue',
     /\bgithub\.com\/(?!statebloom\/statebloom\/)[\w.-]+\/[\w.-]+\/(?:issues|pull|discussions)\/\d+|(?<![\w./@-])(?!statebloom\/statebloom#)[A-Za-z0-9][\w.-]*\/[\w.-]+#\d+\b/i,
   ],
-].map(([id, pattern]) => ({ id, pattern }));
+].map(([id, pattern]) => ({ id: String(id), pattern: /** @type {RegExp} */ (pattern) }));
 
 /** A configuration error: exit 2 with the message alone. */
 class ConfigError extends UsageError {}
@@ -155,6 +155,8 @@ export function main(argv, env = process.env) {
   }
   let rules = PUBLIC_RULES;
   if (!publicOnly) {
+    // Without the `STATEBLOOM_` prefix of the other variables: the name matches the repository
+    // secret's name, which the workflows pass through unchanged.
     const text = env.FORBIDDEN_PATTERNS ?? '';
     if (text.trim() === '') {
       throw new ConfigError(

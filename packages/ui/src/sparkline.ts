@@ -18,7 +18,7 @@ const HEIGHT = 32;
 /** What `<sb-sparkline>` takes: its attributes, its property and the shared options of
  * `sparkline()`. */
 export const sparklineDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /**
      * Accessible name. Given, the chart is exposed as an image with this name (`role="img"`, also on
@@ -64,7 +64,7 @@ export function sparkline(options: SparklineOptions): TemplateResult {
       aria-hidden=${hidden}
       role=${role}
       aria-label=${label}
-      class=${cn('h-8 bg-[color:var(--sb-surface-muted)] rounded-sm opacity-30', options.class)}
+      class=${cn('sb:h-8 sb:bg-[color:var(--sb-surface-muted)] sb:rounded-[var(--sb-radius-sm)] sb:opacity-30', options.class)}
       data-testid=${testId ?? nothing}
     ></div>`;
   }
@@ -89,13 +89,13 @@ export function sparkline(options: SparklineOptions): TemplateResult {
       aria-hidden=${hidden}
       role=${role}
       aria-label=${label}
-      class=${cn('block w-full h-8', options.class)}
+      class=${cn('sb:block sb:w-full sb:h-8', options.class)}
       data-testid=${testId ?? nothing}
       preserveAspectRatio="none"
       viewBox="0 0 ${WIDTH} ${HEIGHT}"
     >
       <polyline
-        class="forced-colors:[stroke:CanvasText]"
+        class="sb:forced-colors:[stroke:CanvasText]"
         fill="none"
         points="${points}"
         stroke="${color}"

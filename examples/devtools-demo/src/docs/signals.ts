@@ -2,7 +2,16 @@
 // (site/src/pages/signals.astro). Each sample is a `docgen-example` region (site/scripts/lib/
 // doc-examples.mjs) that the page prints as is; a sample that is a few statements sits inside a
 // function so signals.test.ts can run it and check what the page says it does.
-import { batch, computed, defineView, effect, fromObject, html, signal } from '@statebloom/view';
+import {
+  batch,
+  computed,
+  defineView,
+  effect,
+  fromObject,
+  html,
+  signal,
+  untrack,
+} from '@statebloom/view';
 import { createFrameWriter } from '@statebloom/view/async';
 
 /** The read and write calls of a signal; returns the signal after the write. */
@@ -100,6 +109,19 @@ export function ticker() {
   stop(); // ends the effect and runs its cleanup
   // docgen-example:end effect
   return seconds;
+}
+
+/** An effect that follows `query` alone. `search` receives both values of every run. */
+export function followsOneSignal(search: (text: string, limit: number) => void) {
+  // docgen-example:start one-dependency
+  const query = signal('');
+  const limit = signal(20);
+  const stop = effect(() => {
+    const text = query(); // the one signal this effect follows
+    untrack(() => search(text, limit())); // reads in here do not subscribe
+  });
+  // docgen-example:end one-dependency
+  return { limit, query, stop };
 }
 
 // docgen-example:start from-object

@@ -30,7 +30,7 @@ export const COMPONENT_MAP = {
   accordion: {
     elements: ['sb-accordion', 'sb-accordion-item', 'sb-accordion-trigger', 'sb-accordion-panel'],
     exports: {
-      '@statebloom/view/primitives': ['defineAccordion'],
+      '@statebloom/view/primitives': ['defineAccordion', 'AccordionOpenChangeDetail'],
       '@statebloom/ui/accordion': [
         'accordionClass',
         'accordionItemClass',
@@ -149,6 +149,22 @@ export const COMPONENT_MAP = {
     height: 480,
     related: ['menu', 'menubar'],
   },
+  'conflict-notice': {
+    elements: ['sb-conflict-notice'],
+    exports: {
+      '@statebloom/ui/conflict-notice': [
+        'conflictNotice',
+        'conflictNoticeClass',
+        'conflictNoticeItemClass',
+        'defineConflictNotice',
+        'ConflictNoticeConflict',
+        'ConflictNoticeField',
+        'ConflictNoticeStore',
+        'ConflictNoticeOptions',
+      ],
+    },
+    related: ['reject-notice'],
+  },
   'data-list': {
     elements: ['sb-data-list'],
     exports: {
@@ -185,11 +201,11 @@ export const COMPONENT_MAP = {
     related: ['input', 'textarea'],
   },
   dialog: {
-    elements: ['sb-overlay'],
+    elements: ['sb-dialog'],
     exports: {
       '@statebloom/ui/dialog': [
-        'dialog',
-        'alertDialog',
+        'openDialog',
+        'openAlertDialog',
         'dialogBody',
         'DialogOptions',
         'AlertDialogOptions',
@@ -200,14 +216,14 @@ export const COMPONENT_MAP = {
     related: ['drawer', 'nested-layers'],
   },
   drawer: {
-    elements: ['sb-overlay'],
-    exports: { '@statebloom/ui/drawer': ['drawer', 'DrawerOptions', 'DrawerHandle'] },
+    elements: ['sb-dialog'],
+    exports: { '@statebloom/ui/drawer': ['openDrawer', 'DrawerOptions', 'DrawerHandle'] },
     related: ['dialog'],
   },
   'empty-state': {
     elements: ['sb-empty-state'],
     exports: {
-      '@statebloom/ui/emptyState': [
+      '@statebloom/ui/empty-state': [
         'emptyState',
         'emptyStateClass',
         'defineEmptyState',
@@ -219,12 +235,12 @@ export const COMPONENT_MAP = {
   'error-state': {
     elements: ['sb-error-state'],
     exports: {
-      '@statebloom/ui/errorState': [
+      '@statebloom/ui/error-state': [
         'errorState',
         'errorStateClass',
         'defineErrorState',
         'ErrorStateOptions',
-        'ErrorStateActionDetail',
+        'ErrorStateActionActivateDetail',
         'ErrorStateTestIds',
       ],
     },
@@ -240,9 +256,9 @@ export const COMPONENT_MAP = {
     exports: { '@statebloom/ui/number-input': ['defineNumberInput', 'numberInput'] },
     related: ['input', 'slider', 'declarative-form'],
   },
-  'input-otp': {
-    elements: ['sb-input-otp'],
-    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },
+  'otp-input': {
+    elements: ['sb-otp-input'],
+    exports: { '@statebloom/ui/otp-input': ['defineOtpInput', 'otpInput'] },
   },
   input: {
     elements: ['sb-input'],
@@ -321,8 +337,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/radio-card': [
         'radioGroupCardClass',
         'radioCardClass',
-        'RadioGroupCardOptions',
-        'RadioCardOptions',
+        'RadioGroupCardClassOptions',
+        'RadioCardClassOptions',
       ],
     },
     related: ['segmented-control'],
@@ -340,12 +356,12 @@ export const COMPONENT_MAP = {
         'RejectNoticeOptions',
       ],
     },
-    related: ['sync-status'],
+    related: ['conflict-notice', 'sync-status'],
   },
   resizable: {
     elements: ['sb-resizable'],
     exports: {
-      '@statebloom/view/primitives': ['defineResizable'],
+      '@statebloom/view/primitives': ['defineResizable', 'ResizableSizeChangeDetail'],
       '@statebloom/ui/resizable': [
         'resizableClass',
         'resizablePaneClass',
@@ -363,8 +379,8 @@ export const COMPONENT_MAP = {
       '@statebloom/ui/segmented-control': [
         'segmentedControlClass',
         'segmentedItemClass',
-        'SegmentedControlOptions',
-        'SegmentedItemOptions',
+        'SegmentedControlClassOptions',
+        'SegmentedItemClassOptions',
       ],
     },
     related: ['radio-card'],
@@ -461,7 +477,7 @@ export const COMPONENT_MAP = {
   },
   tabs: {
     elements: ['sb-tabs'],
-    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec'] },
+    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec', 'TabsTabChangeDetail'] },
   },
   textarea: {
     elements: ['sb-textarea'],
@@ -497,7 +513,7 @@ export const COMPONENT_MAP = {
         'virtualList',
         'VirtualListOptions',
         'VirtualList',
-        'Column',
+        'VirtualListColumn',
         'GridKeymap',
         'SelectionChangeDetail',
         'SelectedRange',

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs the tests the changes since origin/main can affect (scripts/lib/change-scope.mjs). `just
-// check`, which the pre-push hook runs, uses it; CI and `pnpm test` still run everything.
+// test-changed` starts it by hand, before a push; CI and `pnpm test` run everything.
 //
 // Usage: node scripts/test-changed.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -13,6 +13,7 @@ function run(...args) {
   if (status !== 0) process.exit(status ?? 1);
 }
 
+/** @type {string | null} */
 let base = null;
 try {
   base = git('merge-base', 'origin/main', 'HEAD');

@@ -20,6 +20,7 @@
 // `class` slot that only joins classes uses the runtime's `cx`, imported from whichever
 // `@statebloom/view` entry the file already uses (date-picker, slider, tabs), never a file-local copy.
 import { cx, type CxInput } from '@statebloom/view';
+import { stylesheetCheck } from './stylesheet-check-gate.js';
 
 type ClassMerger = (classes: string) => string;
 
@@ -32,6 +33,7 @@ export function setClassMerger(fn: ClassMerger): void {
 
 /** Joins class inputs with `cx`, then applies the registered merger, if any. */
 export function cn(...inputs: Array<ClassValue>): string {
+  stylesheetCheck?.(); // development only: is the stylesheet on the page?
   const joined = cx(...inputs);
   return merger ? merger(joined) : joined;
 }

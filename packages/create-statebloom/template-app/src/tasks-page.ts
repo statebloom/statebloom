@@ -3,7 +3,7 @@
 // than you want to load, send the same query to your server instead.
 import { badge, type BadgeTone } from '@statebloom/ui/badge';
 import { button } from '@statebloom/ui/button';
-import { emptyState } from '@statebloom/ui/emptyState';
+import { emptyState } from '@statebloom/ui/empty-state';
 import { input } from '@statebloom/ui/input';
 import { announce, computed, defineView, html, signal } from '@statebloom/view';
 import {
@@ -117,10 +117,3 @@ export const TasksPage = defineView({
     </div>
   `,
 });
-
-// Tells TypeScript and the template check of `npm run lint` that the tag exists.
-declare global {
-  interface HTMLElementTagNameMap {
-    'sb-tasks-page': HTMLElement;
-  }
-}

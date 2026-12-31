@@ -1,6 +1,6 @@
 ---
 '@statebloom/view': patch
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 'create-statebloom': patch
 ---
 

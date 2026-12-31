@@ -61,20 +61,22 @@ export interface ComboboxOption {
 
 // As high as `formClasses.input`: a minimum, so the value is not cut (SC 1.4.12).
 const inputBase =
-  'font-[family-name:inherit] flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-border-control bg-surface px-3 py-0.5 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:w-full sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:px-3 sb:py-0.5 sb:text-base sb:md:text-sm sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // The toggle button lies over the end of the input, which keeps that much padding free. It follows the
 // input in the row, so it stays at the input's end when `class` makes the input narrower. The arrow is
 // drawn with borders, like the option's check mark, so forced colors keep it.
 const toggleBase =
-  "-ms-10 flex w-10 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-text-muted before:block before:size-2 before:-translate-y-0.5 before:rotate-45 before:border-r-2 before:border-b-2 before:border-current before:content-[''] disabled:cursor-not-allowed disabled:opacity-50";
+  "sb:-ms-10 sb:flex sb:w-10 sb:shrink-0 sb:cursor-pointer sb:items-center sb:justify-center sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:before:block sb:before:size-2 sb:before:-translate-y-0.5 sb:before:rotate-45 sb:before:border-r-2 sb:before:border-b-2 sb:before:border-current sb:before:content-[''] sb:disabled:cursor-not-allowed sb:disabled:opacity-50";
+/** A row of the list that is no option: the empty text and the count of the options not shown. */
+const noteClass = 'sb:px-3 sb:py-2 sb:text-text-soft';
 const listboxBase =
-  'z-overlay max-h-60 overflow-auto rounded-control border border-border bg-surface m-0 px-0 py-1 text-sm shadow-overlay';
+  'sb:z-overlay sb:max-h-60 sb:overflow-auto sb:rounded-control sb:border sb:border-border sb:bg-surface sb:m-0 sb:px-0 sb:py-1 sb:text-sm sb:shadow-overlay';
 // The selected option has a check mark, drawn as in `selectItemClass` (`@statebloom/ui/select`): a
 // medium weight alone looks like the regular one in a font without it, and forced colors leave
 // nothing else. Every row keeps the space, so the labels line up. The highlighted row's tint is close
 // to the list's surface in every theme; the thin outline is what has 3:1 (WCAG 1.4.11).
 const optionBase =
-  "flex min-h-[var(--sb-target-min,24px)] cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:data-[highlighted]:bg-surface-muted data-[disabled]:data-[highlighted]:text-text-muted forced-colors:data-[disabled]:text-[GrayText]";
+  "sb:flex sb:min-h-[var(--sb-target-min,24px)] sb:cursor-pointer sb:items-center sb:gap-2 sb:px-3 sb:py-2 sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:before:block sb:before:h-2.5 sb:before:w-1.5 sb:before:shrink-0 sb:before:-translate-y-0.5 sb:before:rotate-45 sb:before:content-[''] sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:data-[selected]:font-medium sb:data-[selected]:before:border-r-2 sb:data-[selected]:before:border-b-2 sb:data-[selected]:before:border-current sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:data-[highlighted]:bg-surface-muted sb:data-[disabled]:data-[highlighted]:text-text-muted sb:forced-colors:data-[disabled]:text-[GrayText]";
 
 // ── Scope compared with reference implementations ─────────────────────────────────────────────────
 // Compared against Base UI's, Zag.js's, and Ark UI's combobox implementations (all MIT-licensed;
@@ -592,7 +594,7 @@ export class ComboboxElement
     // new `options` can shrink the list under a stale index; either would point at no element.
     const activeId =
       this.#open && this.#activeIndex >= 0 && this.#activeIndex < visible.length
-        ? `${this.#baseId}-opt-${this.#activeIndex}`
+        ? `${this.#baseId}-option-${this.#activeIndex}`
         : nothing;
     const disabled = this.isDisabled();
     const text = this.text;
@@ -610,13 +612,13 @@ export class ComboboxElement
         label === undefined
           ? nothing
           : html`<label
-              class=${hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg'}
+              class=${hideLabel ? visuallyHiddenClass() : 'sb:text-sm sb:font-semibold sb:text-app-fg'}
               for=${this.#baseId}
             >
               ${label}${required ? html`<span aria-hidden="true"> *</span>` : nothing}
             </label>`
       }
-      <div class="flex">
+      <div class="sb:flex">
         <input
           aria-activedescendant=${activeId}
           aria-autocomplete="list"
@@ -629,7 +631,7 @@ export class ComboboxElement
           aria-required=${ifDefined(required ? 'true' : undefined)}
           autocomplete="off"
           ?autofocus=${this.autofocus}
-          class=${cx(inputBase, 'min-w-0 pe-10', this.rootClass)}
+          class=${cx(inputBase, 'sb:min-w-0 sb:pe-10', this.rootClass)}
           data-combobox-input
           data-testid=${ifDefined(testId)}
           ?disabled=${disabled}
@@ -683,7 +685,7 @@ export class ComboboxElement
                 filtered.length === 0
                   ? // Hidden from assistive technology: a listbox may hold only options, and the live
                     // region says the same.
-                    html`<li aria-hidden="true" class="px-3 py-2 text-text-soft">${emptyLabel}</li>`
+                    html`<li aria-hidden="true" class=${noteClass}>${emptyLabel}</li>`
                   : visible.map((option, index) => {
                       const isActive = index === this.#activeIndex;
                       const isSelected = option.value === this.value;
@@ -697,7 +699,7 @@ export class ComboboxElement
                         ?data-disabled=${option.disabled}
                         ?data-highlighted=${isActive}
                         ?data-selected=${isSelected}
-                        id=${`${this.#baseId}-opt-${index}`}
+                        id=${`${this.#baseId}-option-${index}`}
                         role="option"
                       >
                         ${option.label}
@@ -706,11 +708,7 @@ export class ComboboxElement
               }
               ${
                 capped
-                  ? html`<li
-                      class="px-3 py-2 text-text-soft"
-                      data-combobox-more
-                      role="presentation"
-                    >
+                  ? html`<li class=${noteClass} data-combobox-more role="presentation">
                       ${text.more(filtered.length - visible.length)}
                     </li>`
                   : nothing

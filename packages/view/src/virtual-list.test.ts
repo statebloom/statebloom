@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
 ];
@@ -15,7 +15,7 @@ const columns: Column<Row>[] = [
 const ROW_H = 20;
 let container: HTMLElement;
 // Undisposed instances leave their per-row effects and container listeners live for the rest of
-// the file; disposing in afterEach (even when a test already calls destroy() itself)
+// the file; disposing in afterEach (even when a test already calls dispose() itself)
 // guards against a test throwing before reaching its own cleanup.
 let currentList: VirtualList<Row> | undefined;
 
@@ -37,7 +37,7 @@ function mkRows(start: number, n: number): Row[] {
 }
 
 const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 
@@ -48,7 +48,7 @@ const shownRanks = (): number[] =>
   );
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   // The announcer mounts as a sibling of the grid, so removing the container leaves it
@@ -71,22 +71,22 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(live?.textContent).toBe('Row 2 of 4'); // still wired up from outside the grid
 
-    list.destroy();
+    list.dispose();
     expect(document.querySelector('[aria-live="polite"]')).toBeNull(); // sibling cleaned up
   });
 
   it('shows no row past the end when the count falls below the loaded rows', () => {
     const list = mount();
     list.apply(reset(2, mkRows(2, 5), 10));
-    list.apply({ type: 'count', count: 4 });
+    list.apply({ kind: 'count', count: 4 });
     expect(shownRanks()).toEqual([2, 3]);
     expect(container.getAttribute('aria-rowcount')).toBe('5');
-    list.apply({ type: 'patch', changes: [{ pos: 2, row: null }], count: 3 });
+    list.apply({ kind: 'patch', changes: [{ pos: 2, row: null }], count: 3 });
     expect(shownRanks()).toEqual([]);
-    list.apply({ type: 'count', count: 1 });
+    list.apply({ kind: 'count', count: 1 });
     expect(shownRanks()).toEqual([]);
     // The rows are still loaded, so they show again with a higher count, as after one delta for both.
-    list.apply({ type: 'count', count: 10 });
+    list.apply({ kind: 'count', count: 10 });
     expect(shownRanks()).toEqual([3, 4, 5, 6]);
   });
 
@@ -120,7 +120,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     const list = mount();
     list.apply(reset(0, mkRows(0, 5), 100));
     const hostsBefore = container.querySelectorAll('[data-rowindex]').length;
-    list.apply({ type: 'window', start: 50, rows: mkRows(50, 5) });
+    list.apply({ kind: 'window', start: 50, rows: mkRows(50, 5) });
     const hostsAfter = container.querySelectorAll('[data-rowindex]').length;
     expect(hostsAfter).toBe(hostsBefore); // pool reused, not regrown
     expect(
@@ -137,7 +137,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
     expect(before).toBe('Task 1');
 
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       count: 4,
       changes: [{ pos: 1, row: { id: 't1', title: 'EDITED' } }],
     });
@@ -153,7 +153,7 @@ describe('VirtualList — ARIA grid + virtualization', () => {
   it('a count delta updates the virtual height and aria-rowcount', () => {
     const list = mount();
     list.apply(reset(0, mkRows(0, 3), 3));
-    list.apply({ type: 'count', count: 500 });
+    list.apply({ kind: 'count', count: 500 });
     expect(container.getAttribute('aria-rowcount')).toBe('501');
     const spacer = container.querySelector('[aria-hidden="true"]') as HTMLElement;
     expect(spacer.style.height).toBe(`${500 * ROW_H}px`);
@@ -199,7 +199,7 @@ describe('VirtualList — keyboard-first selection', () => {
 });
 
 describe('VirtualList — activation vs roving selection', () => {
-  it('ArrowDown moves the roving selection and fires onSelect, not onActivate', () => {
+  it('ArrowDown moves the roving selection and fires onCursorChange, not onRowActivate', () => {
     const selects: Array<[number, Row | null]> = [];
     const activates: Array<[number, Row | null]> = [];
     container = document.createElement('div');
@@ -210,8 +210,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
 
@@ -232,7 +232,7 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -253,8 +253,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     list.apply(reset(0, mkRows(0, 10), 10));
 
@@ -280,8 +280,8 @@ describe('VirtualList — activation vs roving selection', () => {
       columns,
       viewportHeight: 100,
       overscan: 2,
-      onSelect: (rank, row) => selects.push([rank, row]),
-      onActivate: (rank, row) => activates.push([rank, row]),
+      onCursorChange: (rank, row) => selects.push([rank, row]),
+      onRowActivate: (rank, row) => activates.push([rank, row]),
     });
     currentList = list;
     list.apply(reset(0, mkRows(0, 10), 10));
@@ -344,7 +344,7 @@ describe('VirtualList — window requests', () => {
         const changes = rows
           .map((row, i) => ({ pos: requested.start + i, row }))
           .filter(({ row }, i) => row !== held[i]);
-        list.apply({ type: 'patch', changes, count: result.length });
+        list.apply({ kind: 'patch', changes, count: result.length });
       }
       held = rows;
     };
@@ -532,11 +532,11 @@ describe('VirtualList — rowAttrs seam', () => {
   });
 });
 
-describe('VirtualList — destroy() restores the caller-owned container', () => {
+describe('VirtualList — dispose() restores the caller-owned container', () => {
   it('mount -> destroy restores the container to its pre-mount attribute/style state', () => {
     container = document.createElement('div');
     document.body.append(container);
-    // A caller-managed sibling sharing the container (e.g. a header) must survive destroy().
+    // A caller-managed sibling sharing the container (e.g. a header) must survive dispose().
     const header = document.createElement('div');
     header.className = 'caller-header';
     container.append(header);
@@ -554,7 +554,7 @@ describe('VirtualList — destroy() restores the caller-owned container', () => 
     expect(container.getAttribute('role')).toBe('grid');
     expect(container.style.overflow).toBe('auto');
 
-    list.destroy();
+    list.dispose();
 
     expect(container.hasAttribute('role')).toBe(false);
     expect(container.hasAttribute('aria-multiselectable')).toBe(false);
@@ -582,7 +582,7 @@ describe('VirtualList — destroy() restores the caller-owned container', () => 
       overscan: 2,
     });
     currentList = list;
-    list.destroy();
+    list.dispose();
 
     expect(container.getAttribute('role')).toBe('region');
     expect(container.getAttribute('tabindex')).toBe('-1');

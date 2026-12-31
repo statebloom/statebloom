@@ -4,7 +4,7 @@ This file ships inside the `@statebloom/view` package and matches the installed 
 
 It covers authoring rules that TypeScript does not catch, for quick reference while writing StateBloom code. For anything not covered here, see the canonical docs: https://docs.statebloom.dev/
 
-Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline.
+Before guessing an export or a diagnostic, ask: `npx --no statebloom-help <export|code>` prints an export's signature and import path or a diagnostic code's rewrite (for example `SB201`), offline. When `tsc` says that a StateBloom module does not export a name, ask for that name too: the command says which release removed or renamed it and what to use now.
 
 The package also ships a StateBloom skill for coding agents, with a reading order, a planning step, a map of what the framework already handles and a closing checklist: `skills/statebloom/SKILL.md` in the installed package.
 
@@ -12,8 +12,10 @@ The package also ships a StateBloom skill for coding agents, with a reading orde
 
 ## Accessibility
 
-Type checks, lint and an axe scan cannot tell whether these hold. Check each one yourself, keyboard
-and focus in a real browser.
+Type checks, lint and an axe scan cannot tell whether these hold. `npx --no -- statebloom-verify --browser` proves a
+part: Tab and Shift+Tab reach every control, leave it and show where focus is, and what a button, menu or select
+opens takes focus, closes with Escape and gives focus back. It presses no other key inside a control, submits no
+form and judges no name. Check the rest yourself, keyboard and focus in a real browser.
 
 - **Names.** Every control, composite widget and dialog has an accessible name. Use visible text or a
   `<label>`; use `aria-label` or `aria-labelledby` where no `<label>` or own text names it. The name
@@ -28,13 +30,13 @@ and focus in a real browser.
 - **Focus return.** When something opens for the user to work in, move focus into it (in a
   `defineView` component, after `await host.updateComplete`). When it closes, move focus back to the
   control that opened it. When the focused element is removed, move focus to a logical neighbor,
-  so it never falls to `<body>`. `dialog()`, `drawer()` and `sb-menu` handle opening and closing.
+  so it never falls to `<body>`. `openDialog()`, `openDrawer()` and `sb-menu` handle opening and closing.
 - **Announcements.** Report a change away from the focus (saved, result count, load failed) with
   `announce(message)` from `@statebloom/view`; pass `{ politeness: 'assertive' }` only for what
   cannot wait. Do not insert your own `aria-live` element together with its text: it is often not
   read.
 - **Text alternatives.** Every `<img>` has `alt`: what it conveys, or `alt=""` for decoration. `icon()`
-  is hidden from screen readers unless you pass `ariaLabel`; an icon-only button needs a name. A
+  is hidden from screen readers unless you pass `label`; an icon-only button needs a name. A
   chart or canvas has a text equivalent, video has captions and audio a transcript.
 
 ---
@@ -50,7 +52,7 @@ for `${count}` in an `html` template out of muscle memory — but that interpola
 companion to the write-side "Coming from React" footguns. Watch for it: write `${count()}`, never
 `${count}`, in text position.
 
-In development builds a signal that is converted to a string throws a `SignalStringifiedError`
+In development builds a signal that is converted to a string throws a `BareSignalReadError`
 that names the signal (when it has a debug name) and says to call it: this covers a text or
 attribute interpolation, `String(count)` and a string template literal. Production builds do not
 check, so the diagnostic costs a shipped application nothing.
@@ -75,21 +77,21 @@ See: https://docs.statebloom.dev/diagnostics/#inert-key-attribute.
 
 ### `createLocalStore` needs `signalFactory`
 
-`createLocalStore` from `@statebloom/local-first` keeps its intent log in a reactive cell that the
+`createLocalStore` from `@statebloom/store` keeps its intent log in a reactive cell that the
 required `signalFactory` option creates. Pass `@statebloom/view`'s `signal`, so a `computed`, an
 `effect` or a `defineView` template that reads `store.project(id)` re-runs after each write:
 
 ```ts
-import { createLocalStore } from '@statebloom/local-first';
+import { createLocalStore } from '@statebloom/store';
 import { signal } from '@statebloom/view';
 
 const store = createLocalStore<Todo>({ signalFactory: signal });
 ```
 
-`plainSignalFactory` from `@statebloom/local-first` is for a store read only through
+`plainSignalFactory` from `@statebloom/store` is for a store read only through
 `store.subscribe(listener)`: a template or `computed` that reads such a store never updates.
 
-See: https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md.
+See: https://github.com/statebloom/statebloom/blob/main/packages/store/README.md.
 
 ---
 
@@ -129,7 +131,7 @@ defineView({
 ```
 
 **Malformed-attribute policy:** A `parse` throw or a `validate` rejection throws
-`DefineViewInvalidAttributeError` (naming the tag, attribute, prop key, and raw value) in dev/test
+`InvalidAttributeValueError` (naming the tag, attribute, prop key, and raw value) in dev/test
 (fail-loud), and falls back to the declared `default` with a `console.warn` in production (fail-soft),
 never `NaN` and never a crashed production render. Attribute removal always restores `default`
 directly, unvalidated. (A reflected boolean's own `false` property write is the one exception: the attribute

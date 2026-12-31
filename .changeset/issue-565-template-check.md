@@ -5,7 +5,7 @@
 'create-statebloom': minor
 ---
 
-**Breaking:** `statebloom-verify` and a new project check templates with `statebloom-templates`, from `statebloom-lint-preset`, in place of `lit-analyzer`. The old check reported valid attributes and properties of StateBloom elements as unknown, also in the code the scaffold README teaches. The new one hands each binding of an `html` template to the project's own `tsc`, so every documented pattern passes, and a misspelled tag, attribute, property or event or a value of the wrong type fails. Migration: install `statebloom-lint-preset`, remove `lit-analyzer`, `ts-lit-plugin` and the `plugins` entry in `tsconfig.json`, and replace `lit-analyzer src` with `statebloom-templates` in the `lint` script.
+**Breaking:** `statebloom-verify` and a new project check templates with `statebloom-template-check`, from `@statebloom/template-check`, in place of `lit-analyzer`. The old check reported valid attributes and properties of StateBloom elements as unknown, also in the code the scaffold README teaches. The new one hands each binding of an `html` template to the project's own `tsc`, so every documented pattern passes, and a misspelled tag, attribute, property or event or a value of the wrong type fails. Migration: install `@statebloom/template-check`, remove `lit-analyzer`, `ts-lit-plugin` and the `plugins` entry in `tsconfig.json`, and replace `lit-analyzer src` with `statebloom-template-check` in the `lint` script.
 
 - The scaffold uses TypeScript 7. The findings no longer appear in the editor while you type; the VS Code task "Check templates" lists them in the Problems panel.
 - A component typed with `ElementOf<typeof View>` needs no `@fires` comment: its events come from the definition.

@@ -125,7 +125,7 @@ const MIRROR_SLUGS = [
   // One page or index per package and per subpath entry point; the pages an index splits into
   // depend on the exports, so they are not listed (the word-count check covers them).
   'api/view',
-  'api/local-first',
+  'api/store',
   'api/boundaries',
   'api/core',
   'api/observe',
@@ -133,7 +133,7 @@ const MIRROR_SLUGS = [
   'api/ui',
   'api/testing',
   'api/devtools',
-  'api/vite-hmr',
+  'api/vite-plugin',
   'api/view/anchor',
   'api/view/animation',
   'api/view/announcer',
@@ -151,6 +151,7 @@ const MIRROR_SLUGS = [
   'api/view/pre-upgrade',
   'api/view/primitives',
   'api/view/shadow',
+  'api/view/shortcuts',
   'api/view/signals',
   'api/view/table',
   'api/view/virtual-list',
@@ -174,6 +175,7 @@ const SHIPPED_LINK_FILES = [
 ];
 
 /** Text no built page may contain, each with what to write instead. */
+/** @type {[RegExp, string][]} */
 const WITHDRAWN_TERMS = [
   [/\bhost app\b/i, '"host app" (name the application or say "an application")'],
   [/\bAC2\b/, '"AC2" (an internal acceptance-criterion label)'],
@@ -181,14 +183,15 @@ const WITHDRAWN_TERMS = [
 ];
 
 const ADOPTER_PAGES = ['tokens', 'theming', 'overrides', 'override-contract'];
-const STATE_HOOKS_DECISION = publicSourceUrl(
-  'adrs/0008-headless-state-exposure-styling-contract.md'
+const STATE_HOOKS_DECISION = /** @type {string} */ (
+  publicSourceUrl('adrs/0008-headless-state-exposure-styling-contract.md')
 );
 const OTHER_SITE_URL = new RegExp(
   `https?://(?!${PUBLIC_REPO.slice('https://'.length)})[^\\s)]+`,
   'g'
 );
 /** What an adopter page may not contain, each with its name. */
+/** @type {[RegExp, string][]} */
 const MAINTAINER_NOTES = [
   [/\bADR[- ]?\d+/, 'a decision record by number'],
   [/[\w*-]\.(?:test|spec)\.[cm]?[jt]sx?\b|\bcheck:[a-z][\w-]*/, 'a test or check'],
@@ -281,7 +284,11 @@ function htmlFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return htmlFiles(path);
-    return entry.name.endsWith('.html') ? [path] : [];
+    // try/frame/ is not a page: it is the empty document that the editable example of /no-build/
+    // loads into its sandboxed frame.
+    return entry.name.endsWith('.html') && !path.endsWith(join('try', 'frame', 'index.html'))
+      ? [path]
+      : [];
   });
 }
 

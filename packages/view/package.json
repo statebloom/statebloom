@@ -1,12 +1,15 @@
 {
   "name": "@statebloom/view",
   "version": "0.1.0",
+  "description": "StateBloom helps you build interfaces using web standards.",
   "files": [
     "bin",
     "dist",
+    "jsx",
     "pre-upgrade.css",
     "API.md",
     "help-exports.json",
+    "removed-exports.json",
     "README.md",
     "AGENT_GUIDE.md",
     "skills",
@@ -14,6 +17,7 @@
     "NOTICE",
     "CHANGELOG.md",
     "custom-elements.json",
+    "vscode.html-data.json",
     "web-types.json",
     "!dist/**/*.test.*",
     "!dist/**/*.d.ts.map",
@@ -100,6 +104,10 @@
       "types": "./dist/shadow.d.ts",
       "default": "./dist/shadow.js"
     },
+    "./shortcuts": {
+      "types": "./dist/shortcuts.d.ts",
+      "default": "./dist/shortcuts.js"
+    },
     "./context": {
       "types": "./dist/context.d.ts",
       "default": "./dist/context.js"
@@ -128,19 +136,29 @@
       "types": "./dist/content-security-policy.d.ts",
       "default": "./dist/content-security-policy.js"
     },
+    "./jsx/react": {
+      "types": "./jsx/react.d.ts"
+    },
+    "./jsx/preact": {
+      "types": "./jsx/preact.d.ts"
+    },
+    "./jsx/solid": {
+      "types": "./jsx/solid.d.ts"
+    },
     "./pre-upgrade.css": "./pre-upgrade.css"
   },
   "scripts": {
     "build": "tsc",
     "clean-dist": "rm -rf dist",
-    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/statebloom-package-lifecycle.mjs stamp-web-types",
-    "prepublishOnly": "node ../../scripts/statebloom-package-lifecycle.mjs require-docs",
+    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/package-lifecycle.mjs stamp-web-types",
+    "prepublishOnly": "node ../../scripts/package-lifecycle.mjs require-docs",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@statebloom/boundaries": "workspace:*",
+    "@statebloom/core": "workspace:*",
     "@statebloom/observe": "workspace:*",
     "lit-html": "^3.2.0",
     "motion": "^12.42.2"
@@ -148,9 +166,32 @@
   "devDependencies": {
     "@statebloom/testing": "workspace:*",
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "happy-dom": "^21.0.4",
     "playwright": "1.65.2",
+    "preact": "^11.2.0",
+    "solid-js": "^1.9.17",
     "typescript": "^7.1.2"
+  },
+  "peerDependencies": {
+    "@types/react": ">=19",
+    "preact": "^11.0.0",
+    "react": ">=19",
+    "solid-js": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
   }
 }

@@ -94,18 +94,26 @@ pnpm check
 ```
 
 `pnpm check` runs every CI gate that needs no browser or docs-site build: formatting (`fmt:check`),
-lint, the prose, generated-files, guard and disclosure checks, the guards' own tests, `pnpm test`
-(which builds every package and example, then runs their tests) and the pack check. Please make
-sure it passes.
-CI also builds the docs site and runs the browser conformance checks (see the `check:*` and
-`smoke:create-statebloom` scripts in `package.json`); run those when you change what they cover.
+lint, the types of the scripts (`check:types:scripts`), the prose, generated-files, guard and disclosure checks, the guards' own tests, `pnpm test`
+(which builds every package and example, then runs their tests), the pack check and the size budgets.
+Please make sure it passes. A `check:*` step that you add to a workflow goes into `pnpm check` too, or into the
+list of `scripts/statebloom-guards/check-chain.test.ts` with what it needs.
+CI also builds the docs site and runs the browser conformance checks and the scaffold smoke (see the
+`check:*` scripts in `package.json`); run those when you change what they cover.
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
 `ast-grep` CLI).
+
+The maintainers' pre-push hook runs `just check`: lint and formatting, and no tests. `just
+test-changed` builds and tests what your changes since `origin/main` can affect, in all three
+browser engines. Run it before you push when you change a component: the required checks of `main`
+run the component tests in Chromium and Firefox, and their WebKit run is in the macOS job "Gallery,
+docs search and component tests in macOS WebKit, keyboard navigation off", which is not required. Do
+not merge while that job is red.
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
 (`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-check`, which the pre-push hook runs, tests only `create-statebloom`.
+test-changed` tests only `create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
@@ -113,17 +121,20 @@ never load, such as the screen reader harness, the conformance records, the text
 and the packages the components do not depend on. A path it does not list starts them. The rest of
 `site/` starts only the job that checks the docs search.
 
-The tests of `packages/local-first` have a CI job of their own, since they take longer than those of all
-other packages together. A pull request skips that job unless it changes `local-first`, a workspace
-package it depends on, directly or through others, or setup that every package shares: the lockfile, a
-root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
+The tests of `packages/store` have a CI job of their own. A pull request skips that job unless it
+changes `store`, a workspace package it depends on, directly or through others, or setup that every
+package shares: the lockfile, a root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
 dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
-does a change set that cannot be read. A push to `main` and a manual run always start it. The job "Unit
-tests of the packages" runs on every pull request and tests every package and example but
-`local-first`, so a new package needs no change there. The required check "Unit tests" passes when both
-jobs passed, or when the `local-first` job was skipped for this reason. Locally, `pnpm test` runs both
-parts, and `pnpm --filter @statebloom/local-first test` runs the `local-first` part once `pnpm build` has
-built the packages.
+does a change set that cannot be read. A push to `main` and a manual run always start it. The job
+`unit-tests-packages` runs on every pull request, in four parts at once: `view`, the two halves of
+`ui`, and every other package and example but `store`, so a new package needs no change there. The
+required check "Unit tests" passes when all of them passed, or when only the `store` job was skipped for
+this reason. Locally, `pnpm test` runs everything, and `pnpm --filter @statebloom/store test` runs
+the `store` part once `pnpm build` has built the packages.
+
+A Linux job that drives a browser installs it with `.github/actions/playwright`, which keeps the
+Ubuntu packages the browsers need in the Actions cache, since Ubuntu's mirror is at times too slow for
+a job to finish. The first run on a new runner image or Playwright version downloads them.
 
 ### One pull request per epic
 
@@ -133,7 +144,12 @@ request: a push to a branch without one starts no CI.
 
 ### Changesets
 
-A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
+Until 0.1.0 is published, a change needs no changeset: no version exists yet that a changelog entry could
+describe a change from (ADR-0040, Decision 3). Write what an adopter has to know into the package's docs
+instead. The changesets still pending are deleted as the last step before the first publish (see
+"Before the first publish" below), and `pnpm release` refuses to publish while any is pending.
+
+After that, a change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
 ADR-0040 records why.
@@ -174,8 +190,8 @@ capacity, and says nothing about the change.
 CI audits the dependencies and fails on a known advisory at `high` severity or above. Two steps do
 it, because the repository holds two projects with their own lockfiles:
 
-- `pnpm run check:audit`, in the `guards` job, runs `pnpm audit` for the workspace (`pnpm-lock.yaml`);
-- `pnpm run check:audit:site`, in the `docs-site` job, runs `npm audit` for `site/`
+- `pnpm run check:dependency-audit`, in the `guards` job, runs `pnpm audit` for the workspace (`pnpm-lock.yaml`);
+- `pnpm run check:dependency-audit:site`, in the `docs-site` job, runs `npm audit` for `site/`
   (`site/package-lock.json`).
 
 Both read the advisory database from the registry, so they need network access, and a registry
@@ -237,7 +253,7 @@ The repository is public, so CI checks what it would publish. Three checks run i
   built-in rules alone, so read it for private names before you merge it.
 
 Text or an import that is right as it is gets a row with its reason in
-`scripts/disclosure/allow.tsv` or `scripts/disclosure/imports-allow.tsv`; the header of each file
+`scripts/disclosure/disclosure-exceptions.tsv` or `scripts/disclosure/imports-exceptions.tsv`; the header of each file
 has the format, and a row that no longer matches anything fails the check. The pull request scan
 reads both files from `main`, so a pull request cannot accept its own finding: a maintainer adds
 the row on `main` first. `pnpm run test:guards` covers both scripts.
@@ -256,7 +272,23 @@ code runs on `pull_request`.
 ## Adding an element
 
 An element published by `@statebloom/view` or `@statebloom/ui` follows
-[ADR-0041](adrs/0041-component-contract.md). Two checks hold it there.
+[ADR-0041](adrs/0041-component-contract.md). Three checks hold it there.
+
+Name it before you write it. A component name is an English noun phrase with the head noun last
+(`sb-otp-input`, `sb-number-input`); a part is its parent's tag, then the part
+(`sb-select-trigger`); a one-word name follows the spelling of HTML or ARIA (`sb-textarea`). Its
+factory is the tag in camel case (`otpInput()`). `pnpm check:component-names` holds the tags and
+factories of both manifests to this (ADR-0041 §7). A head noun or a part word that is new goes into
+`scripts/statebloom-guards/component-name-words.mjs` with its reason, in the same change.
+
+[ADR-0048](adrs/0048-naming.md) has the rule for every other name the element brings: its exports, events
+and their detail types, hooks, custom properties, ids and files. `pnpm check:naming` holds what a script can
+read of it, for all packages. Rename what it reports, or add the name with a reason to
+`scripts/naming-exceptions.json`. An entry there with an `issue` goes when that issue renames the thing.
+
+A new module of `@statebloom/ui` that an application imports by subpath gets its own entry in
+`exports` of `packages/ui/package.json` and a row in the module table of its README. The map has no
+`./*` pattern, so every other module stays internal.
 
 `pnpm check:component-contract` reads the generated manifests and needs no browser. A new element:
 
@@ -295,8 +327,9 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
 - `*.browser.test.ts` runs in Node and drives its own Playwright pages, for what Browser Mode cannot
   do: a served page, a Content-Security-Policy, browser launch options. It serves its page with
   `servePolicyPage` (`packages/view/src/policy-page.test.support.ts`), under the policy an application
-  gets, and fails when a browser reports a violation. So the page has no inline script or style. A
-  fixture that needs another policy says why beside it.
+  gets, and fails when a browser reports a violation. So the page has no inline script or style: a
+  test that varies them passes its style sheets to `add()`, which serves them as files. A fixture
+  that needs another policy says why beside it.
 
 In a browser test, drive interactions through `userEvent` from `vitest/browser`, which sends real
 input; `el.click()` and `dispatchEvent` skip the engine's own handling. An exception from
@@ -361,13 +394,33 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 - When a happy-dom test would need a workaround for one of the three (a guard against the second
   `connectedCallback`, a simulated order), write the test in jsdom or a browser test instead.
 
+## The release-size run of the store's invariants
+
+The unit tests play the randomized test of the store's invariants at its CI size. Before a release,
+and before a review that closes work on the store, play the release size, 100 times as many
+sequences, on that commit. The workflow "Store invariants" does it on hosted runners, split over 10
+parallel jobs:
+
+```
+gh workflow run store-invariants.yml --ref main
+```
+
+Each job plays its part at a seed of its own, 691 plus its index from 0; shard 0 also plays the corpus
+and the seeded defects. The run passes when its job "Store invariants (release size)" does.
+`-f size=ci` plays the CI size instead, in one job, and prints what each test takes.
+
+A failure prints the seed, the `path`, the shrunk sequence and the name of the invariant. To replay it,
+give that `seed` and `path` to the options of the `fc.assert` of the random sequences in
+`store-invariants.property.test.ts`, and run the file; do not commit that change. The sequence goes into
+`packages/store/src/test/store-invariants.corpus.ts` with its fix.
+
 ## Benchmarks
 
 `benchmarks/` compares StateBloom with five other libraries and gates its performance;
 [benchmarks/README.md](benchmarks/README.md) has the method and every command. For a change to
 `@statebloom/view` two things matter:
 
-- CI runs `pnpm check:benchmark-counts` in the `browser-checks` job. It counts the DOM operations,
+- CI runs `pnpm check:bench-counts` in the `browser-checks` job. It counts the DOM operations,
   signal recomputations and template evaluations of each benchmark operation and compares them with
   `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
   intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
@@ -375,11 +428,13 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 - CI also runs `pnpm bench:interactions --smoke`, which plays five interactions with real components
   and checks what the page shows at the end of each. A change of the text or markup it reads updates
   `benchmarks/interactions/`.
-- CI never measures time. `pnpm bench` and `pnpm bench:interactions` do, on a quiet Mac. Do not run
-  them on a machine in use.
+- CI runs `pnpm bench:element-cost --smoke` too: it renders one list in five ways and checks the text
+  of every item.
+- CI never measures time. `pnpm bench`, `pnpm bench:interactions` and
+  `pnpm bench:element-cost --measure` do, on a quiet Mac. Do not run them on a machine in use.
 
 A benchmark number in a README or on the docs site belongs in a generated region
-(`pnpm check:benchmark-published`).
+(`pnpm check:bench-published`).
 
 ## Releasing
 
@@ -389,11 +444,36 @@ GitHub-hosted runners with npm trusted publishing: no npm token is stored anywhe
 published tarball carries a provenance attestation that names the commit and workflow it was built
 from. Its `dry-run` input is ticked by default.
 
-A release publishes the versions `pnpm changeset version` wrote. Commit and push that result to
+A release publishes the versions `pnpm run version-packages` wrote. The first one does not run it: see
+"Before the first publish". Commit and push that result to
 `main`, run the timing gate and the screen reader pass below, then dispatch the workflow from `main`
 with `dry-run` ticked, then again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
+
+### Before the first publish
+
+The first publish is `0.1.0`, the version every manifest and changelog already has, with no pending
+changeset (ADR-0040). Do not run `pnpm run version-packages` for it: that would raise the packages to
+0.2.0, with changelogs of changes nobody saw. As the last step before the release:
+
+1. Read the pending changesets, and move anything that only a changeset records to the README, the
+   DESIGN.md or the doc comments of its package.
+2. Delete every file of `.changeset/` except `README.md` and `config.json`, and merge that to `main`.
+
+`pnpm release` stops at its step "changesets" until that is done.
+
+### Later releases
+
+Versions are independent, so `create-statebloom` is released only by a changeset of its own, and
+needs one in every release of a package a new project gets: `@statebloom/view`, which the scaffold
+carries a built copy of, every package its two template `package.json` files name, and what those
+depend on. `pnpm run check:starter-release`, run by CI, `pnpm check` and `pnpm release`, fails
+while such a changeset is pending and none is for `create-statebloom`, or while a template range
+does not accept the version of its package or a template file pins another one (the CDN address in
+the template README). `pnpm run version-packages` runs that check, then
+`changeset version`, moves the template ranges and pins to the new versions, updates `pnpm-lock.yaml` and builds the bundle; commit
+the template files and the lockfile with the version bumps.
 
 The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
 commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark
@@ -421,8 +501,16 @@ reader entry says `not-tested`, without the owner's approval. Before you dispatc
 5. Where an entry still says `not-tested`, a person answers it in the same way, and where it says
    `fail`, fix the bug and repeat the check. Otherwise the owner accepts the entry:
    add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
-6. Commit the records and merge them to `main`. Commits that change only the records leave them
-   current.
+6. Record the gallery jobs of a CI run of these sources:
+   `pnpm run conformance:evidence --gallery-run <run id>`.
+7. Write the accessibility conformance report: `pnpm run conformance:report`. The first one needs
+   `--contact <address>`, the address the report names, and a row for each of the two files it writes in
+   `scripts/disclosure/disclosure-exceptions.tsv`, which accepts that address. The command writes nothing while a level A
+   or AA criterion has no current evidence, and names it.
+8. Commit the records and the report and merge them to `main`. Commits that change only these leave them
+   current. The merge deploys the docs site, which publishes the report at `/conformance/report/` with a
+   link from `/conformance/`. Do this right before you dispatch the workflow, which refuses to publish
+   while the report is not the one of the versions being released.
 
 `pnpm run check:accessibility-claims` fails when a published text says more than these records support,
 for example that the components are "accessible" before a person has listened to all of them.
@@ -437,13 +525,13 @@ dependencies:
   registry yet and writes the publish plan. It uploads the tarballs and the plan as an artifact.
 - `publish` runs only on `main` and only after `pack` succeeded, in the `npm-publish` environment
   with `id-token: write`. It installs nothing and builds nothing: it sets up Node, downloads the
-  artifact and runs `node scripts/statebloom-release.mjs --publish-packed release-pack`, which
+  artifact and runs `node scripts/release.mjs --publish-packed release-pack`, which
   repeats the repository and ref check, then runs `npm publish` with lifecycle scripts off on each
   tarball, in the order of the plan (each package after the packages it depends on), and stops at
   the first failure. `NPM_CONFIG_PROVENANCE=true` makes a package that cannot get a provenance
   attestation fail to publish instead of publishing without one.
 
-`pnpm release` (`scripts/statebloom-release.mjs`) runs these steps and stops at the first failure,
+`pnpm release` (`scripts/release.mjs`) runs these steps and stops at the first failure,
 before anything is published:
 
 1. Inside GitHub Actions it refuses to start unless the workflow runs in `statebloom/statebloom`,
@@ -452,14 +540,16 @@ before anything is published:
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
-   is incomplete, stale or not tested (see "Screen reader pass before a release" above).
-2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
-   (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above), and while a
+   changeset is pending.
+2. `pnpm check:pack` packs every package in `PUBLIC_PACKAGES`
+   (`scripts/lib/publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
 3. It checks the publish closure: no package in `PUBLIC_PACKAGES` is still `"private": true`, every
    workspace package a public package needs at run time is in `PUBLIC_PACKAGES` too, and no package
    outside the list would publish. Each failure names the package and the field to change. Until the
-   first release every package is still private, so this step fails and lists them.
+   first release every package is still private, so this step fails and lists them. It also fails on
+   what `check:starter-release` finds.
 4. `pnpm changeset publish`, with lifecycle scripts off, so it publishes the output step 2 built
    and checked. Arguments given to `pnpm release` are passed on, for example
    `pnpm release --otp 123456`. The workflow does not run this step: `--pack-only` packs instead,
@@ -467,8 +557,8 @@ before anything is published:
 
 `pnpm release --dry-run`, the workflow's default, publishes nothing. It runs the pack check
 unchanged, fails on the closure and unlisted-package findings of step 3, and lists without failing
-what blocks a real publish: each package still `"private": true`, and a repository, ref or conformance
-record step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
+what blocks a real publish: each package still `"private": true`, and a repository, ref, conformance
+record or pending changeset step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
 `PUBLIC_PACKAGES`, in that order, with lifecycle scripts off: this packs the output the pack check built exactly as the
 publish would and prints each `<name>@<version>` with the registry it would go to. The dry run
 is a separate job outside the `npm-publish` environment, so it waits for no approval and makes no
@@ -480,14 +570,15 @@ environment: it waits until its required reviewer approves the run.
 
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
-- the npm names: the `@statebloom` organization, which owns the scope of the ten
-  `@statebloom/*` packages, and the unscoped names `create-statebloom` and `statebloom-lint-preset`.
+- the npm names: the `@statebloom` organization, which owns the scope of the thirteen
+  `@statebloom/*` packages, and the unscoped name `create-statebloom`.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
   whatever package held that name. Every instruction in this repository says `npx --no <command>`,
   and a package that adds a `bin` reserves its name the same way. `statebloom-theme`, a `bin` of
-  `@statebloom/ui`, has no placeholder yet and needs one before the first release;
+  `@statebloom/ui`, `statebloom-template-check`, the `bin` of `@statebloom/template-check`, `statebloom-mcp`, the `bin` of
+  `@statebloom/mcp`, and `statebloom-contract`, a `bin` of `@statebloom/testing`, have no placeholder yet and need one before the first release;
 - the repository `statebloom/statebloom`, public, since npm generates no provenance from a private
   repository;
 - the `private` flags: no package in `PUBLIC_PACKAGES` is still `"private": true`;
@@ -498,7 +589,7 @@ Before the first publish through the workflow, an owner of the npm organization 
   branch runs that branch's copy of them; the branch rule is the check such a dispatch cannot
   change. Required reviewers and deployment branch rules are available on a public repository on
   the Free plan, which a provenance publish needs anyway;
-- a trusted publisher on each of the twelve packages: GitHub Actions, organization `statebloom`,
+- a trusted publisher on each of the fourteen packages: GitHub Actions, organization `statebloom`,
   repository `statebloom`, workflow file `publish.yml`, environment `npm-publish`, with
   `npm publish` allowed (a new configuration allows only `npm stage publish` unless `npm publish`
   is ticked). npm refuses the token exchange from a job outside the named environment. From the
@@ -517,7 +608,7 @@ npm asks for it). That version has no provenance attestation. Then add the trust
 publish every later version through the workflow.
 
 Publish only through `pnpm release`. A bare `pnpm changeset publish` runs each package's
-`prepack` in parallel within a dependency level, and `@statebloom/local-first` builds against
+`prepack` in parallel within a dependency level, and `@statebloom/store` builds against
 `@statebloom/view`'s output while view's `prepack` deletes and rebuilds it.
 
 Each package's `prepack` runs its `clean-dist` and `build` scripts, so every tarball carries freshly
@@ -525,14 +616,14 @@ built output, however it is packed. The `prepack` of `@statebloom/view` and `@st
 sets the `version` in their `web-types.json` from `package.json`; commit that change after a version
 bump.
 A package that bundles generated docs (`API.md`, `help-exports.json`) refuses to publish
-(`prepublishOnly`) while they are missing; `pnpm gen:docs` writes them.
+(`prepublishOnly`) while they are missing; `pnpm gen:generated` writes them.
 
 Every package under `packages/` is in `PUBLIC_PACKAGES`, after each workspace package it depends on.
 `pnpm test:guards` fails until a new package is added there in that order.
 
 ## The API reference
 
-`site/scripts/gen-api-reference.mjs` (`npm run gen:api` in `site/`, and part of `pnpm gen:docs`)
+`site/scripts/gen-api-reference.mjs` (`npm run gen:api` in `site/`, and part of `pnpm gen:generated`)
 writes the API pages under `site/src/pages/api/`, a copy of the export reference at
 `packages/<pkg>/API.md` for the packages whose tarball ships one, and
 `packages/view/help-exports.json`, the index `statebloom-help` reads. None of them is committed or
@@ -551,12 +642,12 @@ per package.
   than 5,000 words: `gen:api` fails and names the page (split that source file), and
   `pnpm run check:docs-site-build-output` checks the built pages again.
 - `PACKAGES` lists the packages with a page and `SUBPATHS` the entry points beyond a package's root.
-  `@statebloom/view/bundle` has none on purpose. `create-statebloom` and `statebloom-lint-preset`
-  have no page; the index says why.
+  `@statebloom/view/bundle` has none on purpose. `create-statebloom`, `@statebloom/lint-preset` and
+  `@statebloom/template-check` have no page; the index says why.
 - The root entry of `@statebloom/view` is its core and every subpath an advanced subject, so each of its
   exports is marked core or advanced, on its page and in `help-exports.json` (`CORE_PACKAGES`). A new
-  export goes to the subpath of its subject. The core is a list the project's owner approved, held by
-  `packages/view/src/entry-surface.node.test.ts`.
+  export goes to the subpath of its subject. The core is what the author of a component calls (ADR-0044
+  §4), a list the project's owner approved, held by `packages/view/src/entry-surface.node.test.ts`.
 - Every export of a covered entry point needs a doc comment: JSDoc on its declaration, the
   barrel's one-line comment on the re-export, or, for the interactive-primitive files listed in
   `AC4_PRIMARY_EXPORTS`, the module-header comment. A relative link in a copied document that

@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# A companion, error-severity rule to `custom-element-registration.yml`. That rule is a deliberately
+# non-failing structural marker (see its own header) feeding a cross-file duplicate aggregator —
+# changing its severity would break the aggregation pipeline described there and in the README's
+# "Testing this rule" section. This rule is a genuinely different check: a literal-tag
+# `customElements.define($TAG, $CLASS)` call site should never be authored directly in
+# application/library code. `defineElement` (`@statebloom/view`'s `define-element.ts`) is the single
+# registration authority — it wraps the same platform call with collision handling that is fail-loud
+# in dev/test and fail-soft in production (ADR-0006 §2) instead of leaving every call site to
+# hand-roll its own `if (!customElements.get(...))` guard (or, worse, no guard at all, which throws
+# `NotSupportedError` reactively at runtime on a collision). A bare `customElements.define(...)`
+# call site is exactly the "residual bare registration" this rule exists to catch and push onto
+# `defineElement`.
+#
+# Scope: only the bare 'customElements.define(...)' receiver is matched; 'window.'/'globalThis.'-qualified
+# receiver forms are intentionally out of scope (not an authored form in this codebase).
+#
+# The `constraints` block below restricts $TAG to a string-literal argument — the same "is this a
+# literal-tag call" test the cross-file duplicate aggregator's jq filter applies
+# (`packages/lint-preset/bin/find-duplicate-tags.jq` / the `SITE_COUNT` filter in
+# `pnpm run check:element-registration`) — so this rule does not fire on
+# `defineElement`'s own internal `customElements.define(name, ctor)` call,
+# where `name`/`ctor` are function parameters, not literals: that is the registration authority's own
+# implementation, not a call site that should be rerouted through itself. There is no path-based
+# `ignores:` list: one naming `packages/view/src/define-element.ts` would mean nothing in an adopter's
+# project, and the literal-tag constraint already exempts that file.
+id: bare-custom-element-define
+language: TypeScript
+severity: error
+message: >-
+  Bare `customElements.define($TAG, $CLASS)` call site. Route registration through @statebloom/view's
+  `defineElement($TAG, $CLASS)` (or the `defineView` wrapper) instead — it is the
+  single registration authority (ADR-0006 §2) with collision handling that fails loud in dev/test and
+  warns-and-keeps-the-first-registration in production, rather than leaving every call site to
+  either hand-roll its own guard or throw `NotSupportedError` reactively on a collision.
+rule:
+  any:
+    - pattern: customElements.define($TAG, $CLASS)
+    - pattern: customElements.define($TAG, $CLASS, $OPTIONS)
+constraints:
+  TAG:
+    kind: string

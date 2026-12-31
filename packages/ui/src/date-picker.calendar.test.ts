@@ -24,7 +24,7 @@ afterEach(() => {
 
 async function mountOpen(options: PickerOptions): Promise<DatePickerElement> {
   const el = mountPicker({ label: 'Date', ...options });
-  await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+  await userEvent.click(el.querySelector('[data-date-picker-trigger]')!);
   await el.updateComplete;
   return el;
 }
@@ -36,13 +36,13 @@ const cell = (el: Element, iso: string): HTMLElement =>
   el.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
 
 const monthCells = (el: Element): HTMLElement[] => [
-  ...el.querySelectorAll<HTMLElement>('[data-dp-day]:not([data-outside])'),
+  ...el.querySelectorAll<HTMLElement>('[data-date-picker-day]:not([data-outside])'),
 ];
 
 const isoOf = (day: HTMLElement | undefined): string => day?.dataset['date'] ?? '';
 
 const focusedDay = (el: Element): string =>
-  isoOf(el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]') ?? undefined);
+  isoOf(el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]') ?? undefined);
 
 /** One field of a day as `locale` writes it in the label of a cell. */
 function part(iso: string, locale: string, type: Intl.DateTimeFormatPartTypes): string {
@@ -103,7 +103,7 @@ describe('the month grid', () => {
       await userEvent.click(day);
       expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-10');
       const shown = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
-      expect(text(el, '[data-dp-trigger]')).toBe(shown.format(Date.parse('2026-01-10')));
+      expect(text(el, '[data-date-picker-trigger]')).toBe(shown.format(Date.parse('2026-01-10')));
     }
   );
 
@@ -115,7 +115,7 @@ describe('the month grid', () => {
         expect(isoOf(day)).toBe(shiftDays(last, 1));
         last = isoOf(day);
       }
-      await userEvent.click(el.querySelector('[data-dp-next-month]')!);
+      await userEvent.click(el.querySelector('[data-date-picker-next-month]')!);
       await el.updateComplete;
     }
   });
@@ -183,7 +183,7 @@ describe('limits and ranges', () => {
       onChange,
       value: '2026-01-15',
     });
-    for (const day of el.querySelectorAll('[data-dp-day]')) {
+    for (const day of el.querySelectorAll('[data-date-picker-day]')) {
       expect(day.hasAttribute('data-disabled')).toBe(day.hasAttribute('data-outside'));
     }
     // Forced, because the driver waits for a disabled cell to become enabled.
@@ -203,12 +203,12 @@ describe('limits and ranges', () => {
       value: ['2026-01-10', '2026-01-10'],
     });
     await userEvent.click(cell(el, '2026-01-18')); // 28 Dey
-    await userEvent.click(el.querySelector('[data-dp-next-month]')!);
+    await userEvent.click(el.querySelector('[data-date-picker-next-month]')!);
     await el.updateComplete;
     expect(text(el, 'h2')).toContain('بهمن');
     await userEvent.click(cell(el, '2026-01-23')); // 3 Bahman
     expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-01-18', '2026-01-23']);
-    await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+    await userEvent.click(el.querySelector('[data-date-picker-trigger]')!);
     await el.updateComplete;
     expect([...el.querySelectorAll<HTMLElement>('[data-in-range]')].map(isoOf)).toEqual([
       '2026-01-19',
@@ -222,7 +222,7 @@ describe('limits and ranges', () => {
     const onChange = vi.fn();
     const el = await mountOpen({ locale: PERSIAN, mode: 'range', onChange });
     const [first] = monthCells(el);
-    const thisMonth = [...el.querySelectorAll('[data-dp-preset]')].at(-1)!;
+    const thisMonth = [...el.querySelectorAll('[data-date-picker-preset]')].at(-1)!;
     await userEvent.click(thisMonth);
     expect(onChange).toHaveBeenCalledExactlyOnceWith([isoOf(first), expect.any(String)]);
     expect(part(isoOf(first), PERSIAN, 'day')).toBe('۱');
@@ -290,7 +290,7 @@ describe('typed dates', () => {
   ])('refuses %s', async (_name, locale, entry) => {
     const el = await typed(locale, entry);
     expect(el.value).toBe('');
-    expect(text(el, '[data-dp-error]')).not.toBe('');
+    expect(text(el, '[data-date-picker-error]')).not.toBe('');
     expect(el.querySelector('input')?.value).toBe(entry);
   });
 

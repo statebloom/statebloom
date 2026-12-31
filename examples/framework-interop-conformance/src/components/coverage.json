@@ -1,6 +1,6 @@
 {
   "sb-accordion": {
-    "events": ["change", "input"],
+    "events": ["open-change"],
     "parts": ["sb-accordion-item", "sb-accordion-panel", "sb-accordion-trigger"]
   },
   "sb-app-shell": {},
@@ -14,26 +14,27 @@
   "sb-checkbox-group": { "events": ["change", "input"] },
   "sb-combobox": { "events": ["change", "input"] },
   "sb-command": { "events": ["item-activate", "query-change"] },
+  "sb-conflict-notice": {},
   "sb-context-menu": {},
   "sb-data-list": {},
   "sb-date-picker": { "events": ["change", "input"] },
-  "sb-declarative-form": { "events": ["draft-change", "form-cancel"] },
+  "sb-declarative-form": { "events": ["draft-change", "form-cancel", "loading-change"] },
   "sb-empty-state": {},
   "sb-error-state": { "events": ["action-activate"] },
   "sb-file-input": { "events": ["change", "input"] },
   "sb-input": { "events": ["change", "input"] },
-  "sb-input-otp": { "events": ["change", "input"] },
+  "sb-otp-input": { "events": ["change", "input"] },
   "sb-item": {},
   "sb-number-input": { "events": ["change", "input"] },
   "sb-menu": {},
   "sb-menubar": {},
-  "sb-overlay": { "events": ["overlay-close"] },
+  "sb-dialog": { "events": ["dialog-close"] },
   "sb-pagination": { "events": ["page-change"] },
   "sb-popover": {},
   "sb-progress": {},
   "sb-radio-group": { "events": ["change", "input"], "parts": ["sb-radio"] },
   "sb-reject-notice": {},
-  "sb-resizable": { "events": ["change", "input"] },
+  "sb-resizable": { "events": ["size-change"] },
   "sb-select": {
     "events": ["change", "input"],
     "parts": ["sb-select-content", "sb-select-item", "sb-select-trigger"]
@@ -56,10 +57,11 @@
       "window-change"
     ]
   },
-  "sb-tabs": { "events": ["change", "input"] },
+  "sb-tabs": { "events": ["tab-change"] },
   "sb-textarea": { "events": ["change", "input"] },
   "sb-toaster": {},
-  "sb-toggle-group": { "events": ["change", "input"], "parts": ["sb-toggle"] },
+  "sb-toggle": { "events": ["change", "input"] },
+  "sb-toggle-group": { "events": ["change", "input"] },
   "sb-tooltip": {},
   "sb-virtual-list": {
     "events": [

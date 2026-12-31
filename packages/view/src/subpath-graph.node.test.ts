@@ -83,6 +83,7 @@ const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonl
   ['./table', []],
   ['./growing-rows', []],
   ['./shadow', []],
+  ['./shortcuts', []],
   ['./context', []],
   ['./announcer', []],
   ['./anchor', ['@floating-ui/dom']],
@@ -99,7 +100,10 @@ describe('the heavy packages each subpath loads', () => {
   });
 
   it('covers every module entry of the package', () => {
-    const entries = Object.keys(manifest.exports).filter((subpath) => !subpath.endsWith('.css'));
+    // Modules only: a stylesheet and the JSX types load nothing.
+    const entries = Object.keys(manifest.exports).filter(
+      (subpath) => !subpath.endsWith('.css') && !subpath.startsWith('./jsx/')
+    );
     expect(HEAVY_PACKAGES.map(([subpath]) => subpath).sort()).toEqual(entries.sort());
   });
 });
@@ -128,11 +132,11 @@ describe('the graph of the root entry', () => {
       'src/messages.ts',
       'src/radio-group.ts',
       'src/reactive-controller.ts',
-      'src/reducer-signal.ts',
       'src/render-profiler.ts',
       'src/resizable.ts',
       'src/roving-tabindex-controller.ts',
       'src/shadow.ts',
+      'src/shortcuts.ts',
       'src/table.ts',
       'src/toggle-group.ts',
       'src/virtual-list.ts',
@@ -145,11 +149,11 @@ describe('the graph of the root entry', () => {
 
 // Few grids have rows that grow, so a page loads the code that measures them only when it asks for it.
 describe('the code of rows that grow', () => {
-  const GROWTH_MODULES = ['src/growing-rows.ts', 'src/vlist-growing-model.ts'];
+  const GROWTH_MODULES = ['src/growing-rows.ts', 'src/virtual-list-growing-model.ts'];
 
   it.each(['./virtual-list', './table'])('is not in the graph of %s', async (subpath) => {
     const { modules } = await graphOf(sourceOf(subpath));
-    expect(modules).toContain('src/vlist-row-height.ts');
+    expect(modules).toContain('src/virtual-list-row-height.ts');
     expect(modules.filter((module) => GROWTH_MODULES.includes(module))).toEqual([]);
   });
 

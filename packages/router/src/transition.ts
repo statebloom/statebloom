@@ -19,7 +19,7 @@
 //   - SSR / no-document safety, as in `announcer.ts`: with no `document`, `apply()` still tracks its
 //     baseline and returns a no-op outcome rather than throwing.
 import { announce } from '@statebloom/view';
-import { focusTransiently } from './transientFocus.js';
+import { focusTransiently } from './transient-focus.js';
 
 /**
  * The URL identity a transition dedupes on. Structurally a subset of {@link Location}, so a
@@ -84,7 +84,7 @@ export interface RouteTransitionOptions {
 }
 
 /** Exactly what one `apply()` did — the assertable surface for a host's own tests. */
-export interface RouteTransitionOutcome {
+export interface RouteTransitionResult {
   /** The text written to the polite live region, or `null` if nothing was announced. */
   announced: string | null;
   /** The element focused, or `null` if no focus move happened. */
@@ -101,7 +101,7 @@ export interface RouteTransitionOutcome {
  */
 export interface RouteTransitionController {
   /** Apply the route-change contract for `location`. Idempotent for a repeated URL. */
-  apply(location: RouteTransitionLocation, meta?: RouteTransitionMeta): RouteTransitionOutcome;
+  apply(location: RouteTransitionLocation, meta?: RouteTransitionMeta): RouteTransitionResult;
   /** Drop the dedupe baseline, so the next `apply()` is an `'initial'` one again. For tests and for
    * a host that tears its router loop down and rebuilds it. */
   reset(): void;
@@ -111,7 +111,7 @@ function normalize(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim().toLowerCase();
 }
 
-const NO_OP: RouteTransitionOutcome = {
+const NO_OP: RouteTransitionResult = {
   announced: null,
   focused: null,
   skipped: null,

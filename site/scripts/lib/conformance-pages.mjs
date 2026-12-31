@@ -4,17 +4,21 @@
 //     component;
 //   - /conformance/features/: the table of accessibility features and assistive technologies
 //     (scripts/conformance/features.mjs);
+//   - /conformance/report/, the accessibility conformance report of the last release, when there is one
+//     (scripts/conformance/report.mjs);
 //   - /conformance/<id>/, one page per gallery section: every check with its method, tool versions,
 //     date and result, the known gaps with their issues, and what was not tested.
 // scripts/gen-conformance-pages.mjs writes them. Pure: evidence and sections in, Markdown out. Every
 // sentence about what was done is computed from the entries, so a new entry, a person's included,
 // changes the pages without a change here. scripts/statebloom-guards/accessibility-claims.mjs holds the
 // rendered text to the records, like the rest of the site.
+import path from 'node:path';
 import { GALLERY_CHECK, READERS, REVIEW_CRITERIA, STANDARD } from '../../../scripts/conformance/criteria.mjs';
 import { isBy, isScreenReaderCheck, technologyOf } from '../../../scripts/conformance/records.mjs';
+import { REPORT_DIR, REPORT_HTML, REPORT_SOURCE } from '../../../scripts/conformance/report.mjs';
 import { CHECKS } from '../../../scripts/screen-reader/scenarios.mjs';
 import { componentRoute } from './component-pages.mjs';
-import { PUBLIC_REPO } from './public-repo.mjs';
+import { PUBLIC_REPO, publicSourceUrl } from './public-repo.mjs';
 
 export const CONFORMANCE_ROUTE = '/conformance/';
 
@@ -24,7 +28,7 @@ const FEATURES_ROUTE = `${CONFORMANCE_ROUTE}features/`;
 /** The route of the page for section `id`. */
 export const conformanceRoute = (id) => `${CONFORMANCE_ROUTE}${id}/`;
 
-/** The files the generator writes under `src/pages/`. */
+/** The files the generator writes under `src/pages/`, without the report, which exists once a release has one. */
 export const conformancePageFiles = (sections) => [
   'conformance/index.md',
   'conformance/features.md',
@@ -181,11 +185,16 @@ function renderMethod({ title, who }, entries) {
   return out;
 }
 
-/** What nobody and nothing has answered yet, as list items. */
+/** What nobody and nothing has answered yet, as list items: one per reason, with the checks it covers. */
 function untested(entries) {
-  const items = entries
-    .filter(({ result }) => result === 'not-tested')
-    .map(({ check, notes }) => `- ${inline(checkName(check))}: ${inline(notes)}`);
+  const reasons = Map.groupBy(
+    entries.filter(({ result }) => result === 'not-tested'),
+    ({ notes }) => notes
+  );
+  const items = [...reasons].map(([notes, same]) => {
+    const checks = new Set(same.map(({ check }) => inline(checkName(check))));
+    return `- ${[...checks].join('; ')}: ${inline(notes)}`;
+  });
   for (const reader of READERS) {
     const { browser, tool } = reader;
     const missing = Object.keys(CHECKS).filter(
@@ -271,8 +280,28 @@ export const conformanceFeaturesPage = (features) =>
     title: 'Features and assistive technologies',
   });
 
-/** The index page: one row per section. */
-export function conformanceIndex(sections, evidence) {
+/** The report rendered by OpenACR (`html`) as a page of the site, without what the site's layout has. */
+export function conformanceReportPage(html, version) {
+  const content = html
+    .slice(html.indexOf('<main>') + '<main>'.length, html.lastIndexOf('</main>'))
+    .replaceAll(/<a [^>]*class="header-anchor">[\s\S]*?<\/a>/g, '')
+    .replace(/<h1>[\s\S]*?<\/h1>/, '')
+    // A blank line would end the HTML block, and Markdown would read what follows.
+    .replaceAll(/\n\s*\n/g, '\n')
+    .trim();
+  const files = [REPORT_HTML, REPORT_SOURCE].map(
+    (file) => `[${path.basename(file)}](${publicSourceUrl(file)})`
+  );
+  return page({
+    body: [`To attach the report to one of your own, take ${files.join(' or ')} from the repository.`, '', content],
+    description: `The level of support of the StateBloom components ${version} for each success criterion of WCAG 2.2, levels A and AA, with the evidence and the known gaps.`,
+    source: `${REPORT_DIR}/openacr.yaml`,
+    title: 'Accessibility conformance report',
+  });
+}
+
+/** The index page: one row per section. `reported` is the version the report is about, if there is one. */
+export function conformanceIndex(sections, evidence, reported) {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   const tools = [
     ...new Set(evidence.flatMap(({ entries }) => entries.map(({ tool }) => `${tool.name} ${tool.version}`))),
@@ -283,7 +312,7 @@ export function conformanceIndex(sections, evidence) {
     return [
       `[${title}](${conformanceRoute(id)})`,
       ...METHODS.map(({ method }) => tally(entries.filter((entry) => entry.method === method))),
-      issues.length === 0 ? 'none' : issues.map(issueLink).join(' '),
+      issues.length === 0 ? 'none' : issues.map(issueLink).join('<br>'),
     ];
   });
   return page({
@@ -292,6 +321,12 @@ export function conformanceIndex(sections, evidence) {
       '',
       'It covers the components as the [gallery](/components/) shows them. It says nothing about an application built with them: page structure, wording, your own components and how you combine ours are yours to check. [Testing accessibility](/accessibility-testing/) says how. It is not a claim of WCAG conformance.',
       '',
+      ...(reported === undefined
+        ? []
+        : [
+            `The [accessibility conformance report](${CONFORMANCE_ROUTE}report/) of version ${reported} has the level of support for each success criterion, in the format of a VPAT.`,
+            '',
+          ]),
       `[Features and assistive technologies](${FEATURES_ROUTE}) has one row for each, with its state, the method and the gaps.`,
       '',
       '## How a result came about',

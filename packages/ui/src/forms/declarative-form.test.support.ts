@@ -1,5 +1,5 @@
 // Shared by the tests of `<sb-declarative-form>`.
-import type { declarativeForm, DeclarativeFormElement } from './declarative-form-element.js';
+import type { declarativeForm, DeclarativeFormElement } from './declarative-form.js';
 
 type Options = Parameters<typeof declarativeForm>[0];
 type Draft = NonNullable<DeclarativeFormElement['initialValues']>;

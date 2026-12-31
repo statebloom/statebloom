@@ -1,4 +1,4 @@
-// Popover: class strings for `@statebloom/view`'s headless `overlays/popover-element.ts`
+// Popover: class strings for `@statebloom/view`'s headless `overlays/popover.ts`
 // (`<sb-popover>`). The element renders nothing: the `[data-popover-trigger]` button and the
 // `[data-popover-content]` panel are markup the consumer writes. `popoverTriggerClass()` styles the
 // trigger and `popoverContentClass()` the panel; a consumer applies them through `class`. Same shape
@@ -63,7 +63,7 @@ export interface PopoverContentClassOptions {
 export function popoverTriggerClass(options: PopoverTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    'data-[state=open]:bg-surface-muted forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight]',
+    'sb:data-[state=open]:bg-surface-muted sb:forced-colors:data-[state=open]:outline-solid sb:forced-colors:data-[state=open]:outline-2 sb:forced-colors:data-[state=open]:-outline-offset-2 sb:forced-colors:data-[state=open]:[outline-color:Highlight]',
     options.class
   );
 }
@@ -76,7 +76,7 @@ export function popoverTriggerClass(options: PopoverTriggerClassOptions = {}): s
  */
 export function popoverContentClass(options: PopoverContentClassOptions = {}): string {
   return cn(
-    'm-0 w-72 max-w-[calc(100vw-2rem)] rounded-control border border-border bg-surface p-4 text-start text-sm font-normal text-app-fg shadow-overlay',
+    'sb:m-0 sb:w-72 sb:max-w-[calc(100vw-2rem)] sb:rounded-control sb:border sb:border-border sb:bg-surface sb:p-4 sb:text-start sb:text-sm sb:font-normal sb:text-app-fg sb:shadow-overlay',
     options.class
   );
 }

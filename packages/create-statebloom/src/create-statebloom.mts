@@ -10,6 +10,8 @@ import { cp, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { type AddPlan, applyAdd, MANUAL_STEPS, planAdd } from './add.js';
 import {
   isNonEmptyDirectory,
   mergePackageJson,
@@ -27,6 +29,12 @@ session asks for one (default: ${DEFAULT_PROJECT_NAME}); with no terminal the co
 Options:
   --minimal      Scaffold three small components instead: no styles, no router and no
                  ready-made components.
+  --add          Add StateBloom to the existing Vite (React or Vue) or Astro project in [directory]
+                 (default: this one). Lists what it will change and asks first.
+  --elements <names>  With --add, the elements to register, separated by commas (default:
+                 button,input).
+  -y, --yes      With --add, apply without asking.
+  --no-install   With --add, write the files and leave installing to you.
   -h, --help     Print this help and exit.
   -v, --version  Print the version and exit.
 `;
@@ -35,19 +43,31 @@ type ParsedArgs =
   | { kind: 'help' }
   | { kind: 'version' }
   | { kind: 'error'; message: string }
-  | { directory: string | undefined; kind: 'scaffold'; minimal: boolean };
+  | { directory: string | undefined; kind: 'scaffold'; minimal: boolean }
+  | {
+      directory: string | undefined;
+      elements: string[] | undefined;
+      install: boolean;
+      kind: 'add';
+      yes: boolean;
+    };
 
 /** Reads the command line: `--help`/`-h` and `--version`/`-v` win over everything else, any other
  *  `-`-prefixed argument is an error (it would otherwise become a directory named `--foo`), and at
  *  most one directory is accepted. `--` ends option parsing, so `-- -odd-name` scaffolds `-odd-name`. */
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const directories: string[] = [];
+  let add = false;
+  let elements: string[] | undefined;
   let help = false;
+  let install = true;
+  let yes = false;
   let minimal = false;
   let version = false;
   let firstError: string | undefined;
   let optionsEnded = false;
-  for (const arg of argv) {
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!;
     if (optionsEnded || !arg.startsWith('-') || arg === '') {
       directories.push(arg);
     } else if (arg === '--') {
@@ -56,6 +76,16 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
       help = true;
     } else if (arg === '--version' || arg === '-v') {
       version = true;
+    } else if (arg === '--add') {
+      add = true;
+    } else if (arg === '--yes' || arg === '-y') {
+      yes = true;
+    } else if (arg === '--no-install') {
+      install = false;
+    } else if (arg === '--elements' || arg.startsWith('--elements=')) {
+      const value = arg === '--elements' ? argv[++index] : arg.slice('--elements='.length);
+      elements = value?.split(',').filter(Boolean);
+      if (!elements?.length) firstError ??= '--elements needs a list of names.';
     } else if (arg === '--minimal') {
       minimal = true;
     } else {
@@ -68,6 +98,13 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   const given = directories.filter((directory) => directory.trim().length > 0);
   if (given.length > 1) {
     return { kind: 'error', message: `expected one directory, got ${given.length}.` };
+  }
+  if (add) {
+    if (minimal) return { kind: 'error', message: '--add and --minimal cannot be combined.' };
+    return { kind: 'add', directory: given[0], elements, install, yes };
+  }
+  if (elements !== undefined || yes || !install) {
+    return { kind: 'error', message: '--elements, --yes and --no-install go with --add.' };
   }
   return { kind: 'scaffold', directory: given[0], minimal };
 }
@@ -195,6 +232,73 @@ async function scaffold(targetDir: string, projectName: string, minimal: boolean
   );
 }
 
+async function confirm(): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await rl.question('Apply these changes? (y/N) ')).trim());
+  } finally {
+    rl.close();
+  }
+}
+
+/** `--add`: lists the changes, asks, writes them and installs the packages. */
+async function add(
+  args: Extract<ParsedArgs, { kind: 'add' }>,
+  interactive: boolean
+): Promise<number> {
+  const root = resolve(process.cwd(), args.directory ?? '.');
+  let plan: AddPlan;
+  try {
+    plan = planAdd(root, {
+      userAgent: process.env.npm_config_user_agent,
+      ...(args.elements && { elements: args.elements }),
+    });
+  } catch (error) {
+    if ((error as Error).name !== 'Unsupported') throw error;
+    console.error(
+      `create-statebloom: nothing was changed: ${(error as Error).message}\n\n${MANUAL_STEPS}`
+    );
+    return 1;
+  }
+  if (plan.changes.length === 0) {
+    console.log('StateBloom is set up in this project already. Nothing to change.');
+    return 0;
+  }
+  const styles = plan.tailwind ? 'Tailwind v4' : 'styles.css';
+  console.log(`${plan.framework} project, ${styles}. Files to change:`);
+  for (const { path, existed } of plan.changes) {
+    console.log(`  ${existed ? 'edit  ' : 'create'} ${path}`);
+  }
+  const install = plan.install && args.install;
+  if (install) console.log(`Then: ${plan.packageManager} install`);
+  if (!args.yes) {
+    if (!interactive) {
+      console.error(
+        'create-statebloom: nothing was changed: pass --yes to apply without a terminal.'
+      );
+      return 1;
+    }
+    if (!(await confirm())) {
+      console.log('Nothing was changed.');
+      return 1;
+    }
+  }
+  await applyAdd(root, plan);
+  if (!install) return 0;
+  const result = spawnSync(plan.packageManager, ['install'], {
+    cwd: root,
+    shell: process.platform === 'win32',
+    stdio: 'inherit',
+  });
+  if (result.status !== 0) {
+    console.error(
+      `create-statebloom: the files are written, but "${plan.packageManager} install" failed.`
+    );
+    return 1;
+  }
+  return 0;
+}
+
 export interface RunOptions {
   /** Whether a person can answer the directory prompt. Defaults to whether stdin is a terminal. */
   readonly interactive?: boolean;
@@ -214,6 +318,10 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
   if (parsed.kind === 'error') {
     console.error(`create-statebloom: ${parsed.message}\n\n${USAGE}`);
     return 1;
+  }
+
+  if (parsed.kind === 'add') {
+    return add(parsed, options.interactive ?? process.stdin.isTTY === true);
   }
 
   let rawTargetDir = parsed.directory;

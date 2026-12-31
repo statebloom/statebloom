@@ -20,6 +20,9 @@ import { THEMES_EXTENSION } from './tokens.mjs';
 /** A problem in the file or the options, written for the person who runs the command. */
 export class ThemeInputError extends Error {}
 
+/** @param {unknown} error what `catch` got */
+export const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const ALIAS = /^\{([^{}]+)\}$/;
@@ -173,7 +176,7 @@ export function readBrandFile(text, label) {
   try {
     root = JSON.parse(text);
   } catch (error) {
-    throw new ThemeInputError(`${label} is not valid JSON: ${error.message}`);
+    throw new ThemeInputError(`${label} is not valid JSON: ${messageOf(error)}`);
   }
   if (!isObject(root)) throw new ThemeInputError(`${label}: the file must hold a JSON object.`);
   const tokens = collectTokens(root);

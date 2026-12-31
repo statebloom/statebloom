@@ -3,9 +3,9 @@
 // and sets the title; a query-only change leaves focus where the user is. happy-dom has no layout,
 // so this checks which element has focus, not that it is visible.
 import { createMemoryNavigator, setCurrentMatch } from '@statebloom/router';
-import { teardownAnnouncer } from '@statebloom/view';
+import { unmountAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startRouter } from './router-shell.js';
+import { startShell } from './router-shell.js';
 
 let stop: (() => void) | undefined;
 afterEach(() => {
@@ -13,14 +13,14 @@ afterEach(() => {
   stop = undefined;
   document.body.replaceChildren();
   setCurrentMatch({}, '/');
-  teardownAnnouncer();
+  unmountAnnouncer();
 });
 
 function setup(path = '/') {
   const navigator = createMemoryNavigator([path]);
   const main = document.createElement('main');
   document.body.append(main);
-  stop = startRouter(navigator, main);
+  stop = startShell(navigator, main);
   return { navigator, main };
 }
 

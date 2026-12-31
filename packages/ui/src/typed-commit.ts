@@ -1,5 +1,5 @@
 /**
- * Tells when the text a user typed is committed, for `sb-input`, `sb-textarea`, `sb-input-otp` and
+ * Tells when the text a user typed is committed, for `sb-input`, `sb-textarea`, `sb-otp-input` and
  * `sb-number-input`, whose value is not a text.
  * The inner control's own `change` is not enough: an engine may not fire it once a script has written
  * the field, as when a code field drops a letter or a host upper-cases in an `input` listener.

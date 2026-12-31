@@ -1,5 +1,5 @@
 # Publishes the packages in PUBLIC_PACKAGES to npm with `pnpm release`
-# (scripts/statebloom-release.mjs), on a manual dispatch only. Every dispatch first runs the
+# (scripts/release.mjs), on a manual dispatch only. Every dispatch first runs the
 # `disclosure` job: the forbidden-text scan with the private patterns, and the import check
 # (disclosure.yml has the rules). The `dry-run` and `pack` jobs wait for it, so nothing is packed or
 # published from a tree that fails either. With the `dry-run` input ticked (the
@@ -12,7 +12,7 @@
 #     version is not on the registry yet and writes the publish plan (`changeset pack`). It uploads
 #     that directory as the `release-pack` artifact.
 #   - `publish` runs in the `npm-publish` environment with `id-token: write` and installs and
-#     builds nothing. It checks out the repository for scripts/statebloom-release.mjs, sets up
+#     builds nothing. It checks out the repository for scripts/release.mjs, sets up
 #     Node, downloads the artifact and runs `--publish-packed`, which calls `npm publish` with
 #     lifecycle scripts off for each tarball, in the order of the plan. Every package is published
 #     through npm trusted publishing with a provenance attestation, or the job fails.
@@ -84,7 +84,7 @@ jobs:
     # job), then every import against the declared dependencies. A finding prints the file, line
     # and rule id; for a private rule the scan says only that one matched. The job installs nothing,
     # and the secret reaches its scan step only. Remedy: fix the finding on main and dispatch again;
-    # scripts/disclosure/allow.tsv and imports-allow.tsv take a row for text or an import that is
+    # scripts/disclosure/disclosure-exceptions.tsv and imports-exceptions.tsv take a row for text or an import that is
     # right as it is.
     name: Disclosure scans
     runs-on: ubuntu-latest
@@ -93,9 +93,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
+          install: none
       - name: Scan for forbidden text
         env:
           FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
@@ -115,11 +115,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
-      - run: pnpm install --frozen-lockfile
+          cache: false
       - run: pnpm release --dry-run
 
   pack:
@@ -141,11 +139,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: '.node-version'
-      - run: pnpm install --frozen-lockfile
+          cache: false
       - run: pnpm release --pack-only release-pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -159,7 +155,7 @@ jobs:
     # `npm-publish` environment holds the job until its required reviewer approves, and the npm
     # trusted publishers name it. Job permissions replace the top-level ones, so `contents: read`
     # is repeated next to the one addition, `id-token: write`. Nothing here installs or builds:
-    # the checkout supplies scripts/statebloom-release.mjs, which imports nothing outside the
+    # the checkout supplies scripts/release.mjs, which imports nothing outside the
     # repository, and `npm publish` takes the downloaded tarballs with lifecycle scripts off. No
     # git tag is created, so CONTRIBUTING.md has the maintainer tag the release commit afterwards.
     name: Publish to npm
@@ -187,4 +183,4 @@ jobs:
           # https://docs.npmjs.com/generating-provenance-statements: attach provenance or fail the
           # publish.
           NPM_CONFIG_PROVENANCE: 'true'
-        run: node scripts/statebloom-release.mjs --publish-packed release-pack
+        run: node scripts/release.mjs --publish-packed release-pack

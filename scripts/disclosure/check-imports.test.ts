@@ -247,7 +247,7 @@ describe('check-imports', () => {
   });
 
   describe('allowlist', () => {
-    const ALLOW = 'scripts/disclosure/imports-allow.tsv';
+    const ALLOW = 'scripts/disclosure/imports-exceptions.tsv';
     const planted = {
       'examples/demo/src/gen.ts': "const src = `\nimport x from 'left-pad';\n`;\n",
     };

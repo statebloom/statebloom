@@ -8,7 +8,7 @@ const TONES: ReadonlyArray<[CalloutTone, string, string]> = [
   ['info', 'A new version is ready', 'Reload the page to use it.'],
   ['success', 'Invitation sent', 'They have seven days to accept.'],
   ['warning', 'Your trial ends in 3 days', 'Add a payment method to keep your projects.'],
-  ['destructive', 'This project is archived', 'Nothing in it can be changed.'],
+  ['danger', 'This project is archived', 'Nothing in it can be changed.'],
 ];
 
 export const section: GallerySection = {
@@ -29,11 +29,11 @@ export const section: GallerySection = {
     defineCallout(); // registers <sb-callout>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Tones</h3>
         ${TONES.map(([tone, heading, description]) => callout({ description, heading, tone }))}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
           With a heading, two actions and a close button
         </h3>
         ${callout({
@@ -47,7 +47,7 @@ export const section: GallerySection = {
         })}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-callout
           description="Your changes are kept on this device."
           dismissible

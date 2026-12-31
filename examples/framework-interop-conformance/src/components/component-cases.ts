@@ -1,5 +1,6 @@
 // What each shipped component needs to be exercised by `component-spec.ts`: one entry per component,
-// with the tags of a compound element (accordion, radio group, select, toggle group) in one entry.
+// with the tags of a compound element (accordion, radio group, select) in one entry. A toggle is a
+// control on its own too, so it and the toggle group each have one.
 // `coverage.json` lists the components, their parts and the events they declare; the type below makes
 // a missing entry a compile error, and `check:component-elements` compares the list with the manifests.
 import {
@@ -16,7 +17,7 @@ import {
   defineContextMenu,
   defineMenu,
   defineMenubar,
-  defineOverlay,
+  defineDialog,
   definePopover,
   defineSelect,
   defineToaster,
@@ -33,13 +34,14 @@ import {
   defineCard,
   defineCheckbox,
   defineCheckboxGroup,
+  defineConflictNotice,
   defineDataList,
   defineDatePicker,
   defineEmptyState,
   defineErrorState,
   defineInput,
   defineFileInput,
-  defineInputOtp,
+  defineOtpInput,
   defineItem,
   defineNumberInput,
   definePagination,
@@ -86,7 +88,7 @@ export interface ComponentCase {
   /** Children the host renders. The nodes under `each` carry `data-item`. */
   readonly children?: readonly HostNode[];
   readonly define: () => void;
-  /** The control that keeps focus while the host renders. */
+  /** The control that keeps focus while the host renders: a descendant, or the element itself. */
   readonly focus?: string;
   /** What the user does before the host renders again, and how to see that it was kept. */
   readonly keeps?: {
@@ -224,7 +226,7 @@ const PREACT_VALUE: ComponentCase['overwrites'] = {
   preact:
     'Preact compares a `value` prop with the DOM property on every render and writes it when they ' +
     "differ, as for an input. Pass the `value` attribute for an initial value, or keep the user's " +
-    'choice in state from `change`.',
+    'choice in state from the event that reports it.',
 };
 
 interface Task {
@@ -369,10 +371,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     overwrites: PREACT_VALUE,
     read: property('value'),
     states: () => [
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: 'a' }, shows: 'a' },
-      { attributes: { collapsible: true, type: 'single' }, properties: { value: '' }, shows: '' },
+      { attributes: { collapsible: true }, properties: { value: 'a' }, shows: 'a' },
+      { attributes: { collapsible: true }, properties: { value: '' }, shows: '' },
     ],
-    triggers: valueTriggers(click('[data-item="c"] sb-accordion-trigger')),
+    triggers: { 'open-change': click('[data-item="c"] sb-accordion-trigger') },
   },
   'sb-app-shell': shown(
     defineAppShell,
@@ -424,7 +426,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     define: defineButton,
     focus: 'button',
     read: (element) =>
-      find(element, 'button').classList.contains('bg-info-strong') ? 'info' : 'warning',
+      find(element, 'button').classList.contains('sb:bg-info-strong') ? 'info' : 'warning',
     states: () => [
       { properties: { tone: 'info' }, shows: 'info' },
       { properties: { tone: 'warning' }, shows: 'warning' },
@@ -518,12 +520,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   ),
   'sb-date-picker': field(
     defineDatePicker,
-    '[data-dp-trigger]',
+    '[data-date-picker-trigger]',
     valueTriggers(
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),
-      then(click('[data-dp-trigger]'), click('[data-date="2026-01-16"]'))
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-15"]')),
+      then(click('[data-date-picker-trigger]'), click('[data-date="2026-01-16"]'))
     ),
-    { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') },
+    {
+      change: click('[data-date-picker-trigger]'),
+      read: attribute('aria-expanded', '[data-date-picker-trigger]'),
+    },
     { value: '2026-01-02' }
   ),
   'sb-declarative-form': {
@@ -534,7 +539,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     states: () => {
       const state = (label: string): ComponentState => ({
         properties: {
-          commit: noop,
+          // Never settles, so the form turns busy once and reports one `loading-change`.
+          commit: () => new Promise<void>(() => {}),
           fields: [{ kind: 'input', label, name: 'name' }],
           initialValues: { name: '' },
           parse: (data: unknown) => ({ data, success: true }),
@@ -550,13 +556,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         [...element.querySelectorAll('button')]
           .find((button) => button.textContent.trim() === 'Cancel')!
           .click(),
+      // Last, since a busy form takes no other action.
+      'loading-change': click('button[type="submit"]'),
     },
   },
   'sb-empty-state': shown(
     defineEmptyState,
-    text('h3'),
-    [{ heading: 'No members' }, 'No members'],
-    [{ heading: 'No matches' }, 'No matches']
+    text('h2'),
+    [{ heading: 'No members', headingLevel: 2 }, 'No members'],
+    [{ heading: 'No matches', headingLevel: 2 }, 'No matches']
   ),
   'sb-error-state': {
     define: defineErrorState,
@@ -578,7 +586,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     change: type('Oslo'),
     read: property('value', 'input'),
   }),
-  'sb-input-otp': field(defineInputOtp, 'input', valueTriggers(type('123'), commit('456')), {
+  'sb-otp-input': field(defineOtpInput, 'input', valueTriggers(type('123'), commit('456')), {
     change: type('12'),
     read: property('value', 'input'),
   }),
@@ -621,15 +629,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: attribute('aria-label'),
     states: labelled,
   },
-  'sb-overlay': {
-    define: () => defineOverlay(),
-    focus: '[data-overlay-close]',
+  'sb-dialog': {
+    define: () => defineDialog(),
+    focus: '[data-dialog-close]',
     read: text('h2'),
     states: () => [
       { properties: { body: 'Text', heading: 'Edit city', open: true }, shows: 'Edit city' },
       { properties: { body: 'Text', heading: 'Edit town', open: true }, shows: 'Edit town' },
     ],
-    triggers: { 'overlay-close': click('[data-overlay-close]') },
+    triggers: { 'dialog-close': click('[data-dialog-close]') },
   },
   'sb-pagination': {
     define: definePagination,
@@ -656,10 +664,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       change: click('[data-popover-trigger]'),
       read: attribute('aria-expanded', '[data-popover-trigger]'),
     },
-    read: property('align'),
+    read: property('placement'),
     states: () => [
-      { properties: { align: 'start' }, shows: 'start' },
-      { properties: { align: 'end' }, shows: 'end' },
+      { properties: { placement: 'bottom-start' }, shows: 'bottom-start' },
+      { properties: { placement: 'bottom-end' }, shows: 'bottom-end' },
     ],
   },
   'sb-progress': shown(
@@ -680,6 +688,26 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Plan' }, properties: { value: '' }, shows: '' },
     ],
     triggers: valueTriggers(click('[data-item="c"]'), click('[data-item="a"]')),
+  },
+  'sb-conflict-notice': {
+    callback: (element) =>
+      [...element.querySelectorAll('button')]
+        .find((button) => /keep mine/i.test(button.textContent))!
+        .click(),
+    define: defineConflictNotice,
+    focus: 'button',
+    read: (element) => String(element.querySelectorAll('[data-conflict-id]').length),
+    states: (report) => {
+      const store = { clearConflict: noop };
+      const conflict = (intentId: string) => ({ fields: [], intentId });
+      return [
+        { properties: { conflicts: [conflict('a')], keepMine: report, store }, shows: '1' },
+        {
+          properties: { conflicts: [conflict('a'), conflict('b')], keepMine: report, store },
+          shows: '2',
+        },
+      ];
+    },
   },
   'sb-reject-notice': {
     callback: (element) =>
@@ -721,7 +749,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Folders', max: '70' }, shows: '70' },
       { attributes: { 'aria-label': 'Folders', max: '80' }, shows: '80' },
     ],
-    triggers: valueTriggers(press('ArrowRight', '[data-resizable-handle]')),
+    triggers: { 'size-change': press('ArrowRight', '[data-resizable-handle]') },
   },
   'sb-select': {
     children: [
@@ -809,7 +837,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         },
         shows: content,
       })) as unknown as readonly [ComponentState, ComponentState],
-    triggers: valueTriggers(click('[data-tab-value="a"]'), click('[data-tab-value="b"]')),
+    triggers: { 'tab-change': click('[data-tab-value="b"]') },
   },
   'sb-textarea': field(defineTextarea, 'textarea', valueTriggers(type('More'), commit('Less')), {
     change: type('Notes'),
@@ -828,6 +856,16 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { duration: '6000' }, shows: '6000' },
     ],
   },
+  // Alone, outside a group: the element is the control and the host's listeners hear it.
+  'sb-toggle': {
+    children: [each('span', {})],
+    define: () => defineToggleGroup(),
+    focus: 'sb-toggle',
+    keeps: { change: click(), read: attribute('aria-pressed') },
+    read: attribute('aria-label'),
+    states: labelled,
+    triggers: valueTriggers(click()),
+  },
   'sb-toggle-group': {
     children: [each('sb-toggle', { value: '{item}' })],
     define: () => defineToggleGroup(),
@@ -837,12 +875,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     read: property('value'),
     states: () => [
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: 'b' },
         shows: 'b',
       },
       {
-        attributes: { 'aria-label': 'Range', orientation: 'horizontal', type: 'single' },
+        attributes: { 'aria-label': 'Range', orientation: 'horizontal' },
         properties: { value: '' },
         shows: '',
       },

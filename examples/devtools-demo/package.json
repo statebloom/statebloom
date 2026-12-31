@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "Devtools example: time-travel over an append-only intent log (step back/forward through mutations via @statebloom/local-first's logAtStep/project) with @statebloom/devtools' time-travel panel, plus the defineView examples of the tutorial and, in src/docs/, the tested code samples of the docs site's Concepts and Tools pages. Isolated example package with no app coupling.",
+  "description": "Devtools example: time-travel over an append-only intent log (step back/forward through mutations via @statebloom/store's logAtStep/project) with @statebloom/devtools' time-travel panel, plus the defineView examples of the tutorial and, in src/docs/, the tested code samples of the docs site's Concepts and Tools pages. Isolated example package with no app coupling.",
   "main": "./dist/devtools-panel.js",
   "types": "./dist/devtools-panel.d.ts",
   "scripts": {
@@ -15,7 +15,7 @@
   "dependencies": {
     "@statebloom/core": "workspace:*",
     "@statebloom/devtools": "workspace:*",
-    "@statebloom/local-first": "workspace:*",
+    "@statebloom/store": "workspace:*",
     "@statebloom/view": "workspace:*"
   },
   "devDependencies": {

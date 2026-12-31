@@ -1,0 +1,16 @@
+{
+  // The `statebloom-theme` command. Its files run as they are, so `build` checks their JSDoc types and
+  // writes nothing.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "incremental": false,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    // A parameter without a JSDoc type is allowed; the colour arithmetic has them all.
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "types": ["node"]
+  },
+  "include": ["bin/*.mjs", "theme/*.mjs"]
+}

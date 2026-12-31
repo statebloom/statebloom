@@ -4,8 +4,8 @@
 // StateBloom package is on a registry. `RELEASE_STEPS` is "After the first release": the npm
 // commands that replace it. site/src/pages/getting-started.astro renders both from here, so the page
 // holds no copy of a command. `pnpm create:local` runs scripts/create-statebloom-local.mjs, which
-// calls `createLocalProject` from ./create-local.mjs, the function `pnpm smoke:create-statebloom`
-// (scripts/create-statebloom-smoke.mjs) runs for its own scaffold. scripts/statebloom-guards/
+// calls `createLocalProject` from ./create-local.mjs, the function `pnpm check:create-statebloom-smoke`
+// (scripts/check-create-statebloom-smoke.mjs) runs for its own scaffold. scripts/statebloom-guards/
 // getting-started-install.test.ts fails when a command here names a script that does not exist,
 // when `create:local` stops being the shared function, or when the page prints a command itself.
 //

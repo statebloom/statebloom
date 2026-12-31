@@ -113,7 +113,7 @@ function passwordField(): HTMLElement {
 function drivenField(): HTMLElement {
   const value = signal('Maya Okafor');
   const wrapper = document.createElement('div');
-  wrapper.className = 'sb-stack w-full max-w-sm';
+  wrapper.className = 'sb-stack sb:w-full sb:max-w-sm';
   const field = live(() =>
     input({
       autocomplete: 'nickname',
@@ -184,27 +184,27 @@ export const section: GallerySection = {
     // Registers <sb-input>. Idempotent, so another section may call it too.
     defineInput();
     const cell = ([label, options]: [string, Options]) =>
-      html`<div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">${label}</h3>
+      html`<div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">${label}</h3>
         ${input(options)}
       </div>`;
     return html`<div class="sb-stack">
       <div class="sb-grid">${FIELDS.map(cell)}</div>
-      <h3 class="sb-heading text-sm text-text-muted">Types, length, required</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Types, length, required</h3>
       <div class="sb-grid">${TYPES.map(cell)}</div>
-      <h3 class="sb-heading text-sm text-text-muted">Sizes</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Sizes</h3>
       <div class="sb-grid">${SIZES.map(cell)}</div>
       <div class="sb-grid">
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Password with a show/hide toggle</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Password with a show/hide toggle</h3>
           ${passwordField()}
         </div>
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Driven by a value</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Driven by a value</h3>
           ${drivenField()}
         </div>
-        <div class="sb-stack w-full max-w-sm">
-          <h3 class="sb-heading text-sm text-text-muted">Your own field</h3>
+        <div class="sb-stack sb:w-full sb:max-w-sm">
+          <h3 class="sb-heading sb:text-sm sb:text-text-muted">Your own field</h3>
           <sb-input hint="We only write about your account.">
             <label>Contact <input type="email" name="own-email" autocomplete="email" /></label>
           </sb-input>

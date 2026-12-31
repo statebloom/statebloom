@@ -47,11 +47,14 @@ const tsResolvePlugin = {
   },
 };
 
-async function bundleElement(nodeEnv: 'development' | 'production'): Promise<string> {
+async function bundleElement(
+  nodeEnv: 'development' | 'production',
+  entry = './element.js'
+): Promise<string> {
   const build = await loadEsbuild();
   const result = await build({
     stdin: {
-      contents: `export * from './element.js';`,
+      contents: `export * from '${entry}';`,
       resolveDir: here,
       sourcefile: 'entry.ts',
       loader: 'ts',
@@ -95,5 +98,20 @@ describe('production bundle drops the checks of a declared element', () => {
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
     const output = await bundleElement('development');
     expect(CHECKS.filter((token) => !output.includes(token))).toEqual([]);
+  });
+});
+
+describe('production bundle drops the invalid-value report of a compound element', () => {
+  const tokens = ['reportOnce', 'emitInvalidValue', 'It uses the default'];
+
+  it('NODE_ENV=production: the report and its message are absent', async () => {
+    const output = await bundleElement('production', './resizable.js');
+    expect(output).toContain('choiceValue');
+    expect(tokens.filter((token) => output.includes(token))).toEqual([]);
+  });
+
+  it('NODE_ENV=development (positive control): the same tokens are present', async () => {
+    const output = await bundleElement('development', './resizable.js');
+    expect(tokens.filter((token) => !output.includes(token))).toEqual([]);
   });
 });

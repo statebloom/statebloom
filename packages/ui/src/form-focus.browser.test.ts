@@ -34,7 +34,7 @@ import { html, registerIcons } from ${viewPath};
 import { defineInput } from ${path('input.ts')};
 import { defineSlider } from ${path('slider.ts')};
 import { defineDatePicker } from ${path('date-picker.ts')};
-import { defineDeclarativeForm } from ${path('forms/declarative-form-element.ts')};
+import { defineDeclarativeForm } from ${path('forms/declarative-form.ts')};
 // The date picker renders these icons; a host registers its own catalog at boot.
 registerIcons({
   ArrowLeft: { directional: true, fragment: html\`<path d="M15 18l-6-6 6-6" />\` },
@@ -118,7 +118,7 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     page = await context.newPage();
     await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-    await page.waitForSelector('#dp-trigger [data-dp-trigger]');
+    await page.waitForSelector('#dp-trigger [data-date-picker-trigger]');
   }, scaled(60_000));
 
   // Close the page, then the context, then the browser, each independent of the others so a
@@ -210,9 +210,9 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     );
     await blur();
     await page.evaluate(() => (document.getElementById('dp-trigger') as HTMLElement).focus());
-    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-dp-trigger'))).toBe(
-      true
-    );
+    expect(
+      await page.evaluate(() => document.activeElement?.hasAttribute('data-date-picker-trigger'))
+    ).toBe(true);
     expect(await page.evaluate(() => document.activeElement?.closest('sb-date-picker')?.id)).toBe(
       'dp-trigger'
     );
@@ -221,9 +221,9 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
   it('clicking the label of a picker-only date picker focuses its trigger', async () => {
     await blur();
     await page.click('#dp-trigger label');
-    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-dp-trigger'))).toBe(
-      true
-    );
+    expect(
+      await page.evaluate(() => document.activeElement?.hasAttribute('data-date-picker-trigger'))
+    ).toBe(true);
     // It focuses, not opens: no dialog appears from a label click.
     expect(await page.locator('#dp-trigger [role=dialog]').count()).toBe(0);
   });
@@ -231,9 +231,9 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
   it('clicking the label of a text-entry date picker still focuses its input', async () => {
     await blur();
     await page.click('#dp-entry label');
-    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-dp-input'))).toBe(
-      true
-    );
+    expect(
+      await page.evaluate(() => document.activeElement?.hasAttribute('data-date-picker-input'))
+    ).toBe(true);
   });
 
   it('focus() on the declarative form focuses its first control', async () => {
@@ -251,7 +251,7 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     await page.fill('#dp-entry input', 'not a date');
     await page.press('#dp-entry input', 'Enter');
     expect(await submits()).toBe(before);
-    expect(await page.locator('#dp-entry [data-dp-error]').count()).toBe(1);
+    expect(await page.locator('#dp-entry [data-date-picker-error]').count()).toBe(1);
 
     await page.fill('#dp-entry input', '2026-01-02');
     await page.press('#dp-entry input', 'Enter');

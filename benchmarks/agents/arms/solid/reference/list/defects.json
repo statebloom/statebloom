@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "    next.splice(index + by, 0, song);\n",
+    "replace": "    next.splice(index + by, 0, { ...song });\n",
+    "fails": "keeps-the-row-of-a-song"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "    (button ?? main.querySelector('h1'))?.focus();\n",
+    "replace": "    button?.blur();\n",
+    "fails": "keeps-focus-when-a-song-goes"
+  }
+]

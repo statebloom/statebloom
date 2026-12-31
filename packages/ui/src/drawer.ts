@@ -1,7 +1,7 @@
 // Drawer/Sheet primitive: a modal panel that slides in from a viewport edge,
-// `drawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/destroy seam,
+// `openDrawer(options) => DrawerHandle`. It follows `dialog.ts` (the open/update/dispose seam,
 // `dialogBody()`, the `tag` rule) and adds an edge placement and a direction-aware enter/exit
-// animation; `@statebloom/view`'s `OverlayElement` owns the modal contract. Design reasoning:
+// animation; `@statebloom/view`'s `DialogElement` owns the modal contract. Design reasoning:
 // packages/ui/DESIGN.md, "drawer.ts".
 //
 // Rules:
@@ -14,7 +14,7 @@
 //     exported function: jsdom cannot run the animation.
 //   - One primitive with a `placement` axis, not a Drawer/Sheet split. Gestures or snap points would
 //     be new options here, not a second primitive.
-//   - `size` reuses `OverlaySize`'s steps: a width cap on the inline axis, a height cap combined with
+//   - `size` reuses `DialogSize`'s steps: a width cap on the inline axis, a height cap combined with
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition. Not `AnimationController`: for one transform tween
@@ -37,13 +37,9 @@
 //
 // Imports no `@statebloom/view/animation`, so the drawer's module graph does not reach `motion`
 // (`module-graph.node.test.ts`).
-import {
-  MOTION_DURATION_BASE,
-  MOTION_EASE_STANDARD,
-  resolveTextDirection,
-  type TextDirection,
-} from '@statebloom/view';
-import type { OverlayElement } from '@statebloom/view/overlays';
+import { resolveTextDirection, type TextDirection } from '@statebloom/view';
+import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from '@statebloom/view/element';
+import type { DialogElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
 import { openOverlay } from './overlay-options.js';
 
@@ -51,7 +47,7 @@ import { openOverlay } from './overlay-options.js';
  * writing-direction-relative rather than physical `left`/`right`. */
 export type DrawerPlacement = 'block-end' | 'inline-end' | 'inline-start';
 
-/** Options for `drawer()`. */
+/** Options for `openDrawer()`. */
 export interface DrawerOptions extends DialogOptions {
   /**
    * Edge to slide in from. Required, with no default, so every call site states the anchor
@@ -71,9 +67,9 @@ export interface DrawerHandle {
    * element. Does not fire `onClose`. Idempotent. Called during an exit animation it removes the node
    * immediately rather than waiting for the slide: a caller tearing down explicitly wants the drawer
    * gone now. */
-  destroy: () => void;
+  dispose: () => void;
   /** Merge new options and show them at the end of the current task, without playing the enter
-   * animation again. Does nothing after `destroy()`. */
+   * animation again. Does nothing after `dispose()`. */
   update: (partial: Partial<DrawerOptions>) => void;
 }
 
@@ -86,7 +82,7 @@ const OFFSCREEN = '100%';
  * module rather than two hand-written switches that can drift apart.
  *
  * `block-end` never depends on direction; only the inline axis is direction-sensitive
- * (design_system_authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
+ * (design-system-authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
  * visual edge they resolve to swaps. The per-axis `resting` value is spelled `translateY(0)` on the
  * block axis and `translateX(0)` on the inline axis (rather than one shared identity transform) because
  * a keyframe list that switches axis mid-animation is not the same declaration to the engine.
@@ -116,7 +112,7 @@ function drawerSlideTransforms(
  * `slide()` runs nothing there).
  *
  * `block-end` never depends on direction; only the inline axis is direction-sensitive
- * (design_system_authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
+ * (design-system-authoring.md §5j rule 4). `inline-start`/`inline-end` invert under `'rtl'` because the
  * visual edge they resolve to swaps.
  */
 export function drawerEnterKeyframes(
@@ -153,7 +149,7 @@ const SLIDE_TIMING: KeyframeAnimationOptions = {
   easing: `cubic-bezier(${MOTION_EASE_STANDARD.join(', ')})`,
 };
 
-/** The slide a drawer is running, if any: enter and exit share it, so a new slide or `destroy()`
+/** The slide a drawer is running, if any: enter and exit share it, so a new slide or `dispose()`
  * cancels the one in flight instead of letting two fight over `transform`. */
 interface SlideState {
   animation: Animation | undefined;
@@ -187,11 +183,11 @@ function slide(
 }
 
 // Plays the enter animation on the already-opened `<dialog>`. One `SlideState` per drawer instance,
-// cancelled explicitly from the handle's `destroy()` (this module is an imperative factory, not a
+// cancelled explicitly from the handle's `dispose()` (this module is an imperative factory, not a
 // component, so there is no lifecycle callback). The exit shares it (see `playExitAnimation`), so a
 // close that interrupts an in-flight enter cancels the enter instead of racing it.
 function playEnterAnimation(
-  element: OverlayElement,
+  element: DialogElement,
   placement: DrawerPlacement,
   state: SlideState
 ): void {
@@ -209,8 +205,8 @@ function playEnterAnimation(
 //
 // Not `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half of §5c:
 // that helper's contract is "animate, then remove the animated element". Here the animated element is
-// the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-overlay>`
-// host, and removing it is the caller's `destroy()` (via `onClose`), which `OverlayElement`
+// the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-dialog>`
+// host, and removing it is the caller's `dispose()` (via `onClose`), which `DialogElement`
 // orchestrates. Delegating removal to that controller would tear the wrong node out from under the
 // overlay shell mid-close. The ordering §5c cares about holds: animation completes, then the dialog
 // closes, then `onClose` removes the node.
@@ -219,7 +215,7 @@ function playEnterAnimation(
 // `slide()` cancels it first, and the exit starts from the resting position its first keyframe
 // names.
 function playExitAnimation(
-  element: OverlayElement,
+  element: DialogElement,
   placement: DrawerPlacement,
   state: SlideState
 ): Promise<void> {
@@ -230,8 +226,28 @@ function playExitAnimation(
   const direction = resolveTextDirection(element);
   return slide(dialogEl, state, drawerExitKeyframes(placement, direction));
 }
-
-function openDrawer(options: DrawerOptions): DrawerHandle {
+/**
+ * Open a slide-in drawer/sheet anchored to a viewport edge. Options-first (§3); returns a
+ * {@link DrawerHandle}:
+ *
+ * ```ts
+ * const handle = openDrawer({
+ *   placement: 'inline-end',
+ *   heading: 'Filters',
+ *   body: filterForm(),
+ *   actions: [
+ *     { label: 'Reset', variant: 'outline', onSelect: reset },
+ *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.dispose(); } },
+ *   ],
+ *   onClose: () => handle.dispose(),
+ * });
+ * ```
+ *
+ * See the file header for the logical anchor-naming (instead of physical names), sizing, rounding, and motion
+ * decisions, and for why this is one primitive with a `placement` axis rather than a separate
+ * Drawer/Sheet split.
+ */
+export function openDrawer(options: DrawerOptions): DrawerHandle {
   const slideState: SlideState = { animation: undefined };
   const { element, handle } = openOverlay(options, (overlay, { placement }) => {
     overlay.placement = placement;
@@ -243,9 +259,9 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
 
   return {
     ...handle,
-    destroy: (): void => {
+    dispose: (): void => {
       slideState.animation?.cancel();
-      handle.destroy();
+      handle.dispose();
     },
   };
 }
@@ -255,15 +271,15 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
  * {@link DrawerHandle}:
  *
  * ```ts
- * const handle = drawer({
+ * const handle = openDrawer({
  *   placement: 'inline-end',
  *   heading: 'Filters',
  *   body: filterForm(),
  *   actions: [
  *     { label: 'Reset', variant: 'outline', onSelect: reset },
- *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.destroy(); } },
+ *     { label: 'Apply', variant: 'primary', onSelect: () => { apply(); handle.dispose(); } },
  *   ],
- *   onClose: () => handle.destroy(),
+ *   onClose: () => handle.dispose(),
  * });
  * ```
  *
@@ -271,6 +287,3 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
  * decisions, and for why this is one primitive with a `placement` axis rather than a separate
  * Drawer/Sheet split.
  */
-export function drawer(options: DrawerOptions): DrawerHandle {
-  return openDrawer(options);
-}

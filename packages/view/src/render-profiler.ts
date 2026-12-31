@@ -16,7 +16,9 @@
 //
 // Metrics are keyed by `MountHost.name`, so a named host reads as `projectBoard` rather than an
 // opaque synthetic label.
+import type { Dispose } from './signals.js';
 import { setMountHostProfilerHook, type ReactiveController } from './reactive-controller.js';
+import type { RenderCause } from './render-cause.js';
 
 // ---------------------------------------------------------------------------------------------------
 // Render-metrics registry
@@ -30,6 +32,10 @@ export interface RenderStat {
   readonly avgMs: number;
   /** How many flushes this host has rendered since the last {@link resetRenderStats}. */
   readonly count: number;
+  /** Why the host rendered last: the signals of a batch, an input, a context, `requestUpdate()` or its
+   *  connect. For several elements of one name, the last one that rendered. Empty when the caller of
+   *  {@link recordRender} gave none. */
+  readonly lastCauses: readonly RenderCause[];
   /** The most recent flush's update duration, in milliseconds. */
   readonly lastMs: number;
   /** The slowest single flush update duration observed, in milliseconds. */
@@ -40,6 +46,7 @@ export interface RenderStat {
 
 interface HostAccumulator {
   count: number;
+  lastCauses: readonly RenderCause[];
   lastMs: number;
   maxMs: number;
   totalMs: number;
@@ -60,6 +67,7 @@ function snapshot(): readonly RenderStat[] {
     out.push({
       name,
       count: acc.count,
+      lastCauses: acc.lastCauses,
       lastMs: round(acc.lastMs),
       avgMs: round(acc.totalMs / acc.count),
       maxMs: round(acc.maxMs),
@@ -71,19 +79,25 @@ function snapshot(): readonly RenderStat[] {
 /**
  * Record one flush's update duration for a host. Called by {@link RenderProfilerController} per
  * flush, but exported so a caller can feed metrics from another measurement point (e.g. a manual
- * `measureBudget` span) into the same HUD. Notifies every {@link subscribeRenderStats} listener, once
+ * `measureBudget` span) into the same HUD. `causes` says why it rendered. Notifies every {@link subscribeRenderStats} listener, once
  * per microtask turn however many renders were recorded in it.
  */
-export function recordRender(name: string, durationMs: number): void {
+export function recordRender(
+  name: string,
+  durationMs: number,
+  causes: readonly RenderCause[] = []
+): void {
   const existing = accumulators.get(name);
   if (existing) {
     existing.count += 1;
     existing.totalMs += durationMs;
     existing.lastMs = durationMs;
+    existing.lastCauses = causes;
     if (durationMs > existing.maxMs) existing.maxMs = durationMs;
   } else {
     accumulators.set(name, {
       count: 1,
+      lastCauses: causes,
       totalMs: durationMs,
       lastMs: durationMs,
       maxMs: durationMs,
@@ -116,7 +130,7 @@ export function getRenderStats(): readonly RenderStat[] {
  * snapshot. Returns an unsubscribe. Does NOT fire immediately on subscribe;
  * read {@link getRenderStats} for the initial paint.
  */
-export function subscribeRenderStats(fn: (stats: readonly RenderStat[]) => void): () => void {
+export function subscribeRenderStats(fn: (stats: readonly RenderStat[]) => void): Dispose {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
@@ -162,6 +176,8 @@ export class RenderProfilerController implements ReactiveController {
   readonly #label: string;
   // An unnamed host owns its synthetic label; a named host's row is shared by name, so it stays.
   readonly #ownsLabel: boolean;
+  /** A `MountHost` renders when it connects and when somebody asks. */
+  #cause: 'connect' | 'request' = 'connect';
   #start = 0;
 
   constructor(host: NamedHost, options?: RenderProfilerOptions) {
@@ -176,12 +192,14 @@ export class RenderProfilerController implements ReactiveController {
   }
 
   hostUpdated(): void {
-    recordRender(this.#label, this.#now() - this.#start);
+    recordRender(this.#label, this.#now() - this.#start, [{ kind: this.#cause }]);
+    this.#cause = 'request';
   }
 
   /** Drops the row of an unnamed host that left, so a page that mounts and removes many unnamed
    *  hosts does not grow the registry without bound. */
   hostDisconnected(): void {
+    this.#cause = 'connect';
     if (this.#ownsLabel && accumulators.delete(this.#label)) scheduleNotify();
   }
 }

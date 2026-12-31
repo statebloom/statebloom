@@ -126,10 +126,10 @@ export function createSvelteEventProbe(): EventSubscriptionSupport {
           onCountChangeFlat: binding === 'oncountchange' ? listener : noop,
           onCountChangeKebab: binding === 'oncount-change' ? listener : noop,
           onCountChangePascal: binding === 'onCountChange' ? listener : noop,
-          // The real `OverlayElement`'s own `overlay-close`, not one of the four synthetic name
+          // The real `DialogElement`'s own `dialog-close`, not one of the four synthetic name
           // shapes; see `SvelteEventProbe.svelte`'s header for why this needs its own literal
           // attribute.
-          onOverlayClose: binding === 'onoverlay-close' ? listener : noop,
+          onDialogClose: binding === 'ondialog-close' ? listener : noop,
           setElement: (node: HTMLElement | null) => {
             element = node;
           },

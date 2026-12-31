@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // benchmarks/update-baseline.mjs — the only way to change a benchmark baseline. Writes the baseline
 // and a new record in benchmarks/baselines/updates/ that says why; commit both. The guard
-// `check:benchmark-baselines` fails when a baseline does not match its last record.
+// `check:bench-baselines` fails when a baseline does not match its last record.
 //
 // Usage: node benchmarks/update-baseline.mjs counts --reason "<why>"
 //        node benchmarks/update-baseline.mjs timing --from <results file> --reason "<why>"
@@ -12,7 +12,7 @@
 //   interactions  adopts a finished, quiet, measured run of the interactions from there
 // Exit: 0 written, or the baseline already equals the measurement; 2 bad usage or a run that cannot
 // be a baseline. Afterwards, restamp published numbers: `node
-// scripts/statebloom-guards/benchmark-published.mjs --write`.
+// scripts/statebloom-guards/bench-published.mjs --write`.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -27,7 +27,7 @@ import {
   updatePath,
   UPDATES_DIR,
 } from './baselines.mjs';
-import { BLIND, measureCounts } from './gate/counts.mjs';
+import { blindMessage, measureCounts } from './gate/counts.mjs';
 import { unusable } from './gate/timing-compare.mjs';
 import { REPO_ROOT, RESULTS_DIR } from './harness/config.mjs';
 import { summarize } from './harness/summary.mjs';
@@ -54,7 +54,9 @@ function adopt(name, from) {
 
 async function recount() {
   const { counts, blind } = await measureCounts();
-  if (blind) throw new Error(`${BLIND}, so these counts cannot be a baseline`);
+  if (blind.length > 0) {
+    throw new Error(`${blindMessage(blind)}, so these counts cannot be a baseline`);
+  }
   return counts;
 }
 
@@ -105,10 +107,10 @@ async function main(argv) {
   const recordPath = updatePath(name, sequence);
   if (existsSync(join(REPO_ROOT, recordPath))) throw new Error(`${recordPath} already exists`);
   mkdirSync(join(REPO_ROOT, UPDATES_DIR), { recursive: true });
-  for (const [path, content] of [
+  for (const [path, content] of /** @type {[string, unknown][]} */ ([
     [baselinePath(name), data],
     [recordPath, record],
-  ]) {
+  ])) {
     writeFileSync(join(REPO_ROOT, path), `${JSON.stringify(content, null, 2)}\n`);
     console.log(`bench:baseline: wrote ${path}`);
   }

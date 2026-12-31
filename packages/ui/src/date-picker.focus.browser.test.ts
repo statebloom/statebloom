@@ -99,7 +99,7 @@ const where = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const active = document.activeElement;
     if (active === null || active === document.body) return '<body>';
-    if (active.closest('[data-dp-dialog]') === null) return active.id || active.localName;
+    if (active.closest('[data-date-picker-dialog]') === null) return active.id || active.localName;
     const name =
       active.getAttribute('aria-label') ??
       active.getAttribute('data-date') ??
@@ -109,7 +109,7 @@ const where = (page: Page): Promise<string> =>
   });
 
 const isOpen = (page: Page): Promise<boolean> =>
-  page.evaluate(() => document.querySelector('[data-dp-dialog]') !== null);
+  page.evaluate(() => document.querySelector('[data-date-picker-dialog]') !== null);
 
 describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -131,10 +131,12 @@ describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
     page = await context!.newPage();
     await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-    await page.focus('#picker [data-dp-trigger]');
+    await page.focus('#picker [data-date-picker-trigger]');
     await page.keyboard.press('Enter');
-    await page.waitForSelector('[data-dp-dialog]');
-    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-dp-day') === true);
+    await page.waitForSelector('[data-date-picker-dialog]');
+    await page.waitForFunction(
+      () => document.activeElement?.hasAttribute('data-date-picker-day') === true
+    );
   });
 
   afterEach(async () => {
@@ -156,7 +158,7 @@ describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
   });
 
   it('Tab from the last control wraps to the first, and Shift+Tab from the first to the last', async () => {
-    await page.focus('[data-dp-clear]');
+    await page.focus('[data-date-picker-clear]');
     await page.keyboard.press('Tab');
     expect(await where(page)).toBe('dialog:Previous month');
     await page.keyboard.press('Shift+Tab');
@@ -169,22 +171,22 @@ describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
     await page.keyboard.press('Escape');
     expect(await isOpen(page)).toBe(false);
     expect(await where(page)).toBe(
-      await page.evaluate(() => document.querySelector('[data-dp-trigger]')!.id)
+      await page.evaluate(() => document.querySelector('[data-date-picker-trigger]')!.id)
     );
   });
 
   it('Escape still closes it after a click on the dialog text left focus on <body>', async () => {
-    await page.click('[data-dp-dialog] h2');
+    await page.click('[data-date-picker-dialog] h2');
     expect(await where(page)).toBe('<body>');
     await page.keyboard.press('Escape');
     expect(await isOpen(page)).toBe(false);
-    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-dp-trigger'))).toBe(
-      true
-    );
+    expect(
+      await page.evaluate(() => document.activeElement?.hasAttribute('data-date-picker-trigger'))
+    ).toBe(true);
   });
 
   it('Tab with nothing focused enters the dialog instead of the page', async () => {
-    await page.click('[data-dp-dialog] h2');
+    await page.click('[data-date-picker-dialog] h2');
     expect(await where(page)).toBe('<body>');
     await page.keyboard.press('Tab');
     expect(await where(page)).toBe('dialog:Previous month');
@@ -220,8 +222,8 @@ describe.each([...engines, ['webkit', webkit] as const])(
       page = await context!.newPage();
       await page.goto(`${server.url}in-main`);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-      await page.click('#picker [data-dp-trigger]');
-      await page.waitForSelector('[data-dp-dialog]');
+      await page.click('#picker [data-date-picker-trigger]');
+      await page.waitForSelector('[data-date-picker-dialog]');
     });
 
     afterEach(async () => {
@@ -229,25 +231,25 @@ describe.each([...engines, ['webkit', webkit] as const])(
     });
 
     it('stays open when a press on Next month hands focus to the ancestor, and the month changes', async () => {
-      const heading = page.locator('[data-dp-dialog] h2');
+      const heading = page.locator('[data-date-picker-dialog] h2');
       const before = await heading.textContent();
       // What Safari does on a mousedown on "Next month".
       await page.evaluate(() => document.getElementById('main')!.focus());
       expect(await where(page)).toBe('main');
       expect(await isOpen(page)).toBe(true);
-      await page.click('[data-dp-dialog] [aria-label="Next month"]');
+      await page.click('[data-date-picker-dialog] [aria-label="Next month"]');
       expect(await isOpen(page)).toBe(true);
       expect(await heading.textContent()).not.toBe(before);
     });
 
     it('stays open after a click on the dialog text, and Escape then closes it', async () => {
-      await page.click('[data-dp-dialog] h2');
+      await page.click('[data-date-picker-dialog] h2');
       expect(await where(page)).toBe('main');
       expect(await isOpen(page)).toBe(true);
       await page.keyboard.press('Escape');
       expect(await isOpen(page)).toBe(false);
       expect(
-        await page.evaluate(() => document.activeElement?.hasAttribute('data-dp-trigger'))
+        await page.evaluate(() => document.activeElement?.hasAttribute('data-date-picker-trigger'))
       ).toBe(true);
     });
 
@@ -290,10 +292,10 @@ describe.each([...engines, ['webkit', webkit] as const])(
           value: ['2026-06-20', '2026-06-24'],
         });
       });
-      await page.focus('#picker [data-dp-trigger]');
+      await page.focus('#picker [data-date-picker-trigger]');
       await page.keyboard.press('Enter');
       await page.waitForFunction(
-        () => document.activeElement?.hasAttribute('data-dp-day') === true
+        () => document.activeElement?.hasAttribute('data-date-picker-day') === true
       );
     });
 
@@ -346,7 +348,7 @@ describe.each([...engines, ['webkit', webkit] as const])(
             (event.currentTarget as HTMLElement).textContent = 'Clicked';
           });
         }, mode);
-        await page.locator('[data-dp-input]').first().click();
+        await page.locator('[data-date-picker-input]').first().click();
         await page.keyboard.type('nonsense');
         const after = page.locator('#after');
         const box = (await after.boundingBox())!;
@@ -361,10 +363,10 @@ describe.each([...engines, ['webkit', webkit] as const])(
             )
           )
           .toBe(false);
-        expect(await page.locator('[data-dp-error]').count()).toBe(0);
+        expect(await page.locator('[data-date-picker-error]').count()).toBe(0);
         expect((await after.boundingBox())!.y).toBe(box.y);
         await page.mouse.up();
-        await page.waitForSelector('[data-dp-error]');
+        await page.waitForSelector('[data-date-picker-error]');
         expect(await after.textContent()).toBe('Clicked');
         expect((await after.boundingBox())!.y).toBeGreaterThan(box.y);
         await page.close();

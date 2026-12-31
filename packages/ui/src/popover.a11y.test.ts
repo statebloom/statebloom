@@ -2,7 +2,7 @@
 // the `popover.ts` class functions applied through `class`, and checks that the composition leaves
 // the element's ARIA wiring, dismissal and focus behaviour untouched, and that `data-state`, the
 // hook the trigger class selects, is written by the element. The module is styling only (see
-// `popover.ts`'s file header); `packages/view/src/overlays/popover-element.a11y.test.ts` covers the
+// `popover.ts`'s file header); `packages/view/src/overlays/popover.a11y.test.ts` covers the
 // element itself.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { definePopover } from '@statebloom/view/overlays';
@@ -105,7 +105,7 @@ describe('popover styling: ARIA matches the plain element', () => {
     await toggle(trigger);
     expect(trigger.getAttribute('data-state')).toBe('open');
     expect(content.hidden).toBe(false);
-    expect(trigger.className).toContain('data-[state=open]:bg-surface-muted');
+    expect(trigger.className).toContain('sb:data-[state=open]:bg-surface-muted');
     await toggle(trigger);
     expect(trigger.getAttribute('data-state')).toBe('closed');
     expect(content.hidden).toBe(true);
@@ -114,7 +114,7 @@ describe('popover styling: ARIA matches the plain element', () => {
   it('the panel class sets no display, so the hidden attribute still hides a closed panel', () => {
     const { content } = mount(true);
     expect(content.hidden).toBe(true);
-    expect(content.className).not.toMatch(/(^|\s)(block|flex|grid)(\s|$)/);
+    expect(content.className).not.toMatch(/(^|\s)(?:sb:)?(block|flex|grid)(\s|$)/);
   });
 });
 

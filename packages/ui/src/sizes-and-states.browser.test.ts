@@ -18,14 +18,14 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (file: string): string => JSON.stringify(resolve(here, file));
 
-const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive'] as const;
+const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'danger'] as const;
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `
 import { html, render } from ${source('../node_modules/@statebloom/view/dist/index.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};
@@ -188,7 +188,7 @@ describe('brand accent in Chromium', () => {
 describe('skeleton motion in Chromium', () => {
   it('pulses by default and stops when the user asks for reduced motion', async () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('pulse');
+    expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('sb-pulse');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await style('[data-testid="skeleton"]', 'animation-name')).toBe('none');
     await page.emulateMedia({ reducedMotion: 'no-preference' });

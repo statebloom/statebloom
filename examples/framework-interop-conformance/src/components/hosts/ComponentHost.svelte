@@ -56,13 +56,17 @@
   onform-cancel={onEvent}
   oninput={onEvent}
   onitem-activate={onEvent}
-  onoverlay-close={onEvent}
+  onloading-change={onEvent}
+  onopen-change={onEvent}
+  ondialog-close={onEvent}
   onpage-change={onEvent}
   onquery-change={onEvent}
   onrow-activate={onEvent}
   onrow-preview={onEvent}
   onselection-change={onEvent}
+  onsize-change={onEvent}
   onsort-change={onEvent}
+  ontab-change={onEvent}
   onwindow-change={onEvent}
 >
   <ComponentNodes item="" items={inputs.items} nodes={children} />

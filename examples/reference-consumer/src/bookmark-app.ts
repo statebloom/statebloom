@@ -2,36 +2,32 @@
 // "Marks": a hypothetical bookmark manager, the reference consumer's non-task app.
 //
 // This module shows that a second app can build its optimistic write path on the kernel's stable
-// public API alone. It imports only `@statebloom/local-first` (the curated `.` barrel) and
-// `@statebloom/core` (the shared id brands), never `@statebloom/local-first/internal` and never any
+// public API alone. It imports only `@statebloom/store` (the curated `.` barrel) and
+// `@statebloom/core` (the shared id brands), never `@statebloom/store/internal` and never any
 // other application code. The public-api-boundary.test.ts guard enforces exactly that by reading this
 // file's own source.
 //
 // It wires the `bookmarks` entity through every generic seam:
-//   - EntityOverlayDescriptor  — describes the entity's overlay shape;
+//   - EntityOverlayDefinition  — describes the entity's overlay shape;
 //   - EntityMutationAdapter    — teaches the generic submit port this app's routes + response
 // envelope (intentionally not a `{ data: { revision } }` shape, to show the
 //                                envelope readers are injected, not assumed);
 //   - the HTTP submit port, through which the store core sends the writes.
 //
 // The store core and the Kysely overlay query (bookmark-store.ts) use
-// `@statebloom/local-first/internal`, as an application's store worker and projection modules would;
-// that is the sanctioned composition seam, not a reach into internals. The overlay logic
-// (`optimisticEntity`) is public.
+// `@statebloom/store/worker`, the entry for an application's store worker and projection modules. The
+// overlay logic (`optimisticEntity`) is in the root entry.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import {
   createHttpIntentSubmitPort,
-  SchemaDowngradeError,
-  StoreOwnerError,
-  type BootReport,
   type EntityMutationAdapter,
-  type EntityOverlayDescriptor,
+  type EntityOverlayDefinition,
   type IntentSubmitPort,
   type MutationSender,
   type NewIntent,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import type { ReferenceTable } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
@@ -60,21 +56,13 @@ export interface BookmarkRow {
   url: string;
 }
 
-/** A write that lost against a newer row of the server, for the user to decide on. */
-export interface ConflictRow {
-  bookmarkId: string;
-  intentId: string;
-  serverRevision: number;
-  serverTitle: string;
-}
-
 /**
- * The entity's overlay descriptor. Unlike `tasks`, a bookmark is scoped by workspace and
+ * The entity's overlay definition. Unlike `tasks`, a bookmark is scoped by workspace and
  * folder (two uuid scope columns), overlays two text columns (title/url), and carries an integer
  * `sort_order` passthrough. The default id/revision/deleted_at columns apply. Instantiating the
  * overlay is pure config; no SQL is forked.
  */
-export const bookmarkOverlay: EntityOverlayDescriptor<'sort_order'> = {
+export const bookmarkOverlay: EntityOverlayDefinition<'sort_order'> = {
   baseTable: 'bookmarks',
   scopeColumns: [
     { name: 'workspace_id', pgType: 'uuid' },
@@ -123,13 +111,13 @@ function readOkAck(body: unknown): { rebaseSiblings: boolean; serverRevision: nu
 
 function readStaleConflict(
   body: unknown
-): { currentRevision: number; currentValue: unknown } | undefined {
+): { serverRevision: number; serverValue: unknown } | undefined {
   if (typeof body !== 'object' || body === null || !('ok' in body)) return undefined;
   const b = body as Partial<BookmarkConflictBody>;
   if (b.ok !== false || b.reason !== 'stale_revision' || typeof b.head?.rev !== 'number') {
     return undefined;
   }
-  return { currentRevision: b.head.rev, currentValue: b.head.record };
+  return { serverRevision: b.head.rev, serverValue: b.head.record };
 }
 
 /**
@@ -139,7 +127,6 @@ function readStaleConflict(
  * conflict-never-silently-applied (I4)) entity-agnostic.
  */
 export const bookmarkAdapter: EntityMutationAdapter = {
-  createAuditLabel: BOOKMARK_CREATE_LABEL,
   createPath(workspaceId, change) {
     const folderId = change['folder_id'];
     return typeof folderId === 'string'
@@ -158,11 +145,11 @@ export const bookmarkAdapter: EntityMutationAdapter = {
 
 export interface CreateBookmarkInput {
   bookmarkId: EntityId;
+  createdAt: number;
   folderId: string;
   id: IntentId;
   sortOrder: number;
   title: string;
-  ts: number;
   url: string;
   workspaceId: string;
 }
@@ -176,8 +163,9 @@ export function createBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_CREATE_LABEL,
+    op: 'create' as const,
     expectedRevision: 0,
-    ts: input.ts,
+    createdAt: input.createdAt,
     change: {
       workspace_id: input.workspaceId,
       folder_id: input.folderId,
@@ -190,11 +178,11 @@ export function createBookmarkIntent(
 
 export interface RenameBookmarkInput {
   bookmarkId: EntityId;
+  createdAt: number;
   /** The base revision this edit was computed against (causal base, invariant I3). */
   expectedRevision: number;
   id: IntentId;
   title: string;
-  ts: number;
 }
 
 /** A rename intent: a partial `change` touching only `title`. */
@@ -206,13 +194,14 @@ export function renameBookmarkIntent(
     entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_RENAME_LABEL,
+    op: input.expectedRevision === 0 ? ('create' as const) : ('update' as const),
     expectedRevision: input.expectedRevision,
-    ts: input.ts,
+    createdAt: input.createdAt,
     change: { title: input.title },
   };
 }
 
-// ── Write-path assembly (public `@statebloom/local-first` only) ────────────────────────────────
+// ── Write-path assembly (public `@statebloom/store` only) ────────────────────────────────
 
 /**
  * The port the store core sends each write through: the generic HTTP submit port bound to this app's
@@ -227,35 +216,4 @@ export function createBookmarkSubmitPort(
     send,
     workspaceId,
   });
-}
-
-/**
- * What the app tells the user when its store cannot boot for them, or `undefined` when the failure
- * is not one the user can act on. A store of another account may hold writes that account has not
- * sent yet, so it is cleared only when the user says so: the app then boots again with `takeOver`.
- */
-export function bootFailureNotice(error: unknown): string | undefined {
-  if (error instanceof StoreOwnerError) {
-    return (
-      'This device holds data of another account, possibly changes it has not sent yet. Sign in ' +
-      'with that account, or clear its data from this device and continue.'
-    );
-  }
-  // A newer version of the app wrote the store: this one must not touch it, so it asks for a reload.
-  if (error instanceof SchemaDowngradeError) {
-    return 'This device holds data of a newer version of Marks. Reload the page to update.';
-  }
-  return undefined;
-}
-
-/**
- * What the app tells the user after a boot that could not load some stored changes into the log, or
- * `undefined` when it loaded every one. The changes are in the kernel's intent
- * quarantine (`readQuarantinedIntents`), where the user can export them before dismissing them
- * (`deleteQuarantinedIntents`). None of them was sent.
- */
-export function unrestoredNotice(report: BootReport): string | undefined {
-  const count = report.quarantinedAtLoad;
-  if (count === 0) return undefined;
-  return `${count} ${count === 1 ? 'change' : 'changes'} could not be restored and were not sent.`;
 }

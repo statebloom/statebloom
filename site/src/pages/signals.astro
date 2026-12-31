@@ -133,13 +133,39 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   <CodeBlock lang="ts" code={sample('effect')} />
 
   <p>
-    The cleanup belongs to one run of the effect. Component disposal is separate: an effect created in a
-    component's <code>state()</code> keeps running after the element is removed unless something
-    stops it: hand its stop function to <code>host.addDisposer()</code>, or start the work in a
-    <a href="/glossary/#controller">controller</a>'s <code>hostConnected</code>, as
-    <a href="/controllers/">Lifecycle and controllers</a> shows. There is no list of dependencies to
-    leave out to run an effect only once: it depends on exactly what it read.
+    The cleanup belongs to one run of the effect. There is no list of dependencies to leave out to run an
+    effect only once: it depends on exactly what it read.
   </p>
+
+  <h3 id="effects-in-state">Effects of a component</h3>
+
+  <p>
+    A component owns the effects created while its <code>state()</code> runs. They stop when the element is
+    removed, and you register nothing. Moving the element, to a new parent or in a reordered list, does not
+    stop them. <code>state()</code> runs once per element, so an element that is removed and inserted again
+    later does not start them again. Work that has to resume belongs in a
+    <a href="/glossary/#controller">controller</a>'s <code>hostConnected</code>, as
+    <a href="/controllers/">Lifecycle and controllers</a> shows. An effect created later, in an event handler
+    or after an <code>await</code>, has no owner: stop it yourself.
+  </p>
+
+  <p id="shared-effects">
+    Shared code that is first run inside a <code>state()</code> must create its effects in
+    <code>unowned()</code>, from <code>@statebloom/view/signals</code>. A store that is created on first use is
+    the usual case. Without <code>unowned()</code>, its effect belongs to the component that happened to come
+    first and stops with it, while other components still use the store.
+  </p>
+
+  <h3 id="one-dependency">Following only some of what it reads</h3>
+
+  <p>
+    To run an effect only when certain signals change, read those first and do the rest inside
+    <code>untrack()</code>. This is what <code>on(source, fn)</code> does in Solid and
+    <code>watch(source, fn)</code> in Vue. A cleanup registered with <code>onCleanup()</code> inside
+    <code>untrack()</code> still belongs to the effect.
+  </p>
+
+  <CodeBlock lang="ts" code={sample('one-dependency')} />
 
   <p id="nested-effects">
     An effect created while another effect or a computed is running belongs to that one. It is
@@ -165,7 +191,7 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     object to change one of its fields. It has no proxy, no <code>produce()</code> and no
     <code>reconcile()</code>. Its signals live and end with the component and are never stored.
     Data that is shared between components, kept across reloads or synced with a server belongs in
-    <a href="/local-first-data/">a local-first store</a>.
+    <a href="/data-store/">a data store</a>.
   </p>
 
   <p>

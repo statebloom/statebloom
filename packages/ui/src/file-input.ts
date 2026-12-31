@@ -38,7 +38,7 @@ import { announce } from '@statebloom/view/announcer';
 import { composeDescribedBy } from './aria.js';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldNotes, ownFieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import {
   acceptedTypes,
   brokenLimit,
@@ -92,7 +92,7 @@ const isPositive = (value: number): boolean => value > 0;
 
 /** What `<sb-file-input>` and `fileInput()` take. */
 export const fileInputDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible `<label>` of the field, and its name. */
     label: { type: 'string' },
@@ -137,7 +137,7 @@ export const fileInputDeclaration = /* @__PURE__ */ declareElement({
   rootClass: true,
   control: {
     authored: 'input[type="file"]',
-    markup: '<label>… <input type="file"></label>',
+    markup: '<label for="file">…</label> <input type="file" id="file">',
     native: ['name', 'required', 'disabled', 'accept', 'multiple'],
     rendered: 'input[id^="sb-file-input-"]',
   },
@@ -147,17 +147,23 @@ export const fileInputDeclaration = /* @__PURE__ */ declareElement({
 // beside it from opening the dialog. The button looks like `button({ variant: 'outline' })`, whose
 // classes cannot reach a pseudo-element.
 const inputClass =
-  'mt-1 block w-fit max-w-full cursor-pointer rounded-control font-[family-name:inherit] text-[0px] focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 file:m-0 file:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] file:cursor-[inherit] file:rounded-control file:border file:border-solid file:border-border-control file:bg-surface file:px-4 file:py-1.5 file:font-[family-name:inherit] file:text-sm file:font-medium file:text-app-fg hover:enabled:file:bg-surface-muted';
+  'sb:mt-1 sb:block sb:w-fit sb:max-w-full sb:cursor-pointer sb:rounded-control sb:font-[family-name:inherit] sb:text-[0px] sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50 sb:file:m-0 sb:file:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:file:cursor-[inherit] sb:file:rounded-control sb:file:border sb:file:border-solid sb:file:border-border-control sb:file:bg-surface sb:file:px-4 sb:file:py-1.5 sb:file:font-[family-name:inherit] sb:file:text-sm sb:file:font-medium sb:file:text-app-fg sb:hover:enabled:file:bg-surface-muted';
+
+// For an input that refers to the label around it (`#labelAround()`). WebKit makes the text beside the button
+// the title of the input, and VoiceOver then leaves out a name from `aria-labelledby`. A button as wide as the
+// input leaves no room for that text, so there is none.
+const labelledClass = 'sb:file:w-full';
 
 // As in `input.ts`: a dashed border is what forced colors leave of the red one.
 const invalidClass =
-  'file:border-2 file:border-destructive forced-colors:file:border-dashed forced-colors:file:border-[ButtonBorder]';
+  'sb:file:border-2 sb:file:border-danger sb:forced-colors:file:border-dashed sb:forced-colors:file:border-[ButtonBorder]';
 
 // An outline takes no space, so nothing moves while files are held over the field.
 const dropClass =
-  'data-[dragging]:rounded-control data-[dragging]:outline-2 data-[dragging]:outline-offset-4 data-[dragging]:outline-dashed data-[dragging]:outline-focus-ring forced-colors:data-[dragging]:[outline-color:Highlight]';
+  'sb:data-[dragging]:rounded-control sb:data-[dragging]:outline-2 sb:data-[dragging]:outline-offset-4 sb:data-[dragging]:outline-dashed sb:data-[dragging]:outline-focus-ring sb:forced-colors:data-[dragging]:[outline-color:Highlight]';
 
-const rowErrorClass = 'mt-1 mb-0 text-xs font-medium text-destructive-soft-text wrap-anywhere';
+const rowErrorClass =
+  'sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-danger-soft-text sb:wrap-anywhere';
 
 let fileInputSeq = 0;
 
@@ -166,7 +172,8 @@ let fileInputSeq = 0;
  *
  * ```html
  * <sb-file-input max-size="5000000">
- *   <label>Attachments <input type="file" name="docs" multiple></label>
+ *   <label for="docs">Attachments</label>
+ *   <input type="file" id="docs" name="docs" multiple>
  * </sb-file-input>
  * <sb-file-input label="Attachments" name="docs" multiple max-size="5000000"></sb-file-input>
  * ```
@@ -175,6 +182,9 @@ let fileInputSeq = 0;
  * the element styles it and adds the list, the hint and the messages. In the second the element renders
  * the field, submits each file under `name`, and fires `input` and `change` when the files change.
  * `files` reads and writes them in both.
+ *
+ * The `<input>` can also stand inside its `<label>`. The element then adds `aria-labelledby` to it, so that
+ * VoiceOver with Safari says its name.
  *
  * The limits help the user. They protect nothing: the server has to check every file again.
  */
@@ -417,7 +427,7 @@ export class FileInputElement
   }
 
   protected override decorateTag(): { readonly class: string } {
-    return { class: dropClass };
+    return { class: `${dropClass} ${separateLabelClass}` };
   }
 
   protected override decorate(control: HTMLElement): ControlAdditions {
@@ -427,13 +437,32 @@ export class FileInputElement
     if (this.#adopted !== null || this.files.length === 0) this.#readInput();
     this.#adopted = input;
     const { content, describedBy, invalid } = this.#surroundings();
+    const labelledBy = this.#labelAround(input);
     return {
-      attributes: { 'aria-invalid': invalid ? 'true' : undefined },
-      class: cn(inputClass, invalid && invalidClass, this.rootClass),
+      attributes: {
+        'aria-invalid': invalid ? 'true' : undefined,
+        // Never written. Listed, so that one the author adds later causes a render.
+        'aria-label': undefined,
+        'aria-labelledby': labelledBy,
+      },
+      class: cn(inputClass, labelledBy && labelledClass, invalid && invalidClass, this.rootClass),
       content,
       describedBy: [this.describedby, ...describedBy],
-      labelClass: 'block text-sm font-semibold text-app-fg',
+      labelClass: 'sb:block sb:text-sm sb:font-semibold sb:text-app-fg',
     };
+  }
+
+  /** The id of the `<label>` around the author's `input`, where that label alone names it: VoiceOver does
+   * not say the name such a label gives a file field, only one from `aria-labelledby` (#1034). */
+  #labelAround(input: HTMLInputElement): string | undefined {
+    const [label, another] = input.labels ?? [];
+    if (label === undefined || another !== undefined || input.hasAttribute('aria-label')) {
+      return undefined;
+    }
+    // One around the tag would read the hint and the list too, and one beside the input is heard.
+    if (!this.contains(label) || !label.contains(input)) return undefined;
+    if (label.id === '') label.id = `${this.#inputId}-label`;
+    return label.id;
   }
 
   protected override template(): TemplateResult {
@@ -486,7 +515,10 @@ export class FileInputElement
       content: html`${notes}${folders === '' ? nothing : fieldErrorMessage(foldersId, folders)}${
         files.length === 0
           ? nothing
-          : html`<ul class="mx-0 mt-2 mb-0 flex list-none flex-col gap-2 p-0" role="list">
+          : html`<ul
+              class="sb:mx-0 sb:mt-2 sb:mb-0 sb:flex sb:list-none sb:flex-col sb:gap-2 sb:p-0"
+              role="list"
+            >
               ${keyedRepeat(
                 files,
                 (file) => file,
@@ -514,18 +546,18 @@ export class FileInputElement
     const name = nameInText(file.name);
     const uploading = state?.status === 'uploading';
     return html`<li
-      class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-solid border-border bg-surface p-2 text-sm text-app-fg"
+      class="sb:flex sb:flex-wrap sb:items-center sb:gap-x-3 sb:gap-y-2 sb:rounded-control sb:border sb:border-solid sb:border-border sb:bg-surface sb:p-2 sb:text-sm sb:text-app-fg"
       data-state=${state?.status ?? nothing}
     >
-      <div class="min-w-0 grow basis-40">
-        <div class="font-medium wrap-anywhere"><bdi>${visibleName(file.name)}</bdi></div>
-        <div class="text-xs text-text-muted">
+      <div class="sb:min-w-0 sb:grow sb:basis-40">
+        <div class="sb:font-medium sb:wrap-anywhere"><bdi>${visibleName(file.name)}</bdi></div>
+        <div class="sb:text-xs sb:text-text-muted">
           <span dir="auto">${formatSize(file.size, messageLocale.peek())}</span>
         </div>
         ${
           uploading
             ? progress({
-                class: 'mt-2',
+                class: 'sb:mt-2',
                 indeterminate: state.progress === undefined,
                 label: text.uploading(name),
                 size: 'sm',
@@ -535,7 +567,9 @@ export class FileInputElement
         }
         ${
           state?.status === 'done'
-            ? html`<p class="mt-1 mb-0 text-xs font-medium text-success-soft-text wrap-anywhere">
+            ? html`<p
+                class="sb:mt-1 sb:mb-0 sb:text-xs sb:font-medium sb:text-success-soft-text sb:wrap-anywhere"
+              >
                 ${text.uploaded(name)}
               </p>`
             : nothing

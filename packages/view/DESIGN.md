@@ -42,7 +42,7 @@ wrapper around the consumer's content that the consumer's classes and `:focus-vi
 not reach. `RadioElement`, `ToggleElement` and `SelectTriggerElement` make the same choice. The
 browser does not fire `click` on Enter or Space for a non-native button, so both are wired by hand.
 
-`type="single"` without `collapsible` makes activating the open item a no-op: once any item has been
+An accordion without `multiple` or `collapsible` makes activating the open item a no-op: once any item has been
 opened, exactly one item is open. With `collapsible`, activating the open item closes it. The
 controlled `value` attribute is the whole string in single mode and a comma-separated list in
 multiple mode, the same parsing as ToggleGroup.
@@ -180,7 +180,7 @@ short enough to mean "the same event, described twice, milliseconds apart" rathe
 encountered this again".
 
 `assertive` suits only time-critical, interrupting conditions, such as a session about to expire or a
-destructive action about to auto-commit. For most errors, including the durable-error-plus-toast
+deletion about to commit by itself. For most errors, including the durable-error-plus-toast
 case, the right answer is a durable surface the user can return to and re-read, with a `polite`
 announcement, or none when the durable surface's own appearance is the announcement. Use `assertive`
 only when missing the interruption would cause real harm. Mere inconvenience does not qualify.
@@ -190,8 +190,8 @@ repo's default `node` environment.
 
 Modal dialogs. While a modal `<dialog>` is open, a region under `<body>` is inert, and Chromium and
 VoiceOver leave it out of the accessibility tree, so nothing written into it is spoken. While an
-`OverlayElement` modal is open the pair lives inside the topmost one and returns to where it was when
-none is; the decision and the shared open-modal registry are under `overlays/toaster-element.ts`.
+`DialogElement` modal is open the pair lives inside the topmost one and returns to where it was when
+none is; the decision and the shared open-modal registry are under `overlays/toaster.ts`.
 Placement stays in `ensureRegions`, which runs on every `announce()` and on every open or close, so a
 region is in its destination, and empty, before the clear-then-set step writes into it. A move
 between connected places keeps the de-dupe state, since the text was spoken where it was; only a
@@ -319,7 +319,7 @@ There is exactly one process-wide prefix, with no prefix per application instanc
 - Multiple versions on one page are the real gap, and a per-instance prefix option would not
   close it. Two versions are almost always bundled separately, so each ships its own copy of this
   module with its own `currentTagPrefix`, and version B can already get a distinct prefix by calling
-  `configureTagPrefix` at its own bootstrap. The collision goes away only when the two prefixes
+  `setTagPrefix` at its own bootstrap. The collision goes away only when the two prefixes
   differ, which needs coordination between separately authored bundles that cannot read each other's
   config. No local API can provide that; it is a deployment contract.
 - The same version loaded as two module copies has two distinct constructor references for the same
@@ -392,6 +392,11 @@ promise the deferred commit resolves, like `MountHost`'s own `resolveUpdate` pat
 settle-false on disconnect. The demo counter does not use a scheduler because it has no per-keystroke
 or per-frame cost to coalesce; a combobox- or grid-like `defineView` primitive is where it pays off.
 
+`state()` owns the effects it creates (ADR-0045 §7). `ownEffects` in `signals.ts` puts the list of disposers of
+the element in the place where a running effect would be, so the dispose of each new effect lands in that list
+beside what `host.addDisposer()` registers. There is no second teardown path: a removal, a hot update and a
+`state()` that throws all run that one list.
+
 `state(props, host)` receives the host so a floating-primitive factory can create its own
 controller, for example `new AnchorController(host, {...})`, and the whole primitive stays behind one
 `defineView({...})` call with no controller wiring at the call site that constructs the element.
@@ -399,7 +404,7 @@ controller, for example `new AnchorController(host, {...})`, and the whole primi
 controller that needs to react to a render uses `hostUpdated` instead.
 
 The two dev-only seams, HMR and the instrumentation target, are reached through bindings
-(`viewHotReload`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
+(`viewHmr` in `define-view-hot-steps.ts`, `viewInstrumentation` in `define-view-element.ts`) assigned in a bare
 `process.env.NODE_ENV !== 'production'` branch. A `hook !== null` check alone is insufficient: a hook
 slot is a `let` binding its setter writes, and a bundler cannot prove a `let` stays `null`, so a
 null check keeps everything behind it in the bundle. Folding the branch is what removes the seam's
@@ -442,7 +447,7 @@ route through (`latency-budget.ts` takes the same position), and the blank `<svg
 of a real icon so no element is broken or missing.
 
 Right-to-left mirroring is done in CSS rather than by naming an RTL counterpart per entry. `icon()`
-never sees an element, so it cannot read a direction (design_system_authoring.md §5j rule 5); naming
+never sees an element, so it cannot read a direction (design-system-authoring.md §5j rule 5); naming
 a counterpart would push the direction read back onto every call site, and a glyph chosen at render
 time goes stale when `dir` changes until something re-renders. A selector is resolved by the browser
 per element: it follows `<html dir>`, any ancestor's `dir`, a nested `dir="ltr"` island and a live
@@ -475,7 +480,7 @@ The selector reads only `dir="rtl"` and `dir="ltr"` attributes, two levels deep:
 `virtual-list.ts` does not use `keyedMap`: its pool keys identify slots (window positions) independently
 of row identity, and `renderWindow()` writes a recycled slot's `data`/`pos` signals by index.
 
-`vlist-identity.ts` is rank-to-id remapping across a window delta for the roving cursor, range anchor,
+`virtual-list-identity.ts` is rank-to-id remapping across a window delta for the roving cursor, range anchor,
 selection set and open editor. It holds no signals, owns no per-key state, and answers a different
 question ("what rank does this id now sit at") from this module ("what is the current live value for
 this id"). There is no identity logic to share.
@@ -538,7 +543,25 @@ not from a `peek()` or `get()` called synchronously from inside another effect m
 
 `keyed-map.test.ts` exercises the mapper form: a value change on one key re-runs only that key's
 effect and leaves every other row's untouched. Why the export has no caller in this repository is in
-the README's "Core by design: `reducerSignal` and `keyedMap`".
+the README's "Why `keyedMap` is here".
+
+## async-resource.ts
+
+One function writes `status`, `data`, `loading` and `error`, in one `batch()`, from one `AsyncState`. No code
+of a caller runs between the writes, so not even a `peek()` can see them disagree. Computing the three from
+`status` would say the same with one signal, but `/async` does not load `computed()` otherwise, and it would
+add about 1 kB of gzip to an entry of 2.5 kB. ADR-0045 §8 has the decision on the union.
+Written this way, `status` moves the budget of `/async` from 2,500 to 2,600 bytes.
+
+- Whether there is earlier data is the presence of the field and not its value, so a fetcher that
+  resolves to `undefined` has succeeded. For the same reason a rejection with `undefined` is an `error`.
+- A run that supersedes another keeps the same status object, so nothing is notified: `loading` did not
+  change either.
+- `dispose()` writes nothing, so `status` stays `loading` or `refreshing`, as `loading()` stays true. A
+  component that goes away has nobody left to tell, and an `idle` with earlier data would be a seventh kind.
+- The type comes from `@statebloom/core` with `import type`, so `/async` loads no more than before. The
+  module writes the objects itself: the constructors of core would be a runtime import, which a page
+  with an import map would have to resolve.
 
 ## lazy-component.ts
 
@@ -635,60 +658,6 @@ or clicking into the field neither selects the radio nor moves focus. Editable m
 (`editable-control.ts`). A native `<label>` follows the same rule: clicking interactive content
 inside a label does not activate the labelled control. `toggle-group.ts` shares the rule.
 
-## reducer-signal.ts
-
-It needs nothing module-private from `signals.ts`, which is why it lives outside the core.
-
-`signal.set` takes no functional updater (see `Signal.set`'s doc comment). The read and the write in
-`s.set(f(s.peek()))` are two separate moments, and the write clobbers any update committed between
-them with a value derived from a model that no longer exists. An action names intent instead.
-`reducer-signal.test.ts` opens with that contrast as an A/B.
-
-Dispatch from inside `apply` throws because `apply` is contractually a pure fold. The alternatives,
-silently enqueueing or recursing, either hide the impurity or make the fold order undefined. The
-draining state is the ordering guarantee: an action dispatched by an effect the drain's own commit
-woke is retained and folded against the model as of that step. The drain's starting model would
-already be stale.
-
-Committing per action rather than folding every queued action and setting once makes each
-intermediate model observable. A fold whose result is unchanged under `equals` is discarded by
-`signal.set` rather than stored, and the retained model is what the next action folds against.
-
-`.set` defers notification to the batch depth, so a dispatch inside `batch` coalesces exactly like a
-`set`, while `state.peek()` already reflects the fold.
-
-Running `apply` under `untrack()` gives a fold a fresh read of any upstream signal with no stale
-closure capture, and the read cannot leak into the reaction the dispatch came from as a spurious
-dependency. An injected-dependencies parameter or a `deps` list would answer a question `untrack()`
-already answers.
-
-The read-and-dispatch cycle raises `ReactiveCycleError` ("effect wrote to a signal it reads, during its
-own run") because suppressing it would make `reducerSignal` a way to hide a genuine self-write cycle.
-The case that works is dispatch from an effect woken by a drain already in flight.
-
-A throwing `apply` clears the queue so one bad fold can neither wedge the reducer nor silently apply a
-leftover backlog later. An error raised while notifying effects of a committed action does not touch
-the queue, because other dispatchers were told their actions were accepted.
-
-`signals.ts`'s `flush()` counts flush waves and throws once a graph is still unsettled after
-`MAX_FLUSH_WAVES`, because a wave is a unit it already tracks. The drain has no such unit and adds no
-counter of its own, so an unbounded drain is left as the caller's bug.
-
-`packages/local-first/src/intent/machine.ts` is the most reducer-shaped code in the repository.
-`createLog`, `submit`, `requeue`, `cancel`, `applyServerResult`, `clearConflict`, `acknowledgeReject`
-and `syncBase` each take a log and return a new log, so the refactor looks correct. That module holds
-no signals, imports only types from `@statebloom/core` and `@statebloom/boundaries`, and nothing in
-`@statebloom/local-first` imports `@statebloom/view`. Purity is what makes the intent log auditable
-and testable in isolation; converting it would inject reactivity into a pure domain module.
-
-`state` is a `readonly()` view, and `signals.ts` registers only the underlying accessor in its
-module-private `nodeHandles` WeakMap, so `getNodeName(state)` cannot see `options.name`. The name
-still reaches the reducer's own `ReactiveCycleError` message and the underlying signal. Fixing the
-devtools seam would need new API surface in `signals.ts`, which a dev-only accessor does not justify.
-
-Why the export has no caller in this repository is in the README's "Core by design: `reducerSignal`
-and `keyedMap`".
-
 ## resizable.ts
 
 The element is the counterpart of shadcn's `Resizable`. It lives at the package root, beside the other
@@ -738,8 +707,8 @@ drag equivalent, and it costs one remembered number. The memory is dropped as so
 moves by other means, because restoring a position the user has since abandoned would be worse than
 not restoring at all.
 
-Only the inline axis is direction-sensitive (design_system_authoring.md §5j rule 4; the model
-`overlays/menubar-element.ts` follows). Under `dir=rtl` the primary pane renders on the visual right,
+Only the inline axis is direction-sensitive (design-system-authoring.md §5j rule 4; the model
+`overlays/menubar.ts` follows). Under `dir=rtl` the primary pane renders on the visual right,
 so ArrowLeft grows it. The pointer-to-percentage math reads a physical `clientX`, which CSS cannot
 fix; `ui/slider.ts`'s header describes the same constraint. Direction is resolved per interaction
 because a runtime `dir` flip or a `dir="ltr"` island must take effect immediately. A drag is one
@@ -786,7 +755,7 @@ visible-on-focus "Skip to content" link is the standard bypass for that populati
 `@statebloom/ui`'s stateless primitives are template functions because their consumers already render
 lit-html trees, but an app shell may be hand-built raw DOM with no `render()` pass. A bare
 `HTMLAnchorElement` composes into either world (appended into raw DOM, or dropped into a lit-html tree
-as a pre-built node), which fits the design tenet in `design_system_authoring.md` of carrying no
+as a pre-built node), which fits the design tenet in `design-system-authoring.md` of carrying no
 opinion the consumer did not ask for.
 
 `fixed` positioning is layered over `focus:not-sr-only` (which would give `static`) so the revealed
@@ -882,7 +851,7 @@ move focus, and Enter or Space toggles the focused toggle as a separate action. 
 `RovingTabindexController` (no wrapping, no pressed state to start from) nor RadioGroup's inline model (arrow movement tied to
 selection) fits, so the module hand-rolls its own.
 
-`type="single"` is deselectable, unlike a radio selection, which can only move to a different radio.
+A toggle group without `multiple` is deselectable, unlike a radio selection, which can only move to a different radio.
 That is segmented-control semantics, which is why `@statebloom/ui`'s segmented control is a visual
 variant of this element.
 
@@ -980,11 +949,16 @@ The first render of a template copies it once more.
 
 ## index.ts
 
-The root entry is the core: the names an ordinary application needs to write components and the page
-around them. It used to re-export 47 modules, so `signal` and `defineView` sat beside
+The root entry is the core: what the author of a component calls, for the component and the page around
+it. It used to re-export 47 modules, so `signal` and `defineView` sat beside
 `CompoundHostElement`, and a reader could not tell which names mattered. A second, smaller entry existed
 for pages without a bundler, but the scaffold and the guides imported the large one. Now there is one
 entry to start from, and every other name has a subpath with one subject.
+
+Names are chosen one by one. The entry once took each module whole, so that `icon()` came with
+`iconClass()` and `defineElement()` with `getTagPrefix()`. Eleven names that hardly any application calls
+left it for a subpath (#622). A name can join the root later without breaking anyone and can never leave
+it, so one that is in doubt starts on a subpath.
 
 ES module `export … from` evaluates every source module the moment anything is imported from an entry,
 regardless of which names the importer uses. Tree shaking fixes that for a bundled consumer but not for a
@@ -1017,25 +991,32 @@ The included names and their reasons:
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
   imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
   this entry exports.
-- Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
-  exported complete rather than at the minimum their callers import. `text-direction.ts` and
+- `defineElement`, `tag` and `setTagPrefix` register an element without `defineView` and set the
+  prefix. `icon` and `registerIcons` need each other: a catalog that cannot be filled draws nothing.
+  `visuallyHiddenClass` and `resolveTextDirection` are for a template. `text-direction.ts` and
   `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and `icon.ts` imports
   `lit-html` and `cx.js`, both already in the graph.
-- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, so a native
-  `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times itself by
-  the tokens without loading `motion`. `/animation` does not repeat them.
-- `announce`, `teardownAnnouncer`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold
-  puts on the page around its components: a screen-reader message, its reset between tests, the link past
-  the navigation and the warning for a component nobody registered. Each is a leaf with small helpers
-  behind it. Together they add 1.9 kB to the gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not
-  call them has none of it.
+- `announce`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold puts on the page
+  around its components: a screen-reader message, the link past the navigation and the warning for a
+  component nobody registered. Each is a leaf with small helpers behind it. Together they add 1.9 kB to the
+  gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not call them has none of it.
+- `onRenderError` is where an application hears of a render error that an element contained (ADR-0045 §6).
+  Its handlers are in a set under a `Symbol.for` key on `globalThis`, so that `mount()` of
+  `@statebloom/testing`, which has no dependency on this package, can fail a test on such an error.
 
 The excluded names and their reasons:
 
+- `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `DEFAULT_TAG_PREFIX` and `iconClass` serve
+  hand-written elements and design systems, so they are on `/element`.
+- The `MOTION_*` timing tokens are on `/element` too. They live in the dependency-free `motion-tokens.ts`,
+  so a native `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times
+  itself by them without loading `motion`. On `/animation`, a page without a bundler would load it.
+- `unmountAnnouncer` resets the live regions between tests. It is on `/announcer`.
 - `MountHost`, `ReactiveController` and `ReactiveControllerHost` belong to the separate behavior-enhancement
-  path (`/controllers`). `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
-  from a `state()` factory, and code that declares a controller of its own imports that entry. The type of
-  the `scheduler` option, `UpdateScheduler`, is there too, beside the other host that takes one.
+  path (`/controllers`), with `MountHostFlushLoopError`, which only `MountHost` throws. `DefineViewHost`
+  extends `ReactiveControllerHost`, so its members stay callable from a `state()` factory, and code that
+  declares a controller of its own imports that entry. The type of the `scheduler` option,
+  `UpdateScheduler`, is there too, beside the other host that takes one.
 - `FormAssociation` and `FormViewHost`, which the types of `defineView` mention, are on `/forms` with the
   `formValue()` that makes the one and gives a component the other.
 - `AnchorController` and `AnimationController` load a package each (`/anchor`, `/animation`).
@@ -1076,7 +1057,7 @@ because the key up would go to another element.
 read it from `keymap` and `onSelectionChange`, so adding a listener changed the keys of the grid, and an
 element, whose listeners it cannot see, could not follow it.
 
-## vlist-header.ts, vlist-selection-column.ts
+## virtual-list-header.ts, virtual-list-selection-column.ts
 
 The list has the keys of the header row, for `createTable` too, since the header of a list can hold a
 checkbox. Each header that can be operated is registered with what a press does, and one set of keys
@@ -1095,7 +1076,7 @@ left the result unseen.
 The column has its own track in the row's inline `grid-template-columns`, so the widths an application
 gives do not change when it switches the column on.
 
-## vlist-columns.ts
+## virtual-list-columns.ts
 
 The header renders every cell, also when the rows do not. It renders once, and its cells then say where each
 column is, how wide, and whether CSS hides it, in both text directions, with gaps and with any track the
@@ -1113,7 +1094,30 @@ its own active, edited and focused cell.
 The columns that every row renders are one signal. A scroll that brings no other column into view changes
 nothing, and a new row renders its own cells alone.
 
-## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
+A pinned column (`VirtualListColumn.pinned`) sticks with `position: sticky`, so the browser moves it in step with the scroll,
+in the header and in rows that a transform places. Only the pinned columns that are declared first stick. The
+list could move the others, but then the order on the screen would no longer be that of `aria-colindex`, the
+keys and the application's own list. So a late one is reported (SB413) and left in its place.
+
+Gaps and padding belong to the theme, and a cell that passes behind would show in them. The pinned cells
+therefore stick side by side at the edge, each a pixel over the one before because widths are rounded, and they
+are as high as the row. They come to rest one after the other: until the last one sticks, the cells after it
+move along with it, so nothing passes before they have closed up.
+
+They need an opaque background, and a row's own cannot be told from the inside: `inherit` would take a
+transparent one, which forced colors leave transparent. So they read the token for that role, `--sb-surface`,
+with a system color behind it for a page without the tokens. A row of another color sets the token on itself. A
+property of the list's own would be one more public name for a role that has one (ADR-0046, §6).
+
+The room they cover is the grid's `scroll-padding-inline-start`. The browser uses it when it scrolls a focused
+control or typed text into view, and the list reads it for the active cell, so the two agree. It is dropped while
+a pinned cell itself has focus in it, since the browser takes a sticky cell for one that lies in that padding, and
+would scroll to get it out.
+
+The limit of half of the grid is the owner's choice (#662). It is compared with the width of the grid and not
+with that of the page, so zoom, a narrow window and a narrow panel need no rule of their own.
+
+## virtual-list-layout.ts, virtual-list-row-height.ts, virtual-list-scroll.ts
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
 row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
@@ -1165,15 +1169,48 @@ always tell the two apart. In a high grid a pixel of the scrollbar is less than 
 in a low grid a fast flick is more. A recent `wheel` or `touchstart` event decides between the two limits.
 
 After steps the scrollbar is not where the position maps to. `scrollTop` and `shift` are corrected together
-when nothing has scrolled for 120 ms and no finger is down, which moves no row. A write during a scroll
-would end the momentum of a finger. The first and last 1,000,000 px map one to one, so the wheel reaches
-both ends without a correction. A press compares the list's position and not `scrollTop`, so a correction
-does not cancel a tap.
+when nothing has scrolled for a second and no finger is down, which moves no row. A write during a scroll
+would end the momentum of a finger. In WebKit it also undoes a turn of the wheel that comes with it: with a
+wait of 120 ms, 27 of 120 turns that came 80 to 158 ms after another were lost. A relative write (`scrollBy`)
+and a write in an animation frame were tried, and lose turns too. Within four heights of the grid from an end
+the wait is still 120 ms, because `scrollTop` could run out there before the rows do. The first and last
+1,000,000 px map one to one, so the wheel reaches both ends without a correction. A press compares the list's
+position and not `scrollTop`, so a correction does not cancel a tap. The rows are laid out in the same task as
+the write: until they are, Firefox finds what is under the mouse at the new `scrollTop` among rows still drawn
+for the old one, and the click is lost. Firefox may also draw the rows a fraction of a pixel off after the
+write, which puts a mouse at the edge of a row over the next one. So a mouse that did not move, over a list that
+did not scroll, is released on the row it pressed, and only another release is hit-tested (#1018).
+
+A press acts on the row that was pressed or on none. Rows that arrive before the release change nothing while
+that row stays at its rank. When they move it, or leave its rank without data, the press is dropped: another
+row, or none, is under the mouse then, and a click must not open what the user did not aim at.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
 
-## growing-rows.ts, vlist-growing-model.ts
+## shortcuts.ts, shortcut-keys.ts
+
+Keyboard shortcuts of an application (#1015). The application says what a shortcut does and when it is
+allowed; this entry has the cases that are easy to get wrong.
+
+- **The list is a function that an effect runs.** WCAG 2.1.4 asks that a shortcut of one character can be
+  switched off or changed. With a function, a signal does both, and there is no second way to update a list.
+- **One listener on `window`, in the bubble phase.** A widget handles its keys first and calls
+  `preventDefault()`, which leaves the shortcut out. Several calls share the listener, so one press runs one
+  shortcut: the innermost scope wins, then the first in the list.
+- **A shortcut of the page stops at a modal dialog**, one of `DialogElement` (`open-modals.ts`) or one the
+  page opened with `showModal()`. For a scope, the dialog has to be outside the scope element and open: Firefox
+  and Safari leave the focus on an element of a dialog that closed.
+- **A character is matched by `event.key` and ignores Shift, AltGr and Option**, since they are how some layouts
+  write it. A digit is matched by `event.code`: on a French layout it needs Shift. A letter is matched by
+  `event.key`, and by `event.code` when the key wrote another script. The last letter typed tells whether a
+  key that wrote punctuation belongs to such a layout, because Q and W write some on a Hebrew one.
+- **`shift` before a character is refused.** `shift+?` would match on some layouts only.
+- **A sequence whose start is a shortcut is reported (SB414)**, and does not make the shorter one wait.
+- **`shortcutAria()` returns `undefined` for a sequence.** A space in `aria-keyshortcuts` separates two
+  shortcuts.
+
+## growing-rows.ts, virtual-list-growing-model.ts
 
 `rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with
 `enableGrowingRows()`. Few grids use it, and a no-build page fetches every module of the entry it imports, so
@@ -1247,9 +1284,12 @@ element remembers it and sets it again.
 
 Both answer how frameworks put an element together. React, Preact and Vue write `value="a"` as a property when
 the element has one of that name; a getter without a setter made React throw while rendering
-`<sb-radio value="a">` and Vue warn and drop it. A property that mirrors an attribute therefore always
-has a setter, which writes the attribute. Svelte looks for accessors on the prototype and writes a plain
-field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip` are accessors.
+`<sb-radio value="a">` and Vue warn and drop it. A property that takes what an attribute takes
+therefore always has a setter. It writes the attribute only where HTML reflects it (`disabled`;
+ADR-0041 §2), through `reflect-attribute.ts`; any other setter keeps the value in a field, so
+`connectedCallback` must not read the attribute again over it. Svelte looks for accessors on the
+prototype and writes a plain field as an attribute, so `placement` on `sb-popover` and on
+`sb-tooltip` are accessors.
 
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
 popup and finds neither waits for the next change to its children, once, and looks again.
@@ -1372,13 +1412,13 @@ Keyboard and focus for the Add and Remove controls come from real `<button type=
 
 The primitive reuses the sibling `formClasses.button`, `buttonOutline`, `buttonGhost` and `label` token strings rather than defining new styling. The built-in copy defaults ('Add' and `Remove item N`) are calm, neutral and non-coercive, following the project taxonomy.
 
-## overlays/command-element.ts
+## overlays/command.ts
 
 The module is the generic half of a command palette. An application keeps its command registry, its `formatShortcut(spec, isMac)` platform formatting, its i18n copy and its query debounce on its own side, and composes `<sb-command>` or `mountCommand()` for everything else. A host supplies each item as a label and already-formatted shortcut text, and runs what `item-activate` names.
 
 The input carries `label` as its `aria-label`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate option. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
 
-The results popup is a grid rather than a listbox for two reasons. Grid is a legitimate WAI-ARIA APG combobox popup type (the pattern permits `listbox`, `grid`, `tree` or `dialog`), and it is the right one here: each row carries more than one meaningful piece of content, a label and a keyboard shortcut or group, which is the condition under which APG points at `grid`. Because a combobox popup is taken to be a listbox unless the input says otherwise, the input sets `aria-haspopup="grid"`, and `aria-expanded` follows whether the grid is shown (it is hidden when nothing matches). Switching to listbox would also change what assistive technology announces for existing consumers, and `command-element.a11y.test.ts` pins the grid semantics. Keeping focus in the input, with active-descendant rather than roving tabindex, is what lets the user keep typing.
+The results popup is a grid rather than a listbox for two reasons. Grid is a legitimate WAI-ARIA APG combobox popup type (the pattern permits `listbox`, `grid`, `tree` or `dialog`), and it is the right one here: each row carries more than one meaningful piece of content, a label and a keyboard shortcut or group, which is the condition under which APG points at `grid`. Because a combobox popup is taken to be a listbox unless the input says otherwise, the input sets `aria-haspopup="grid"`, and `aria-expanded` follows whether the grid is shown (it is hidden when nothing matches). Switching to listbox would also change what assistive technology announces for existing consumers, and `command.a11y.test.ts` pins the grid semantics. Keeping focus in the input, with active-descendant rather than roving tabindex, is what lets the user keep typing.
 
 The active descendant waits for the user. The first result is highlighted from the start and Enter runs it, but `aria-activedescendant` appears only once the user has typed, pressed an arrow key or moved the pointer over a row, and goes again when the field loses focus. With it present on focus, NVDA and VoiceOver go straight to the first cell and never say that they are in a field to type in (#452). The APG pattern for a combobox with a grid popup sets it when the user moves into the popup, too.
 
@@ -1388,13 +1428,13 @@ The live region stays local and bypasses the shared announcer. The shared `annou
 
 Each row's button carries `data-highlighted` and `data-disabled` (ADR-0008 §2), the names the combobox and menu rows use. There is no `data-selected`: the highlight is the only state besides availability, and `aria-selected` repeats it for assistive technology. The shipped classes stay, so a consumer that restyles keys off the attributes and nobody's existing rendering changes.
 
-## overlays/context-menu-element.ts
+## overlays/context-menu.ts
 
 `ContextMenuElement` and `MenuElement` follow the same WAI-ARIA APG Menu Button contract: `aria-haspopup="menu"` and `aria-expanded` on the trigger where its role allows them, `role="menu"` content, roving-tabindex `role="menuitem"` children, Escape, outside-click and Tab dismissal, and activation that runs the item, closes, and restores focus. The deltas from `MenuElement` are the open trigger (`contextmenu`, a click, a touch or pen long press and the keyboard equivalents), the anchor reference (a point for right-click, the trigger box for keyboard), and trigger focusability (the trigger is a target area that need not be a button). The light-DOM contract has the same shape as `<sb-menu>` with different attribute names, so one page can host a dropdown and a context menu without collision.
 
 Trigger role. `role="button"` is written only on a plain trigger: an element HTML gives no role or `generic` (`<div>`, `<span>`, `<canvas>`), with no `role` attribute and no control inside. A button's children are presentational, so on a card the role could hide the links and buttons in it, and on a `<tr>` it would replace the row semantics (WCAG 1.3.1 and 4.1.2). Every other trigger keeps its role and children and only becomes focusable; the pointer, long-press and keyboard paths, Enter and Space included, are the same on it. A custom element counts as not plain, because it may set its role through `ElementInternals`, which cannot be read from outside. Controls can arrive after connect (a nested custom element upgrades, a view re-renders), so a `MutationObserver` on a plain trigger adds or removes the role as they come and go; a `WeakSet` records which roles the element wrote, so it never removes the author's.
 
-`aria-haspopup` and `aria-expanded` are written only on a role that supports both; on a generic element or a list item they are invalid and assistive technology may ignore them. `combobox`, `treeitem` and `row` are left out although ARIA allows `aria-expanded` there: on those it describes the listbox or the child rows, and stays the author's. `data-context-menu-open` is on every trigger while its menu is open, so a style does not depend on the role. It is not `data-state`, which authors use on rows for selection.
+`aria-haspopup` and `aria-expanded` are written only on a role that supports both; on a generic element or a list item they are invalid and assistive technology may ignore them. `combobox`, `treeitem` and `row` are left out although ARIA allows `aria-expanded` there: on those it describes the listbox or the child rows, and stays the author's. `data-context-menu-state="open"` or `"closed"` is on every trigger (not `data-state`, which the author may use on a row), so a style does not depend on the role. It is the hook of every open trigger (ADR-0008); a row that an author also marks for selection needs another attribute for that.
 
 A trigger that keeps its role does not say that it has a menu, so it should have a visible menu button that calls `show()`. The element does not generate one: its place, look and label are the author's.
 
@@ -1406,15 +1446,15 @@ From code. `show(point?)` and `close()` are the pair every overlay element names
 
 Keyboard access. A right-click-only affordance is a WCAG 2.1.1 keyboard failure, because there is otherwise no path to a context menu without a pointer. Windows and Linux keyboards carry a dedicated physical ContextMenu key (`KeyboardEvent.key === 'ContextMenu'`); `Shift+F10` is the near-universal software equivalent, works on keyboards without the dedicated key, and is what most desktop apps document. Real Chromium and Firefox also synthesize a native `contextmenu` event for these two key combinations, as if the mouse had right-clicked near the focused element. The element does not special-case that synthesis: `onContextMenu` tolerates being invoked while already open, closing and reopening at the new reference and never leaving a stale menu at a different position, so a browser that fires both a keydown and a synthesized `contextmenu` for one keypress just repositions harmlessly to a near-identical anchor. jsdom and happy-dom never perform that synthesis, so the unit suite exercises the keyboard path through keydown alone; `onTriggerKeydown` is not redundant with `onContextMenu` even though a real browser sometimes fires both.
 
-Anchoring. A dropdown menu anchors to its trigger element; a context menu anchors to the pointer's coordinates. `AnchorController` is the single import site for `@floating-ui/dom` (`design_system_authoring.md` §5b): no primitive may import `computePosition` or `autoUpdate` directly, so hand-rolling `position: fixed` at the click coordinates is not an option. It would also lose `flip`/`shift` viewport-collision handling, which right-click positions need more than a trigger-anchored dropdown does, since a click near the viewport edge is common while a trigger's own box rarely sits flush against it. floating-ui's idiom for positioning against a point is a virtual element: a plain object exposing `getBoundingClientRect()` (https://floating-ui.com/docs/virtual-elements), which `computePosition` and `autoUpdate` accept natively (`ReferenceElement = Element | VirtualElement`). `AnchorControllerOptions.reference` therefore accepts `() => (HTMLElement | VirtualElement) | null`, and the element picks the shape per open. The controller's middleware has no branch on reference shape, so `flip` and `shift` keep the menu inside the viewport for a pointer anchor too. The keyboard paths have no pointer position, so the focused element's box is the standard fallback, the same anchor a dropdown menu uses.
+Anchoring. A dropdown menu anchors to its trigger element; a context menu anchors to the pointer's coordinates. `AnchorController` is the single import site for `@floating-ui/dom` (`design-system-authoring.md` §5b): no primitive may import `computePosition` or `autoUpdate` directly, so hand-rolling `position: fixed` at the click coordinates is not an option. It would also lose `flip`/`shift` viewport-collision handling, which right-click positions need more than a trigger-anchored dropdown does, since a click near the viewport edge is common while a trigger's own box rarely sits flush against it. floating-ui's idiom for positioning against a point is a virtual element: a plain object exposing `getBoundingClientRect()` (https://floating-ui.com/docs/virtual-elements), which `computePosition` and `autoUpdate` accept natively (`ReferenceElement = Element | VirtualElement`). `AnchorControllerOptions.reference` therefore accepts `() => (HTMLElement | VirtualElement) | null`, and the element picks the shape per open. The controller's middleware has no branch on reference shape, so `flip` and `shift` keep the menu inside the viewport for a pointer anchor too. The keyboard paths have no pointer position, so the focused element's box is the standard fallback, the same anchor a dropdown menu uses.
 
 Trigger focusability. A dropdown trigger is normally a real `<button>`; a context-menu trigger is conceptually the target area (a table row, a canvas, a card), which is often not a native interactive element. The Shift+F10 and ContextMenu-key path needs DOM focus on something to receive the keydown, so the target must be focusable. An already-focusable trigger, a real button or one the caller gave a tabindex, is left untouched. `aria-controls`, and `aria-haspopup` and `aria-expanded` where the role allows them, go on that same element rather than a wrapping container because it is the one focusable target-area node; splitting the ARIA state onto a non-focusable ancestor would disconnect it from the element that receives focus and the keydown. `MenuElement` applies the same reasoning to its button trigger.
 
-Disabled items are enforced by the shared behavior in `menu-tree.ts`: Enter and Space never activate a disabled item, a pointer click on one is stopped in the capture phase before the caller's handler, and it stays in the roving-tabindex sequence (present, inspectable, inert), like `CommandItem.disabled` in `command-element.ts`.
+Disabled items are enforced by the shared behavior in `menu-tree.ts`: Enter and Space never activate a disabled item, a pointer click on one is stopped in the capture phase before the caller's handler, and it stays in the roving-tabindex sequence (present, inspectable, inert), like `CommandItem.disabled` in `command.ts`.
 
 Checkable items and type-ahead live in `menu-level.ts`, so all three menus share them. An item the caller marks `role="menuitemcheckbox"` or `role="menuitemradio"` keeps that role (`ensureMenuItemRole` gives every other item `menuitem`), and activating it neither closes the menu nor moves focus to the trigger; `aria-checked` stays the caller's, as `aria-disabled` does. Type-ahead (`MenuTypeAhead`) matches a printable character against the start of each item's label (`aria-label`, else its text without `aria-hidden` children), starting after the current item so a repeated letter cycles; a run of different letters within 700 ms is matched as a prefix. Ctrl, Meta and Alt chords are ignored, and Space still activates. Disabled items are matched too, since they stay in the roving sequence.
 
-No live region. Opening moves real DOM focus onto the first menu item, and a screen reader's own handling of `role="menu"`, `aria-haspopup` and roving focus announces that transition, as with `menu-element.ts`. A redundant `announce()` call would speak it twice.
+No live region. Opening moves real DOM focus onto the first menu item, and a screen reader's own handling of `role="menu"`, `aria-haspopup` and roving focus announces that transition, as with `menu.ts`. A redundant `announce()` call would speak it twice.
 
 ## overlays/dismissable-layers.ts
 
@@ -1424,7 +1464,7 @@ A layer passes the key on when the focus is in something unrelated, so a search 
 
 A menu closes when the focus goes to something outside its element, as a popover and a select do (#806). Focus going to nothing or to an element around the menu keeps it open: that is a click on something that takes no focus, or the window losing it. Escape closes such a menu through the list above, since no key reaches its popup then. The handler of an item that opens a dialog or focuses a field moves the focus out itself, so the menu is closed by the time the click reaches it, and it does not take the focus back.
 
-## overlays/menubar-element.ts
+## overlays/menubar.ts
 
 A menubar is a row of top-level commands with roving tabindex across the row and lateral ArrowLeft/ArrowRight traversal between dropdowns while one is open. That lateral traversal is what makes it a single composite widget rather than several independent, adjacent `MenuElement`s.
 
@@ -1440,21 +1480,21 @@ A top item with no popup is a command. Enter and Space call its `click()`, so it
 
 In all three menus one press of Enter or Space acts once (#865). The first keydown opens the menu and moves the focus into it, so the repeats of a held key arrive at the first item and would run it; after an item ran, they arrive at the trigger and would open the menu again. Both ignore a repeated keydown. The arrow keys still repeat.
 
-Why not `RovingTabindexController`. `roving-tabindex-controller.ts` implements the WAI-ARIA Listbox pattern by default, and its role options cover flat sets such as a toolbar. A menubar also needs `aria-expanded` and submenus, which it has no concept of; it does not wrap, while APG menubars do; and it has no hook for opening a menu on arrow-move or for lateral traversal between adjacent open dropdowns, which is the hard part of this primitive. `menu-element.ts` makes the same call for its single-level roving highlight.
+Why not `RovingTabindexController`. `roving-tabindex-controller.ts` implements the WAI-ARIA Listbox pattern by default, and its role options cover flat sets such as a toolbar. A menubar also needs `aria-expanded` and submenus, which it has no concept of; it does not wrap, while APG menubars do; and it has no hook for opening a menu on arrow-move or for lateral traversal between adjacent open dropdowns, which is the hard part of this primitive. `menu.ts` makes the same call for its single-level roving highlight.
 
 The menubar-distinguishing behavior. With a menu open, ArrowLeft and ArrowRight do not move the roving highlight inside that menu, which is ArrowUp and ArrowDown's job; they close the current top-level dropdown and open the adjacent one, wrapping. APG treats this lateral hop as the point of the composite widget. The rule that resolves the "ArrowRight also opens a submenu" ambiguity at every depth follows the Windows, macOS and GTK convention: the open-direction key opens the highlighted item's submenu when it has one, and only otherwise does depth matter. At depth 0 the key hops laterally; deeper, the open submenu has nowhere further to go. The close-direction key steps out one level and returns focus to the owning item, or hops to the previous top-level menu at depth 0.
 
-RTL. Only the inline axis inverts (`design_system_authoring.md` §5j, rule 4). Direction is resolved per keystroke and never cached, so a runtime `dir` flip or a `dir="ltr"` island takes effect immediately, as in `ui/tabs.ts`. Three things invert together: closed-menubar roving traversal, the lateral hop, and the submenu open and close keys. ArrowUp, ArrowDown, Home and End never invert, because they follow the block axis and reading order. `menubar-element.rtl.test.ts` asserts the non-inverting keys explicitly, per §5j's warning that an inversion-only suite would pass even if the wrong axis had been flipped.
+RTL. Only the inline axis inverts (`design-system-authoring.md` §5j, rule 4). Direction is resolved per keystroke and never cached, so a runtime `dir` flip or a `dir="ltr"` island takes effect immediately, as in `ui/tabs.ts`. Three things invert together: closed-menubar roving traversal, the lateral hop, and the submenu open and close keys. ArrowUp, ArrowDown, Home and End never invert, because they follow the block axis and reading order. `menubar.rtl.test.ts` asserts the non-inverting keys explicitly, per §5j's warning that an inversion-only suite would pass even if the wrong axis had been flipped.
 
-Submenu placement is a separate, positioning-level RTL decision. `AnchorController`'s `placement` option accepts a getter for values known only after connect, so a direction-aware value is all that is needed, but it is not automatic. floating-ui's `isRTL` platform check mirrors the cross-axis alignment suffix on `top` and `bottom` placements, which is why the top-level `'bottom-start'` needs no RTL handling, as in `menu-element.ts` and `context-menu-element.ts`. `'left'` and `'right'` are physical main-axis values floating-ui does not swap: in `@floating-ui/core`'s `computeCoordsFromPlacement`, only the cross-axis code paths read `platform.isRTL`. Choosing the physical side per direction is `menu-tree.ts`'s job.
+Submenu placement is a separate, positioning-level RTL decision. `AnchorController`'s `placement` option accepts a getter for values known only after connect, so a direction-aware value is all that is needed, but it is not automatic. floating-ui's `isRTL` platform check mirrors the cross-axis alignment suffix on `top` and `bottom` placements, which is why the top-level `'bottom-start'` needs no RTL handling, as in `menu.ts` and `context-menu.ts`. `'left'` and `'right'` are physical main-axis values floating-ui does not swap: in `@floating-ui/core`'s `computeCoordsFromPlacement`, only the cross-axis code paths read `platform.isRTL`. Choosing the physical side per direction is `menu-tree.ts`'s job.
 
 Disabled items. `aria-disabled` is checked at the single choke point every open path (keyboard, click, hover) funnels through, the `isMenuItemDisabled(owner)` guard in `MenuTree.open`, so a disabled item never opens a submenu it owns. Enter, Space and pointer clicks never activate a disabled leaf item because the capture-phase click listener in `menu-tree.ts` calls `stopPropagation`: capture always reaches an ancestor before its descendant target, so it runs before the item's own bubble-phase listener. A disabled item stays reachable by keyboard, following APG's requirement to keep it discoverable in the tab sequence, as in `MenuElement` and `ContextMenuElement`. When a lateral hop lands on a top-level item that cannot open (it is disabled, or owns no menu), `#openTopMenu` still closes the open menu and focuses that item, so the roving tab stop, the focused element and the open menu never disagree.
 
-No live region. As in `context-menu-element.ts`, opening and closing moves real DOM focus, and native `role="menu"`, `role="menuitem"`, `aria-expanded` and roving-focus handling announce the transition. There is no discrete, focus-independent event to narrate, unlike `announcer.ts`'s use cases such as a toast or a form error.
+No live region. As in `context-menu.ts`, opening and closing moves real DOM focus, and native `role="menu"`, `role="menuitem"`, `aria-expanded` and roving-focus handling announce the transition. There is no discrete, focus-independent event to narrate, unlike `announcer.ts`'s use cases such as a toast or a form error.
 
 Styling. Like `MenuElement` and `ContextMenuElement`, the element renders no markup and ships no default classes. Consumers, the gallery entry among them, supply their own look with the same bridged app-level utility classes (`bg-surface`, `border-border`, `data-[highlighted]:bg-accent-soft` and so on) the menu and context-menu gallery sections use. Appearance keys off the ADR-0008 `data-state` and `data-highlighted` seams the element writes.
 
-## overlays/overlay-element.ts
+## overlays/dialog.ts
 
 Small-viewport containment. The height cap is a height constraint, so it is not gated on a width breakpoint: a viewport that is short but narrow (a phone, a zoomed desktop window, mobile landscape) needs it most, or long dialog content pushes past the bottom of the viewport with no way to reach it. An `inline-start`/`inline-end` drawer is full height, so its cap is `100dvh` itself; the centred surface and the `block-end` sheet stop 2rem and the safe-area insets short of it. Edge drawers also reset the UA's `margin: auto` and the inset opposite their edge (`packages/ui/DESIGN.md`, "drawer.ts").
 
@@ -1462,11 +1502,11 @@ The cap is an inline `max-height` written through the CSSOM (never a `style` att
 
 The content region owns scrolling while the `<dialog>` stays fixed. The dialog is a fixed-max-height flex column whose header (title and close, `shrink-0`) never scrolls out of reach, followed by the content region, the one scroll surface, and the `footer`, when there is one, which stays in view too. The region is wider than its content by the room of a focus ring, taken back with a negative margin, so that its `overflow` cuts no ring (#535), and `scroll-padding` keeps that room when focus scrolls to a control. `min-h-0` is required because a flex child's default `min-height: auto` refuses to shrink below its content's natural height, which would push the dialog past its own `max-height` instead of scrolling internally.
 
-A header and footer that leave little room scroll too. A long title or description on a short viewport (400% zoom) would fill the capped dialog and leave the content region no height, with the end of the header cut off. When the region would get less than 96px, `data-overlay-stacked` goes on the dialog and the region: the dialog becomes the only scroller, and the header and footer scroll with the body. While the dialog scrolls, the region is the Tab stop, and its arrow keys scroll the dialog, because `<dialog>` itself must not have a `tabindex`. The test compares header and footer with the height cap, which is the same in both layouts, so the two cannot alternate. A `ResizeObserver` on the dialog, its header and its footer repeats it while the dialog is open. A media query cannot replace it, since it does not know the height of the header.
+A header and footer that leave little room scroll too. A long title or description on a short viewport (400% zoom) would fill the capped dialog and leave the content region no height, with the end of the header cut off. When the region would get less than 96px, `data-dialog-stacked` goes on the dialog and the region: the dialog becomes the only scroller, and the header and footer scroll with the body. While the dialog scrolls, the region is the Tab stop, and its arrow keys scroll the dialog, because `<dialog>` itself must not have a `tabindex`. The test compares header and footer with the height cap, which is the same in both layouts, so the two cannot alternate. A `ResizeObserver` on the dialog, its header and its footer repeats it while the dialog is open. A media query cannot replace it, since it does not know the height of the header.
 
 While the content region scrolls, it is a Tab stop, so it is reachable and scrollable by keyboard (arrow keys, Page Down, Space) even when none of its descendants are focusable: a scrollable region with no focusable content is a keyboard dead end in some browsers, and making the scrolling container itself a tab stop is the SCR29-style technique. While nothing scrolls it has no `tabindex` and no role, where it would be an extra stop that does nothing, and in an alert dialog without a body an empty one. `scroll-stop.ts` watches this, as it does for a popover, so late content, larger text and a smaller window make the stop when they make the region scroll, and a focused region keeps it. It is a Tab stop, so it is one of the stops the focus trap moves through. It is a `role="group"` without a name; `region` would add a landmark inside the dialog. It was labelled by the dialog title until #453: when a dialog opens with the focus inside a named group, VoiceOver with Safari says the group's name and leaves out the dialog's role, title and message, so an alert dialog was heard as a button in a group. Any name does it. An unnamed group and no role at all were both read in full, and NVDA reads the three alike. The initial-focus lookup searches only the region's descendants, excluding the region itself, so it does not change which element receives initial focus.
 
-Finding actual Tab stops. The focus trap's stops and the initial focus come from `tabbable.ts`, shared with `popover-element.ts`: a broad candidate selector (links, buttons, form controls, `summary`, `[contenteditable]`, `[tabindex]` and the rest), filtered by a test of each element: `tabIndex` of 0 or more (an editing host without a `tabindex` counts as 0), enabled, outside `inert`, and passing `checkVisibility()`. Hidden inputs are excluded. `checkVisibility()` is false inside `hidden`, `display: none`, a closed `<details>` and `visibility: hidden`. A selector cannot see any of those, and a stop that is not a real Tab stop (a combobox's hidden input) would be focused by the trap or, as an end, never reached. `tabOrder` puts them in the browser's sequential order: positive `tabindex` values first, ascending, and a named radio group as one stop (its checked button, or its first going forward and its last going back).
+Finding actual Tab stops. The focus trap's stops and the initial focus come from `tabbable.ts`, shared with `popover.ts`: a broad candidate selector (links, buttons, form controls, `summary`, `[contenteditable]`, `[tabindex]` and the rest), filtered by a test of each element: `tabIndex` of 0 or more (an editing host without a `tabindex` counts as 0), enabled, outside `inert`, and passing `checkVisibility()`. Hidden inputs are excluded. `checkVisibility()` is false inside `hidden`, `display: none`, a closed `<details>` and `visibility: hidden`. A selector cannot see any of those, and a stop that is not a real Tab stop (a combobox's hidden input) would be focused by the trap or, as an end, never reached. `tabOrder` puts them in the browser's sequential order: positive `tabindex` values first, ascending, and a named radio group as one stop (its checked button, or its first going forward and its last going back).
 
 The trap moves focus on every Tab (#232). `#handleKeydown` calls `preventDefault()` on every Tab and Shift+Tab inside the dialog and focuses the next or previous stop in its own list, wrapping at the ends (`nextTabStop`; from an element not in the list, such as a `tabindex="-1"` row, the nearest stop after or before it in document order). An earlier trap intercepted only Tab on the last stop and Shift+Tab on the first and left every other press to the browser, which holds only while the browser's Tab visits the same stops. With macOS keyboard navigation off (the default), Safari's Tab reaches only text fields and lists and Option+Tab reaches every control, so in a dialog of buttons Tab never landed on an end and one press left the dialog. Owning every press makes containment independent of the platform's Tab. The trade-offs: in that Safari mode Tab inside a modal now reaches its buttons and links as Option+Tab does (focus cannot otherwise reach them without a pointer, and an APG modal cycles through all of its controls); Option+Tab is handled the same way; Ctrl+Tab and Cmd+Tab are left to the browser. A press an inner trap already claimed (`defaultPrevented`, such as `<sb-date-picker>`'s calendar inside the dialog, which listens on its own element so it runs first) is left alone. Controls in a shadow root are not stops; nothing in StateBloom renders into one.
 
@@ -1476,7 +1516,7 @@ A field that restores its caret gets the initial focus two frames later (#461). 
 
 A field that controls a selected row waits the same two frames (#468). The first row of `sb-command` has `aria-selected="true"` from the start. When the dialog appears, Chrome reports each selected row in it as a new selection, and NVDA answers a selection inside what the focused field controls (`aria-controls`) by dropping its speech and saying the row, so the dialog and the field were never heard. The report and the focus came together; two frames later the report is over. Measured with NVDA and Chrome, five openings each: leaving `aria-selected` or `aria-controls` out until the user moves works too but changes the semantics; setting `aria-selected` later only moves the interruption; restoring `aria-controls` after 250 ms is too early and after 500 ms is not, which is a race. A dialog that StateBloom does not open keeps the interruption.
 
-Focus restore runs once per open: after a close by the user, when `open` is cleared from code, when a required option is taken away and on removal while open: to the element focused before the dialog opened when it is still in the document and takes focus, else to `fallbackFocus()`, else to the main landmark. `fallbackFocus` is a function because the element it names often exists only after the change the dialog made (the row after a deleted one). The main landmark is the default because it puts a screen reader's reading position at the page's content rather than at the top of `<body>`; a `<main>` without a `tabindex` gets `tabindex="-1"` until it loses focus, since removing it while focused would drop focus again, and focus does not scroll it. A close releases the scroll lock before `overlay-close`, so a listener that removes the element does not restore focus from `disconnectedCallback`; the close restores it once the event has been dispatched.
+Focus restore runs once per open: after a close by the user, when `open` is cleared from code, when a required option is taken away and on removal while open: to the element focused before the dialog opened when it is still in the document and takes focus, else to `fallbackFocus()`, else to the main landmark. `fallbackFocus` is a function because the element it names often exists only after the change the dialog made (the row after a deleted one). The main landmark is the default because it puts a screen reader's reading position at the page's content rather than at the top of `<body>`; a `<main>` without a `tabindex` gets `tabindex="-1"` until it loses focus, since removing it while focused would drop focus again, and focus does not scroll it. A close releases the scroll lock before `dialog-close`, so a listener that removes the element does not restore focus from `disconnectedCallback`; the close restores it once the event has been dispatched.
 
 Page scroll lock. A modal `<dialog>` does not stop the page behind it scrolling, so each open overlay holds one count of a lock that writes `overflow: hidden` on the root element; the first holder saves the author's inline value and the last release restores it. Hiding the overflow removes a classic (space-taking) scrollbar, which would widen the page and shift it sideways on every open and close. When the page shows one (`innerWidth` above the root's `clientWidth`), the first holder also writes `scrollbar-gutter: stable` on the root and the last release puts back the author's inline value. The gutter reserves the space for the viewport itself, so in-flow, sticky and `position: fixed` content all stay put. The alternative, a `padding-inline-end` of the measured scrollbar width, keeps in-flow and sticky content still but lets fixed content (a header with `right: 0`) move by the scrollbar's width, since padding on the root does not change the viewport fixed content is placed against. Overlay scrollbars take no space, so nothing is written for them; writing the gutter then would add a gap that was not there. `scrollbar-gutter` is Baseline newly available and sits behind a capability check (`'scrollbarGutter' in style`) with a row in the expiry ledger; an engine without it keeps the shift.
 
@@ -1484,19 +1524,19 @@ The close button is 32×32 CSS px, never under `--sb-target-min` (44px with a co
 
 `flex` and `flex-col` are gated behind Tailwind's `open:` variant (`open:flex open:flex-col`, that is `&[open]`). Chromium's UA stylesheet hides an unopened `<dialog>` with a plain `dialog { display: none; }` type-selector rule; any class selector outranks that on specificity and would keep the dialog laid out, and so hit-testable and visible, after `dialog.close()` removes `open`. Scoping the display utilities to `[open]` avoids the specificity fight: while closed, no author rule sets `display`, so the UA's own `dialog[open] { display: block }` and `dialog { display: none; }` pair governs.
 
-Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `open` cleared from code, removal while open) before `overlay-close` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster-element.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close. The second `showModal()` for a field that restores its caret puts the dialog above the toast stack in the top layer without changing which modal is topmost, so `notifyOpenModals(true)` tells the followers and the toaster shows its stack again (#864).
+Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `open` cleared from code, removal while open) before `dialog-close` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close. The second `showModal()` for a field that restores its caret puts the dialog above the toast stack in the top layer without changing which modal is topmost, so `notifyOpenModals(true)` tells the followers and the toaster shows its stack again (#864).
 
-`open` is a state both sides write (ADR-0041 §6). The dialog opens in the first render that has `open`, `heading` and `body`, so an element that is set up before it is inserted opens as it is inserted, which `dialog()` relies on. Clearing `open` from code closes in the same call, unlike other writes: focus is back when the call returns, and a pending `beforeClose` is dropped. A close by the user keeps `open` true until `beforeClose` has settled, because the dialog is still there and still modal; then it closes the dialog, clears `open`, fires `overlay-close` and restores focus. Focus comes last so that a listener can put the element that `fallbackFocus` names into the page. A disconnected element closes its dialog but keeps `open`, so moving it in the page shows it again.
+`open` is a state both sides write (ADR-0041 §6). The dialog opens in the first render that has `open`, `heading` and `body`, so an element that is set up before it is inserted opens as it is inserted, which `openDialog()` relies on. Clearing `open` from code closes in the same call, unlike other writes: focus is back when the call returns, and a pending `beforeClose` is dropped. A close by the user keeps `open` true until `beforeClose` has settled, because the dialog is still there and still modal; then it closes the dialog, clears `open`, fires `dialog-close` and restores focus. Focus comes last so that a listener can put the element that `fallbackFocus` names into the page. A disconnected element closes its dialog but keeps `open`, so moving it in the page shows it again.
 
-Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the `AnimatePresence`-equivalent contract in design_system_authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `drawer()` owns its keyframes and its `AnimationController` in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
+Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the `AnimatePresence`-equivalent contract in design-system-authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `openDrawer()` owns its keyframes and its `AnimationController` in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
 
-## overlays/popover-element.ts
+## overlays/popover.ts
 
 Scrolling by keyboard. Popover content may hold only text, or text after its last control, so while it scrolls the content is a Tab stop. It already has the `dialog` role and a name, so the stop is announced. The `tabindex` is absent while nothing scrolls, where it would be an extra stop that does nothing, and an author's own `tabindex` is left alone. Content with a `menu`, `listbox`, `grid` or `tree` role gets none: its items take focus and scroll it.
 
 ## overlays/select.ts
 
-Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from its own properties, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design_system_authoring.md §5d.
+Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from its own properties, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design-system-authoring.md §5d.
 
 The trigger shows its label from an open shadow root, the only one in the package (ADR-0017, profile 4). The author's text is the placeholder and has to give way to the label, but an element never changes its author's nodes (ADR-0041 §4), and CSS can hide elements and not text. The shadow root has manual slots for the author's elements and one text node, a copy of the author's text or the label. The text itself is never slotted, because Firefox drops the touch events of a tap on slotted text. The accessibility trees of Chromium, Firefox and WebKit are the same as when the label was written into the light DOM.
 
@@ -1504,7 +1544,7 @@ The root owns all state: the selected value or values, open, the highlighted val
 
 DOM focus stays on the trigger the whole time, like `ComboboxElement` and the APG Select-Only Combobox pattern, because focus never enters the popover; that is why the active option is tracked with `aria-activedescendant` rather than roving tabindex. `AnchorController` is the single floating-ui site, and the root starts and stops it as the listbox opens and closes.
 
-A disabled option can be highlighted by the keyboard but not selected, the rule every popup list here follows (APG, "Focusability of disabled controls"; design_system_authoring.md §"reach"), so a user can discover the option and hear that it is unavailable. Opening therefore highlights the first selected option even when it is disabled. Type-ahead on a closed single select selects its match, so there alone it passes over disabled options. Tab and Alt+ArrowUp close the list even when the highlighted option cannot be committed.
+A disabled option can be highlighted by the keyboard but not selected, the rule every popup list here follows (APG, "Focusability of disabled controls"; design-system-authoring.md §"reach"), so a user can discover the option and hear that it is unavailable. Opening therefore highlights the first selected option even when it is disabled. Type-ahead on a closed single select selects its match, so there alone it passes over disabled options. Tab and Alt+ArrowUp close the list even when the highlighted option cannot be committed.
 
 `asChild` is not supported, a rejected alternative in ADR-0010. In custom elements the part element already is the re-taggable composable unit, so React's "merge props onto an arbitrary child" escape hatch solves a problem light-DOM custom elements do not have.
 
@@ -1516,13 +1556,13 @@ Persistence exists because a consequential, recovery-relevant failure must not v
 
 The shape is an explicit `ToastOptions.persistent` boolean. A magic duration such as `{ duration: Infinity }` would obscure the intent. A reader of that call site would have to know the toaster's internals to realize `Infinity` means "never auto-dismiss" rather than "very long", while a named `persistent` field says what it means. Persistence is not a new `ToastType` because it is orthogonal to success and error: a third union member (`'critical'`) would force every switch over `ToastType` to grow a case for a duration concept unrelated to the toast's kind. Leaving `persistent` optional keeps one- and two-argument `toast.success` calls auto-dismissing. An `error` toast and a toast with an `action` also stay until dismissed unless the call sets an explicit `duration`: a user who reaches a toast from the keyboard (F6) or on a touch screen needs time to read it and to reach its action (WCAG 2.2.1). They keep their role-based announcement; the toaster treats them like a persistent toast only for layout, so one that stays does not starve the queue.
 
-`toast.critical()` exists because a raw `{ persistent: true }` option is easy to reach for on a merely annoying error too; a named entry point marks the critical, recovery-relevant failure. The cross-primitive policy is in guides/design_system_authoring.md.
+`toast.critical()` exists because a raw `{ persistent: true }` option is easy to reach for on a merely annoying error too; a named entry point marks the critical, recovery-relevant failure. The cross-primitive policy is in guides/design-system-authoring.md.
 
 Retraction. A persistent toast must stay until dismissed or until the underlying condition resolves, for example a failed sync recovering on its own, and the second half needs a programmatic path. `emit()` returns the new toast's id, and a second, independent channel carries `toast.retract(id)` calls to the toaster. The element routes a persistent toast's speech through `announce()`, keeping that responsibility and its imports out of the bus.
 
 Buffering. A toast emitted while no toaster is connected (during boot, a route change, or while a toaster is being moved) would otherwise vanish while `emit` still returned an id, and a failure notice such as "Could not save: connection lost" is exactly what the user must see. Later subscribers see only toasts emitted after they subscribe. The buffer is bounded so a page that never mounts a toaster cannot leak, and an entry past the age limit no longer describes what the user is doing. A console warning instead of buffering would reach only a developer, leaving the user without the failure notice.
 
-## overlays/toaster-element.ts
+## overlays/toaster.ts
 
 Speech. Every toast is spoken through `announce()`, once, when it becomes visible: an error assertively, a success politely. A live region inserted together with its text is often silent (WCAG 4.1.3), and a toast is exactly that, a new element carrying its message. The `announce()` regions are in the page before any text is written to them, and the toaster mounts them with `mountAnnouncer()` when it connects, so the first toast does not race the regions' own insertion. A wrapper live region on the stack would also exist ahead of its text, but it would speak the dismiss button and every removal with it, and would leave a paired durable surface to speak the same failure a second time.
 
@@ -1536,22 +1576,22 @@ The `duration` attribute. WCAG 2.2.1 lets a time limit stand when the user can t
 
 Repeats and the bound (#759). A retry or poll loop that calls `toast.error('Sync failed')` would fill the queue with toasts that never expire, to be dismissed one at a time. A toast that equals one in the queue joins it, and is not announced again. Equal includes `duration` and `persistent`, so that a toast with a timer never stands in for one that has to stay. One with an action never joins: two "Archived" toasts undo two different things. Every id a call returned retracts the joined toast, because a loop keeps the first id or the last and the user sees one notice. The toaster remembers the last 1,000 such ids and always the first. A repeat gives a toast on screen its full time again only while nothing else waits, or a loop would keep the others from the screen. Distinct messages are capped at the number the bus buffers. A persistent toast is never dropped, since it reports something that still holds.
 
-Focus not obscured. At 320 by 256 CSS px (1280 by 1024 at 400% zoom) a toast at the top can cover a focused button completely (WCAG 2.4.11). Scroll padding on the page is not a fix the toaster can make: which element scrolls is the application's choice, and padding does nothing for a control that cannot scroll away, such as one at the very top of the page. Moving the stack, which is out of flow, changes no layout of the page. It moves once and stays, rather than returning when focus moves on, so it does not jump on every Tab. The trigger is more than half of the control and not all of it, because a sliver of a button does not show which one has focus. Only `:focus-visible` counts: a pointer user's toast stays at the top. An `IntersectionObserver` cut down to the stack's box reports a control that gets under it later, through a scroll or a drawer sliding in, without a listener on every scroll. `toaster-element.obscured.test.ts` measures this with `elementFromPoint`.
+Focus not obscured. At 320 by 256 CSS px (1280 by 1024 at 400% zoom) a toast at the top can cover a focused button completely (WCAG 2.4.11). Scroll padding on the page is not a fix the toaster can make: which element scrolls is the application's choice, and padding does nothing for a control that cannot scroll away, such as one at the very top of the page. Moving the stack, which is out of flow, changes no layout of the page. It moves once and stays, rather than returning when focus moves on, so it does not jump on every Tab. The trigger is more than half of the control and not all of it, because a sliver of a button does not show which one has focus. Only `:focus-visible` counts: a pointer user's toast stays at the top. An `IntersectionObserver` cut down to the stack's box reports a control that gets under it later, through a scroll or a drawer sliding in, without a listener on every scroll. `toaster.obscured.test.ts` measures this with `elementFromPoint`.
 
 F6. Nothing on screen shows the key. The notifications region carries `aria-keyshortcuts="F6"` for assistive technology that reads it, and the README asks the application to list the key in its own keyboard help.
 
-The English default for aria-labels, or the host-configured provider, resolves through the overlay-messages seam, and registration through `defineToaster` rather than a module-load side effect, the same seam `OverlayElement` uses.
+The English default for aria-labels, or the host-configured provider, resolves through the overlay-messages seam, and registration through `defineToaster` rather than a module-load side effect, the same seam `DialogElement` uses.
 
-Modal dialogs. Under `<body>`, a toast is unusable while `dialog()` or `drawer()` is open. The HTML "blocked by a modal dialog" rule makes everything outside an open modal `<dialog>` inert, so its Undo and Dismiss buttons are dead and the hover and focus pauses cannot engage. The dialog's `::backdrop` paints over it, and Chromium and VoiceOver leave content outside the modal out of the accessibility tree, so no `announce()` speech is heard. That is exactly where `DialogAction.onSelect` tells a caller to report a failed action. Decision: while an `OverlayElement` modal is open, the toaster and the `announce()` regions live inside the topmost open modal dialog and return to their original position when none is open. The rejected alternative, a `role="status"` region in each overlay that toast and `announce()` speech route to while it is open, fixes speech only: a sighted user still sees an inert, dimmed toast.
+Modal dialogs. Under `<body>`, a toast is unusable while `openDialog()` or `openDrawer()` is open. The HTML "blocked by a modal dialog" rule makes everything outside an open modal `<dialog>` inert, so its Undo and Dismiss buttons are dead and the hover and focus pauses cannot engage. The dialog's `::backdrop` paints over it, and Chromium and VoiceOver leave content outside the modal out of the accessibility tree, so no `announce()` speech is heard. That is exactly where `DialogAction.onSelect` tells a caller to report a failed action. Decision: while an `DialogElement` modal is open, the toaster and the `announce()` regions live inside the topmost open modal dialog and return to their original position when none is open. The rejected alternative, a `role="status"` region in each overlay that toast and `announce()` speech route to while it is open, fixes speech only: a sighted user still sees an inert, dimmed toast.
 
-The open signal uses the module-level registry `open-modals.ts`. An `overlay-open` event would miss some state changes. Clearing `open` and removal while open end a modal without `overlay-close`, a listener on `document` misses any event a consumer stops from propagating, and the stack order falls out of the registration order: the topmost modal wins, and closing it hands the stack to the next one down. `OverlayElement` drops its entry synchronously on every close route, before it dispatches `overlay-close` or restores focus. Only dialogs opened with `showModal()` count. The non-modal fallback and the non-modal overlays (popover, menu, tooltip) attract nothing, and a modal the page opens itself with `showModal()` is not tracked.
+The open signal uses the module-level registry `open-modals.ts`. An `overlay-open` event would miss some state changes. Clearing `open` and removal while open end a modal without `dialog-close`, a listener on `document` misses any event a consumer stops from propagating, and the stack order falls out of the registration order: the topmost modal wins, and closing it hands the stack to the next one down. `DialogElement` drops its entry synchronously on every close route, before it dispatches `dialog-close` or restores focus. Only dialogs opened with `showModal()` count. The non-modal fallback and the non-modal overlays (popover, menu, tooltip) attract nothing, and a modal the page opens itself with `showModal()` is not tracked.
 
-The relocation rule for timers. A relocation is not a disconnect: the callbacks the move runs return at once, so every timer keeps running untouched. Remaining time is unchanged, nothing restarts or extends, and no toast is dropped or shown twice (`toaster-element.a11y.test.ts`, "toast timers behave per the documented relocation rule"). Hover and focus holds carry over, with one exception: a DOM move drops focus out of the moved subtree, and jsdom (like some engines) fires no `focusout` for it, so a toast that held focus resumes its full duration as if focus had left it. A move by the app is not a relocation and still runs the full disconnect and connect, which re-arms visible timers with their full duration.
+The relocation rule for timers. A relocation is not a disconnect: the callbacks the move runs return at once, so every timer keeps running untouched. Remaining time is unchanged, nothing restarts or extends, and no toast is dropped or shown twice (`toaster.a11y.test.ts`, "toast timers behave per the documented relocation rule"). Hover and focus holds carry over, with one exception: a DOM move drops focus out of the moved subtree, and jsdom (like some engines) fires no `focusout` for it, so a toast that held focus resumes its full duration as if focus had left it. A move by the app is not a relocation and still runs the full disconnect and connect, which re-arms visible timers with their full duration.
 
-Focus. A relocation never calls `focus()`. `OverlayElement` records its dialog after placing focus in it and drops the record before restoring focus to the invoker. The stack is appended after the dialog's content, so its buttons are the last stops of the dialog's focus trap and are never the initial focus target.
+Focus. A relocation never calls `focus()`. `DialogElement` records its dialog after placing focus in it and drops the record before restoring focus to the invoker. The stack is appended after the dialog's content, so its buttons are the last stops of the dialog's focus trap and are never the initial focus target.
 
-Removal. When the dialog hosting the stack leaves the document, the stack goes to the next open modal or home: through the overlay's own disconnect when the `<sb-overlay>` is removed, or through the toaster's `disconnectedCallback` when the `<dialog>` alone is removed, since the toaster is still under a parent then. A toaster the app removes stays removed. If its home container left the document too, the toaster ends where it would have without the move: detached and torn down. The announcer regions come back through the same registry change, or on the next `announce()` when the `<dialog>` alone was removed.
+Removal. When the dialog hosting the stack leaves the document, the stack goes to the next open modal or home: through the overlay's own disconnect when the `<sb-dialog>` is removed, or through the toaster's `disconnectedCallback` when the `<dialog>` alone is removed, since the toaster is still under a parent then. A toaster the app removes stays removed. If its home container left the document too, the toaster ends where it would have without the move: detached and torn down. The announcer regions come back through the same registry change, or on the next `announce()` when the `<dialog>` alone was removed.
 
-Positioning. Inside the dialog, `position: fixed` resolves against the viewport, and the dialog's `overflow: hidden` does not clip a descendant whose containing block is the viewport. A `transform` on the dialog breaks that: the dialog becomes the containing block. `drawer()` slides its `<dialog>` with `transform`, and Motion commits the final `translateX(0)`/`translateY(0)` as an inline style; `drawer()` drops that property a frame after each slide ends, so a resting drawer is untransformed. While a slide is running the dialog is still transformed, and a fixed stack would ride along in the drawer's top-end corner, over its header and close button. While hosted, the stack is therefore a `popover="manual"` shown in the top layer, where its containing block is the viewport whatever its ancestors' `transform` or `overflow`, painted above the dialog. It stays a DOM descendant of the dialog, which is what keeps it out of the inert set and inside the dialog's accessibility subtree. `manual` means no light dismiss and no other popover closed; no toast carries `autofocus`, so showing it takes no focus. Inline declarations undo the UA `[popover]` rule (`inset: 0`, `margin: auto`, border, padding, `overflow: auto`, `Canvas` colors), and the stack drops the popover again at home. The Popover API is Baseline newly (low date 2025-01-27), so it sits behind a capability check whose fallback is the fixed stack inside the dialog, with ADR-0011 ledger row `popover`, deleted on 2027-07-27.
+Positioning. Inside the dialog, `position: fixed` resolves against the viewport, and the dialog's `overflow: hidden` does not clip a descendant whose containing block is the viewport. A `transform` on the dialog breaks that: the dialog becomes the containing block. `openDrawer()` slides its `<dialog>` with `transform`, and Motion commits the final `translateX(0)`/`translateY(0)` as an inline style; `openDrawer()` drops that property a frame after each slide ends, so a resting drawer is untransformed. While a slide is running the dialog is still transformed, and a fixed stack would ride along in the drawer's top-end corner, over its header and close button. While hosted, the stack is therefore a `popover="manual"` shown in the top layer, where its containing block is the viewport whatever its ancestors' `transform` or `overflow`, painted above the dialog. It stays a DOM descendant of the dialog, which is what keeps it out of the inert set and inside the dialog's accessibility subtree. `manual` means no light dismiss and no other popover closed; no toast carries `autofocus`, so showing it takes no focus. Inline declarations undo the UA `[popover]` rule (`inset: 0`, `margin: auto`, border, padding, `overflow: auto`, `Canvas` colors), and the stack drops the popover again at home. The Popover API is Baseline newly (low date 2025-01-27), so it sits behind a capability check whose fallback is the fixed stack inside the dialog, with ADR-0011 ledger row `popover`, deleted on 2027-07-27.
 
-What the tests verify and what only a browser shows. jsdom has no layout, no inertness, no accessibility tree and no Popover API. `toaster-element.a11y.test.ts` and `announcer.modal.test.ts` assert the DOM contract: the stack and regions are descendants of the topmost open modal dialog and return to their original position on every close route and on removal, timers follow the relocation rule, focus is untouched, the stack keeps its `fixed` class without the Popover API, and with a stubbed Popover API it is shown as `popover="manual"` with the UA reset and dropped at home. The rest can only be seen in a real browser: that a toast inside the dialog is operable and in the accessibility tree, that the top-layer stack is laid out against the viewport over a drawer's committed `transform`, and that the fallback stack sits inside the drawer. Observed once with Playwright in Chromium, Firefox and WebKit at 1280×800, over a drawer carrying `transform: translateX(0)`: the hosted stack at `left:880 right:1264 top:16`, the same box as at home; the Dismiss button receiving a real click; Chromium's accessibility tree holding the toast's alert node and omitting a `role="status"` outside the dialog; and, with `showPopover` deleted, the fallback stack in the drawer's corner at `left:463 right:847 top:33`. None of this is automated, because no overlay browser spec exists; the harness pattern does, in `packages/ui/src/checkbox.browser.test.ts` and `packages/router/src/navigator.browser.test.ts`.
+What the tests verify and what only a browser shows. jsdom has no layout, no inertness, no accessibility tree and no Popover API. `toaster.a11y.test.ts` and `announcer.modal.test.ts` assert the DOM contract: the stack and regions are descendants of the topmost open modal dialog and return to their original position on every close route and on removal, timers follow the relocation rule, focus is untouched, the stack keeps its `fixed` class without the Popover API, and with a stubbed Popover API it is shown as `popover="manual"` with the UA reset and dropped at home. The rest can only be seen in a real browser: that a toast inside the dialog is operable and in the accessibility tree, that the top-layer stack is laid out against the viewport over a drawer's committed `transform`, and that the fallback stack sits inside the drawer. Observed once with Playwright in Chromium, Firefox and WebKit at 1280×800, over a drawer carrying `transform: translateX(0)`: the hosted stack at `left:880 right:1264 top:16`, the same box as at home; the Dismiss button receiving a real click; Chromium's accessibility tree holding the toast's alert node and omitting a `role="status"` outside the dialog; and, with `showPopover` deleted, the fallback stack in the drawer's corner at `left:463 right:847 top:33`. None of this is automated, because no overlay browser spec exists; the harness pattern does, in `packages/ui/src/checkbox.browser.test.ts` and `packages/router/src/navigator.browser.test.ts`.

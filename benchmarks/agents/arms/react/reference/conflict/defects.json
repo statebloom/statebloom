@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "if (keep) void save(theirs, mine);",
+    "replace": "if (keep) put({ ...theirs, title: mine });",
+    "fails": "keeps-mine"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "<div role=\"status\">",
+    "replace": "<div>",
+    "fails": "announces-the-conflict"
+  }
+]

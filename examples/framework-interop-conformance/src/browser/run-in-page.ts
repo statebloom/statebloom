@@ -8,6 +8,8 @@
 //   - the real-Enter accessibility case, because a synthetic `KeyboardEvent` does not drive a native
 //     button's default activation identically across engines, so the keypress has to come from
 //     outside the page. That is the handshake below.
+// As an adopter's page has it. Without it the first component case that styles something logs SB415.
+import '@statebloom/ui/styles.css';
 import { COMPONENT_CASES } from '../components/component-spec.js';
 import { CONFORMANCE_CASES } from '../spec/conformance-spec.js';
 import { defineInteropFixture, INTEROP_FIXTURE_TAG } from '../fixture/interop-fixture.js';

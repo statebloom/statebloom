@@ -1,6 +1,6 @@
 // change-scope.mjs: what a set of changed files can affect, for the two places that run less than
-// everything: CI's gallery, macOS and local-first jobs (scripts/ci-scope.mjs) and `just check`, which the
-// pre-push hook runs (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
+// everything: CI's gallery, macOS and store jobs (scripts/ci-scope.mjs) and `just test-changed`
+// (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
 // narrowly, so a path nobody listed runs everything.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ const NOT_ON_MACOS = [
   // What the docs search finds on a page is checked on Linux too; the macOS run is there for how
   // Safari treats a clicked result, which the text of a page does not decide.
   /^site\/src\/pages\//,
-  /^packages\/(?:create-statebloom|devtools|local-first|router|statebloom-lint-preset|vite-hmr)\//,
+  /^packages\/(?:create-statebloom|devtools|mcp|store|router|lint-preset|template-check|vite-plugin)\//,
   /^examples\/(?!gallery\/)[^/]+\//,
   // The screen reader harness, the conformance records and the checks that run on Linux alone.
   /^packages\/ui\/conformance\//,
@@ -50,25 +50,25 @@ export function macosAffected(files) {
 }
 
 /**
- * What the tests of `@statebloom/local-first` never load, beside documentation and the packages it does
+ * What the tests of `@statebloom/store` never load, beside documentation and the packages it does
  * not depend on. The two scripts left out decide whether those tests run.
  */
-const NOT_IN_LOCAL_FIRST = [
+const NOT_IN_STORE = [
   /^(?:\.changeset|benchmarks|docs-deploy)\//,
   /^scripts\/(?!(?:ci-scope|lib\/change-scope)\.mjs$)/,
   /^\.github\/workflows\/(?!ci\.yml$)/,
 ];
 
 /**
- * Whether the tests of `@statebloom/local-first` can come out differently: true when a file is in one
+ * Whether the tests of `@statebloom/store` can come out differently: true when a file is in one
  * of the directories `needed` (`workspaceClosure` of that package), or in none that is known not to
  * matter, such as the lockfile, a root config or the CI workflow.
  */
-export function localFirstAffected(files, needed) {
+export function storeAffected(files, needed) {
   return files.some((file) => {
     const directory = WORKSPACE.exec(file)?.[0];
     if (directory !== undefined) return needed.has(directory);
-    return !DOCS.test(file) && !NOT_IN_LOCAL_FIRST.some((pattern) => pattern.test(file));
+    return !DOCS.test(file) && !NOT_IN_STORE.some((pattern) => pattern.test(file));
   });
 }
 

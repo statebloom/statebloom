@@ -58,7 +58,7 @@ const rendered = [
   // puts their text back: this one would show that password.
   '<sb-input name="note" label="Note"></sb-input>',
   '<sb-input name="remark" label="Remark"></sb-input>',
-  `<sb-input-otp name="${secret('otp', '7309154826')}" label="Code" length="10"></sb-input-otp>`,
+  `<sb-otp-input name="${secret('otp', '7309154826')}" label="Code" length="10"></sb-otp-input>`,
   ...TOKENS.flatMap((token, index) => [
     `<sb-input name="${secret(`input-${index}`)}" label="Input" autocomplete="${token}"></sb-input>`,
     `<sb-textarea name="${secret(`area-${index}`)}" label="Area" autocomplete="${token}"></sb-textarea>`,
@@ -128,9 +128,9 @@ const page = (title: string, attributes: string): string => `<!doctype html><met
 const entry = `
 import { html, registerIcons } from ${JSON.stringify(resolvePackage('@statebloom/view'))};
 import { defineDatePicker } from ${local('date-picker.ts')};
-import { defineDeclarativeForm } from ${local('forms/declarative-form-element.ts')};
+import { defineDeclarativeForm } from ${local('forms/declarative-form.ts')};
 import { defineInput } from ${local('input.ts')};
-import { defineInputOtp } from ${local('input-otp.ts')};
+import { defineOtpInput } from ${local('otp-input.ts')};
 import { defineNumberInput } from ${local('number-input.ts')};
 import { defineTextarea } from ${local('textarea.ts')};
 registerIcons({ Calendar: html\`<svg viewBox="0 0 16 16"></svg>\` });
@@ -138,7 +138,7 @@ const declared = ${JSON.stringify(declared)};
 defineDatePicker();
 defineDeclarativeForm();
 defineInput();
-defineInputOtp();
+defineOtpInput();
 defineNumberInput();
 defineTextarea();
 for (const field of document.querySelectorAll('sb-number-input')) field.formatOptions = { useGrouping: false };

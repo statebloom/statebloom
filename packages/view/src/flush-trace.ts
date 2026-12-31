@@ -5,7 +5,7 @@
 // The span code is the only part of this package that imports `@statebloom/observe` (and through
 // it `@statebloom/core`), so it is loaded with a dynamic import, inside a bare
 // `process.env.NODE_ENV !== 'production'` branch in a `try`, for the reasons given at
-// `define-view-element.ts`'s strict-read window (only the bare expression folds in a production
+// `define-view-element.ts`'s top-level read window (only the bare expression folds in a production
 // bundle, and a `typeof process` guard would switch the spans off in Vite's dev server):
 //   - production bundle: the branch folds and the import goes with it, so neither the span code
 //     nor observe is in the bundle (`flush-trace.prod-bundle.node.test.ts`);

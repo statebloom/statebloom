@@ -4,10 +4,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { html } from 'lit-html';
 import { render } from '../render.js';
-import { defineContextMenu } from './context-menu-element.js';
-import { defineMenu } from './menu-element.js';
-import { defineMenubar } from './menubar-element.js';
-import { definePopover } from './popover-element.js';
+import { defineContextMenu } from './context-menu.js';
+import { defineMenu } from './menu.js';
+import { defineMenubar } from './menubar.js';
+import { definePopover } from './popover.js';
 
 beforeAll(() => {
   defineContextMenu();

@@ -64,6 +64,38 @@ describe('createFrameWriter', () => {
     expect(written).toEqual([10_000]);
   });
 
+  it.each([
+    ['first', 'second'],
+    ['second', 'first'],
+  ])('keeps the latest of two writers when the %s flushes before the %s', (early, late) => {
+    const count = signal(0);
+    const own = count.set;
+    const writers = { first: createFrameWriter(), second: createFrameWriter() };
+
+    writers.first.set(count, 1);
+    writers.second.set(count, 2);
+    writers.first.flush();
+    writers.first.set(count, 3);
+    writers[early as 'first'].flush();
+    writers[late as 'first'].flush();
+
+    expect(count()).toBe(3);
+    expect(count.set).toBe(own);
+  });
+
+  it('hands update the value another writer queued', () => {
+    const count = signal(0);
+    const first = createFrameWriter();
+    const second = createFrameWriter();
+
+    first.update(count, (n) => n + 1);
+    second.update(count, (n) => n + 1);
+    first.flush();
+    second.flush();
+
+    expect(count()).toBe(2);
+  });
+
   it('hands update the queued value', () => {
     const count = signal(5);
     const frames = createFrameWriter();

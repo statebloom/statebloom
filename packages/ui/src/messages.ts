@@ -21,8 +21,8 @@ export interface AppShellMessages {
 
 /** Text of `callout()` and `<sb-callout>`. The tone words are hidden and read before the title. */
 export interface CalloutMessages {
-  /** Before the title of a `destructive` callout. */
-  readonly destructive: string;
+  /** Before the title of a `danger` callout. */
+  readonly danger: string;
   /** The close button. */
   readonly dismiss: string;
   readonly info: string;
@@ -152,6 +152,28 @@ export interface PaginationMessages {
   readonly previousPage: string;
 }
 
+/** Text of `conflictNotice()` and `<sb-conflict-notice>`. */
+export interface ConflictNoticeMessages {
+  /** Spoken politely when `count` conflicts are newly listed. */
+  readonly announce: (count: number) => string;
+  /** The text of a conflict when there is no `describe`. */
+  readonly conflict: string;
+  /** The same for a delete. */
+  readonly deleteConflict: string;
+  /** Shown for a field without a value. */
+  readonly empty: string;
+  /** The button that writes the user's change again. */
+  readonly keepMine: string;
+  /** Accessible name of the list. */
+  readonly label: string;
+  /** Before the user's value of a field. */
+  readonly mine: string;
+  /** Before the server's value of a field. */
+  readonly theirs: string;
+  /** The button that takes the server's version. */
+  readonly useTheirs: string;
+}
+
 /** Text of `rejectNotice()` and `<sb-reject-notice>`. */
 export interface RejectNoticeMessages {
   /** Spoken politely when `count` writes are newly listed. */
@@ -184,8 +206,8 @@ export interface SpinnerMessages {
 
 /** Text of `syncStatus()` and `<sb-sync-status>`. */
 export interface SyncStatusMessages {
-  /** Shown while offline, with the number of writes waiting. `mayBeDeleted`: the browser may delete them. */
-  readonly offline: (pending: number, mayBeDeleted: boolean) => string;
+  /** Shown while offline, with the number of writes waiting. */
+  readonly offline: (pending: number) => string;
   /** Shown while a failed attempt is retried. */
   readonly retrying: (retrying: number) => string;
   /** Shown while writes are on their way. */
@@ -202,6 +224,7 @@ declare module '@statebloom/view/messages' {
     readonly breadcrumb: BreadcrumbMessages;
     readonly callout: CalloutMessages;
     readonly checkboxGroup: CheckboxGroupMessages;
+    readonly conflictNotice: ConflictNoticeMessages;
     readonly datePicker: DatePickerMessages;
     readonly declarativeForm: DeclarativeFormMessages;
     readonly fileInput: FileInputMessages;

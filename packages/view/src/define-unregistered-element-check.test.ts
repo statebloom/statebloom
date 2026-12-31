@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_TAG_PREFIX, configureTagPrefix } from './define-element.js';
+import { DEFAULT_TAG_PREFIX, setTagPrefix } from './define-element.js';
 import {
   installUnregisteredElementCheck,
   resetUnregisteredElementCheckState,
@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const uninstall of uninstalls.splice(0)) uninstall();
   resetUnregisteredElementCheckState();
-  configureTagPrefix(DEFAULT_TAG_PREFIX);
+  setTagPrefix(DEFAULT_TAG_PREFIX);
   document.body.innerHTML = '';
 });
 
@@ -110,7 +110,7 @@ describe('installUnregisteredElementCheck', () => {
   });
 
   it('honors a reconfigured prefix via getTagPrefix(), not a hardcoded literal (AC2)', () => {
-    configureTagPrefix('acme');
+    setTagPrefix('acme');
     document.body.innerHTML = '<acme-widget></acme-widget><sb-thing></sb-thing>';
     const { defer, flush } = manualDefer();
 

@@ -76,18 +76,25 @@ const UNTIMED = {
   text: 'the transcript does not say how long each phrase was spoken, so one that was cut off cannot be told from one that was heard',
 };
 
+/** What the reader of the transcript leaves out in the step (`unsaid`), with every browser or with this one. */
+const gapOf = ({ unsaid }, { environment, reader }) => {
+  const gap = unsaid?.[reader];
+  return gap?.browser === undefined || gap.browser === environment?.browser.name ? gap : undefined;
+};
+
 /**
  * The problems of one step: what it expected to hear and did not. `cut` marks the ones where the
  * reader did begin the words.
  */
-function judge(expected, observed, reader) {
+function judge(expected, observed, transcript) {
+  const { reader } = transcript;
   if (observed.error !== undefined) return [{ kind: 'undriven', text: observed.error }];
   const problems = [];
   const last = observed.actions.at(-1);
   const action = expected.at === undefined ? last : observed.actions[expected.at];
   const heard = spoken(timed(action.heard ?? []));
   const required = expected.hear || expected.once ? [...heard] : [];
-  const unsaid = expected.unsaid?.[reader]?.tokens ?? [];
+  const unsaid = gapOf(expected, transcript)?.tokens ?? [];
   const missing = (text, tokens, parts = ['all', 'heard']) =>
     tokens.filter(
       (token) => !unsaid.includes(token) && !parts.every((part) => says(text, part, token, reader))
@@ -112,11 +119,13 @@ function judge(expected, observed, reader) {
     }
   }
   if (expected.never) {
+    // A walk hears at its stops.
+    const all = action.stops ? action.stops.flatMap((stop) => timed(stop.heard)) : heard;
     for (const token of expected.never) {
-      if (says(texts(heard), 'all', token, reader)) {
+      if (says(texts(all), 'all', token, reader)) {
         problems.push({
           kind: 'speech',
-          text: `expected no ${wordFor(token, reader)}, heard ${quote(heard)}`,
+          text: `expected no ${wordFor(token, reader)}, heard ${quote(all)}`,
         });
       }
     }
@@ -176,9 +185,12 @@ function judge(expected, observed, reader) {
   return problems;
 }
 
-const actionKeys = (actions) =>
+const actionKeys = (actions, reader) =>
   actions.flatMap(({ action, stops }) => {
-    if (action[0] === 'press') return [action[1]];
+    // The driver's `Alt` is the key a Mac calls Option.
+    if (action[0] === 'press') {
+      return [reader === 'voiceover' ? action[1].replace('Alt+', 'Option+') : action[1]];
+    }
     if (action[0] === 'escape') return ['Escape'];
     if (action[0] === 'focusMode') return [];
     if (action[0] === 'type') return [`typing "${action[1]}"`];
@@ -219,7 +231,7 @@ export function evaluateSection(transcript) {
     const cut = [];
     const problems = expected.flatMap((step) => {
       const attempts = steps.filter(({ title }) => title === step.title);
-      const judged = attempts.map((observed) => judge(step, observed, reader));
+      const judged = attempts.map((observed) => judge(step, observed, transcript));
       // A page that hung on any attempt is no pass, whatever another attempt heard: the component
       // itself may be what froze it.
       const hung = attempts.find((observed) => observed.hung);
@@ -245,7 +257,7 @@ export function evaluateSection(transcript) {
       return found.map((problem) => ({ ...problem, step: step.title }));
     });
     const driven = steps.filter(({ title }) => expected.some((step) => step.title === title));
-    const keys = [...new Set(driven.flatMap(({ actions }) => actionKeys(actions)))];
+    const keys = [...new Set(driven.flatMap(({ actions }) => actionKeys(actions, reader)))];
     const captions = new Set(
       driven
         .flatMap(({ actions }) => actions.flatMap(phrasesOf))
@@ -263,7 +275,7 @@ export function evaluateSection(transcript) {
         ? [`Spoken, with the text read from the caption panel: ${[...captions].join(', ')}.`]
         : []),
       ...(TIMES[reader] ? [TIMES[reader]] : []),
-      ...expected.flatMap(({ unsaid }) => (unsaid?.[reader] ? [unsaid[reader].note] : [])),
+      ...expected.flatMap((step) => gapOf(step, transcript)?.note ?? []),
       ...(keys.length > 0 ? [`Keys: ${keys.join(', ')}.`] : []),
     ].join(' ');
     const result =

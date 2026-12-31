@@ -19,7 +19,7 @@ import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const comboboxPath = resolve(here, '../overlays/combobox.ts');
-const formPath = resolve(here, 'form-associated-element.ts');
+const formPath = resolve(here, 'form-classes.ts');
 const stylesheet = readFileSync(resolve(here, '../../../ui/styles.css'), 'utf8');
 
 const THEMES = ['light', 'dark', 'high-contrast', 'dark-high-contrast'] as const;

@@ -5,7 +5,7 @@
 // The docs name utility classes in prose and in examples (`bg-success-strong`, `data-[selected]:bg-
 // accent-soft`). A class that no token bridges (`bg-success`, `bg-accent`) is silently dropped by
 // Tailwind, so a designer who copies it gets an unstyled element and no error. This check collects
-// the classes from the published docs (scripts/lib/statebloom-doc-examples.mjs says which ones
+// the classes from the published docs (scripts/lib/doc-examples.mjs says which ones
 // count), compiles them with the same Tailwind the shipped stylesheet is built with, against
 // `packages/ui/tokens.css`, `variants.css` and `layout.css` (`compileTailwind` in
 // scripts/statebloom-guards/design-tokens.mjs), and fails on each one with no rule.
@@ -20,8 +20,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { documentedClasses } from './lib/statebloom-doc-examples.mjs';
-import { corpusOf } from './lib/statebloom-prose.mjs';
+import { documentedClasses } from './lib/doc-examples.mjs';
+import { corpusOf } from './lib/prose.mjs';
 import { compileTailwind, hasRule } from './statebloom-guards/design-tokens.mjs';
 import { parseOptions, REPO_ROOT, runGuard } from './statebloom-guards/lib.mjs';
 

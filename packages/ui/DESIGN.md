@@ -62,17 +62,21 @@ compares widths has to know the size of a `rem` and hears nothing when it change
 box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. The box has a
 height, out of the flow: a hidden box is 0 by 0, so a shell that is shown on a narrow screen reports a change
 of size too. `pre-upgrade.css` cannot
-ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
-`app-shell.browser.test.ts` compares the two at the breakpoint.
+ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width, and
+hides the links with a container query at 48rem. `app-shell.browser.test.ts` compares the two at the
+breakpoint.
 
 **The column comes back 20px later than it goes.** Hiding the column can make the page short enough to lose
 its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would
 change its form again and again.
 
 **Focus.** The button takes the focus before the `<nav>` is hidden, since a browser drops focus from a hidden
-element to `<body>`. When the column comes back, the browser closes the popover and moves the focus to the
-button, which goes away, so the shell puts it back on the link that had it. If the button itself had the
-focus, the `<nav>` takes it.
+element to `<body>`. After Escape in the panel it does so two frames later: NVDA is told of the focus at once
+and of `aria-expanded` with the next frame, and says "expanded" for a panel that closes in the same task. For
+those frames the button has no `popovertarget`, from which browsers take the state of the panel in place of
+the attribute. A plain button with `popovertarget` is read as "expanded" too. When the column comes back, the
+browser closes the popover and moves the focus to the button, which goes away, so the shell puts it back on
+the link that had it. If the button itself had the focus, the `<nav>` takes it.
 
 **No modes and no options.** The application writes the three landmarks, so their names and ids are its own.
 Icons without text in place of the column would hide the names of the links. That is another design.
@@ -131,7 +135,7 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 ## button.ts
 
-Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
+Button is a template function (D2 in `guides/design-system-authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
 between hosts without rework. `<sb-button>` renders it for hosts that do not render lit templates. It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
@@ -331,8 +335,8 @@ template renders.
 
 `errorState()` and `breadcrumb()` report through one callback each, and their elements through one
 event, so the callback of a factory and the event of its element carry the same detail.
-`rejectNotice()`'s `reapply` and `store` are awaited and `describe` returns text; an event cannot
-replace either, so they are properties.
+`rejectNotice()`'s `reapply` and `store`, and `conflictNotice()`'s `keepMine` and `store`, are awaited and
+`describe` returns text; an event cannot replace either, so they are properties.
 
 The tabs and avatar elements hold state, so `tabs()` and `avatar()` return the tag.
 
@@ -391,7 +395,7 @@ The consumer contract and most of the design reasoning for the date picker are i
 
 ## dialog.ts
 
-`OverlayElement` in `@statebloom/view` owns everything that makes a modal correct: the native
+`DialogElement` in `@statebloom/view` owns everything that makes a modal correct: the native
 `<dialog>` with `showModal()`, the focus trap (moving focus itself on every Tab), initial focus
 that keeps an `autofocus` element in the body and never scrolls a long text to its action, focus restore with a fallback when the invoker is gone,
 Escape through the native `cancel` event, a backdrop hit-test by coordinates so a click on the
@@ -399,28 +403,28 @@ dialog's own padding does not discard form state, `aria-labelledby`/`aria-descri
 small-viewport height containment. This module composes it and adds only the handle, the role and
 the body shape.
 
-The message catalog has no action labels. `OverlayElement` takes its close button's label from the
+The message catalog has no action labels. `DialogElement` takes its close button's label from the
 catalog because the caller never sees or configures that button. Action labels are the opposite case:
 "Delete project" or "Keep editing" is the decision the caller is making, never boilerplate, and a
 built-in "OK" or "Cancel" would be wrong more often than right. An application's default such as
 `i18n.t('common.cancel')` is application policy, which the two-layer split keeps out of the generic
 layer. The application resolves the string and passes it down.
 
-`alertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
+`openAlertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
 
 - The APG Alert and Message Dialogs pattern says when to use the role without requiring Escape
   suppression, and the underlying Dialog (Modal) pattern still lists Escape as closing it.
 - Suppressing Escape is the ingredient of a keyboard trap (WCAG 2.1.2). It is defensible only because
-  `OverlayElement` always renders an explicit close control. That makes suppression a legitimate
+  `DialogElement` always renders an explicit close control. That makes suppression a legitimate
   option, but unsafe as a default.
-- A destructive confirmation usually should still close with Escape: Escape means "cancel",
+- A confirmation of a deletion usually should still close with Escape: Escape means "cancel",
   the safe outcome.
 
-What `alertDialog()` does add is semantic: the explicit role and a required `description`, so the
+What `openAlertDialog()` does add is semantic: the explicit role and a required `description`, so the
 APG expectation that the message is referenced by `aria-describedby` is guaranteed by the types
 rather than left to each call site.
 
-Registration happens when `dialog()` is first called, never at module load, so one call is all an
+Registration happens when `openDialog()` is first called, never at module load, so one call is all an
 adopter needs, while a host that bound its own tag passes it and hits `defineElement`'s
 same-constructor no-op path.
 
@@ -430,20 +434,20 @@ scrolls under it, and the overlay could not tell such a control from one in view
 always in view must not take the initial focus on a text nobody has read, so it takes it only when the
 whole body shows (#665).
 
-The module adds no background, border or colour-coded state (the surface is `OverlayElement`'s), so
+The module adds no background, border or colour-coded state (the surface is `DialogElement`'s), so
 `tone-forced-colors.ts` has nothing to do here. A dialog announces itself by being a modal `<dialog>`
 with an accessible name (and, for `alertdialog`, a description); it must not also push a live-region
 message.
 
 ## drawer.ts
 
-The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
+The drawer composes `DialogElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
 `dialogFooter()` and `DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
 right-aligned `actions`) applies unchanged. The tag rule and the absence of a tone axis, fixed
 heights and `aria-live` follow from the same reasoning as in `dialog.ts`.
 
 Placement uses logical names because a primitive uses logical properties by default
-(`design_system_authoring.md` §5j). `OverlayElement` places an edge drawer with the logical
+(`design-system-authoring.md` §5j). `DialogElement` places an edge drawer with the logical
 `start-0`/`end-0` insets, which mirror under `dir="rtl"` without script. `'block-end'` is a physical
 bottom anchor on purpose: the block axis never mirrors under `dir`, so there is no logical block-end
 distinct from the bottom, and no `'block-start'` is needed.
@@ -467,11 +471,11 @@ pure, exported function lets `drawer.a11y.test.ts` prove the mirroring directly.
 There is one primitive with a `placement` axis rather than shadcn's Drawer and Sheet. shadcn ships two
 because they sit on two libraries with different gesture capabilities (Vaul and Radix Dialog).
 A bottom sheet and a side panel are both a modal surface anchored
-to an edge. One `OverlayElement` backs every modal shape here, so there is no such asymmetry, and the
+to an edge. One `DialogElement` backs every modal shape here, so there is no such asymmetry, and the
 smaller API wins.
 
-`size` reuses `OverlaySize`'s `sm`/`md`/`lg`/`xl` steps rather than a second scale.
-`overlay-element.ts`'s `drawerSurfaceClass()` applies them as a `max-w-*` width cap for inline
+`size` reuses `DialogSize`'s `sm`/`md`/`lg`/`xl` steps rather than a second scale.
+`dialog.ts`'s `drawerSurfaceClass()` applies them as a `max-w-*` width cap for inline
 placements, the same as the centered dialog, so `w-full` fills a narrow viewport and the step caps a
 wide one (SC 1.4.10). `applyOverlayHeightCap()` applies the same magnitudes as a height cap for
 `block-end`, combined with the `dvh` viewport limit (the viewport height less 2rem and the safe-area
@@ -485,8 +489,8 @@ Only the edge away from the viewport is rounded. A flush square edge reads as pa
 frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
-token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view`). It does not run
-through `AnimationController` as `design_system_authoring.md` §5c asks: that controller
+token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`). It does not run
+through `AnimationController` as `design-system-authoring.md` §5c asks: that controller
 (`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
 fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`
 (`src/module-graph.node.test.ts` holds every ui module off it). `slide()` honours reduced motion the way
@@ -495,7 +499,7 @@ the controller does: under `prefers-reduced-motion: reduce`, or where `Element.a
 the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
 drawer simply appears.
 
-Exit needs a hook before the dialog closes. `OverlayElement` (Escape, backdrop click
+Exit needs a hook before the dialog closes. `DialogElement` (Escape, backdrop click
 or the close button) closes the native `<dialog>`, and the dialog's `open:flex` display utilities
 are gated on `[open]` (a bare `.flex` would outrank the UA's `dialog { display: none }` and keep a
 closed dialog visible), so once `open` drops nothing is painted. `beforeClose`
@@ -504,9 +508,9 @@ is an optional async hook it awaits first. `openDrawer()` passes one that plays
 
 - The dialog stays open, painted and focus-trapped for the whole animation. The close event,
   `onClose()` and focus restore then run in their usual order, so a caller whose `onClose` calls
-  `handle.destroy()` removes the node just after the slide, the exit-then-remove order §5c asks for.
+  `handle.dispose()` removes the node just after the slide, the exit-then-remove order §5c asks for.
 - Under reduced motion the hook's promise is already resolved, so the close is immediate.
-- The hook is opaque: `OverlayElement` awaits a promise and knows nothing about motion. That keeps the
+- The hook is opaque: `DialogElement` awaits a promise and knows nothing about motion. That keeps the
   layering legal, since `@statebloom/view` sits below this package and cannot hold a placement-aware
   animation or import Motion. Every other overlay sets no hook and closes synchronously.
 
@@ -515,26 +519,26 @@ No `transform` outlives a slide. A transformed element is the containing block o
 instead of the viewport. The slide uses the default `fill: 'none'`, so its effect ends with it and
 nothing is written to the `<dialog>`'s style. The resting position is the untransformed one, so the
 exit starts where the enter ended. Enter and exit share one slide state: a close during the
-slide-in cancels the enter, and `destroy()` cancels whichever slide is running. A cancelled
+slide-in cancels the enter, and `dispose()` cancels whichever slide is running. A cancelled
 animation's `finished` rejects, so `slide()` resolves on both outcomes and a close never waits on
 a frame, which a hidden tab does not deliver.
 
 `AnimatePresenceController` is not used because it removes the element it animates, which here would
 be the inner `<dialog>` rather than the host node that has to leave.
 
-## errorState.ts
+## error-state.ts
 
 The banner shares its box with `callout()` (`inline-message.ts`). It stays for a failed load with
 Retry: it is always `role="alert"`, and a callout never is.
 
-Error State uses the `danger-*` tokens rather than the `destructive` alias, because `destructive` is
-reserved for destructive actions such as delete or revoke, and an error is a status verdict.
+Error State uses the soft and text `danger-*` tokens and never the button fill `--color-danger`, which is
+for actions that delete or revoke: an error is a status verdict.
 
 Recovery actions are labels (`actionLabel`, `secondaryActionLabel`) with one event, rather than a
 `TemplateResult` slot like `emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
 contract to each call site, and common recovery does not need arbitrary markup. Two named options make
-the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a destructive
-action, so `tone: 'destructive'` would misrepresent it, and it is not the error's own verdict, so it
+the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a deletion,
+so `tone: 'danger'` would misrepresent it, and it is not the error's own verdict, so it
 does not borrow `danger-*` either; `danger-*` stays on the container.
 
 The element is a stateless template function, so it cannot hold a "retry in flight" flag;
@@ -594,7 +598,15 @@ is, and `exe<U+202E>gnp.txt` reads there as if it ended in `.png`. The text cann
 input has the font size 0 and its button a size of its own. The list below says the same with signs for such
 characters. An input drawn as invisible over a button of ours could take its text from the catalog, but the
 authored form could not look the same, and the focus ring would sit on another element than the focused one
-(see `input-otp.ts`).
+(see `otp-input.ts`).
+
+**An authored input refers to the label around it.** VoiceOver with Safari does not say the name of a file
+input inside its `<label>`, in plain HTML either: it reads the text beside the button as the title and
+leaves out the name (#1034). It says a name from `aria-labelledby`, but only while there is no such text. So
+for such an input the element adds `aria-labelledby`, and its button takes the whole width of the input, which
+leaves WebKit no room for the text. VoiceOver then says no "no file selected" on this field, and the list
+below names the files. An input with its label beside it, authored or rendered, is left alone: VoiceOver says
+its name.
 
 **A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
 loses files without a word, and only a user who can drag would be able to collect files from two folders.
@@ -620,7 +632,7 @@ key both sides share: it stays the same object while other files come and go. A 
 Chromium does it at `pageshow`, the others while they parse the page, and no event tells of it.
 `file-input.browser.test.ts` holds this table.
 
-## input-otp.ts
+## otp-input.ts
 
 The usual multi-box OTP is N separate `<input maxlength="1">` elements. It is not used here, for three
 reasons:
@@ -656,12 +668,12 @@ reads the input's `selectionStart` and `selectionEnd` on `selectionchange` (clam
 once full) and is not a second source of truth.
 
 `composeDescribedBy` is the shared helper rather than `input.ts` itself; `textarea.ts`'s header
-explains why. The README describes [the value and `length`](./README.md#input-otp-the-value-and-length).
+explains why. The README describes [the value and `length`](./README.md#otp-input-the-value-and-length).
 
 The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
 would mean moving the author's node.
 
-## forms/declarative-form-element.ts
+## forms/declarative-form.ts
 
 The form is the one element of the package on `FormAssociatedElement`, which has the draft, the errors and
 the commit. Its options come from `declaredOptions()`, which adds a declaration to a base class of its own;
@@ -676,7 +688,7 @@ and a restore: a host that shows or hides fields by the draft has no other way t
 
 A reusable row should stack in a narrow sidebar at a wide viewport and go horizontal in a full-width
 area at a narrow viewport, which a viewport media query cannot express
-(`design_system_authoring.md` §2.4). The row therefore keys off `@container`. A container query never
+(`design-system-authoring.md` §2.4). The row therefore keys off `@container`. A container query never
 applies to the container that declares it (observed in Chromium and consistent with the CSSWG model,
 where queries apply to descendants), so the root carries `itemContainerClass` and a child carries
 `itemRowClass`. `48rem` equals Tailwind's `md:` threshold (768px), measured against the row's own box;
@@ -712,7 +724,7 @@ as `card.ts` does.
 
 ## menu.ts
 
-`menu-element.ts`, `context-menu-element.ts` and `menubar-element.ts` in `@statebloom/view` render
+`menu.ts`, `context-menu.ts` and `menubar.ts` in `@statebloom/view` render
 nothing and emit no classes: every part is markup the consumer writes. They share `menu-tree.ts`
 for the keyboard model, submenus, the roving highlight and the disabled-item guard, and they write the same
 attributes on the same kinds of node, so their popups and items cannot look different without a
@@ -723,7 +735,7 @@ the popup and item strings three times and let them drift apart.
 
 Consumers author the parts as ordinary nodes, so the hooks are attributes (ADR-0008):
 `data-state="open"` or `"closed"` on a dropdown trigger, a menubar item and a submenu-owning item,
-`data-submenu` on an item that owns a submenu, `data-context-menu-open` on a context-menu target, and
+`data-submenu` on an item that owns a submenu, the same `data-state` on a context-menu target, and
 `data-highlighted` on the roving item. Disabled is `aria-disabled="true"`, one of the few ARIA
 attributes ADR-0008 §9 allows as a hook: the consumer writes it and the elements read it to refuse
 activation, so the look cannot disagree with the behaviour; there is no other disabled hook on these
@@ -743,7 +755,7 @@ text, a neutral tint when highlighted, and `GrayText` plus `line-through` under 
 drawn by `::after`, as in `accordion.ts`, rotated from down to up while open; a submenu-owning item
 gets a chevron pointing to the inline end, mirrored under `rtl`. The context-menu target is a dashed
 area whose border turns solid while the menu is open, which also survives forced colors. Its hook is
-`data-context-menu-open`, which the element writes whatever role the target keeps; a row, for example,
+`data-state="open"`, which the element writes whatever role the target keeps; a row, for example,
 may not carry `aria-expanded`.
 
 The popup sets no `display`. The elements show and hide it through the Popover API and the `hidden`
@@ -786,6 +798,11 @@ leave `1,23`, which is refused. The separators go when the field gets the focus 
 With the mouse they go when the button is let go: the browser focuses the field first and then places the
 caret by the text it shows. The selection moves to the same digits. A double click selects the whole text by
 script, because Firefox ends a word at the decimal separator.
+
+**`aria-valuetext` is always written.** Without it VoiceOver reads a spinbutton as the percentage its
+number is of the range between the limits, and gives a field without a number one too. It holds the
+formatted number, else the text that is no number, else a no-break space, since an empty attribute counts as
+none. NVDA reads the text of an editable field, so it does not say the number twice.
 
 **While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
 would submit one that is nowhere on the screen when the form has `novalidate`.
@@ -841,7 +858,7 @@ page" or "Page 3", never urgency. Every label is overridable because this is a f
 package.
 
 At a 320px viewport a page range plus Previous and Next would overflow (SC 1.4.10). Primitives use
-container queries (`design_system_authoring.md` §2.4), so pagination
+container queries (`design-system-authoring.md` §2.4), so pagination
 behaves the same in a narrow sidebar as in a narrow viewport. The `<nav>` is `flex w-full`, so its
 width is the space the caller gives it, and `@container` makes it the query container. Both the
 numbered range and a compact "Page N of M" item are always rendered, and container-query variants
@@ -851,7 +868,7 @@ operated.
 
 ## popover.ts
 
-`popover-element.ts` in `@statebloom/view` renders nothing and emits no classes: the trigger button
+`popover.ts` in `@statebloom/view` renders nothing and emits no classes: the trigger button
 and the panel are markup the consumer writes. So this module follows `radio-card.ts` and `menu.ts`,
 one class function per part, with no option on the element and no change to it. The toaster, by
 contrast, renders and classes every part of its toasts itself, so it gets no module.
@@ -952,7 +969,7 @@ width and need no height.
 
 ## segmented-control.ts
 
-`toggle-group.ts`'s header notes that `type="single"` behaves like a radio group except that it is
+`toggle-group.ts`'s header notes that a group without `multiple` behaves like a radio group except that it is
 deselectable: pressing the pressed toggle clears it to `null`. That is a segmented control's
 semantics, so there is no behaviour to add, and the module applies `radio-card.ts`'s reasoning to a
 different headless primitive: `ToggleGroupElement` and `ToggleElement` render nothing, the primitive
@@ -1079,7 +1096,7 @@ each thumb's `aria-label`. `valueText` takes `(value, index)`, and its string fo
 range: one fixed string would be announced on both thumbs.
 
 All parts of the geometry have to mirror together under right-to-left
-(`design_system_authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
+(`design-system-authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
 identical in both directions (`slider.rtl.test.ts` compares the rendered HTML).
 `clientX` is a physical coordinate, so the pointer math is the one place a direction read is
 unavoidable. `ArrowRight` means "toward the visual right", the minimum under RTL, so the horizontal
@@ -1195,7 +1212,7 @@ idiom of `slider.ts`'s `data-[dragging]:…`.
 
 ## tooltip.ts
 
-`tooltip-element.ts` in `@statebloom/view` renders nothing: the trigger and the bubble are markup
+`tooltip.ts` in `@statebloom/view` renders nothing: the trigger and the bubble are markup
 the consumer writes. The trigger is the consumer's own control, normally a `button()` or
 `buttonClass()` button, so it already has a look, and the module has one function, for the bubble.
 

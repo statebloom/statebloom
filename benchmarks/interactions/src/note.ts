@@ -1,5 +1,5 @@
 // What the page and the store worker of the two store scenarios share.
-import type { ClientSchema } from '@statebloom/local-first';
+import type { ClientSchema } from '@statebloom/store';
 
 export const schema = {
   entities: { notes: 'id' },
@@ -10,7 +10,6 @@ export const schema = {
   revision integer NOT NULL,
   deleted_at timestamptz
 );`,
-  version: 1,
 } satisfies ClientSchema;
 
 export type NoteTable = keyof typeof schema.entities;

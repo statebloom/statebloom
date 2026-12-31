@@ -1,32 +1,32 @@
 // a11y coverage for the generic Dialog primitive. The behavior contract under test is split in two:
 //
-//   • What `OverlayElement` owns (focus trap + restore, Escape via the native `cancel` event, the
+//   • What `DialogElement` owns (focus trap + restore, Escape via the native `cancel` event, the
 //     backdrop coordinate hit-test, `aria-labelledby`/`aria-describedby`) is re-asserted here,
-//     through the `dialog()` seam: `dialog()` composes these behaviors rather than reimplementing
+//     through the `openDialog()` seam: `openDialog()` composes these behaviors rather than reimplementing
 //     them, and this file proves the composition. The element's own suite
-//     (`packages/view/src/overlays/overlay-element.a11y.test.ts`) covers them at the element level.
-//   • What `dialog()` itself adds (the `role="dialog"` vs `role="alertdialog"` distinction, the
+//     (`packages/view/src/overlays/dialog.a11y.test.ts`) covers them at the element level.
+//   • What `openDialog()` itself adds (the `role="dialog"` vs `role="alertdialog"` distinction, the
 //     message/body/actions body shape, and the handle) is asserted only here.
 //
-// The `dialog()` role assertion is also a guard: an `OverlayElement` without `alert` must render no
+// The `openDialog()` role assertion is also a guard: an `DialogElement` without `alert` must render no
 // `role` at all (a native `<dialog>` opened with `showModal()` already exposes the
 // implicit `dialog` role), so the element's other consumers render no explicit role.
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html } from '@statebloom/view';
-import type { OverlayElement } from '@statebloom/view/overlays';
+import type { DialogElement } from '@statebloom/view/overlays';
 import { taskEnd } from './declared.test.support.js';
-import { alertDialog, dialog, type DialogOptions } from './dialog.js';
+import { openAlertDialog, openDialog, type DialogOptions } from './dialog.js';
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-const overlayOf = (): HTMLElement => document.body.querySelector<HTMLElement>('sb-overlay')!;
+const overlayOf = (): HTMLElement => document.body.querySelector<HTMLElement>('sb-dialog')!;
 const dialogOf = (): HTMLDialogElement =>
-  document.body.querySelector<HTMLDialogElement>('sb-overlay dialog')!;
+  document.body.querySelector<HTMLDialogElement>('sb-dialog dialog')!;
 const closeButtonOf = (): HTMLButtonElement =>
-  document.body.querySelector<HTMLButtonElement>('[data-overlay-close]')!;
+  document.body.querySelector<HTMLButtonElement>('[data-dialog-close]')!;
 
 /** A dialog with a cancel/confirm footer — the canonical shape, and the one with enough focusables
  * for the Tab-wrap boundary assertions. */
@@ -38,14 +38,14 @@ function openConfirmShape(overrides: Partial<DialogOptions> = {}): {
   const onCancel = vi.fn();
   const onClose = vi.fn();
   const onConfirm = vi.fn();
-  dialog({
+  openDialog({
     actions: [
       { label: 'Cancel', onSelect: onCancel, variant: 'outline' },
       {
         label: 'Remove',
         onSelect: onConfirm,
         testId: 'button.confirm',
-        tone: 'destructive',
+        tone: 'danger',
         variant: 'primary',
       },
     ],
@@ -96,7 +96,7 @@ describe('dialog() a11y', () => {
     openConfirmShape();
     const message = document.body.querySelector<HTMLElement>('[data-dialog-message]')!;
     expect(message.textContent).toContain('This cannot be undone.');
-    expect(message.className).toContain('text-text-muted');
+    expect(message.className).toContain('sb:text-text-muted');
     // The message is body copy, not the dialog's accessible description; `description` is.
     expect(dialogOf().hasAttribute('aria-describedby')).toBe(false);
   });
@@ -132,7 +132,7 @@ describe('dialog() a11y', () => {
 
   it('omits the actions row entirely when no actions are supplied', () => {
     const onClose = vi.fn();
-    dialog({ message: 'Nothing to decide.', onClose, heading: 'Notice' });
+    openDialog({ message: 'Nothing to decide.', onClose, heading: 'Notice' });
     expect(document.body.querySelector('[data-dialog-actions]')).toBeNull();
   });
 
@@ -158,8 +158,8 @@ describe('dialog() a11y', () => {
   });
 
   // `event.target === dialog` is also true for a click on the dialog's own padding, so the element
-  // hit-tests the click coordinates against the dialog's rect. `dialog()` composes the element's
-  // backdrop handling rather than reimplementing it; asserting through the `dialog()` seam keeps a
+  // hit-tests the click coordinates against the dialog's rect. `openDialog()` composes the element's
+  // backdrop handling rather than reimplementing it; asserting through the `openDialog()` seam keeps a
   // reimplementation from silently breaking it.
   describe('backdrop dismissal (coordinate hit-test)', () => {
     it('closes on a click whose coordinates fall outside the dialog surface', () => {
@@ -246,19 +246,19 @@ describe('dialog() a11y', () => {
   });
 
   describe('the handle', () => {
-    it('destroy() removes the element without firing onClose, and is idempotent', () => {
+    it('dispose() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
-      const handle = dialog({ onClose, heading: 'Disposable' });
-      expect(document.body.querySelector('sb-overlay')).not.toBeNull();
-      handle.destroy();
-      handle.destroy();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      const handle = openDialog({ onClose, heading: 'Disposable' });
+      expect(document.body.querySelector('sb-dialog')).not.toBeNull();
+      handle.dispose();
+      handle.dispose();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
 
     it('update() shows the merged options at the end of the task', async () => {
       const onClose = vi.fn();
-      const handle = dialog({ message: 'Before.', onClose, heading: 'Editable' });
+      const handle = openDialog({ message: 'Before.', onClose, heading: 'Editable' });
       handle.update({ message: 'After.', heading: 'Edited' });
       await taskEnd();
       expect(overlayOf().querySelector('h2')!.textContent).toContain('Edited');
@@ -268,31 +268,36 @@ describe('dialog() a11y', () => {
     });
 
     it('update() without an option puts its default back', async () => {
-      const handle = dialog({ description: 'Why', onClose: () => {}, heading: 'Move', size: 'xl' });
+      const handle = openDialog({
+        description: 'Why',
+        onClose: () => {},
+        heading: 'Move',
+        size: 'xl',
+      });
       handle.update({ description: undefined, size: undefined } as object);
       await taskEnd();
       expect(document.querySelector('[data-overlay-description]')).toBeNull();
-      expect(dialogOf().className).toContain('max-w-md');
+      expect(dialogOf().className).toContain('sb:max-w-md');
     });
 
     it('does not hear the close of an overlay in its body', async () => {
       const onClose = vi.fn();
-      const inner = document.createElement('sb-overlay') as OverlayElement;
-      dialog({ body: inner, onClose, heading: 'Outer' });
+      const inner = document.createElement('sb-dialog') as DialogElement;
+      openDialog({ body: inner, onClose, heading: 'Outer' });
       Object.assign(inner, { body: 'Inner', heading: 'Inner', open: true });
       await inner.updateComplete;
-      inner.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+      inner.querySelector<HTMLElement>('[data-dialog-close]')!.click();
       expect(inner.open).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('update() after destroy() is a no-op', async () => {
+    it('update() after dispose() is a no-op', async () => {
       const onClose = vi.fn();
-      const handle = dialog({ onClose, heading: 'Gone' });
-      handle.destroy();
+      const handle = openDialog({ onClose, heading: 'Gone' });
+      handle.dispose();
       handle.update({ heading: 'Still gone' });
       await taskEnd();
-      expect(document.body.querySelector('sb-overlay')).toBeNull();
+      expect(document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
 });
@@ -303,7 +308,7 @@ describe('dialog() action onSelect rejection', () => {
   it('does not produce an unhandled rejection when onSelect rejects', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = new Error('save failed');
-    dialog({
+    openDialog({
       actions: [{ label: 'Save', onSelect: () => Promise.reject(failure), variant: 'primary' }],
       onClose: vi.fn(),
       heading: 'Rejects',
@@ -320,7 +325,7 @@ describe('dialog() action onSelect rejection', () => {
   it('also catches a synchronous throw from onSelect', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = new Error('threw synchronously');
-    dialog({
+    openDialog({
       actions: [
         {
           label: 'Save',
@@ -342,7 +347,7 @@ describe('dialog() action onSelect rejection', () => {
 
   it('leaves the dialog open and untouched on rejection — no user-facing behavior from the primitive', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    dialog({
+    openDialog({
       actions: [
         { label: 'Save', onSelect: () => Promise.reject(new Error('boom')), variant: 'primary' },
       ],
@@ -354,7 +359,7 @@ describe('dialog() action onSelect rejection', () => {
     await Promise.resolve();
     // `dialogActionButton` only guards against an unhandled rejection; it is not the caller's error
     // UI. The dialog itself stays exactly as it was before the click.
-    expect(document.body.querySelector('sb-overlay')).not.toBeNull();
+    expect(document.body.querySelector('sb-dialog')).not.toBeNull();
     expect(document.body.querySelector('dialog')!.hasAttribute('open')).toBe(true);
     consoleError.mockRestore();
   });
@@ -364,13 +369,13 @@ describe('dialog() action onSelect rejection', () => {
   // the `.catch` safety net adds. Wrapping the call (`.then(onSelect)`) instead of its result
   // (`Promise.resolve(onSelect())`) would fail this.
   it('calls onSelect synchronously while catching its rejection', () => {
-    let handle: ReturnType<typeof dialog> | null = null;
+    let handle: ReturnType<typeof openDialog> | null = null;
     const onSelect = vi.fn((): Promise<void> => {
-      handle?.destroy();
-      return Promise.reject(new Error('boom, after destroy'));
+      handle?.dispose();
+      return Promise.reject(new Error('boom, after dispose'));
     });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    handle = dialog({
+    handle = openDialog({
       actions: [{ label: 'Confirm', onSelect, variant: 'primary' }],
       onClose: vi.fn(),
       heading: 'Sync order',
@@ -378,17 +383,17 @@ describe('dialog() action onSelect rejection', () => {
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     expect(onSelect).toHaveBeenCalledTimes(1);
     // Destroyed synchronously, before this line runs: no await needed to observe it.
-    expect(document.body.querySelector('sb-overlay')).toBeNull();
+    expect(document.body.querySelector('sb-dialog')).toBeNull();
     consoleError.mockRestore();
   });
 });
 
-describe('alertDialog() a11y', () => {
+describe('openAlertDialog() a11y', () => {
   function openAlert(overrides: Partial<Omit<DialogOptions, 'description'>> = {}): {
     onClose: ReturnType<typeof vi.fn>;
   } {
     const onClose = vi.fn();
-    alertDialog({
+    openAlertDialog({
       actions: [{ label: 'OK', onSelect: () => {}, variant: 'primary' }],
       description: 'Your unsaved edits will be discarded.',
       onClose,
@@ -399,12 +404,12 @@ describe('alertDialog() a11y', () => {
     return { onClose };
   }
 
-  // The destructive action comes first in the footer, so without `initialFocus` it would take focus
+  // The deleting action comes first in the footer, so without `initialFocus` it would take focus
   // on open; `initialFocus` names the safe one by its `id`.
-  it('starts on the action named by initialFocus, not on the destructive one before it', () => {
+  it('starts on the action named by initialFocus, not on the deleting one before it', () => {
     openAlert({
       actions: [
-        { label: 'Discard', onSelect: () => {}, tone: 'destructive' },
+        { label: 'Discard', onSelect: () => {}, tone: 'danger' },
         { id: 'keep-editing', label: 'Keep editing', onSelect: () => {}, variant: 'primary' },
       ],
       initialFocus: 'keep-editing',
@@ -415,7 +420,7 @@ describe('alertDialog() a11y', () => {
   it('falls back to the first action when initialFocus names no element in the dialog', () => {
     openAlert({
       actions: [
-        { id: 'discard', label: 'Discard', onSelect: () => {}, tone: 'destructive' },
+        { id: 'discard', label: 'Discard', onSelect: () => {}, tone: 'danger' },
         { label: 'Keep editing', onSelect: () => {} },
       ],
       initialFocus: 'missing',
@@ -430,7 +435,7 @@ describe('alertDialog() a11y', () => {
   });
 
   // WAI-ARIA APG: `alertdialog` is for a message that interrupts the user's workflow and requires a
-  // response. Unlike `dialog()`, the role is explicit: no native element maps to it.
+  // response. Unlike `openDialog()`, the role is explicit: no native element maps to it.
   it('renders role="alertdialog" on the native <dialog>', () => {
     openAlert();
     expect(dialogOf().getAttribute('role')).toBe('alertdialog');
@@ -468,7 +473,7 @@ describe('dialog() update() preserves in-progress content', () => {
   const actions = (loading: boolean) => [{ label: 'Save', loading, onSelect: () => {} }];
 
   it('setting loading on the Save action keeps the typed textarea node, value and focus', () => {
-    const handle = dialog({
+    const handle = openDialog({
       actions: actions(false),
       body: html`<textarea data-draft></textarea>`,
       onClose: () => {},
@@ -491,7 +496,7 @@ describe('dialog() update() preserves in-progress content', () => {
   });
 
   it('update({ message }) changes only the message text', () => {
-    const handle = dialog({
+    const handle = openDialog({
       body: html`<textarea data-draft></textarea>`,
       message: 'one',
       onClose: () => {},
@@ -509,7 +514,7 @@ describe('dialog() update() preserves in-progress content', () => {
 describe('dialog() actions can submit a form', () => {
   it('an action with type submit and form: id submits that form', () => {
     const onSubmit = vi.fn((e: Event) => e.preventDefault());
-    const handle = dialog({
+    const handle = openDialog({
       actions: [{ form: 'edit-form', label: 'Save', onSelect: () => {}, type: 'submit' }],
       body: html`<form id="edit-form" @submit=${(e: Event) => onSubmit(e)}>
         <input name="t" />
@@ -521,11 +526,11 @@ describe('dialog() actions can submit a form', () => {
     expect(save.getAttribute('form')).toBe('edit-form');
     save.click();
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    handle.destroy();
+    handle.dispose();
   });
 
   it('actions default to type="button"', () => {
-    dialog({
+    openDialog({
       actions: [{ label: 'Cancel', onSelect: () => {} }],
       onClose: () => {},
       heading: 'x',

@@ -1,10 +1,14 @@
 // The `placement` of the elements that take floating-ui's: one reading of the attribute and the
 // property.
 import type { Placement } from '../anchor-controller.js';
+import { choiceValue } from '../invalid-value.js';
 
-const PLACEMENT = /^(?:top|right|bottom|left)(?:-(?:start|end))?$/;
+const PLACEMENTS: readonly Placement[] = ['top', 'right', 'bottom', 'left'].flatMap(
+  (side) => [side, `${side}-start`, `${side}-end`] as Placement[]
+);
 
-/** `value` when it is a placement, else `fallback`: what an absent or invalid attribute gives. */
-export function parsePlacement(value: unknown, fallback: Placement): Placement {
-  return typeof value === 'string' && PLACEMENT.test(value) ? (value as Placement) : fallback;
+/** The `placement` of `host`: `value` when it is one, else `fallback`, which is also what `null` and
+ * `undefined`, no value, give. */
+export function parsePlacement(host: Element, value: unknown, fallback: Placement): Placement {
+  return choiceValue(host, 'placement', value, PLACEMENTS, fallback);
 }

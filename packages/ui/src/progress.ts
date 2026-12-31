@@ -1,5 +1,5 @@
 // Progress primitive. A stateless lit-html **template function** (decision D2,
-// guides/design_system_authoring.md §3): `progress(opts) => TemplateResult`, like
+// guides/design-system-authoring.md §3): `progress(opts) => TemplateResult`, like
 // `spinner.ts`/`button.ts`. A progress bar's entire appearance is a pure function of its options (a
 // determinate fill width, or an indeterminate CSS animation); it has no interactive UI state of its
 // own, so it does not earn a custom element (contrast the stateful
@@ -14,7 +14,7 @@
 // branches below, so neither threads `nothing` through the aria-value* trio.
 //
 // State (ADR-0008): `data-state="determinate"|"indeterminate"` on the track, a two-value state (not
-// a single flag), the same `data-state="on"|"off"` idiom `switch.ts`/`tabs.ts` use.
+// a single flag), the same valued `data-state` idiom `switch.ts` uses.
 //
 // Label: like `spinner.ts`'s `label` and `switch.ts`'s `label`, a progressbar has no content of its
 // own to fall back to for accessible-name computation, and unlike spinner's generic "Loading"
@@ -50,7 +50,7 @@ import { cn } from './cn.js';
 
 /** What `<sb-progress>` takes: its attributes and the shared options of `progress()`. */
 export const progressDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The accessible name, written as `aria-label`; see the file header for why there is no
      * default. */
@@ -64,7 +64,7 @@ export const progressDeclaration = /* @__PURE__ */ declareElement({
     /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`.
      * Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent
      * text) must carry the meaning, such as "Upload failed, 40 percent". */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'] },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'] },
   },
   rootClass: true,
 });
@@ -91,12 +91,12 @@ export interface ProgressOptions extends FactoryOptions<typeof progressDeclarati
 // the value would vanish. The track gets an outline (not a border, which would eat into the 4px `sm`
 // track) in `CanvasText`, and the fill is `Highlight`; a SystemColor the author names is left alone.
 const trackBase =
-  'relative w-full overflow-hidden rounded-full bg-[color:var(--sb-surface-muted)] forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]';
+  'sb:relative sb:w-full sb:overflow-hidden sb:rounded-full sb:bg-[color:var(--sb-surface-muted)] sb:forced-colors:bg-[Canvas] sb:forced-colors:outline sb:forced-colors:outline-1 sb:forced-colors:[outline-color:CanvasText]';
 
 const trackSizes: Record<ProgressSize, string> = {
-  sm: 'h-1',
-  md: 'h-2',
-  lg: 'h-3',
+  sm: 'sb:h-1',
+  md: 'sb:h-2',
+  lg: 'sb:h-3',
 };
 
 // Each colour is written out in full, solid and striped, so Tailwind sees every class.
@@ -106,47 +106,47 @@ interface FillColor {
 }
 
 const accentFill: FillColor = {
-  solid: 'bg-[color:var(--sb-accent-strong)]',
+  solid: 'sb:bg-[color:var(--sb-accent-strong)]',
   stripes:
-    'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-accent-strong)_0_4px,transparent_4px_8px)]',
+    'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-accent-strong)_0_4px,transparent_4px_8px)]',
 };
 
 const toneFills: Record<ProgressTone, FillColor> = {
   neutral: {
-    solid: 'bg-[color:var(--sb-neutral-strong)]',
+    solid: 'sb:bg-[color:var(--sb-neutral-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-neutral-strong)_0_4px,transparent_4px_8px)]',
+      'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-neutral-strong)_0_4px,transparent_4px_8px)]',
   },
   info: {
-    solid: 'bg-[color:var(--sb-info-strong)]',
+    solid: 'sb:bg-[color:var(--sb-info-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-info-strong)_0_4px,transparent_4px_8px)]',
+      'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-info-strong)_0_4px,transparent_4px_8px)]',
   },
   success: {
-    solid: 'bg-[color:var(--sb-success-strong)]',
+    solid: 'sb:bg-[color:var(--sb-success-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-success-strong)_0_4px,transparent_4px_8px)]',
+      'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-success-strong)_0_4px,transparent_4px_8px)]',
   },
   warning: {
-    solid: 'bg-[color:var(--sb-warning-strong)]',
+    solid: 'sb:bg-[color:var(--sb-warning-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
+      'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
   },
-  destructive: {
-    solid: 'bg-[color:var(--sb-danger-strong)]',
+  danger: {
+    solid: 'sb:bg-[color:var(--sb-danger-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',
+      'sb:motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',
   },
 };
 
 const determinateFill = ({ solid }: FillColor): string =>
-  `h-full rounded-full ${solid} forced-colors:bg-[Highlight]`;
+  `sb:h-full sb:rounded-full ${solid} sb:forced-colors:bg-[Highlight]`;
 // The `motion-reduce:forced-colors:` pair repeats the stripes in `Highlight`: the plain
 // `forced-colors:` fill would otherwise paint the whole track solid, which reads as 100%. Forced
 // colors also drop every gradient, which would leave the track empty (0%), so the stripes opt out;
 // they are drawn in a system color only.
 const indeterminateFill = ({ solid, stripes }: FillColor): string =>
-  `h-full w-2/5 rounded-full ${solid} animate-pulse motion-reduce:animate-none motion-reduce:w-full motion-reduce:bg-transparent ${stripes} forced-colors:bg-[Highlight] motion-reduce:forced-colors:bg-transparent motion-reduce:forced-colors:forced-color-adjust-none motion-reduce:forced-colors:bg-[repeating-linear-gradient(135deg,Highlight_0_4px,transparent_4px_8px)]`;
+  `sb:h-full sb:w-2/5 sb:rounded-full ${solid} sb:animate-pulse sb:motion-reduce:animate-none sb:motion-reduce:w-full sb:motion-reduce:bg-transparent ${stripes} sb:forced-colors:bg-[Highlight] sb:motion-reduce:forced-colors:bg-transparent sb:motion-reduce:forced-colors:forced-color-adjust-none sb:motion-reduce:forced-colors:bg-[repeating-linear-gradient(135deg,Highlight_0_4px,transparent_4px_8px)]`;
 
 const clamp = (value: number, max: number): number => Math.min(Math.max(value, 0), max);
 

@@ -1,0 +1,130 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// What the tools of the packages answer to a program: the JSON output of the commands, the MCP server
+// and the snapshot of a running page. /agents/ says what ships for an agent and in which order it
+// meets feedback.
+import mcpConfig from '../../../packages/create-statebloom/template/.mcp.json?raw';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+
+const MCP = publicSourceUrl('packages/mcp/README.md');
+const snapshotCall = `const { devSnapshot } = await import('/@id/virtual:statebloom-dev-snapshot');
+await devSnapshot({ signal: 'count' });`;
+const TESTING_README_JSON = publicSourceUrl('packages/testing/README.md', {
+  suffix: '#json-output',
+});
+const VIEW_README_JSON = publicSourceUrl('packages/view/README.md', {
+  suffix: '#json-output-of-statebloom-help',
+});
+---
+<DocsLayout
+  title="Tools for agents"
+  description="What the StateBloom tools give a coding agent: JSON output of the commands, an MCP server for an agent without a terminal, and a snapshot of what a running page did."
+>
+  <h1>Tools for agents</h1>
+
+  <p>
+    This page is for a coding agent, or a script, that reads the output of the StateBloom tools.
+    <a href="/agents/">StateBloom for coding agents</a> says what ships for an agent and in which order it
+    meets feedback.
+  </p>
+
+  <h2 id="json">JSON output</h2>
+
+  <p>
+    <code>statebloom-verify</code>, <code>statebloom-help</code> and <code>statebloom-template-check</code> take
+    <code>--json</code>. Each then prints one JSON document and nothing else on stdout, and exits as it does without the
+    flag. <code>version</code> is <code>1</code> in all three. It changes when a field is removed or changes its meaning.
+  </p>
+  <ul>
+    <li>
+      <code>statebloom-verify --json</code>: <code>ok</code>, <code>failedAt</code>, the <code>steps</code> with
+      their <code>status</code> and <code>findings</code>, and in <code>handChecks</code> the accessibility checks left to a
+      person. A finding has <code>message</code> and <code>fix</code>, and <code>code</code>, <code>rule</code>,
+      <code>file</code>, <code>line</code>, <code>column</code> and <code>selector</code> when the step knows them.
+      <code>toolFailed</code> marks a tool that crashed or ran out of time.
+      (<a href={TESTING_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-help --json &lt;code|export&gt;</code>: <code>match</code> says whether the name was found
+      (<code>exact</code>, <code>description</code> or <code>none</code>). <code>diagnostics</code> and
+      <code>exports</code> have the facts of the text output, and <code>suggestions</code> has close names when nothing
+      matched. (<a href={VIEW_README_JSON}>every field</a>)
+    </li>
+    <li>
+      <code>statebloom-template-check --json</code>: <code>ok</code>, the number of <code>files</code> and
+      <code>templates</code>, and the <code>findings</code> with the same fields as those of
+      <code>statebloom-verify</code>.
+    </li>
+  </ul>
+
+  <h2 id="mcp">The MCP server</h2>
+
+  <p>
+    An agent in a chat application, or in an editor that gives it no terminal, cannot run
+    <code>statebloom-help</code>. <a href={MCP}><code>@statebloom/mcp</code></a> serves the same lookups over the
+    <a href="https://modelcontextprotocol.io/">Model Context Protocol</a>: <code>lookup_export</code>,
+    <code>lookup_diagnostic</code>, <code>list_diagnostics</code> and <code>search_exports</code>. Each answers with the
+    <a href="#json">JSON document</a> of <code>statebloom-help</code>. The server reads the packages installed in the
+    project and needs no network.
+  </p>
+  <p>
+    A project made with <code>create-statebloom</code> has the package and its configuration for two clients:
+    <code>.mcp.json</code> for Claude Code and <code>.vscode/mcp.json</code> for VS Code. Both clients ask before they start a
+    server that a project configures. In another project, run
+    <code>npm install -D @statebloom/mcp</code> and add this as <code>.mcp.json</code>:
+  </p>
+  <CodeBlock lang="json" code={mcpConfig} />
+  <p>The README of the package has the form for VS Code.</p>
+
+  <h2 id="snapshot">Read what a running page did</h2>
+
+  <p>
+    The <a href="/tools/#devtools">devtools</a> show a person which signal caused a render. An agent with a
+    browser tool reads the same facts with one call. In a page that calls <code>installStatebloomDevtools()</code>, on a
+    Vite dev server with the plugin of <code>@statebloom/vite-plugin</code>, evaluate:
+  </p>
+  <CodeBlock lang="ts" code={snapshotCall} />
+  <p>
+    This is <code>devSnapshot()</code> of <code>@statebloom/view/dev</code>, in the copy of the package that the
+    application uses. It returns a plain object that
+    <code>JSON.stringify</code> keeps whole:
+  </p>
+  <ul>
+    <li><code>version</code>: <code>1</code>. It changes when a field is removed or changes its meaning.</li>
+    <li>
+      <code>renders</code>: for each component, how often it rendered, how long that took, and in
+      <code>lastCauses</code> which signal, input, context or <code>requestUpdate()</code> caused the last render.
+    </li>
+    <li>
+      <code>signals</code>: signals, computed values and effects with the ids of what they read
+      (<code>sources</code>) and what reads them (<code>dependents</code>). With the <code>signal</code> option, all that
+      the node of that name depends on and all that depends on it. Without it, the named nodes and their direct
+      neighbours. A signal without a name has <code>createdAt</code>, the place in the code where it was made.
+    </li>
+    <li>
+      <code>stores</code>: the intents and conflicts of each store that the devtools were given.
+    </li>
+  </ul>
+  <p>
+    Two commands give the same object to an agent that cannot evaluate code in the page:
+  </p>
+  <ul>
+    <li>
+      <code>npx --no -- statebloom-verify --browser --json</code> has it as <code>snapshot</code>, taken in the first
+      page after it loaded. This run measures the renders of an application without the devtools too.
+    </li>
+    <li>
+      The <code>dev_snapshot</code> tool of <code>statebloom-mcp</code> takes it from a page that is open in a browser on
+      your dev server. It asks through the Vite plugin of <code>@statebloom/vite-plugin</code>, which the scaffold has, and
+      returns the path of the page beside it. Its <code>signal</code> argument is the option of
+      <code>devSnapshot()</code>, and <code>url</code> is the address of the dev server
+      (default <code>http://localhost:5173</code>). The dev server answers this computer only, so a
+      request from another address, or through a container's published port, gets a 403.
+    </li>
+  </ul>
+  <p>
+    No value of a signal is in it, and the ids, labels and values of an intent are tags, as in the inspector. A
+    production build has no signal graph and measures no renders.
+  </p>
+</DocsLayout>

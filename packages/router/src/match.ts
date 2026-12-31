@@ -32,6 +32,11 @@ export interface RouteObject<TDepKey extends string = string> {
   deps?: readonly TDepKey[];
   index?: boolean;
   layout?: MountLayout; // owned layout parent; child mounts into the returned outlet
+  /**
+   * A leaf whose view is loaded on demand, typically `() => import('./settings-page.js')`, a module
+   * that exports `mount`. {@link startRouter} waits for it before it mounts. Exclusive with `mount`.
+   */
+  lazy?: () => Promise<{ mount: (container: HTMLElement) => Dispose }>;
   mount?: (container: HTMLElement) => Dispose; // owned mount; mutually exclusive with `layout`
   /**
    * Optional runtime (Zod) validation for this route's params. Validated against the
@@ -264,10 +269,15 @@ interface PathMatch {
 }
 
 /**
- * Match one route `path` against `pathname`. Returns the decoded params, the matched pathname and
- * its `pathnameBase`, or `null` when the path does not match. `end` is as for {@link compilePath}.
+ * Match one route path against `pathname`, as react-router's `matchPath` does. `pattern` is the path,
+ * or `{ path, end }`, with `end` as for {@link compilePath}; it is `true` unless set. Returns the
+ * decoded params, the matched pathname and its `pathnameBase`, or `null` when the path does not match.
  */
-export function matchPath(path: string, end: boolean, pathname: string): PathMatch | null {
+export function matchPath(
+  pattern: string | { readonly end?: boolean; readonly path: string },
+  pathname: string
+): PathMatch | null {
+  const { path, end = true } = typeof pattern === 'string' ? { path: pattern } : pattern;
   return execCompiled(compilePath(path, end), pathname);
 }
 
@@ -352,6 +362,16 @@ function matchBranch<TDepKey extends string>(
 // table per router, and a table is not mutated after it is first matched against.
 const branchCache = new WeakMap<readonly RouteObject<never>[], RouteBranch<never>[]>();
 
+/**
+ * In development, keeps the route tables of the page in a set under a `Symbol.for` key on `globalThis`, where
+ * `statebloom-verify --browser` reads which pages there are to visit (`packages/testing/src/verify/cli.ts`).
+ */
+function noteRouteTable(routes: readonly RouteObject<never>[]): void {
+  const key = Symbol.for('statebloom.route-tables');
+  const scope = globalThis as { [key]?: Set<readonly RouteObject<never>[]> };
+  (scope[key] ??= new Set()).add(routes);
+}
+
 function branchesFor<TDepKey extends string>(
   routes: readonly RouteObject<TDepKey>[]
 ): RouteBranch<TDepKey>[] {
@@ -364,6 +384,13 @@ function branchesFor<TDepKey extends string>(
     );
   }
   branchCache.set(routes as readonly RouteObject<never>[], branches as RouteBranch<never>[]);
+  try {
+    // The bare expression is what a bundler replaces, so a production bundle drops the note.
+    if (process.env.NODE_ENV !== 'production')
+      noteRouteTable(routes as readonly RouteObject<never>[]);
+  } catch {
+    // No `process`: an unbundled page, which has no Vite dev server to verify.
+  }
   return branches;
 }
 

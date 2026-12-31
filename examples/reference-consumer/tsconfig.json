@@ -11,6 +11,12 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"],
     "types": []
   },
-  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/local-first" }],
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/store" },
+    { "path": "../../packages/testing" },
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/view" }
+  ],
   "include": ["src/**/*"]
 }

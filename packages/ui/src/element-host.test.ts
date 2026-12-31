@@ -6,10 +6,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineAvatar } from './avatar.js';
 import { defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
-import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineDeclarativeForm } from './forms/declarative-form.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineInput } from './input.js';
 import { defineSlider } from './slider.js';
 import { defineSwitch } from './switch.js';
@@ -67,10 +67,10 @@ const CONTROLS: ReadonlyArray<{
     tag: 'sb-input',
   },
   {
-    define: defineInputOtp,
+    define: defineOtpInput,
     first: [{ label: 'Code', value: '' }, 'Code'],
     second: [{ label: 'Pin', value: '' }, 'Pin'],
-    tag: 'sb-input-otp',
+    tag: 'sb-otp-input',
   },
   {
     define: defineSlider,

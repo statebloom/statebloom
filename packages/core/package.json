@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/core",
   "version": "0.1.0",
+  "description": "Result, branded identifiers and parse helpers every package builds on",
   "files": [
     "dist",
     "API.md",
@@ -39,7 +40,7 @@
     "build": "tsc",
     "clean-dist": "rm -rf dist",
     "prepack": "pnpm run clean-dist && pnpm run build",
-    "prepublishOnly": "node ../../scripts/statebloom-package-lifecycle.mjs require-docs",
+    "prepublishOnly": "node ../../scripts/package-lifecycle.mjs require-docs",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests"
   },

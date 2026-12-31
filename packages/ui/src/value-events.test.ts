@@ -11,7 +11,7 @@ beforeAll(() => {
   ui.defineCheckboxGroup();
   ui.defineDatePicker();
   ui.defineInput();
-  ui.defineInputOtp();
+  ui.defineOtpInput();
   ui.defineSlider();
   ui.defineTabs();
   defineAccordion();
@@ -132,9 +132,9 @@ describe('<sb-input>', () => {
   });
 });
 
-describe('<sb-input-otp>', () => {
+describe('<sb-otp-input>', () => {
   it('reports nothing for a character it drops, and one change on Enter', async () => {
-    const { el, heard } = mount('sb-input-otp', configured({ label: 'Code' }));
+    const { el, heard } = mount('sb-otp-input', configured({ label: 'Code' }));
     await userEvent.click(inside(el, 'input'));
     await userEvent.keyboard('1a2');
     expect(heard).toEqual([
@@ -183,7 +183,7 @@ describe('<sb-slider>', () => {
 
 describe('<sb-date-picker> with typed entry', () => {
   const field = (el: Element, endpoint = ''): HTMLInputElement =>
-    inside(el, `[data-dp-input${endpoint}]`);
+    inside(el, `[data-date-picker-input${endpoint}]`);
   const typed = (more: object = {}) =>
     configured({ label: 'Due', locale: 'en-US', textEntry: true, ...more });
 
@@ -263,22 +263,6 @@ describe('text that only filters', () => {
 });
 
 describe('a choice that is already made', () => {
-  it('reports nothing from <sb-tabs>', async () => {
-    const tabs = [
-      { content: 'A', value: 'a' },
-      { content: 'B', value: 'b' },
-    ];
-    const { el, heard } = mount('sb-tabs', configured({ tabs, value: 'a' }));
-    await userEvent.click(inside(el, '[data-tab-value="a"]'));
-    expect(heard).toEqual([]);
-    inside(el, '[data-tab-value="a"]').focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(heard).toEqual([
-      ['input', 'b'],
-      ['change', 'b'],
-    ]);
-  });
-
   it('reports nothing from <sb-radio-group>', async () => {
     const { el, heard } = mount<HTMLElement>('sb-radio-group', (group) => {
       group.setAttribute('value', 'a');
@@ -304,41 +288,86 @@ describe('<sb-checkbox-group>', () => {
   });
 });
 
-describe('<sb-resizable>', () => {
-  it('reports input while it is dragged and one change on release', async () => {
-    const { el, heard } = mount<HTMLElement & { value: number }>('sb-resizable', (split) => {
-      split.setAttribute('aria-label', 'Split');
-      split.style.height = '300px';
-      split.innerHTML =
-        '<div data-resizable-pane>One</div><div data-resizable-handle></div><div data-resizable-pane>Two</div>';
-    });
-    await userEvent.dragAndDrop(
-      inside(el, '[data-resizable-handle]'),
-      inside(el, '[data-resizable-pane]'),
-      { targetPosition: { x: 5, y: 20 } }
-    );
-    const types = heard.map(([type]) => type);
-    expect(types.length).toBeGreaterThan(1);
-    expect(types.indexOf('change')).toBe(types.length - 1);
-    expect(heard.at(-1)![1]).toBe(el.value);
-    expect(el.value).toBeLessThan(50);
+describe('a container (ADR-0041 §5)', () => {
+  const FIELD = '<input aria-label="Own">';
+  const accordion = (el: HTMLElement): void => {
+    el.setAttribute('collapsible', '');
+    el.setAttribute('value', 'a');
+    el.innerHTML = `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
+      <sb-accordion-panel>${FIELD}</sb-accordion-panel></sb-accordion-item>`;
+  };
+  const resizable = (el: HTMLElement): void => {
+    el.setAttribute('aria-label', 'Split');
+    el.style.height = '300px';
+    el.innerHTML = `<div data-resizable-pane>${FIELD}</div><div data-resizable-handle></div>
+      <div data-resizable-pane>Two</div>`;
+  };
+  const tabs = configured({
+    label: 'Sections',
+    tabs: [
+      { content: 'A', value: 'a' },
+      { content: 'B', value: 'b' },
+    ],
+    value: 'a',
   });
-});
+  /** A container in a form, with what a listener for `type` on it is told. */
+  function container(tag: string, type: string, setup: (el: Configured) => void) {
+    const mounted = mount(tag, setup);
+    const told: unknown[] = [];
+    mounted.el.addEventListener(type, (event) => told.push((event as CustomEvent).detail));
+    return { ...mounted, told };
+  }
 
-describe('what is inside a tag', () => {
-  it('keeps its own events', async () => {
-    defineAccordion();
-    const { el, events } = mount<HTMLElement>('sb-accordion', (accordion) => {
-      accordion.setAttribute('value', 'a');
-      accordion.innerHTML = `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
-        <sb-accordion-panel><input aria-label="Own"></sb-accordion-panel></sb-accordion-item>`;
-    });
+  it.each([
+    ['sb-accordion', 'open-change', accordion],
+    ['sb-resizable', 'size-change', resizable],
+  ])('%s: a field inside does not call a listener for %s', async (tag, type, setup) => {
+    const { el, events, told } = container(tag, type, setup);
     const own = inside(el, 'input');
     await userEvent.fill(own, 'x');
     await userEvent.tab();
+    expect(told).toEqual([]);
     expect(events.map((event) => [event.type, event.target === own])).toEqual([
       ['input', true],
       ['change', true],
     ]);
+  });
+
+  it('sb-accordion reports the open items once per toggle, and the form hears no value event', async () => {
+    const { el, heard, told } = container('sb-accordion', 'open-change', accordion);
+    await userEvent.click(inside(el, 'sb-accordion-trigger'));
+    await userEvent.click(inside(el, 'sb-accordion-trigger'));
+    expect(told).toEqual([{ values: [] }, { values: ['a'] }]);
+    expect(heard).toEqual([]);
+  });
+
+  it('sb-tabs reports another tab once, the selected one never, and the form hears no value event', async () => {
+    const { el, heard, told } = container('sb-tabs', 'tab-change', tabs);
+    await userEvent.click(inside(el, '[data-tab-value="a"]'));
+    expect(told).toEqual([]);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(told).toEqual([{ value: 'b' }]);
+    expect(heard).toEqual([]);
+  });
+
+  it('sb-resizable reports each step of a drag, then its end, and the form hears no value event', async () => {
+    const { el, heard, told } = container('sb-resizable', 'size-change', resizable);
+    await userEvent.dragAndDrop(
+      inside(el, '[data-resizable-handle]'),
+      inside(el, '[data-resizable-pane]'),
+      { targetPosition: { x: 5, y: 60 } }
+    );
+    const dragging = told.map((detail) => (detail as { dragging: boolean }).dragging);
+    expect(dragging.length).toBeGreaterThan(1);
+    expect(dragging.indexOf(false)).toBe(dragging.length - 1);
+    expect(told.at(-1)).toEqual({ dragging: false, value: el.value });
+    expect(el.value).toBeLessThan(50);
+    expect(heard).toEqual([]);
+  });
+
+  it('a value written from code reports nothing', () => {
+    const { el, told } = container('sb-resizable', 'size-change', resizable);
+    el.value = 30;
+    expect(told).toEqual([]);
   });
 });

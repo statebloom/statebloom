@@ -14,12 +14,15 @@
 //     instead of dropping it to `<body>`, as `button({ loading })` does.
 //   - The page buttons are keyed by page number, so when the window shifts (1 … 5 6 7 … 12 after
 //     choosing 7 becomes 1 … 6 7 8 … 12) focus stays on the button for the page that was chosen.
+//   - A page the user chooses is announced politely with the compact label, "Page N of M", since focus
+//     stays on the control (WCAG 4.1.3). `silent` leaves that to the application.
 //   - Previous/Next are text labels, not icons. The text comes from the message catalog; its English is
 //     neutral and never contains "!".
 //   - Reflow: the `<nav>` is a full-width `@container`. The numbered range and the compact
 //     "Page N of M" `<li>` are both always rendered; container-query variants hide one with
 //     `display: none`, never `visibility: hidden`. Previous/Next stay visible at every width. The
 //     compact label is text, not a button.
+import { announce } from '@statebloom/view/announcer';
 import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
@@ -158,10 +161,14 @@ export interface PaginationPageChangeDetail {
   readonly page: number;
 }
 
+/** The page shown as current: `page` held inside `[1, pageCount]`, 1 without pages. */
+const shownPage = (page: number, pageCount: number): number =>
+  Math.min(Math.max(page, 1), Math.max(pageCount, 1));
+
 /** What `<sb-pagination>` takes: its attributes, its properties, its event and the shared options of
  * `pagination()`. */
 export const paginationDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user chose a page. `page` is that page already. */
     'page-change': eventType<PaginationPageChangeDetail>(),
@@ -176,6 +183,12 @@ export const paginationDeclaration = /* @__PURE__ */ declareElement({
     siblingCount: 1,
     /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
     label: { type: 'string' },
+    /**
+     * Do not announce the page the user chose, for an application that announces the change itself.
+     * By default it is announced politely, with `compactPageLabel`. A page set from code is never
+     * announced.
+     */
+    silent: false,
   },
   properties: {
     /**
@@ -225,10 +238,11 @@ export interface PaginationOptions extends Omit<
 // the nav's own resolved width reflect the space its caller gives it (rather than shrinking to
 // content), which is what makes that container-type measurement meaningful. See packages/ui/DESIGN.md for
 // why this is a container query and not a viewport media query.
-const navBase = 'flex w-full @container';
+const navBase = 'sb:flex sb:w-full sb:@container';
 // `list-none` drops the `<ul>`/`<li>` markers: styles.css ships without a reset, so the browser's list default would show them.
-const listBase = 'm-0 flex flex-wrap items-center gap-1 p-0 list-none';
-const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text-text-muted';
+const listBase = 'sb:m-0 sb:flex sb:flex-wrap sb:items-center sb:gap-1 sb:p-0 sb:list-none';
+const ellipsisClass =
+  'sb:inline-flex sb:min-w-8 sb:items-center sb:justify-center sb:px-1 sb:text-text-muted';
 // Below this container width, every numbered/ellipsis `<li>` (marked `data-pagination-range`) is
 // hidden (AT + visually: `hidden` is `display: none`, restored to the `<li>` default of `list-item`
 // once there is room) in favor of the single compact "Page N of M" `<li>` (marked
@@ -239,13 +253,13 @@ const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text
 // focus from a button the user just pressed), so they get the native disabled look here and their
 // click is not bound.
 const endButtonDisabledClass =
-  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[disabled]:border-transparent';
+  'sb:data-[disabled]:pointer-events-none sb:data-[disabled]:opacity-50 sb:data-[disabled]:border-transparent';
 // Forced colors give the filled current page the border every other page has, so it takes a
 // thicker one in `Highlight`, on the same `::before` that draws it.
 const currentPageClass =
-  'forced-colors:data-[current]:before:border-2 forced-colors:data-[current]:before:[border-color:Highlight]';
-const rangeItemClass = 'hidden @sb-sm:list-item';
-const compactItemClass = '@sb-sm:hidden';
+  'sb:forced-colors:data-[current]:before:border-2 sb:forced-colors:data-[current]:before:[border-color:Highlight]';
+const rangeItemClass = 'sb:hidden sb:@sb-sm:list-item';
+const compactItemClass = 'sb:@sb-sm:hidden';
 
 /**
  * The generic Pagination primitive:
@@ -267,6 +281,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
     onPageChange,
     pageLabel = text.page,
     siblingCount = 1,
+    silent = false,
   } = options;
   const label = options.label ?? text.label;
 
@@ -274,9 +289,15 @@ export function pagination(options: PaginationOptions): TemplateResult {
   const nextLabel = own?.nextPage ?? wordsOf(own?.next) ?? text.nextPage;
   const prevText = own?.previous ?? own?.previousPage ?? text.previous;
   const nextText = own?.next ?? own?.nextPage ?? text.next;
-  const clampedPage = Math.min(Math.max(page, 1), Math.max(pageCount, 1));
+  const clampedPage = shownPage(page, pageCount);
   const isFirst = clampedPage <= 1;
   const isLast = clampedPage >= pageCount;
+  const choose = (next: number, event: MouseEvent): void => {
+    // Without a handler the page cannot change, and the current page is no change.
+    if (onPageChange === undefined) return;
+    onPageChange({ page: next }, event);
+    if (!silent && next !== clampedPage) announce(compactPageLabel(next, pageCount));
+  };
   // Keyed by page number, so a page's button is the same element before and after the window shifts
   // and keyboard focus stays on the page the user chose. The ellipses are keyed by the page they
   // follow.
@@ -293,11 +314,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isFirst}
           type="button"
-          @click=${
-            isFirst
-              ? nothing
-              : (event: MouseEvent) => onPageChange?.({ page: clampedPage - 1 }, event)
-          }
+          @click=${isFirst ? nothing : (event: MouseEvent) => choose(clampedPage - 1, event)}
         >
           ${prevText}
         </button>
@@ -321,7 +338,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
                   })}
                   ?data-current=${item === clampedPage}
                   type="button"
-                  @click=${(event: MouseEvent) => onPageChange?.({ page: item }, event)}
+                  @click=${(event: MouseEvent) => choose(item, event)}
                 >
                   ${item}
                 </button>
@@ -341,11 +358,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isLast}
           type="button"
-          @click=${
-            isLast
-              ? nothing
-              : (event: MouseEvent) => onPageChange?.({ page: clampedPage + 1 }, event)
-          }
+          @click=${isLast ? nothing : (event: MouseEvent) => choose(clampedPage + 1, event)}
         >
           ${nextText}
         </button>
@@ -369,14 +382,24 @@ export class PaginationElement extends /* @__PURE__ */ declaredElement(paginatio
       page: this.page!,
       pageCount: this.pageCount!,
       pageLabel: this.pageLabel,
+      // Announced below, once the host has had its say on the page.
+      silent: true,
       siblingCount: this.siblingCount,
       testId: this.testId,
     });
   }
 
   readonly #choose = (detail: PaginationPageChangeDetail): void => {
+    const before = shownPage(this.page!, this.pageCount!);
     this.page = detail.page;
     this.emit('page-change', detail);
+    // A host can go back, to another page or to fewer pages in the event: what the element then
+    // shows is said.
+    const count = this.pageCount!;
+    const now = shownPage(this.page!, count);
+    if (this.silent || now === before || count < 1) return;
+    const label = this.compactPageLabel ?? paginationText.read(this.messages).compactPage;
+    announce(label(now, count));
   };
 }
 

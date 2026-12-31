@@ -1,7 +1,7 @@
 // The one-call enable API. A consumer turns the whole devtools surface on with a single documented
 // call — an application from its `import.meta.env.DEV` block in `main.ts`, a scaffolded adopter from
 // their own dev gate. In a production build (`NODE_ENV === 'production'`) the call warns once and
-// installs nothing unless `allowInProduction` is set. Importing this module registers nothing: each
+// installs nothing unless `allowInProduction` is set; so does a page where `NODE_ENV` cannot be read. Importing this module registers nothing: each
 // owned element is registered by the call itself, under `@statebloom/view`'s `tag()` resolver
 // evaluated at that moment, so a prefix configured after the import still names a registered tag.
 // The call creates fresh host element instances, wires the consumer's store/intent-log seams
@@ -22,18 +22,20 @@
 // it does not remove the code from the bundle.
 import { defineElement, tag } from '@statebloom/view';
 import { installRuntimeProfiler } from '@statebloom/view/dev';
-import { isProductionEnvironment } from './environment.js';
+import { isDevelopmentEnvironment } from './environment.js';
+import { addSnapshotSources } from './snapshot-source.js';
 import type { StoreSource } from './store-source.js';
 import type { IntentLogSource } from './intent-log-source.js';
-import { InspectorElement } from './InspectorElement.js';
-import { RenderHudElement } from './RenderHudElement.js';
-import { TimeTravelPanelElement } from './TimeTravelPanelElement.js';
-import { SignalGraphPanelElement } from './SignalGraphPanelElement.js';
+import { InspectorElement } from './inspector.js';
+import { RenderHudElement } from './render-hud.js';
+import { TimeTravelPanelElement } from './time-travel-panel.js';
+import { SignalGraphPanelElement } from './signal-graph-panel.js';
 
 export interface InstallStatebloomDevtoolsOptions {
   /**
-   * Install in a production build (`process.env.NODE_ENV === 'production'`) too. Without it, the
-   * call logs one warning there and installs nothing. Defaults to `false`.
+   * Install in a production build (`process.env.NODE_ENV === 'production'`) too, and on a page where
+   * `NODE_ENV` cannot be read. Without it, the call logs one warning there and installs nothing.
+   * Defaults to `false`.
    */
   allowInProduction?: boolean;
   /**
@@ -65,21 +67,22 @@ export interface InstallStatebloomDevtoolsOptions {
 
 /**
  * Enable the StateBloom devtools overlays and return a teardown that removes exactly this installation's
- * hosts. Dev-only. In a production build (`process.env.NODE_ENV === 'production'`) it logs one
- * `console.warn`, installs nothing and returns a teardown that does nothing, unless
- * `allowInProduction` is `true`. A page with no bundler and no `process` is not treated as
- * production. The check does not remove the package from a bundle: import it behind your own dev
+ * hosts. Dev-only. In a production build (`process.env.NODE_ENV === 'production'`), and on a page
+ * with no bundler and no `process`, which cannot say what it is, it logs one `console.warn`,
+ * installs nothing and returns a teardown that does nothing, unless `allowInProduction` is `true`.
+ * The check does not remove the package from a bundle: import it behind your own dev
  * gate (`import.meta.env.DEV`) to keep it out of production builds. Safe to call more than once
  * (including with different `target`s) — each call owns its own store/intent-log wiring and host
  * elements, independently of any other installation. Also turns on the runtime render/inspection
- * profilers (`installRuntimeProfiler()`), which only instrument views constructed after this call.
+ * profilers (`installRuntimeProfiler()`), which only instrument views constructed after this call, and
+ * puts the intent logs of its stores into `devSnapshot()` of `@statebloom/view/dev`.
  */
 export function installStatebloomDevtools(
   options: InstallStatebloomDevtoolsOptions = {}
 ): () => void {
-  if (!options.allowInProduction && isProductionEnvironment()) {
+  if (!options.allowInProduction && !isDevelopmentEnvironment()) {
     console.warn(
-      'installStatebloomDevtools() did nothing: this is a production build. Pass `allowInProduction: true` to install the devtools anyway.'
+      'installStatebloomDevtools() did nothing: this is a production build, or a page where `process.env.NODE_ENV` cannot be read. Pass `allowInProduction: true` to install the devtools anyway.'
     );
     return () => {};
   }
@@ -150,7 +153,9 @@ export function installStatebloomDevtools(
     );
   }
 
+  const removeSources = addSnapshotSources(options);
   return () => {
+    removeSources();
     for (const host of hosts) host.remove();
     hosts.length = 0;
   };

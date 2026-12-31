@@ -50,8 +50,8 @@ export const section: GallerySection = {
     Object.assign(element, { defaultValue: teams(), items: TEAMS, label: 'Share with' });
     element.addEventListener('change', () => teams.set(element.value));
     return html`<div class="sb-stack">
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Select all with a mixed state</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Select all with a mixed state</h3>
         ${live(() =>
           checkboxGroup({
             items: CHANNELS,
@@ -66,8 +66,8 @@ export const section: GallerySection = {
           ${button({ onClick: () => channels.set(['push']), variant: 'outline' }, 'Set from code')}
         </div>
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled group</h3>
         ${checkboxGroup({
           disabled: true,
           items: [
@@ -77,8 +77,8 @@ export const section: GallerySection = {
           label: 'Subscriptions (locked)',
         })}
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Card layout, custom summary label</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Card layout, custom summary label</h3>
         ${checkboxGroup({
           items: [
             { label: 'Research', value: 'research' },
@@ -89,8 +89,8 @@ export const section: GallerySection = {
           selectAllLabel: 'All teams',
         })}
       </div>
-      <div class="sb-stack w-full max-w-sm">
-        <h3 class="sb-heading text-sm text-text-muted">Without a lit template</h3>
+      <div class="sb-stack sb:w-full sb:max-w-sm">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Without a lit template</h3>
         ${element} ${readout('Value', () => summary(TEAMS, teams()))}
       </div>
     </div>`;

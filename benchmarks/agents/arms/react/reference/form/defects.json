@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/App.tsx",
+    "find": "    if (Object.keys(found).length > 0) return;\n",
+    "replace": "",
+    "fails": "blocks-an-invalid-form"
+  },
+  {
+    "file": "src/App.tsx",
+    "find": "'aria-describedby': errors[id] ? `${id}-error` : undefined,",
+    "replace": "",
+    "fails": "ties-a-message-to-its-field"
+  }
+]

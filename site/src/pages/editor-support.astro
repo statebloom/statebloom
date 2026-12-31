@@ -1,6 +1,7 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 // Editor support. Hand-authored framing page, same shape as overrides.astro/theming.astro: short
 // prose plus pointers, no duplicated reference content. The two artifacts it describes are both
@@ -8,9 +9,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // `pnpm run check:generated` runs and compares:
 //   - packages/{view,ui}/custom-elements.json
 //   - packages/{view,ui}/web-types.json  (derived from the manifest, same elements and attributes)
-// `pnpm run pack:check` also fails when either is missing or empty from the tarball, or when
+// `pnpm run check:pack` also fails when either is missing or empty from the tarball, or when
 // web-types.json does not match the package and its manifest (`verifyCemBundled`,
-// `verifyWebTypesBundled` in scripts/statebloom-pack-check.mjs).
+// `verifyWebTypesBundled` in scripts/check-pack.mjs).
 //
 // The prose below states no absolute counts, on purpose. Nothing generates this page and no gate
 // checks it, and hand-written prose about counts goes stale silently after the code moves. An
@@ -18,14 +19,23 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // true ("every custom element the package registers") and sends the reader to the artifact for the
 // number.
 //
-// "Template diagnostics" describes the scaffold's `statebloom-templates` step
-// (packages/statebloom-lint-preset/templates; packages/create-statebloom/template/package.json's `lint`
-// script). Its claims about what is reported are proven by scripts/statebloom-guards/templates.test.ts,
-// and in a real install by `pnpm smoke:create-statebloom`'s `template-diagnostics` step.
+// "Template diagnostics" describes the scaffold's `statebloom-template-check` step
+// (packages/template-check; packages/create-statebloom/template/package.json's `lint` script). Its claims
+// about what is reported are proven by scripts/statebloom-guards/templates.test.ts, and in a real install
+// by `pnpm check:create-statebloom-smoke`'s `template-diagnostics` step. The language server is tested by
+// scripts/statebloom-guards/template-server.test.ts. The VS Code extension and the JetBrains
+// configuration are files of the scaffold (`.vscode/extensions/`, `.lsp4ij/`).
+const SCAFFOLD = publicSourceUrl('packages/create-statebloom/template', { tree: true });
+const vsCodeSettings = `{
+  "html.customData": [
+    "./node_modules/@statebloom/view/vscode.html-data.json",
+    "./node_modules/@statebloom/ui/vscode.html-data.json"
+  ]
+}`;
 ---
 <DocsLayout
   title="Editor support"
-  description="The custom-elements.json and web-types.json files that StateBloom packages ship for editors, what they cover and omit, and the template diagnostics the scaffold enables."
+  description="The manifest, web-types and VS Code custom data files that StateBloom packages ship for editors, what they cover and omit, and the template diagnostics the scaffold enables."
 >
   <h1>Editor support</h1>
 
@@ -65,7 +75,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <p>
     Each option is listed as the attribute and the property it has. Events are the <code>CustomEvent</code>s an element
     dispatches (such as <code>change</code> on <code>sb-select</code> and
-    <code>overlay-close</code> on <code>sb-overlay</code>, or <code>page-change</code> on
+    <code>dialog-close</code> on <code>sb-dialog</code>, or <code>page-change</code> on
     <code>sb-pagination</code>). CSS custom properties are the <code>var(--…)</code> reads
     in the element's module; colours that reach an element through utility classes are tokens from
     <code>tokens.css</code> and are not listed. Slots and parts are empty: the elements render into
@@ -78,8 +88,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <strong>Functions.</strong> A Custom Elements Manifest describes elements, so it does not list
     <code>button()</code>, <code>input()</code> and the other typed functions. Your editor reads
     their options from the package's type declarations. Each function that renders a component has an
-    element, which the manifest does list. <code>dialog()</code>, <code>alertDialog()</code> and
-    <code>drawer()</code> open an <code>&lt;sb-overlay&gt;</code>.
+    element, which the manifest does list. <code>openDialog()</code>, <code>openAlertDialog()</code> and
+    <code>openDrawer()</code> open an <code>&lt;sb-dialog&gt;</code>.
   </p>
 
   <h2 id="a-recorded-tag-is-the-default-not-a-guarantee">Recorded tags can be overridden</h2>
@@ -113,11 +123,22 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
-    <strong>VS Code</strong> reads a different format, <code>html.customData</code>, its own HTML
-    custom-data schema, which StateBloom does not emit. That would be a third file describing the
-    same elements, and it has not been done.
-    Tag completion is what is missing. Checking what you write inside a template — tags, attributes,
-    events, bound property types — comes from the template diagnostics below, which work in VS Code.
+    <strong>VS Code</strong> reads its own format,
+    <code>html.customData</code>. Both packages ship it as <code>vscode.html-data.json</code>, and a
+    scaffolded project lists the files in <code>.vscode/settings.json</code>. In another project, add
+    them there:
+  </p>
+
+  <CodeBlock lang="json" code={vsCodeSettings} />
+
+  <p>
+    This completes <code>sb-</code> tags, their attributes and the values of an attribute that takes a
+    fixed set, with the manifest's description, in <code>.html</code> files. It does not reach the
+    markup in <code>html</code> templates in <code>.ts</code> files: VS Code applies HTML custom data
+    to its HTML support. Completion there is
+    <a href="https://github.com/statebloom/statebloom/issues/696">issue 696</a>. Checking of those
+    templates, with tags, attributes, events and bound types, comes from the template diagnostics
+    below, which work in VS Code while you type.
   </p>
 
   <p>
@@ -146,8 +167,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     TypeScript checks your <code>.ts</code> code but never looks inside an
     <code>html`…`</code> template, so a typo'd attribute, a misspelled event or a wrongly typed
     binding in markup compiles cleanly. A project created with <code>npm create statebloom</code>
-    comes with a check for that gap: <code>statebloom-templates</code>, from
-    <code>statebloom-lint-preset</code>. It copies the project to a temporary directory, writes every
+    comes with a check for that gap: <code>statebloom-template-check</code>, from
+    <code>@statebloom/template-check</code>. It copies the project to a temporary directory, writes every
     tag and binding of a template there as a typed expression, and runs the project's own
     <code>tsc</code> on the copy. A template is then judged by the same types as the rest of your code,
     under the TypeScript version you install.
@@ -156,51 +177,111 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <ul>
     <li>
       <strong>CI and the command line:</strong> <code>npm run lint</code> runs <code>oxlint</code>, then
-      <code>statebloom-templates</code>, and fails on any template error.
+      <code>statebloom-template-check</code>, and fails on any template error.
     </li>
     <li>
-      <strong>VS Code:</strong> the scaffold's task <strong>Check templates</strong> puts the findings
-      into the Problems panel, each linked to its place in the template. They do not appear while you
-      type: TypeScript 7 has no plugin that can look into a template.
+      <strong>In the editor:</strong> the same findings, with the same text, appear at their place in the
+      template while you type, also before you save. <code>statebloom-template-check --lsp</code> is a
+      <a href="https://microsoft.github.io/language-server-protocol/">language server</a>, and the
+      scaffold configures it for VS Code and for JetBrains IDEs, as described below.
     </li>
     <li>
-      <strong>Other editors:</strong> the output has the form <code>tsc</code> uses, so an editor that
-      reads <code>tsc</code> errors from a command can read these.
+      <strong>Tools:</strong> <code>--json</code> prints the findings as one JSON document.
     </li>
   </ul>
+
+  <h3>VS Code</h3>
+
+  <p>
+    The scaffold brings a small extension in <code>.vscode/extensions/statebloom-template-check</code>.
+    VS Code asks before it runs an extension that belongs to a project, so install it once:
+  </p>
+
+  <ol>
+    <li>Install the dependencies of the project, open its folder in VS Code and trust it.</li>
+    <li>
+      Open the Extensions view. <strong>StateBloom template check</strong> is under
+      <strong>Recommended</strong>. Choose <strong>Install Workspace Extension</strong>.
+    </li>
+  </ol>
+
+  <p>
+    From then on a mistake in a template is underlined as you type, and listed in the Problems panel for
+    the whole project. The extension needs VS Code 1.89 or later. Without it, the task
+    <strong>Check templates</strong> (Tasks: Run Task) puts the same findings into the Problems panel when
+    you run it.
+  </p>
+
+  <h3>JetBrains IDEs</h3>
+
+  <p>
+    WebStorm, IntelliJ IDEA and the others reach a language server through the free plugin
+    <a href="https://plugins.jetbrains.com/plugin/23257-lsp4ij">LSP4IJ</a>. Install it, open the project
+    and trust it. The scaffold has the configuration in
+    <code>.lsp4ij/lsp/statebloom-template-check/template.json</code>, which LSP4IJ reads by itself.
+    It starts the server with the <code>node</code> on your <code>PATH</code>.
+  </p>
+
+  <h3>Another editor, or a project of your own</h3>
+
+  <p>
+    Any editor with a client for the Language Server Protocol can start the server for TypeScript files,
+    in the directory of the project:
+  </p>
+
+  <CodeBlock lang="bash" code={`npm install -D @statebloom/template-check @ast-grep/cli
+npx --no -- statebloom-template-check --lsp`} />
+
+  <p>
+    To use the VS Code extension or the JetBrains configuration in a project that was not made with
+    <code>npm create statebloom</code>, copy the directory from the
+    <a href={SCAFFOLD}>scaffold</a>. An editor without such a client can read the output of the command,
+    which has the form <code>tsc</code> uses.
+  </p>
 
   <h3>Declaring your own elements</h3>
 
   <p>
-    A template names an element by its tag, so each <code>defineView</code> element needs a declaration
-    on <code>HTMLElementTagNameMap</code>, placed in the module that calls <code>defineView</code>.
-    Without it, a template using the tag reports an unknown tag; with it, a template that uses the tag
-    without importing that module reports a missing import, which is how an element never registered
-    on that code path gets caught. Map the tag to the type <code>defineView</code> generates:
-    <code>ElementOf&lt;typeof View&gt;</code> carries the declared attributes, properties and events.
+    An element you make with <code>defineView</code> needs no declaration. The check finds each call with a
+    <code>tag</code> at the top level of a module, and takes the attributes, properties and events from the
+    definition. A template that uses the tag without importing that module reports a missing import, which is
+    how an element never registered on that code path gets caught.
   </p>
 
-  <CodeBlock lang="ts" code={`import { defineView, eventType, html, type ElementOf } from '@statebloom/view';
+  <CodeBlock lang="ts" code={`import { defineView, eventType, html } from '@statebloom/view';
 
-const ColorField = defineView({
+export const ColorField = defineView({
   tag: 'my-color-field',
   props: { value: '' },
   events: { 'value-change': eventType<{ value: string }>() },
   state: () => ({}),
   template: (_state, { value }) => html\`<label>Color <input .value=\${value()} /></label>\`,
-});
+});`} />
+
+  <p>
+    Any other element has to be on <code>HTMLElementTagNameMap</code>, or a template that uses its tag
+    reports an unknown tag. That is an element class of your own or of another library, a
+    <code>defineView</code> call inside a function, and an element of StateBloom that you register under
+    another tag or prefix. The elements of <code>@statebloom/view</code> and <code>@statebloom/ui</code>
+    declare their default <code>sb-*</code> tags themselves:
+  </p>
+
+  <CodeBlock lang="ts" code={`import { setTagPrefix } from '@statebloom/view';
+import { defineCombobox, type ComboboxElement } from '@statebloom/view/overlays';
+
+setTagPrefix('acme');
+defineCombobox();
 
 declare global {
   interface HTMLElementTagNameMap {
-    'my-color-field': ElementOf<typeof ColorField>;
+    'acme-combobox': ComboboxElement;
   }
 }`} />
 
   <p>
-    The element's members come from the definition, so there is no second copy of them to keep in
-    step. The elements of <code>@statebloom/view</code> and <code>@statebloom/ui</code> declare their
-    default <code>sb-*</code> tags themselves. If you register one under another tag or prefix, declare
-    that tag with the element's class: <code>'acme-button': ButtonElement</code>.
+    The same entry makes <code>document.querySelector('my-color-field')</code> return the element's own type
+    in your code. For a <code>defineView</code> element, map the tag to
+    <code>ElementOf&lt;typeof ColorField&gt;</code>; the check then uses your entry.
   </p>
 
   <h3>What each layer catches</h3>
@@ -225,11 +306,12 @@ declare global {
         <td>Anything inside an <code>html`…`</code> template.</td>
       </tr>
       <tr>
-        <td>Template diagnostics (<code>statebloom-templates</code>)</td>
+        <td>Template diagnostics (<code>statebloom-template-check</code>)</td>
         <td>
           Inside templates: unknown tags, a tag whose declaring module the file does not import,
           unknown attributes, properties and events, a value or an attribute text of the wrong type,
-          and a listener for another event type.
+          a listener for another event type, and a signal that is not called
+          (<code>$&#123;count&#125;</code>, SB201).
         </td>
         <td>
           Values that only exist at runtime, the text of a native element's attribute

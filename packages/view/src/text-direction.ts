@@ -2,7 +2,7 @@
 //
 // The single place StateBloom resolves "is this control in a right-to-left document?". StateBloom's
 // RTL posture (logical CSS properties for layout, direction-aware keyboard handling for the
-// horizontal axis only) is documented in `guides/design_system_authoring.md` §5j; this
+// horizontal axis only) is documented in `guides/design-system-authoring.md` §5j; this
 // module is the behavioral half of it.
 //
 // Why computed style first, attribute second:

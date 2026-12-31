@@ -1,7 +1,7 @@
 // Attribute ⇄ prop conversion for `defineView`'s attribute-backed `props` and for the options of a
 // declared element (`element-declaration.ts`). Pure functions of their arguments: the element modules
 // call them from `attributeChangedCallback` and their property setters.
-import { DefineViewInvalidAttributeError } from './define-view-errors.js';
+import { InvalidAttributeValueError } from './define-view-errors.js';
 import { INVALID_ATTRIBUTE_VALUE } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { isProductionEnvironment } from './environment.js';
@@ -56,7 +56,7 @@ export interface AttributeContext {
   readonly viewName: string;
 }
 
-/** Apply the malformed-input policy: dev/test throws {@link DefineViewInvalidAttributeError} naming
+/** Apply the malformed-input policy: dev/test throws {@link InvalidAttributeValueError} naming
  * the tag, attribute, prop key, and raw value; production logs through the diagnostics channel and
  * returns `fallback` (the declared default) instead. Shared by the parse-throw and
  * validate-rejection call sites in `coerceDeclaredAttr` below. */
@@ -79,9 +79,7 @@ function handleInvalidAttr<T extends ViewPropValue | undefined>(
     'Fix: pass a value the prop declaration accepts, or remove the attribute to use the declared ' +
     `default. See: ${INVALID_ATTRIBUTE_VALUE.url}.`;
   if (!isProductionEnvironment()) {
-    throw new DefineViewInvalidAttributeError(
-      `[${INVALID_ATTRIBUTE_VALUE.code}] ${message} ${fix}`
-    );
+    throw new InvalidAttributeValueError(`[${INVALID_ATTRIBUTE_VALUE.code}] ${message} ${fix}`);
   }
   emitDiagnostic({
     code: INVALID_ATTRIBUTE_VALUE.code,

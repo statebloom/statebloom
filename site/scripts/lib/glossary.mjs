@@ -49,7 +49,7 @@ export const GLOSSARY = [
     id: 'effect',
     term: 'effect',
     definition:
-      'A function that runs once immediately, tracks the signals it reads and runs again when any of them changes. A function the body returns is its cleanup: it runs before the next run and when the effect is disposed.',
+      'A function that runs once immediately, tracks the signals it reads and runs again when any of them changes. A function the body returns is its cleanup: it runs before the next run and when the effect is disposed. A component disposes the effects its `state()` created when it is removed.',
     see: { title: 'Signals: effects and cleanup', path: '/signals/#effects' },
   },
   {
@@ -67,11 +67,19 @@ export const GLOSSARY = [
     see: { title: 'Signals: several fields with `fromObject`', path: '/signals/#from-object' },
   },
   {
+    id: 'grid',
+    term: 'grid',
+    definition:
+      "The layer the virtual list and the table share, and the ARIA role (`grid`) both have. `GridKeymap` and `GridMessages` belong to it; it is not an element.",
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
+  },
+
+  {
     id: 'intent',
     term: 'intent',
     definition:
-      "A write that `@statebloom/local-first` records in its log before the server has answered. Each intent carries the `expectedRevision` of the row it was computed against, shows on top of the server's row while it waits, and is then confirmed, rejected or surfaced as a conflict.",
-    see: { title: 'Local-first data: write and read', path: '/local-first-data/#write' },
+      "A write that `@statebloom/store` records in its log before the server has answered. Each intent carries the `expectedRevision` of the row it was computed against, shows on top of the server's row while it waits, and is then confirmed, rejected or surfaced as a conflict.",
+    see: { title: 'Data store: write and read', path: '/data-store/#write' },
   },
   {
     id: 'island',
@@ -84,8 +92,8 @@ export const GLOSSARY = [
     id: 'kernel',
     term: 'kernel',
     definition:
-      "The generic data layer of an application, in `@statebloom/local-first` with its core, observe and boundaries packages: a local store, projections, an intent log and sync. State that never leaves one component does not need it; use signals or `fromObject`.",
-    see: { title: 'Local-first data', path: '/local-first-data/' },
+      "The generic data layer of an application, in `@statebloom/store` with its core, observe and boundaries packages: a local store, projections, an intent log and sync. State that never leaves one component does not need it; use signals or `fromObject`.",
+    see: { title: 'Data store', path: '/data-store/' },
   },
   {
     id: 'light-dom',
@@ -120,7 +128,7 @@ export const GLOSSARY = [
     term: 'projection',
     definition:
       "The current value of one entity in the local store: the server's row with the pending intents applied on top, read with `store.project(id)`. A `computed`, `effect` or template that reads it runs again after each write. For children placed in a template, see content projection.",
-    see: { title: 'Local-first data: write and read', path: '/local-first-data/#write' },
+    see: { title: 'Data store: write and read', path: '/data-store/#write' },
   },
   {
     id: 'props-and-properties',
@@ -130,11 +138,26 @@ export const GLOSSARY = [
     see: { title: 'Defining components: attributes and properties', path: '/defining-components/#inputs' },
   },
   {
+    id: 'table',
+    term: '`table`',
+    definition:
+      '`sb-table`, the element with a row per record, sortable headers and query-driven rows, built on the virtual list. `createTable` is its imperative form.',
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
+  },
+
+  {
     id: 'signal',
     term: 'signal',
     definition:
       'A writable reactive cell. `signal(initial)` returns a function: calling it reads the value, and `.set(next)` writes it. A `computed`, `effect` or template that read the signal runs again when it changes.',
     see: { title: 'Signals', path: '/signals/#signals' },
+  },
+  {
+    id: 'virtual-list',
+    term: 'virtual list',
+    definition:
+      '`sb-virtual-list`, the element that renders only the rows in view of a long list. `virtualList()` places it in a template and `createVirtualList` mounts it on a container.',
+    see: { title: 'The @statebloom/view README', repoPath: 'packages/view/README.md' },
   },
 ];
 

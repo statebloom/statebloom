@@ -1,9 +1,9 @@
 ```html
-<sb-empty-state heading="No members yet" description="Invite someone to start."></sb-empty-state>
+<sb-empty-state heading="No members yet" heading-level="2" description="Invite someone to start."></sb-empty-state>
 ```
 
 ```ts
-import { defineEmptyState } from '@statebloom/ui/emptyState';
+import { defineEmptyState } from '@statebloom/ui/empty-state';
 
 defineEmptyState(); // registers <sb-empty-state>
 ```

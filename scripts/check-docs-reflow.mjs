@@ -16,14 +16,18 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runPool } from './lib/pool.mjs';
 import { startStaticServer, stopStaticServer } from './lib/static-server.mjs';
 
 const DIST_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'site/dist');
 const NARROW = { width: 320, height: 640 };
 const WIDE = { width: 1280, height: 800 };
 const RULES = ['target-size', 'scrollable-region-focusable'];
+/** How many pages are checked at once, each in a tab of its own. */
+const TABS = Math.min(4, availableParallelism());
 
 /** The URL paths of the built pages, the gallery's and Pagefind's files left out. */
 async function pagePaths() {
@@ -106,18 +110,18 @@ async function main() {
   const server = await startStaticServer(DIST_DIR);
   let failed = 0;
   try {
-    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.route('**/gallery/**', (route) =>
+    await context.route('**/gallery/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>gallery</title>' })
     );
+    const tabs = await Promise.all(Array.from({ length: TABS }, () => context.newPage()));
     const paths = await pagePaths();
-    for (const path of paths) {
-      const failures = await checkPage(page, `${baseUrl}${path}`);
+    const found = await runPool(tabs, paths, (tab, path) => checkPage(tab, `${baseUrl}${path}`));
+    for (const [index, failures] of found.entries()) {
       if (failures.length === 0) continue;
       failed += 1;
-      for (const failure of failures) console.error(`FAIL ${path} ${failure}`);
+      for (const failure of failures) console.error(`FAIL ${paths[index]} ${failure}`);
     }
     console.log(
       failed > 0

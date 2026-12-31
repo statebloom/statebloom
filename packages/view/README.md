@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks. It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.
 
 <!-- /generated:definition -->
 
@@ -30,37 +30,40 @@ export is on one entry only; the names that `/signals` and `/announcer` share wi
 exception. `npx --no statebloom-help <export>` prints the entry of a name, and the
 [API reference](https://docs.statebloom.dev/api/view/) marks each export as core or advanced.
 
-| Entry point                                | For                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@statebloom/view`                         | **The core.** Components (`defineView`), signals (`signal`, `computed`, `effect`, `batch`, `untrack`, `onCleanup`, `readonly`, `fromObject`), templates (`html`, `svg`, `render`, `nothing`, `ifDefined`, `live`, `keyedRepeat`, `createRef`, `ref`, `cx`, `styleProperties`, `safeUrl`, `trustedHtml`, `trustedUrl`), registration (`defineElement`, `tag`, `configureTagPrefix`), icons, `visuallyHiddenClass`, `resolveTextDirection`, the `MOTION_*` timing tokens, and what the page around them needs: `announce`, `teardownAnnouncer`, `skipLink`, `installUnregisteredElementCheck`. No third-party package but lit-html. |
-| `@statebloom/view/primitives`              | The headless elements that are part of the page: accordion, radio group, toggle group and split pane (`defineAccordion`, `defineRadioGroup`, `defineToggleGroup`, `defineResizable`), and `CompoundHostElement` with `CustomStates` to build one of your own.                                                                                                                                                                                                                                                                                                                                                                     |
-| `@statebloom/view/overlays`                | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                             |
-| `@statebloom/view/forms`                   | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                         |
-| `@statebloom/view/virtual-list`            | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@statebloom/view/growing-rows`            | `enableGrowingRows`, for lists and tables whose rows are as high as their text; see [Rows that grow with their text](#rows-that-grow-with-their-text).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@statebloom/view/async`                   | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `@statebloom/view/context`                 | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@statebloom/view/shadow`                  | `shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@statebloom/view/controllers`             | The Reactive Controller protocol (`ReactiveController`, `ReactiveControllerHost`), `MountHost` to attach a controller to an element `defineView` did not make, and `RovingTabindexController`.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@statebloom/view/anchor`                  | `AnchorController` and its engine, options and `Placement` types, for anchored positioning. Loads `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@statebloom/view/animation`               | `AnimationController`, `springTransition` and their types. Loads `motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@statebloom/view/announcer`               | The whole screen-reader announcer: the `announce` and `teardownAnnouncer` of the root, `mountAnnouncer`, and the timing constants.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@statebloom/view/messages`                | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@statebloom/view/signals`                 | The whole reactivity core without the renderer: the signal functions of the root, `on`, `unowned`, the inspection functions, `keyedMap` and `reducerSignal`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@statebloom/view/element`                 | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. An application component uses `defineView`.                                                                                                                                                                                                                                                                                                                                                                 |
-| `@statebloom/view/latency-budget`          | The `measureBudget`/`assertWithinBudget` gate and `observeInputLatency`, without signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@statebloom/view/content-security-policy` | `PAGE_POLICY`, `STORE_WORKER_POLICY` and `policyHeader()`: the Content-Security-Policy this package is tested under, as data. It imports nothing, so a Vite config or a server can load it in Node.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@statebloom/view/dev`                     | Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@statebloom/view/pre-upgrade`             | `preUpgradeCss(prefix)`, for a build script; see [Before the elements are defined](#before-the-elements-are-defined).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Entry point                                | For                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@statebloom/view`                         | **The core.** Components (`defineView`), signals (`signal`, `computed`, `effect`, `batch`, `untrack`, `onCleanup`, `readonly`, `fromObject`), templates (`html`, `svg`, `render`, `nothing`, `ifDefined`, `live`, `keyedRepeat`, `createRef`, `ref`, `cx`, `styleProperties`, `safeUrl`, `trustedHtml`, `trustedUrl`), registration (`defineElement`, `tag`, `setTagPrefix`), icons, `visuallyHiddenClass`, `resolveTextDirection`, and what the page around them needs: `announce`, `skipLink`, `onRenderError`, `installUnregisteredElementCheck`. No third-party package but lit-html. |
+| `@statebloom/view/primitives`              | The headless elements that are part of the page: accordion, radio group, toggle group and split pane (`defineAccordion`, `defineRadioGroup`, `defineToggleGroup`, `defineResizable`), and `CompoundHostElement` with `CustomStates` to build one of your own.                                                                                                                                                                                                                                                                                                                             |
+| `@statebloom/view/overlays`                | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `DialogElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                      |
+| `@statebloom/view/forms`                   | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                 |
+| `@statebloom/view/virtual-list`            | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                          |
+| `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@statebloom/view/growing-rows`            | `enableGrowingRows`, for lists and tables whose rows are as high as their text; see [Rows that grow with their text](#rows-that-grow-with-their-text).                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@statebloom/view/async`                   | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@statebloom/view/shortcuts`               | Keyboard shortcuts of an application: `bindShortcuts`, and `shortcutText` and `shortcutAria` for the text to show. [Keyboard shortcuts](https://docs.statebloom.dev/shortcuts/) has the rules.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@statebloom/view/context`                 | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@statebloom/view/shadow`                  | `shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@statebloom/view/controllers`             | The Reactive Controller protocol (`ReactiveController`, `ReactiveControllerHost`), `MountHost` to attach a controller to an element `defineView` did not make, with the `MountHostFlushLoopError` it throws on an update loop, and `RovingTabindexController`.                                                                                                                                                                                                                                                                                                                            |
+| `@statebloom/view/anchor`                  | `AnchorController` and its engine, options and `Placement` types, for anchored positioning. Loads `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@statebloom/view/animation`               | `AnimationController`, `springTransition` and their types. Loads `motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@statebloom/view/announcer`               | The whole announcer module: the `announce` of the root, `mountAnnouncer`, `unmountAnnouncer`, which resets it between tests, and the timing constants.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@statebloom/view/messages`                | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@statebloom/view/signals`                 | The whole reactivity core without the renderer: the signal functions of the root, `unowned`, the inspection functions and `keyedMap`.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@statebloom/view/element`                 | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. For an element written by hand: `upgradeProperties`, `setDefaultDisplay`, `getTagPrefix`, `DEFAULT_TAG_PREFIX`, `iconClass` and the `MOTION_*` timing tokens. An application component uses `defineView`.                                                                                                                                                           |
+| `@statebloom/view/latency-budget`          | The `measureBudget`/`assertWithinBudget` gate and `observeInputLatency`, without signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@statebloom/view/content-security-policy` | `PAGE_POLICY`, `STORE_WORKER_POLICY` and `policyHeader()`: the Content-Security-Policy this package is tested under, as data. It imports nothing, so a Vite config or a server can load it in Node.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@statebloom/view/dev`                     | Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-plugin` use it.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@statebloom/view/pre-upgrade`             | `preUpgradeCss(prefix)`, for a build script; see [Before the elements are defined](#before-the-elements-are-defined).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 A page without a bundler (an import map, a CDN) fetches the whole module graph of an entry, whichever
 names it uses. Only `/animation` reaches `motion`, and only `/anchor` and `/overlays` reach
-`@floating-ui/dom`; `src/subpath-graph.node.test.ts` checks that for every entry. `/animation` is apart
-from the `MOTION_*` tokens, which are on the root, so timing a native `Element.animate` loads no engine.
+`@floating-ui/dom`; `src/subpath-graph.node.test.ts` checks that for every entry. The `MOTION_*` tokens are
+on `/element` and not on `/animation`, so timing a native `Element.animate` loads no engine.
 
 The surface classes of `/overlays` are Tailwind utilities inside this package's `dist`, so a Tailwind v4
-host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file.
+host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file. They
+start with `sb:`, which `@statebloom/ui/variants.css` declares; without that package, write
+`@custom-variant sb (:where(&));` in the entry.
 
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
 code. `ContextMenuElement`'s `show(point)` takes viewport coordinates; without one it opens at its
@@ -70,8 +73,8 @@ the element's trigger.
 This package has no separate API-inventory doc: the files that `exports` in `package.json` points at are
 the inventory, `src/index.ts` for the core, and each says in its header what belongs in it.
 The other two generic-core packages sit alongside this one:
-[`@statebloom/local-first`](../local-first) (the data-layer core) and [`@statebloom/boundaries`](../boundaries) (the boundary
-contract types both `@statebloom/local-first` and this package type-check against without depending on each other).
+[`@statebloom/store`](../store) (the data-layer core) and [`@statebloom/boundaries`](../boundaries) (the boundary
+contract types both `@statebloom/store` and this package type-check against without depending on each other).
 
 ### Importing without a DOM (SSR, Node tests)
 
@@ -105,6 +108,10 @@ under `skipLibCheck`). Nothing from it ships in this package's runtime output. `
 `ProjectionDelta` as a type, so typing a delta for `VirtualList.apply` or `DeltaSink.apply`
 needs no direct dependency on `@statebloom/boundaries`.
 
+`@statebloom/core` is a `dependency` for the same reason and in the same way: `AsyncResource.status` has its
+type `AsyncState`, which `/async` re-exports. No entry point loads its code. In development, flush tracing
+reaches it through `@statebloom/observe`.
+
 ### TypeScript settings
 
 Every entry point type-checks with TypeScript's default `"skipLibCheck": false`.
@@ -124,7 +131,7 @@ ADR-0011 (`adrs/0011-baseline-support-floor.md`).
 ## Content Security Policy
 
 `@statebloom/view/content-security-policy` exports the policy that every page the browser tests of
-`view`, `ui` and `local-first` serve runs under, in Chromium, Firefox and WebKit:
+`view`, `ui` and `store` serve runs under, in Chromium, Firefox and WebKit:
 
 ```ts
 import { PAGE_POLICY, policyHeader } from '@statebloom/view/content-security-policy';
@@ -151,7 +158,7 @@ This package needs these parts of it:
 
 The module is in this package because this package decides which Trusted Types policy a page needs, and
 an application has it installed already. `STORE_WORKER_POLICY` is for the worker of a
-`@statebloom/local-first` store, whose response needs a policy of its own: see that package's README.
+`@statebloom/store` store, whose response needs a policy of its own: see that package's README.
 `@statebloom/devtools` injects a `<style>` that needs the page's nonce (see its README). The
 [security page](https://docs.statebloom.dev/security/#policy) lists each directive with the package
 that needs it.
@@ -206,6 +213,11 @@ into its light DOM and takes the children once; a development build reports a ho
 afterwards (SB313). [Shadow root and slots](https://docs.statebloom.dev/shadow-root/) covers styles, form
 fields, labels and ARIA references.
 
+With `fallback: (error, inputs) => …`, the element shows that while its `template()` or `state()` throws, and
+nothing without it. The error stays in the element either way: the write that caused the render returns, the
+error is in the console (SB107), and `onRenderError(handler)` gives it to the application's error reporting
+([When a component cannot render](https://docs.statebloom.dev/defining-components/#errors)).
+
 A template that reads only inputs names the first parameter anyway: `template: (_state, { label }) => …`.
 
 `tag` is typed `` `${string}-${string}` ``, as is `defineElement`'s first parameter, because a
@@ -230,8 +242,8 @@ implementation detail that your code never takes as a dependency.
   package's batching walk has already run over the outer template). `keyedRepeat` wraps each item's
   freshly-built template through the same walk before handing it to lit-html's real `repeat()`, so a
   `@click=` handler on a row runs inside `batch()` like any other handler in this package. Item
-  templates are evaluated while `template()` runs, so an item template that throws throws from
-  `template()`:
+  templates are evaluated while `template()` runs, so an item template that throws is an error of
+  `template()`, which the element contains:
 
   ```ts
   import { html, keyedRepeat } from '@statebloom/view';
@@ -387,7 +399,7 @@ defineView({
 ```
 
 **Malformed-attribute policy:** A `parse` throw or a `validate` rejection throws
-`DefineViewInvalidAttributeError` (naming the tag, attribute, prop key, and raw value) in dev/test
+`InvalidAttributeValueError` (naming the tag, attribute, prop key, and raw value) in dev/test
 (fail-loud), and falls back to the declared `default` with a `console.warn` in production (fail-soft),
 never `NaN` and never a crashed production render. Attribute removal always restores `default`
 directly, unvalidated. (A reflected boolean's own `false` property write is the one exception: the attribute
@@ -444,21 +456,22 @@ defineView({
 declared event and `host.cssStates` the only writer of a declared state, so the declared list cannot
 drift from what the component actually does. Emitting an undeclared name is a type error; a JS caller
 reaching the same path gets a throw in dev/test and a `console.warn` without a dispatch in production,
-the same fail-loud-dev/fail-soft-prod split `DefineViewInvalidAttributeError` applies to a
+the same fail-loud-dev/fail-soft-prod split `InvalidAttributeValueError` applies to a
 malformed attribute.
 
 **The returned class is typed from the declarations.** `defineView` returns a
-`DefinedViewConstructor`: an instance carries each `props`/`properties` entry as a typed property, and
+`DefinedViewClass`: an instance carries each `props`/`properties` entry as a typed property, and
 `addEventListener` types a declared event's `detail`. Name the instance type with
-`ElementOf<typeof VolumeControl>` (for example in an `HTMLElementTagNameMap` augmentation) instead of
-hand-writing an interface that mirrors the definition.
+`ElementOf<typeof VolumeControl>` instead of hand-writing an interface that mirrors the definition.
+`statebloom-template-check` finds the call by itself. For `createElement('volume-control')` and
+`querySelector('volume-control')` to return the element's type, map the tag to it on `HTMLElementTagNameMap`.
 
 **Event defaults are `bubbles: true, composed: true, cancelable: false`**, overridable per
 declaration. The first two deliberately differ from the DOM's own `false`: a declared event exists to be
 heard by an ancestor (and, when the consumer places the element inside their own shadow root, from
 outside it), which is what makes it the component's outward contract rather than an internal
-notification; `overlay-element.ts`'s `overlay-close` dispatches the same way. Select, radio group,
-toggle group, toggle, accordion, resizable and combobox fire the browser's `input` and `change` instead:
+notification; `dialog.ts`'s `dialog-close` dispatches the same way. Select, radio group,
+toggle group, toggle and combobox fire the browser's `input` and `change` instead:
 read `value`, `values` or `pressed` from `event.target`. As on a native control, their `change` is not
 `composed`.
 `cancelable` stays `false` because a cancelable event is
@@ -497,7 +510,7 @@ not exist would freeze dead public API. These declarations are not emitted into
 
 The elements this package registers (`defineSelect()`, `defineAccordion()` and the rest) are
 described the same way. The table is generated from their sources
-(`node scripts/check-statebloom-generated.mjs --write`), and `custom-elements.json` carries the same
+(`node scripts/check-generated.mjs --write`), and `custom-elements.json` carries the same
 `:state()` names (`cssStates`) and events. `cssProperties` there lists the theme tokens
 (`var(--sb-surface)`) an element's module reads: inputs from your theme, which the element does not
 declare. `data-*` lists every `data-` attribute the element's module writes or selects on. The
@@ -506,38 +519,38 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 
 <!-- generated:view-element-hooks -->
 
-| Tag                    | `:state()`                                              | Events                                                                                                      | `data-*`                                                                                                                                                                                      | Custom properties read                                                                                                                                                                                                    |
-| ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sb-accordion`         | none                                                    | `input` `change`                                                                                            | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                      |
-| `sb-accordion-item`    | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                      |
-| `sb-accordion-panel`   | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                      |
-| `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                      |
-| `sb-combobox`          | none                                                    | `input` `change`                                                                                            | `data-combobox-input` `data-combobox-listbox` `data-highlighted` `data-index` `data-combobox-toggle` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | `--sb-control-md` `--sb-target-min`                                                                                                                                                                                       |
-| `sb-command`           | none                                                    | `query-change` `item-activate`                                                                              | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                                           | `--sb-border` `--sb-surface-muted` `--sb-control-md` `--sb-target-min` `--sb-border-control` `--sb-surface` `--sb-app-fg` `--sb-focus-ring` `--sb-text-soft` `--sb-text-muted` `--sb-accent-soft` `--sb-accent-soft-text` |
-| `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                                                     | none                                                                                                                                                                                                                      |
-| `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                                                      | none                                                                                                                                                                                                                      |
-| `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                                                   | none                                                                                                                                                                                                                      |
-| `sb-overlay`           | none                                                    | `overlay-close`                                                                                             | `data-overlay-footer` `data-overlay-stacked` `data-overlay-content` `data-overlay-close` `data-overlay-description`                                                                           | `--sb-focus-ring-width` `--sb-border` `--sb-surface` `--sb-overlay-padding` `--spacing` `--sb-app-fg` `--sb-text-muted` `--sb-target-min` `--sb-surface-muted`                                                            |
-| `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                                                    | none                                                                                                                                                                                                                      |
-| `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                      |
-| `sb-radio-group`       | none                                                    | `input` `change`                                                                                            | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                      |
-| `sb-resizable`         | `:state(collapsed)` `:state(horizontal)`                | `input` `change`                                                                                            | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-orientation` `data-disabled` `data-dragging`                                                                        | `--sb-target-min`                                                                                                                                                                                                         |
-| `sb-select`            | none                                                    | `input` `change`                                                                                            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                      |
-| `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                      |
-| `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                      |
-| `sb-select-trigger`    | `:state(open)` `:state(disabled)` `:state(placeholder)` | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                      |
-| `sb-table`             | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview` `sort-change` | none                                                                                                                                                                                          | none                                                                                                                                                                                                                      |
-| `sb-toaster`           | none                                                    | none                                                                                                        | `data-toast-id` `data-toast-persistent` `data-toast-type`                                                                                                                                     | `--sb-target-min`                                                                                                                                                                                                         |
-| `sb-toggle`            | `:state(on)` `:state(disabled)`                         | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                                                                                      |
-| `sb-toggle-group`      | none                                                    | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                                                                                      |
-| `sb-tooltip`           | none                                                    | none                                                                                                        | `data-tooltip-trigger` `data-tooltip-content`                                                                                                                                                 | none                                                                                                                                                                                                                      |
-| `sb-virtual-list`      | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview`               | none                                                                                                                                                                                          | none                                                                                                                                                                                                                      |
+| Tag                    | `:state()`                                              | Events                                                                                                      | `data-*`                                                                                                                                                                                      | Custom properties read                                                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sb-accordion`         | none                                                    | `open-change`                                                                                               | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                                       |
+| `sb-accordion-item`    | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                                       |
+| `sb-accordion-panel`   | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                                       |
+| `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                                                                                                       |
+| `sb-combobox`          | none                                                    | `input` `change`                                                                                            | `data-combobox-input` `data-combobox-listbox` `data-highlighted` `data-index` `data-combobox-toggle` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | `--sb-control-md` `--sb-target-min`                                                                                                                                                                                                        |
+| `sb-command`           | none                                                    | `query-change` `item-activate`                                                                              | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                                           | `--sb-border` `--sb-surface-muted` `--sb-control-md` `--sb-target-min` `--sb-border-control` `--sb-surface` `--sb-app-fg` `--sb-focus-ring` `--sb-text-soft` `--sb-text-muted` `--sb-accent-soft` `--sb-accent-soft-text` `--sb-radius-sm` |
+| `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-state`                                                                                    | none                                                                                                                                                                                                                                       |
+| `sb-dialog`            | none                                                    | `dialog-close`                                                                                              | `data-overlay-footer` `data-dialog-stacked` `data-dialog-content` `data-dialog-close` `data-overlay-description`                                                                              | `--sb-focus-ring-width` `--sb-border` `--sb-surface` `--sb-dialog-padding` `--spacing` `--sb-app-fg` `--sb-text-muted` `--sb-target-min` `--sb-surface-muted`                                                                              |
+| `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                                                      | none                                                                                                                                                                                                                                       |
+| `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                                                   | none                                                                                                                                                                                                                                       |
+| `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                                                    | none                                                                                                                                                                                                                                       |
+| `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
+| `sb-radio-group`       | none                                                    | `input` `change`                                                                                            | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
+| `sb-resizable`         | `:state(collapsed)` `:state(horizontal)`                | `size-change`                                                                                               | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-orientation` `data-disabled` `data-dragging`                                                                        | `--sb-target-min`                                                                                                                                                                                                                          |
+| `sb-select`            | none                                                    | `input` `change`                                                                                            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
+| `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
+| `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
+| `sb-select-trigger`    | `:state(open)` `:state(disabled)` `:state(placeholder)` | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
+| `sb-table`             | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview` `sort-change` | none                                                                                                                                                                                          | none                                                                                                                                                                                                                                       |
+| `sb-toaster`           | none                                                    | none                                                                                                        | `data-toast-id` `data-toast-persistent` `data-toast-type`                                                                                                                                     | `--sb-target-min`                                                                                                                                                                                                                          |
+| `sb-toggle`            | `:state(on)` `:state(disabled)`                         | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                                                                                                       |
+| `sb-toggle-group`      | none                                                    | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                                                                                                       |
+| `sb-tooltip`           | none                                                    | none                                                                                                        | `data-tooltip-trigger` `data-tooltip-content`                                                                                                                                                 | none                                                                                                                                                                                                                                       |
+| `sb-virtual-list`      | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview`               | none                                                                                                                                                                                          | none                                                                                                                                                                                                                                       |
 
 <!-- /generated:view-element-hooks -->
 
 `sb-menu`, `sb-menubar` and `sb-context-menu` share the code that opens their popups, so the table
 leaves out what it writes: `data-state="open"` or `"closed"` on every popup, on the
-`[data-menu-trigger]`, on a menubar item that owns a menu and on an item that owns a submenu, which
+`[data-menu-trigger]`, on a `[data-context-menu-trigger]`, on a menubar item that owns a menu and on an item that owns a submenu, which
 also has `data-submenu`. Style these and not the `aria-expanded` and `aria-haspopup` beside them.
 
 `sb-resizable` also marks the step buttons it generates with `data-resizable-generated`, so it labels
@@ -579,7 +592,8 @@ a trigger a visible menu button that calls `show()`:
 A `<div>` that keeps its lack of a role is an unnamed Tab stop, so give it a role and a name, as
 `role="group"` and `aria-label` do here. A role you set always wins. Set one also when the trigger holds
 a control the element cannot see, inside a shadow root. To style an open trigger, select
-`data-context-menu-open`: `aria-expanded` is present only when the role allows it.
+`data-context-menu-state="open"`: `aria-expanded` is present only when the role allows it. The element
+leaves `data-state` to you.
 
 ### Toggle groups
 
@@ -589,7 +603,7 @@ between the toggles. Give it a name with `aria-label` or `aria-labelledby`. A `r
 Set `role="group"` on a toggle group inside another toolbar; it then gets no `aria-orientation`.
 
 ```html
-<sb-toggle-group aria-label="Text style" type="multiple">
+<sb-toggle-group aria-label="Text style" multiple>
   <sb-toggle value="bold">Bold</sb-toggle>
   <sb-toggle value="italic">Italic</sb-toggle>
 </sb-toggle-group>
@@ -657,12 +671,12 @@ registerIcons({
 `icon('ArrowLeft')` then carries `data-icon-directional` on its `<svg>` and mirrors with CSS under
 `dir="rtl"`, so it follows `<html dir>`, any RTL ancestor, a nested `dir="ltr"` island and a live `dir`
 change with no call-site code and no re-render. A bare-fragment entry renders unmirrored. The
-mirror is the Tailwind utility `[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100`: a Tailwind host `@source`s this package as
+mirror is the Tailwind utility `[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100`, marked `sb:`: a Tailwind host `@source`s this package as
 for every other runtime utility (`@source '../node_modules/@statebloom/view/dist';`, relative to your CSS
 entry; Tailwind v4 does not scan `node_modules`), and `@statebloom/ui/styles.css` already carries it. `@statebloom/ui`'s
 date-picker relies on `ArrowLeft`/`ArrowRight` being registered directional. Why CSS rather than paired
 glyphs, which glyphs qualify, and the limits (`dir="auto"` and the CSS `direction` property are not
-seen) are in `guides/design_system_authoring.md` §5j, "Directional icons".
+seen) are in `guides/design-system-authoring.md` §5j, "Directional icons".
 
 ## Lazy loading and code-splitting
 
@@ -743,9 +757,9 @@ element.addEventListener('pointerenter', () => lazyWidget.preload(), { once: tru
   action, and focus moved to the newly-loaded region once it is available.
 - **Tests** for concurrent loads, retry after failure, duplicate registration, aborted consumers and
   HMR dev mode are all in `lazy-component.test.ts`. Real Vite HMR (module re-execution driven by
-  `import.meta.hot`) cannot run inside Vitest (`packages/vite-hmr`'s own suite documents the
+  `import.meta.hot`) cannot run inside Vitest (`packages/vite-plugin`'s own suite documents the
   same constraint), so the HMR case drives `define-view-hmr.ts`'s own dev seam
-  (`applyDefineViewHotUpdate`) directly, the same call the Vite plugin's injected accept-handler makes
+  (`applyDefineViewHmrUpdate`) directly, the same call the Vite plugin's injected accept-handler makes
   in a real dev session.
 - **Interaction-triggered demo**: `examples/lazy-loading-demo` has multiple mounted host elements,
   each with a "Load" button, sharing one module-scope `LazyComponent`, which shows the
@@ -798,7 +812,7 @@ Key points:
 
 Two pieces of authoring know-how live in their own doc, because both the two-clock model and the
 events recipe are dense enough to need a page of their own:
-[`guides/statebloom_runtime_authoring_contract.md`](../../guides/statebloom_runtime_authoring_contract.md)
+[`guides/runtime-authoring-contract.md`](../../guides/runtime-authoring-contract.md)
 is the canonical, single source of truth for exact scheduling behavior; this README does not restate the specifics so
 the two cannot drift apart. It covers:
 
@@ -823,7 +837,7 @@ interaction yet.
 
 The mode applies to the gates your application calls. The library has one gate of its own,
 `grid-key-handler` (16 ms), around the key presses a `createVirtualList` or `createTable` grid
-handles. It times the synchronous key handler, including your `onActivate`, `onSelect`,
+handles. It times the synchronous key handler, including your `onRowActivate`, `onCursorChange`,
 `onSelectionChange` and `onPreview` callbacks, and stops before the browser paints. For input to
 paint, use `observeInputLatency`, below. The library's gate never throws in any mode, because its
 time includes your callbacks. A development build reports its first overrun on each list as an
@@ -869,10 +883,10 @@ diagnose by name than by stack trace alone:
   the names of the effects that threw, when any are set.
 - `MountHostFlushLoopError` (the re-entrant flush cap) names the attached controllers' classes; a
   named host also identifies _which_ `MountHost` instance looped, useful when many hosts exist across
-  an app. It and `defineView`'s `DefineViewFlushLoopError` are both exported from the root
-  entry, so `instanceof` works without a deep import.
+  an app. It is exported from `/controllers`, and `defineView`'s `DefineViewFlushLoopError` from the
+  root entry, so `instanceof` works without a deep import.
 - In development builds, a signal converted to a string (`${count}` in an `html` template, or
-  `String(count)`) throws `SignalStringifiedError` during the element's render, naming the signal
+  `String(count)`) throws `BareSignalReadError` during the element's render, naming the signal
   when it has a debug name and pointing at `${count()}`. Browsers report it as an uncaught error
   from that render, and the test helpers (`mountElement`, `render`) rethrow it; a later render's
   throw surfaces at the `.set()` that triggered it (possibly inside an `AggregateError` when
@@ -889,7 +903,7 @@ panel: `inspectNode(handle)` returns a snapshot with the node's `sources` (what 
 name; `subscribeNodeChanges(listener)` fires after each recorded change. Inspecting a computed never
 recomputes it, and a `readonly()` view resolves to the signal it wraps. All three are inert in a
 production build (`inspectNode` returns `undefined`): the registry lives in
-`signal-graph-inspect.ts`, behind the same `process.env.NODE_ENV` branch as the stringify guard, so
+`signal-graph-inspect.ts`, behind the same `process.env.NODE_ENV` branch as the bare-read guard, so
 production keeps only one `!== undefined` check per node creation and nothing on a read or a write.
 
 Also dev-only, `getPropagationStats()` reports the signal runtime's cost per turn: `last`, `worst` and
@@ -906,6 +920,15 @@ profiler) gives every `defineView` element constructed afterwards a `DefineViewI
 for the devtools render HUD and inspector. The target and the inspection code behind it are
 development-only too: a production bundle contains none of it, `installDefineViewProfiler()` has no
 effect there, and the cost is one `undefined` check per constructed element.
+
+Each `RenderStat` has `lastCauses`, why the host rendered last: `signal` with the name, or with the place
+where an unnamed signal was created, `input` for a prop or property, `context` for a `consume()`d value,
+`request` for `requestUpdate()`, and `connect`. A batch gives one cause for each signal in it that the
+template reads. A computed is not a cause; the signal behind it is.
+
+`devSnapshot({ signal? })` returns the render stats, the signal graph and the intent logs of the devtools as one
+object that is safe to serialise, for an agent or a script
+([shape](https://docs.statebloom.dev/agent-tools/#snapshot)).
 
 `subscribeRenderStats` and `subscribeInspectable` call their listeners once per microtask turn with
 the state at the end of it, so mounting N views is a single notification. A `MountHost` without a
@@ -942,10 +965,10 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
-`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,550<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,650<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry, for `/input`, the no-build island's graph, and for `styles.css`, and
-`@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
-`createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.
+`@statebloom/store`'s for two single exports of its root entry, `createSyncedStore` and
+`createLocalStore` (keys such as `.#createSyncedStore`), each measured as an import of only that name.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the
 browser as one ES module with nothing external (`lit-html`, `motion` and `@floating-ui/dom` are
 counted when the entry reaches them), minified, with `import.meta.env.DEV` false, and the size is that
@@ -983,8 +1006,8 @@ mounts and unmounts them. A primitive in this state can hide teardown defects th
 show (for example shared attribute ownership, or a leaked listener per instance), which a real
 consumer would surface.
 
-- `@statebloom/view/overlays::context-menu-element`
-- `@statebloom/view/overlays::menubar-element`
+- `@statebloom/view/overlays::context-menu`
+- `@statebloom/view/overlays::menubar`
 - `@statebloom/view/overlays::select`
 
 Scope note: this list covers `@statebloom/view/overlays` only. The exports of the other entries
@@ -992,33 +1015,14 @@ Scope note: this list covers `@statebloom/view/overlays` only. The exports of th
 listed, because "no direct application caller" carries no information about a reactivity or
 rendering primitive; it is proven by what is built on top of it.
 
-## Core by design: `reducerSignal` and `keyedMap`
+## Why `keyedMap` is here
 
-Two exports of `@statebloom/view/signals` have **no caller in this repository outside their own tests**:
-`reducerSignal` and `keyedMap`. If you look for a call site to learn from, there is none; that is
-intended.
-
-> `keyedMap` has a direct peer in Solid 2.0 (`mapArray`). None of Solid 2.0, Lit, Svelte 5, Preact
-> Signals or TC39 Signals ships a reducer primitive, so `reducerSignal` has no direct peer in those
-> libraries.
-
-**Why they exist without a consumer.** A reactivity library without a reducer primitive and without
-per-key incrementality is incomplete, whatever a given app needs; both are standard in comparable
-libraries (Solid's `mapArray`/`indexArray`, the reducer pattern generally). The core reactivity
-surface is not shaped by whether one app dispatches actions. These two are siblings of
-`signal`/`effect`/`untrack`/`batch`: "no call site" says no more about them than it says about
-`untrack`.
-
-Their unit and property tests (`reducer-signal.test.ts`, `reducer-signal.property.test.ts`,
-`keyed-map.test.ts`, `keyed-map.property.test.ts`) are the evidence behind them; this repository has
-no rendering caller or gallery section for either.
-
-One consumer that looks plausible and is **not** one: the intent state machine
-(`packages/local-first/src/intent/machine.ts`) is `(state, action) => state` spelled as named
-functions, and is the most reducer-shaped code in the repository. It is also **pure by design and
-holds no signals**; that purity is what makes the intent log auditable and testable in isolation, and
-converting it would inject reactivity into a pure domain module. Each module header repeats this
-warning.
+`keyedMap`, an export of `@statebloom/view/signals`, has no caller in this repository outside its own
+tests, and no application is known to use it, so count it as unproven. It stays because it is hard to
+write correctly: it keeps one signal and one owner scope per key while a list changes, so a change to
+one row re-runs only that row's effects and a removed row's cleanups run. Solid 2.0 ships the same
+idea as `mapArray`. Its unit and property tests (`keyed-map.test.ts`, `keyed-map.property.test.ts`)
+are the evidence behind it.
 
 ## Grids as elements
 
@@ -1229,7 +1233,7 @@ table.rowLabel = (row) => row.title;
 - The boxes are not Tab stops. Space toggles the cursor row as before, and Arrow Up from the first row
   goes to the box in the header.
 - The whole cell is the label of its box, at least 24 px wide and as high as the row. Give rows a height
-  of 24 px or more. The column is 2.5rem wide; `gridTemplateColumns` and `--vlist-cols` leave it out.
+  of 24 px or more. The column is 2.5rem wide; `gridTemplateColumns` and `--sb-virtual-list-columns` leave it out.
   Its cells have the class `.sb-selection`.
 
 Development builds report a missing `multiselectable` or `rowLabel`
@@ -1237,7 +1241,7 @@ Development builds report a missing `multiselectable` or `rowLabel`
 
 ## Grid row activation by pointer type
 
-A press selects a `createVirtualList` or `createTable` row and fires `onActivate` (and `onSelect`)
+A press selects a `createVirtualList` or `createTable` row and fires `onRowActivate` (and `onCursorChange`)
 on `pointerup`, never on `pointerdown`. A mouse press, or a pointer event with no `pointerType`,
 must be released over the row it went down on (the same `rowId`, when you give one): releasing
 anywhere else does nothing. A touch or pen tap counts only when the contact moved at most 10 CSS px,
@@ -1273,7 +1277,7 @@ selection is always of whole rows. The keys that extend, toggle or clear a selec
 | Shift + Space                    | Select the rows from the anchor to the cursor.                                                                                    |
 | Ctrl/Cmd + A, Escape             | Select every row; clear the selection.                                                                                            |
 | Arrow Left/Right                 | Move from the row to its first cell, and from cell to cell; back from the first cell to the row. Swapped in a right-to-left page. |
-| Enter                            | Go to the active cell's first control, else edit the cell, else (and on the row itself) fire `onActivate`.                        |
+| Enter                            | Go to the active cell's first control, else edit the cell, else (and on the row itself) fire `onRowActivate`.                     |
 | F2                               | Edit the active cell, else go to its first control; on the row itself, edit the first editable column.                            |
 | Tab (in a cell's control)        | Move to the next control of that cell, then out of the grid.                                                                      |
 | Escape, F2 (in a cell's control) | Return to the grid, on that cell.                                                                                                 |
@@ -1290,7 +1294,7 @@ Ctrl/Cmd + Arrow writes that row into the selection rather than dropping it.
 A double-click on an editable cell opens its editor, as F2 does: the first click has moved the
 cursor to the row, and the double-click makes the cell the active one and edits it. A touch or pen
 tap on an editable cell makes it the active cell (and still selects and activates the row); a second
-tap on that active cell edits it, without firing `onActivate` again. A click or tap with Ctrl, Cmd or
+tap on that active cell edits it, without firing `onRowActivate` again. A click or tap with Ctrl, Cmd or
 Shift held, and one on the open editor, is not an edit gesture.
 
 Ctrl/Cmd + click toggles a row without opening it. While nothing is explicitly selected, the cursor
@@ -1308,7 +1312,7 @@ open an editor in it. When the column that has focus becomes hidden, focus moves
 column, or to the row when none is left; an open editor commits its value. Hide the header cell and
 the body cells of a column together: both carry the class `.cell` and the column's key.
 
-A control that a `Column.cell` renders (a button, link or field, or a custom element with a `tabindex`
+A control that a `VirtualListColumn.cell` renders (a button, link or field, or a custom element with a `tabindex`
 or an open shadow root that holds one) is not a Tab stop of its own: the grid sets `tabindex="-1"` on
 it and restores its own `tabindex` while focus is in that cell. Enter or F2 goes to the first control.
 Keys then belong to the control, except Escape and F2, which come back to the grid. An Escape that the
@@ -1332,7 +1336,7 @@ column's header when that can be operated, otherwise to the header last used. Ar
 the previous or next such header, and Home/End to the first or last. Each sortable header has the
 accessible description "Activate to sort", so a screen reader says it can be activated;
 the `sort` message replaces the text. Enter or Space sorts the focused header
-(`aria-sort` and `onSort` update, and the header stays focused) or toggles the box, and Arrow Down
+(`aria-sort` and `onSortChange` update, and the header stays focused) or toggles the box, and Arrow Down
 returns to the cursor row without changing the selection. Arrow Up in the header row, and the other keys the grid
 maps (Page Up/Down, F2, Ctrl/Cmd + A), do nothing there. A click on a header also sorts it. Focus
 leaving the grid, or a press on a row, puts focus back on the rows. In a grid with no header to
@@ -1444,29 +1448,29 @@ from" pages of the docs have the other frameworks, `defaultValue` against `value
 
 ## Overlay
 
-`<sb-overlay>` is a modal dialog, or a drawer at an edge. Write the tag with its heading, set `body` and
+`<sb-dialog>` is a modal dialog, or a drawer at an edge. Write the tag with its heading, set `body` and
 open it:
 
 ```html
-<sb-overlay heading="Delete the project?" alert></sb-overlay>
+<sb-dialog heading="Delete the project?" alert></sb-dialog>
 ```
 
 ```ts
-import { defineOverlay } from '@statebloom/view/overlays';
+import { defineDialog } from '@statebloom/view/overlays';
 
-defineOverlay(); // registers <sb-overlay>
+defineDialog(); // registers <sb-dialog>
 
-const confirm = document.querySelector('sb-overlay')!;
+const confirm = document.querySelector('sb-dialog')!;
 confirm.body = 'This removes its tasks too.';
 confirm.open = true;
-confirm.addEventListener('overlay-close', discardDraft);
+confirm.addEventListener('dialog-close', discardDraft);
 ```
 
 The dialog shows once `open` is set and it has a `heading` and a `body`. Closing it from code, with
 `open = false`, fires nothing. When the user closes it, `beforeClose` runs, `open` becomes false and
-`overlay-close` fires. `dialog()` and `drawer()` of `@statebloom/ui` create an overlay and remove it
-again. In a framework, bind `open` and set it to false on `overlay-close`:
-`<sb-overlay heading="Filters" body="…" open={filtering} onoverlay-close={close} />` in React 19.
+`dialog-close` fires. `openDialog()` and `openDrawer()` of `@statebloom/ui` create an overlay and remove it
+again. In a framework, bind `open` and set it to false on `dialog-close`:
+`<sb-dialog heading="Filters" body="…" open={filtering} ondialog-close={close} />` in React 19.
 
 ## Combobox, select and command keyboard
 
@@ -1676,12 +1680,12 @@ is so in a grid of any length. Give the user a search field that filters the row
 ## Grid column layout needs no stylesheet
 
 `createVirtualList` (and so `createTable`) lays out its own columns with inline styles: the header
-and every data row is a CSS grid whose tracks are the container's `--vlist-cols` custom property
+and every data row is a CSS grid whose tracks are the container's `--sb-virtual-list-columns` custom property
 (`createTable`'s `gridTemplateColumns` sets it), or equal-width columns when it is unset, and each
 row clips to its `rowHeight`.
 
 Columns share the width of the grid, so they get narrower with it. To give them a minimum width, set
-`gridTemplateColumns` (on a `createVirtualList` container, `--vlist-cols`) with `minmax()` or a fixed
+`gridTemplateColumns` (on a `createVirtualList` container, `--sb-virtual-list-columns`) with `minmax()` or a fixed
 length:
 
 ```ts
@@ -1696,7 +1700,7 @@ not line up.
 In rows of one height every header and body cell is one line: text that does not fit its column ends in an ellipsis. What
 the ellipsis hides stays in the cell for a screen reader but cannot be seen. To let users read it in the
 grid, set `rowHeight: 'auto'`: the text then wraps and [the rows grow](#rows-that-grow-with-their-text). With
-one height for all rows, give the full value somewhere else, such as the detail `onActivate` opens or the
+one height for all rows, give the full value somewhere else, such as the detail `onRowActivate` opens or the
 keymap's row preview. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
@@ -1706,42 +1710,91 @@ slow, and development builds warn about it once
 ([SB408](https://docs.statebloom.dev/diagnostics/#too-many-cells)).
 
 These styles are written through the CSSOM, so they apply under a strict `style-src` CSP.
-Everything else is theme: style it under the container's `[data-vlist]` attribute (gaps, padding,
+Everything else is theme: style it under the container's `[data-virtual-list]` attribute (gaps, padding,
 borders, the sticky header's background, `[data-selected]`/`[data-cursor]` rows). Inline styles win
 over a stylesheet, so the layout properties themselves are not a theming hook.
 
 ### Columns out of view
 
 When the columns together are wider than the grid, a row renders only the cells in view and two more on
-each side. The header renders every cell. Always rendered are the active cell, a cell with focus or an open
-editor in it, so nothing typed there is lost, and the checkbox column. A grid whose columns fit renders all
+each side. The header renders every cell. Always rendered are the [pinned columns](#pinned-columns), the active
+cell, a cell with focus or an open editor in it, so nothing typed there is lost, and the checkbox column. A grid whose columns fit renders all
 of them, and so does one whose [rows grow](#rows-that-grow-with-their-text): there the height of a row would
 change while the user scrolls sideways.
 
 A cell's place among its siblings then does not tell its column. In your own code and tests, find it by
 `aria-colindex` or by the class with the column's key, and expect that a cell out of view is not there.
 Find in page does not find it either. Hide a column in the header and in the rows with the same rule, since
-the header says where each column is. A cell that your CSS pins with `position: sticky` leaves the page when
-its column scrolls out of view.
+the header says where each column is. To keep a column in view, [pin it](#pinned-columns): a cell that your CSS
+pins with `position: sticky` leaves the page when its column scrolls out of view.
 
 What a screen reader hears, as the code has it (no screen reader was tried with such a grid):
 
 - **On a row**, which the arrow keys Up and Down reach, the name of the row is the text of its rendered
-  cells: the columns in view, up to two on each side, and the checkbox. It is not the whole row, and after a
-  scroll sideways the first column is not in it. To name each row by what the user knows it by, return
-  an `aria-label` from `rowAttrs`: `rowAttrs: (task) => ({ 'aria-label': task.title })`.
+  cells: the pinned columns, the columns in view, up to two on each side, and the checkbox. It is not the whole
+  row, and after a scroll sideways the first column is in it only when it is pinned. To name each row by what the
+  user knows it by, return an `aria-label` from `rowAttrs`: `rowAttrs: (task) => ({ 'aria-label': task.title })`.
 - **On a cell**, which Left and Right reach, nothing is missing. They go through every shown column, each cell
   is rendered before `aria-activedescendant` names it, and `aria-colindex` and `aria-colcount` count all
   columns.
 - **In browse mode**, which reads the page without the keys of the grid, only the rendered cells are there,
   as only the rendered rows are.
 
+### Pinned columns
+
+In a grid that scrolls sideways, pin the column that names the row, so that the user knows which row the other
+cells belong to:
+
+```ts
+table.columns = [
+  { key: 'title', header: 'Task', cell: (task) => task.title, pinned: true },
+  { key: 'owner', header: 'Owner', cell: (task) => task.owner },
+  // more columns
+];
+```
+
+A pinned column stays at the start edge, the left one or in right-to-left text the right one, in the header and
+in every row. The other cells pass under it. The checkboxes of `selectionColumn` stay beside it.
+
+- **Declare pinned columns first.** The order of `columns` is the one the eye, the keyboard and a screen reader
+  follow, so the grid does not move a column. One that is declared after a column that is not pinned scrolls with
+  the others, and development builds say so once
+  ([SB413](https://docs.statebloom.dev/diagnostics/#pinned-column-order)).
+- **They take at most half of the grid.** While they, with the checkboxes, are together wider than that, as on a
+  phone or at 400% zoom, all of them scroll with the other columns. They are pinned again once there is room.
+- **The keys keep the active cell clear of them.** So does the browser with a control that gets focus. A cell
+  that is wider than the room beside them shows its start.
+
+A pinned cell needs an opaque background to cover what passes under it. It is the token `--sb-surface`, or the
+system color `Canvas` on a page without the tokens of `@statebloom/ui`. For rows with another background, set the
+token on them, in each state that changes it:
+
+```css
+[data-virtual-list] [data-selected] {
+  --sb-surface: var(--sb-accent-soft);
+  background: var(--sb-surface);
+}
+```
+
+A pinned cell also covers an `outline` of its row. Draw the mark of the cursor row above the cells instead:
+
+```css
+[data-virtual-list] [data-cursor]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--sb-focus-ring);
+  pointer-events: none;
+}
+```
+
 ## Beyond `applyTableQuery`: composing a real row model
 
 `applyTableQuery` (`src/table-query.ts`) is the opt-in, tree-shakable in-memory row model shipped
 with `createTable`. It is **deliberately minimal**, and its doc comment states the ceiling
-explicitly so a reader can tell a scope boundary from a missing feature: no column resize/reorder/
-pin, no grouping or aggregation, no cell selection or spanning, no server-side row-model contract.
+explicitly so a reader can tell a scope boundary from a missing feature: no column resize or
+reorder, no grouping or aggregation, no cell selection or spanning, no server-side row-model contract.
 
 **Compose, do not compete.** TanStack Table **v9** ships ten framework adapters, and one of them is
 Lit: _"Lit Table supports Lit 3.1 and newer through a `TableController` reactive controller."_ A
@@ -1763,16 +1816,16 @@ integrate a virtualizer. StateBloom's table primitives sit above the row model.
 | Sortable `role="columnheader"` + `aria-sort`, reached by the grid's keys   | StateBloom `createTable` (`src/table.ts`)               |
 | `data-filtered` header reflection, `caption` → grid accessible name        | StateBloom `createTable`                                |
 | Virtualized `role="grid"`, roving keyboard nav, row selection, live region | StateBloom `createVirtualList` (via `TableHandle.list`) |
-| Column alignment across header and body (`--vlist-cols`)                   | StateBloom `createTable`'s `gridTemplateColumns`        |
+| Column alignment across header and body (`--sb-virtual-list-columns`)      | StateBloom `createTable`'s `gridTemplateColumns`        |
 
 ### How the two meet
 
 `createTable` is headless in the strict sense: it **never sorts or filters the data**. It emits
-`onSort(columnKey, direction)` and exposes the composed state as `TableHandle.query`; the consumer
+`onSortChange(columnKey, direction)` and exposes the composed state as `TableHandle.query`; the consumer
 resolves that state and feeds the resulting row order back through `TableHandle.apply()`. That single
 seam is the whole composition:
 
-1. StateBloom renders the header and owns the gesture. A header activation fires `onSort`.
+1. StateBloom renders the header and owns the gesture. A header activation fires `onSortChange`.
 2. Push that into the row model instead of into `applyTableQuery`. A `TableController` is a Lit
    reactive controller on the same host, so it re-derives its rows and requests an update the same
    way any StateBloom controller does.
@@ -1784,7 +1837,7 @@ seam is the whole composition:
    window of 20 rows plus overscan (never the whole result), and renders the real viewport slice once
    the container gains a height.
 4. Keep `aria-sort` truthful by mirroring the row model's sort state through `TableHandle.setSort()`,
-   which reflects the attribute **without** re-firing `onSort`, so the two directions do not loop.
+   which reflects the attribute **without** re-firing `onSortChange`, so the two directions do not loop.
 
 `applyTableQuery` drops out of step 2. Nothing else in the composition changes, which is why keeping
 it minimal costs an adopter nothing.
@@ -1806,7 +1859,7 @@ that a translation lacks:
 import { messageLocale, provideMessages, type MessageCatalog } from '@statebloom/view/messages';
 
 // The groups of the elements this application uses. With `MessageCatalog` alone, all of them.
-const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
+const de: Pick<MessageCatalog, 'combobox' | 'form' | 'dialog'> = {
   combobox: {
     empty: 'Keine Treffer',
     more: (count) => `${count} weitere`,
@@ -1817,7 +1870,7 @@ const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
     saveFailed: 'Die Änderungen wurden nicht gespeichert.',
     validationSummary: 'Prüfen Sie die markierten Felder.',
   },
-  overlay: { close: 'Dialog schließen' },
+  dialog: { close: 'Dialog schließen' },
 };
 
 // Once, when the application starts. `undefined` is English.
@@ -1873,6 +1926,18 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   limited to half the window's height and scrolls. Your page needs no scroll padding for toasts. A bar
   of your own fixed to the bottom of the window can be under the stack while it is there.
 
+## Tags in JSX
+
+React, Preact and Solid applications in TypeScript import the types of the tags, for their types only:
+
+```ts
+import type {} from '@statebloom/view/jsx/react'; // or jsx/preact, jsx/solid
+```
+
+The entries cover the default `sb-` tags of this package, with `@statebloom/ui/jsx/*` beside them for
+the catalog. For a prefix of your own, see the "Coming from" page of your framework at
+<https://docs.statebloom.dev/coming-from-react/>.
+
 ## If `sb-*` collides with something else on the page
 
 Every element this package (and `@statebloom/ui`) registers shares one tag prefix, resolved through
@@ -1882,16 +1947,16 @@ system, a vendored widget, another copy of this library at a different version) 
 collision**, and the fix is one call, made **before** anything in this package registers an element:
 
 ```ts
-import { configureTagPrefix } from '@statebloom/view';
+import { setTagPrefix } from '@statebloom/view';
 
-configureTagPrefix('my-prefix'); // before any defineX() call
+setTagPrefix('my-prefix'); // before any defineX() call
 ```
 
 With a prefix configured, every `defineX()` of this package and `@statebloom/ui` called with no
 argument registers under it, resolved **when `defineX()` runs**: the single-tag factories
 (`defineCombobox()` → `my-prefix-combobox`, `defineSlider()`, …) and the compound ones
 (`defineSelect()`, `defineAccordion()`, `defineRadioGroup()`, `defineToggleGroup()` → every part under
-`my-prefix-…`), plus the elements `dialog()`, `drawer()` and the element factories render. An argument you pass (`defineCombobox('sb-combobox')`,
+`my-prefix-…`), plus the elements `openDialog()`, `openDrawer()` and the element factories render. An argument you pass (`defineCombobox('sb-combobox')`,
 `defineSelect('sb')`) always wins. The exported `*_DEFAULT_TAG` constants (`COMBOBOX_DEFAULT_TAG`,
 …) stay the literal `sb-*` names: they document the **default-prefix** tag and are not re-read when
 a prefix is configured; use `tag('combobox')` when you need the live name. Likewise every element of
@@ -1900,7 +1965,7 @@ this package and `@statebloom/ui` declares its default `sb-*` tag on `HTMLElemen
 another prefix, declare your tags yourself.
 `@statebloom/devtools` registers its inspector, render HUD and time-travel panel inside
 `installStatebloomDevtools()` under the prefix in force **at that call**, so a static import followed
-by `configureTagPrefix()` is safe; importing the package registers nothing.
+by `setTagPrefix()` is safe; importing the package registers nothing.
 
 **What a collision looks like** if you do not do this (per `defineElement`'s default `onCollision`,
 `define-element.ts`):
@@ -1912,7 +1977,7 @@ by `configureTagPrefix()` is safe; importing the package registers nothing.
   so a collision never crashes a production render. The second registration's constructor never
   backs that tag either way; the warning is easy to miss in a log.
 
-`configureTagPrefix` is process-/module-wide (there is no per-application-instance prefix; see
+`setTagPrefix` is process-/module-wide (there is no per-application-instance prefix; see
 [DESIGN.md](./DESIGN.md), `define-element.ts`, for the multi-version reasoning), so call it once, early,
 at your app's own bootstrap. Do not call it per component. Full mechanism and the collision-safety contract:
 [Custom-element registration safety](https://docs.statebloom.dev/diagnostics/#custom-element-registration-safety)
@@ -1940,6 +2005,22 @@ Projects created with `create-statebloom` already carry these rules in their roo
 the skill at `.agents/skills/statebloom/SKILL.md`. For Claude Code they also carry a `CLAUDE.md` that
 imports `AGENTS.md`, and a copy of the skill at `.claude/skills/statebloom/SKILL.md`.
 
+### JSON output of `statebloom-help`
+
+`npx --no -- statebloom-help --json <code|export>` and `--json --list` print one JSON document on stdout. The exit
+status is the same as without `--json`: 0 for a match, 1 for none, 2 for a usage error.
+
+- `match`: `exact` when a code or an export has that name, `removed` when a release removed or renamed it,
+  `description` when exports only mention the word, `list` for `--list`, and `none`.
+- `diagnostics`: `code`, `title`, `rewrite` and `url`.
+- `exports`: `name`, `kind`, `importPath`, `signature`, `summary`, `docs` and, for a package with a core and
+  advanced entries, `level`. A name on two entries has two records. A search of the descriptions gives at most
+  five, and `omitted` says how many more there are.
+- `removed`: for a removed name its `importPath`, the first `version` without it, the `migration` sentence of the
+  changelog and the `replacement`, whose full record is in `exports`.
+- `suggestions`: up to five close names when nothing matched.
+- `query`: what was asked. `version`: `1`. It changes when a field is removed or changes its meaning.
+
 Whether the guide changes what an agent writes is measured on demand, per rule, with and without
 the guide in context, by the project's agent-guide evals.
 
@@ -1956,7 +2037,7 @@ _runtime behavior_.
 
 ## What this package does _not_ do
 
-- No data layer, no store, no sync client, no intent machine: that is `@statebloom/local-first`.
+- No data layer, no store, no sync client, no intent machine: that is `@statebloom/store`.
 - No boundary-contract type definitions of its own: it consumes `@statebloom/boundaries`'s (`ProjectionDelta`,
   `ProjectionSource`) as types only.
 - No app-specific components, controllers, or business logic: the consuming application owns domain
@@ -1965,5 +2046,5 @@ _runtime behavior_.
   own can opt in with `/shadow`. One element of this package has a
   shadow root, `<sb-select-trigger>`, to show the selected label and leave your text alone; scoped registries are an explicit future opt-in tier that this package does not ship.
 - No general-purpose data-grid row model: `applyTableQuery` is deliberately minimal and stops short
-  of column resize/reorder/pin, grouping/aggregation, cell selection/spanning, and any server-side
+  of column resize/reorder, grouping/aggregation, cell selection/spanning, and any server-side
   row-model contract. Compose a row model instead; see "Beyond `applyTableQuery`" above.

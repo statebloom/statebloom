@@ -1,11 +1,11 @@
 ---
-'@statebloom/local-first': minor
+'@statebloom/store': minor
 ---
 
 **Breaking:** `evictProject` now also deletes the conflicts whose server row is in the revoked
-project. They stayed readable through `listConflicts()`, and came back at the next boot, when the feed
+project. They stayed readable through `listConflicts()` when the feed
 had already deleted the local row or when it still named another project (#640). A conflict that
-cannot be attributed to any project is deleted too, as the quarantine purge does. A row in another
+cannot be attributed to any project is deleted too. A row in another
 project keeps its other writes.
 
 - `evictProject` resolves with an `EvictedWrites` (`entities`, `intents` and `namesProject`) and no

@@ -37,7 +37,7 @@ is a single element, nothing more.
 
 The import map in `index.html` points at published CDN versions for convenience. That is the
 **unverified, dev-only path**, not the proof that the island works. The authoritative proof is
-`scripts/check-statebloom-island-conformance.mjs` (`pnpm check:island` from
+`scripts/check-island-conformance.mjs` (`pnpm check:island-conformance` from
 the repo root), which serves this exact file against a real `pnpm pack`ed tarball of
 `@statebloom/ui` plus its runtime dependencies, vendored locally, and drives it with a real
 headless browser.
@@ -66,7 +66,7 @@ published yet, so they are not verified to resolve. The esm.sh form, this map an
 resolves transitive imports at request time, and nothing carries an `integrity` check. A production
 page installs the packages and bundles or self-hosts them.
 
-To check the map, run `pnpm run check:island` from the repo root. That script packs `@statebloom/ui`,
+To check the map, run `pnpm run check:island-conformance` from the repo root. That script packs `@statebloom/ui`,
 builds its dependency closure from the workspace, and fails, naming each specifier to add or remove,
 when the keys of the shipped map differ from that closure. Keep the third-party pins inside the
 ranges their `package.json` files declare when you bump them.

@@ -11,7 +11,6 @@ afterEach(() => document.body.replaceChildren());
 describe('re-insertion', () => {
   it('keeps a selection the user cleared', () => {
     const el = document.createElement('zz-toggle-group') as ToggleGroupElement;
-    el.setAttribute('type', 'single');
     el.setAttribute('value', 'left');
     el.innerHTML = '<zz-toggle value="left">L</zz-toggle><zz-toggle value="right">R</zz-toggle>';
     const changes: string[] = [];
@@ -108,7 +107,7 @@ describe('a property assigned before the tag is defined', () => {
 
   it('a property assigned before the tag is defined takes effect after upgrade and later assignments still work (`values`)', () => {
     const prefix = freshPrefix();
-    const el = createGroup(prefix, { type: 'multiple', value: 'left' });
+    const el = createGroup(prefix, { multiple: '', value: 'left' });
     document.body.append(el);
     const onChange = vi.fn();
     el.addEventListener('change', onChange);

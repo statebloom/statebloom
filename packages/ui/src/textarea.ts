@@ -24,13 +24,13 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
-import { fieldNotes, ownFieldLabel } from './field-label.js';
+import { fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
 
 /** What `<sb-textarea>` and `textarea()` take. */
 export const textareaDeclaration = /* @__PURE__ */ declareElement({
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The visible `<label>` of the field, and its name. */
     label: { type: 'string' },
@@ -91,26 +91,28 @@ export type TextareaSize = ElementOptions<typeof textareaDeclaration>['size'];
 // SC 1.4.12 (Text Spacing, AA): `min-h-*`, never a fixed `h-*`: a `<textarea>` exists to hold multi-line, wrapping
 // content, so a fixed height is the failure mode SC 1.4.12 cares about (content clipped by a container
 // too short for its own wrapped text). The `min-h` floor matches
-// `packages/view/src/forms/form-associated-element.ts`'s `formClasses.textarea` (`min-h-27.5`, 110px), so
+// `packages/view/src/forms/form-classes.ts`'s `formClasses.textarea` (`min-h-27.5`, 110px), so
 // this primitive's default starting height matches the hand-rolled textareas built on `formClasses`,
 // using this file's own bridged-utility naming (`bg-surface`, `text-app-fg`, …) rather than
 // `formClasses`' `[color:var(--…)]` form, as `input.ts` does.
 const textareaBase =
-  'font-[family-name:inherit] flex w-full resize-y rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:resize-y sb:rounded-control sb:border sb:bg-surface sb:text-app-fg sb:placeholder:text-text-soft sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 
 // size → starting floor, padding and type size (the `md` floor is the `formClasses` match above).
 // Every size is 16px below `md` (`text-base`): iOS Safari zooms the page when a focused field
 // computes under 16px. `sm` and `md` step down to `text-sm` from `md` up.
 const textareaSizes: Record<TextareaSize, string> = {
-  sm: 'min-h-20 px-3 py-1 text-base md:text-sm',
-  md: 'min-h-27.5 px-3 py-2 text-base md:text-sm',
-  lg: 'min-h-36 px-4 py-2.5 text-base',
+  sm: 'sb:min-h-20 sb:px-3 sb:py-1 sb:text-base sb:md:text-sm',
+  md: 'sb:min-h-27.5 sb:px-3 sb:py-2 sb:text-base sb:md:text-sm',
+  lg: 'sb:min-h-36 sb:px-4 sb:py-2.5 sb:text-base',
 };
 
 // As in `input.ts`'s forced-colors channel: `border-style: dashed` is never color-adjusted, so it stays
 // the invalid signal even when the color channel collapses.
 const borderClass = (invalid: boolean): string =>
-  invalid ? 'border-2 border-destructive forced-colors:border-dashed' : 'border-border-control';
+  invalid
+    ? 'sb:border-2 sb:border-danger sb:forced-colors:border-dashed'
+    : 'sb:border-border-control';
 
 let textareaSeq = 0;
 
@@ -215,6 +217,10 @@ export class TextareaElement
     this.syncForm();
   }
 
+  protected override decorateTag(): { readonly class?: string } {
+    return this.authoredControl === null ? {} : { class: separateLabelClass };
+  }
+
   protected override decorate(): ControlAdditions {
     const { content, errorId, hintId } = fieldNotes(this.#textareaId, this);
     return {
@@ -222,14 +228,14 @@ export class TextareaElement
       // `font-normal`: a CSS reset lets a control inherit the weight of the `<label>` around it.
       class: cn(
         textareaBase,
-        'font-normal',
+        'sb:font-normal',
         textareaSizes[this.size],
         borderClass(this.invalid),
         this.rootClass
       ),
       content,
       describedBy: [this.describedby, hintId, errorId],
-      labelClass: 'block text-sm font-semibold text-app-fg',
+      labelClass: 'sb:block sb:text-sm sb:font-semibold sb:text-app-fg',
     };
   }
 

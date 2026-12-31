@@ -22,10 +22,10 @@ import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 /** What `<sb-badge>` takes: its attributes and the shared options of `badge()`. */
 export const badgeDeclaration = /* @__PURE__ */ declareElement({
   children: 'content',
-  display: 'inline-flex',
+  display: 'sb:inline-flex',
   props: {
     /** Semantic intent. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
     /** Accessible name, for a badge whose visible text alone does not convey full context. It also
      * sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive
      * technology may ignore the label; the name then replaces the visible text. An
@@ -50,7 +50,7 @@ export interface BadgeOptions extends FactoryOptions<typeof badgeDeclaration> {
 // Size: `text-xs` (12px). The label renders in the case the caller passes, and mixed-case text needs
 // the 12px step to stay legible; the 11px micro step is for dense table meta, not status words.
 const badgeBase =
-  'items-center rounded-[var(--sb-radius-sm)] border px-2.5 py-0.5 text-xs font-semibold';
+  'sb:items-center sb:rounded-[var(--sb-radius-sm)] sb:border sb:px-2.5 sb:py-0.5 sb:text-xs sb:font-semibold';
 
 // tone → border/background/text. Same family choices as Card (§1): every named tone, including
 // `info`/`neutral`, uses its own dedicated `-soft`/`-soft-border`/`-soft-text` family, except
@@ -63,11 +63,11 @@ const badgeBase =
 // border-style/decoration combination per tone, the channel that still distinguishes tones once
 // forced-colors mode replaces every `-soft*` color above with system colors.
 const badgeTones: Record<BadgeTone, string> = {
-  neutral: `border-border-control bg-neutral-soft text-neutral-soft-text ${TONE_FORCED_COLORS_CLASS.neutral}`,
-  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
-  success: `border-success-soft-border bg-success-soft text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
-  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  neutral: `sb:border-border-control sb:bg-neutral-soft sb:text-neutral-soft-text ${TONE_FORCED_COLORS_CLASS.neutral}`,
+  info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
+  success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
+  warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger}`,
 };
 
 /** The classes of a badge beside its `display`, which the element's tag gets from the declaration. */
@@ -79,7 +79,7 @@ export function badgeClass(options: BadgeOptions = {}): string {
   const { tone = 'neutral', class: extra } = options;
   // `extra` last so `cn` resolves conflicts for the consumer once `@statebloom/ui/merge`
   // is loaded (override contract, §2/§9).
-  return cn('inline-flex', badgeShape(tone, extra));
+  return cn('sb:inline-flex', badgeShape(tone, extra));
 }
 
 /**

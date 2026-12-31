@@ -17,8 +17,8 @@
 // one of those versions changed; an observer reading it again links it back.
 
 import { REACTIVE_CYCLE } from './diagnostic-registry.js';
-import { createStringifyGuard } from './signal-stringify-check.js';
-import { createStrictReadGuard } from './strict-read-check.js';
+import { createBareSignalReadGuard } from './bare-signal-read-check.js';
+import { createTopLevelReadGuard } from './top-level-signal-read-check.js';
 import {
   createNodeRegistry,
   type NodeInspection,
@@ -51,8 +51,7 @@ export interface Signal<T> {
    * polyfill interop; a functional-updater overload would reintroduce that kind of divergence.
    * (2) A function-typed `T` makes `set(fn)` ambiguous ("store this function" vs. "compute next
    * from prev"), and external consumers may hold function-typed values. Read-modify-write is
-   * `s.set(f(s.peek()))` (or `f(s())` inside `batch`); for read-modify-write that must not race
-   * other writes, use `reducerSignal`.
+   * `s.set(f(s.peek()))` (or `f(s())` inside `batch`).
    */
   set(next: T): void;
 }
@@ -129,6 +128,13 @@ function isUnchanged<T>(next: T, prev: T, options: SignalOptions<T> | undefined)
   if (equals === false) return false;
   if (equals) return equals(next, prev);
   return Object.is(next, prev);
+}
+
+/** Internal, for the render effect of `defineView`; not in the public type of `effect()`. */
+export interface RenderEffectOptions extends NamedNodeOptions {
+  /** Run the body when checking the sources throws, as a computed does, instead of reporting the error to the
+   * write: the body reads the failing source again, so the error arises where the element contains it. */
+  readonly bodyGetsSourceErrors: true;
 }
 
 /** Thrown when a reaction touches itself synchronously during its own run: an effect writing to a
@@ -263,6 +269,33 @@ export function subscribeNodeChanges(listener: () => void): Dispose {
   return devNodes?.subscribe(listener) ?? (() => {});
 }
 
+/** Internal, dev-only (`render-cause.ts`): watch the running effect until its next run. */
+export function watchRun(): ReturnType<NodeRegistry['watchRun']> | undefined {
+  return currentReaction === null ? undefined : devNodes?.watchRun(currentReaction);
+}
+
+/** Internal, dev-only (`render-cause.ts`): the ids of the signals that the effect of `handle` reads. */
+export function readSignalsOf(handle: object): ReadonlySet<number> {
+  return devNodes?.readSignals(handle) ?? new Set();
+}
+
+/** Internal, for the `state()` of an element: run `fn` as the owner of the effects it creates, and add the
+ * dispose of each to `disposers`. An effect in `unowned()` or in another effect is not one of them. */
+export function ownEffects<T>(disposers: Dispose[], fn: () => T): T {
+  const prev = currentOwner;
+  currentOwner = { cleanups: disposers };
+  try {
+    return fn();
+  } finally {
+    currentOwner = prev;
+  }
+}
+
+/** Internal, dev-only (`context.ts`): the signal `handle` holds the value of the context `key`. */
+export function noteContextValue(handle: object, key: unknown): void {
+  devNodes?.setContext(handle, key);
+}
+
 /** Dev-only: the signal runtime's propagation cost per turn, closed turns only: computeds
  * recomputed, effects run, flushes and the time spent inside the runtime (`ms`). A turn is the
  * synchronous run between the first signal activity and the next microtask checkpoint, so read it
@@ -288,9 +321,9 @@ function refreshNothing(): void {}
 
 // Dev-only: give each signal accessor a `toString` that throws, so a signal converted to a string
 // (`${count}` in a template, `String(count)`) is a named error instead of function source text (see
-// `signal-stringify-check.ts`). The branch is a bare `process.env.NODE_ENV` read: only the bare
+// `bare-signal-read-check.ts`). The branch is a bare `process.env.NODE_ENV` read: only the bare
 // expression is what bundlers statically replace, so only it lets a production build fold the
-// branch and drop the module (`signal-stringify-check.prod-bundle.node.test.ts` verifies this). It is
+// branch and drop the module (`bare-signal-read-check.prod-bundle.node.test.ts` verifies this). It is
 // `try`-wrapped rather than `typeof process`-guarded because Vite's dev server replaces the
 // expression without defining a `process` global, so a `typeof` guard would switch the diagnostic
 // off in exactly the browser dev loop it exists for. The one environment that reaches the `catch` is
@@ -298,7 +331,7 @@ function refreshNothing(): void {}
 // signal, so it gets no diagnostic. Any other error is rethrown.
 //
 // The same dev branch also wraps each accessor so a read at the top level of a `defineView`
-// `state()` is reported (`strict-read-check.ts`). The wrapper replaces the accessor, so the
+// `state()` is reported (`top-level-signal-read-check.ts`). The wrapper replaces the accessor, so the
 // production read path has no extra branch.
 let guardAccessor: (<A extends object>(accessor: A, nameHandle?: object) => A) | undefined;
 // Dev-only registry behind `inspectNode`/`getNamedNodes`/`subscribeNodeChanges`; assigned in the
@@ -308,8 +341,8 @@ let devNodes: NodeRegistry | undefined;
 let devPropagation: PropagationMeter | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') {
-    const guardStringify = createStringifyGuard(getNodeName);
-    const guardStrictRead = createStrictReadGuard(getNodeName, {
+    const guardBareRead = createBareSignalReadGuard(getNodeName);
+    const guardTopLevelRead = createTopLevelReadGuard(getNodeName, {
       get: () => currentObserver,
       // A disposed reaction: `subscribe()` ignores it exactly as it ignores `null`.
       sentinel: { disposed: true },
@@ -318,12 +351,23 @@ try {
       },
     });
     guardAccessor = (accessor, nameHandle) => {
-      const guarded = guardStrictRead(accessor, nameHandle);
-      guardStringify(guarded, nameHandle ?? guarded);
+      const guarded = guardTopLevelRead(accessor, nameHandle);
+      guardBareRead(guarded, nameHandle ?? guarded);
       return guarded;
     };
-    devNodes = createNodeRegistry();
-    devPropagation = createPropagationMeter();
+    const nodes = createNodeRegistry();
+    const meter = createPropagationMeter();
+    devNodes = nodes;
+    devPropagation = {
+      ...meter,
+      measureFlush(drain) {
+        try {
+          meter.measureFlush(drain);
+        } finally {
+          nodes.flushed();
+        }
+      },
+    };
   }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
@@ -338,15 +382,14 @@ let currentObserver: Reaction | null = null;
 // variable from `currentObserver`: `currentObserver` answers "should a read right now be tracked
 // as a dependency?" (nulled by `untrack()`), while `currentReaction` answers "which reaction's run
 // is this?" (not nulled by `untrack()`: execution is still inside that reaction's run, just not
-// tracking reads for this block). With a single variable, `onCleanup()` called from inside `on()`'s
-// wrapped `fn` (which runs its callback via `untrack()` to avoid over-tracking reads in the callback
-// body) would see `currentObserver === null` and throw "outside a tracked scope" even though the
+// tracking reads for this block). With a single variable, `onCleanup()` called inside an `untrack()`
+// block would see `currentObserver === null` and throw "outside a tracked scope" even though the
 // surrounding effect/computed is running.
 let currentReaction: Reaction | null = null;
-// The reaction that adopts an `effect()` created now: the running effect or computed, like
-// `currentReaction`, except that `unowned()` clears it while leaving tracking and `onCleanup()` as
-// they are.
-let currentOwner: Reaction | null = null;
+// What adopts an `effect()` created now: the running effect or computed, like `currentReaction`, except
+// that `unowned()` clears it while leaving tracking and `onCleanup()` as they are, and that the
+// `state()` of an element is an owner without being a reaction (`ownEffects`).
+let currentOwner: Pick<Reaction, 'cleanups'> | null = null;
 // Depth, not a boolean: batches nest, and effects must flush only when the outermost one exits.
 let batchDepth = 0;
 // Effects coloured stale during the current batch, deduplicated by identity until flush.
@@ -515,8 +558,7 @@ function runCleanups(reaction: Reaction, returned?: Dispose): void {
  * Throws if called outside any tracked scope (no effect or computed is currently running): fail
  * loud rather than silently drop a cleanup no one will ever run. Resolves the enclosing reaction
  * via `currentReaction`, not `currentObserver`: unlike dependency tracking, "which reaction is
- * this cleanup for" stays answered even inside an `untrack()` block (e.g. inside `on()`'s wrapped
- * `fn`, which runs via `untrack()` to avoid over-tracking reads in the callback body).
+ * this cleanup for" stays answered even inside an `untrack()` block.
  */
 export function onCleanup(fn: Dispose): void {
   if (!currentReaction) {
@@ -941,9 +983,9 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  * reaches it, including a computed it read recovering to the very value it had before it threw:
  * equality with that cache cannot vouch for a run that never completed.
  *
- * A write the run itself makes, under `untrack()` or inside an `on()` callback, to a signal it read
- * re-runs the effect once to observe the committed value; a write that never settles is
- * bounded by the flush-wave limit and surfaces as `ReactiveCycleError`, also at creation.
+ * A write the run itself makes, under `untrack()`, to a signal it read re-runs the
+ * effect once to observe the committed value; a write that never settles is bounded by the flush-wave
+ * limit and surfaces as `ReactiveCycleError`, also at creation.
  *
  * An effect may dispose itself from inside its own run. Disposal is terminal for that run too: reads
  * after it do not re-subscribe, and what the run registered afterwards (`onCleanup()` calls, the
@@ -958,9 +1000,11 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  * it is disposed before that parent's next run and when the parent is disposed, so an
  * effect created in an effect body never outlives the run that created it. Its dispose is
  * registered on the parent exactly like an `onCleanup()` (and is harmless to call earlier by
- * hand). When the effect's lifetime belongs to something else (an element's connection, a
- * controller's `hostConnected`/`hostDisconnected`, an entry of a keyed collection), create it under
- * {@link unowned} and dispose it yourself.
+ * hand). An effect created while the `state()` of a `defineView` element runs is owned by that element
+ * in the same way: it is disposed when the element is removed. A move does not dispose it, and it does not
+ * start again when the element comes back. When the effect's lifetime belongs to something else (an
+ * element's connection, a controller's `hostConnected`/`hostDisconnected`, an entry of a keyed
+ * collection), create it under {@link unowned} and dispose it yourself.
  *
  * `options.name` labels this effect for {@link getNodeName} and for the `ReactiveCycleError`/
  * aggregated-notification error messages above; see {@link NamedNodeOptions}. `effect` has no
@@ -969,6 +1013,8 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  */
 export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Dispose {
   const owner = currentOwner;
+  const bodyGetsSourceErrors =
+    (options as Partial<RenderEffectOptions> | undefined)?.bodyGetsSourceErrors === true;
   let cleanup: Dispose | undefined;
   // `running`: `fn` (or its cleanups) is executing now. `staleDuringRun`: the strongest colour
   // something gave this effect while it was running (CLEAN = none). `markStale` cannot queue it (it
@@ -976,7 +1022,7 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
   // that writes a source of its own computed ends CLEAN with that computed DIRTY and is never
   // notified again. The severity matters: a CHECK is verified by refreshing
   // sources, which a plain signal never does, so a DIRTY write to a signal the effect read (an
-  // `untrack`/`on` callback normalizing its own dependency) must not be demoted to CHECK or the
+  // `untrack` callback normalizing its own dependency) must not be demoted to CHECK or the
   // effect would end CLEAN on a value it never observed.
   let running = false;
   let staleDuringRun: NodeState = CLEAN;
@@ -1024,7 +1070,7 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
       try {
         if (reaction.state === CHECK) {
           try {
-            verifySources(reaction);
+            verifySources(reaction, bodyGetsSourceErrors);
           } catch (err) {
             // verifySources may have raised the state to DIRTY; widen past the CHECK narrowing.
             if ((reaction.state as NodeState) === DIRTY) lastRunFailed = true; // see `lastRunFailed`
@@ -1166,12 +1212,14 @@ export function untrack<T>(fn: () => T): T {
 
 /**
  * Run `fn` with no owner: an {@link effect} it creates is not adopted by the effect or computed that
- * is running, so it lives until its own dispose is called. For effects whose lifetime
- * something else manages (an element's connection, a controller's
+ * is running, nor by the element whose `state()` is, so it lives until its own dispose is called. For
+ * effects whose lifetime something else manages (an element's connection, a controller's
  * `hostConnected`/`hostDisconnected` pair, one entry of a keyed collection) when that code can run
  * inside another effect (an element connected by a parent's render, a callback invoked from an
- * effect). Only ownership changes: reads inside `fn` are still tracked (wrap them in
- * {@link untrack} if they should not be), and `onCleanup()` still attaches to the running reaction.
+ * effect). Shared code that is created on first use needs it too: when that first use is in a `state()`,
+ * its effect would otherwise stop with that one element. Only ownership changes: reads inside `fn` are
+ * still tracked (wrap them in {@link untrack} if they should not be), and `onCleanup()` still attaches
+ * to the running reaction.
  */
 export function unowned<T>(fn: () => T): T {
   const prev = currentOwner;
@@ -1181,63 +1229,4 @@ export function unowned<T>(fn: () => T): T {
   } finally {
     currentOwner = prev;
   }
-}
-
-/**
- * Wrap `fn` so it tracks only `deps` (a signal read inside `fn`'s own body is not tracked), and pass it to
- * `effect()` (its primary use) or `computed()`. The alternative is hand-wrapping every non-dep read
- * in `untrack()`, which is easy to get wrong and easy to silently regress when a new read is added.
- *
- * `deps` is one dependency accessor, or an array of them; `fn` receives the freshly-read value(s)
- * (a single value for a single dep, an in-order array for an array of deps) as `input`, plus the
- * previous input as `prevInput` (`undefined` on the first call). Reads made inside `fn`'s body are
- * wrapped in `untrack()`, so they cannot accidentally become tracked dependencies.
- *
- * `options.defer` (default `false`): `effect()` always force-runs its callback once on creation
- * (it constructs with `state: DIRTY`). When `defer: true`, that mandatory first invocation of the
- * wrapper still reads `deps` (establishing the subscription) but does not call `fn`; it only
- * records `prevInput` for next time. Every subsequent invocation calls `fn` normally. This is how
- * a caller opts an effect out of running its body on creation while still tracking from the start.
- *
- * Returns a plain `() => U | undefined` (`undefined` only for a deferred first call) rather than
- * threading a separate "did it run" flag; `typeof result === 'function'` still correctly detects
- * a genuine cleanup-returning `fn` when this wrapper is passed straight into `effect()`.
- */
-export function on<T, U>(
-  dep: () => T,
-  fn: (input: T, prevInput: T | undefined) => U,
-  options?: { defer?: boolean }
-): () => U | undefined;
-export function on<const T extends readonly unknown[], U>(
-  deps: { [K in keyof T]: () => T[K] },
-  fn: (input: T, prevInput: T | undefined) => U,
-  options?: { defer?: boolean }
-): () => U | undefined;
-export function on<T, U>(
-  deps: (() => T) | Array<() => T>,
-  fn: (input: T | T[], prevInput: T | T[] | undefined) => U,
-  options?: { defer?: boolean }
-): () => U | undefined {
-  const depList = Array.isArray(deps) ? deps : undefined;
-  const defer = options?.defer ?? false;
-  let prevInput: T | T[] | undefined;
-  let isFirstCall = true;
-
-  return (): U | undefined => {
-    // Read deps here, at the top of the wrapper: this runs synchronously inside the caller's
-    // effect/computed body, so `currentObserver` is still that reaction and these reads are
-    // tracked normally, same as if the caller had read them directly.
-    const input: T | T[] = depList ? depList.map((read) => read()) : (deps as () => T)();
-
-    const skipThisCall = isFirstCall && defer;
-    isFirstCall = false;
-    if (skipThisCall) {
-      prevInput = input;
-      return undefined;
-    }
-
-    const result = untrack(() => fn(input, prevInput));
-    prevInput = input;
-    return result;
-  };
 }

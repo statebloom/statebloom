@@ -1,5 +1,5 @@
 // Runs the packaging smoke test. If the exports maps, sideEffects flags, or built dist output of
-// @statebloom/view / @statebloom/boundaries / @statebloom/local-first were broken, `smoke.ts` would
+// @statebloom/view / @statebloom/boundaries / @statebloom/store were broken, `smoke.ts` would
 // fail to import or run and this suite would fail; that is the purpose of an isolated consumer.
 import { describe, expect, it } from 'vitest';
 import {
@@ -22,13 +22,13 @@ describe('generic-core packaging smoke test', () => {
 
     let delivered = 0;
     const unsub = source.subscribe(undefined, (delta) => {
-      if (delta.type === 'reset') delivered = delta.result.count;
+      if (delta.kind === 'reset') delivered = delta.result.count;
     });
     expect(delivered).toBe(2);
     unsub();
   });
 
-  it('wraps a real @statebloom/local-first operation in the latency-budget gate (instrumentation demonstrated)', () => {
+  it('wraps a real @statebloom/store operation in the latency-budget gate (instrumentation demonstrated)', () => {
     const reports: BudgetReport[] = [];
     const registry = buildRegistryWithinBudget(reports);
 

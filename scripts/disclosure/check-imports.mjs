@@ -7,7 +7,7 @@
 //   (pnpm run check:imports runs it on the repository root)
 //   --files  the files to check, one per line or NUL-separated; by default `git ls-files` when
 //            <dir> is a work tree, else a walk of <dir> that skips node_modules, dist and .git
-//   --allow  the accepted exceptions (default: <dir>/scripts/disclosure/imports-allow.tsv; absent
+//   --allow  the accepted exceptions (default: <dir>/scripts/disclosure/imports-exceptions.tsv; absent
 //            means none): `path<TAB>specifier<TAB>reason` rows. A row whose import no longer
 //            fails is stale and fails the check. The pull request scan passes the base commit's
 //            file, so a pull request cannot accept its own finding.
@@ -35,7 +35,7 @@
 // is checked against that manifest alone.
 // Remedy: declare the dependency in the package.json nearest the file, or remove the import. An
 // import that is right as it is (code a package writes for a consumer's project) gets a row in
-// scripts/disclosure/imports-allow.tsv.
+// scripts/disclosure/imports-exceptions.tsv.
 
 import { readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
@@ -48,7 +48,7 @@ import { applyAllowlist, isInside, listFiles, readAllowlist } from './lib.mjs';
 
 const USAGE =
   'usage: check-imports.mjs [--files <list>] [--allow <tsv>] [--allow-stale] <dir> (exit 0 clean, 1 findings, 2 usage)';
-export const ALLOW_FILE = 'scripts/disclosure/imports-allow.tsv';
+export const ALLOW_FILE = 'scripts/disclosure/imports-exceptions.tsv';
 const CODE = /\.(?:[cm]?[jt]sx?|astro|svelte|vue)$/;
 const MANIFEST = /(?:^|\/)package\.json$/;
 // `import x from` and `export … from` statements starting a line (across lines), side-effect
@@ -149,6 +149,7 @@ function makePacker(manifestPath, pkg, files, read) {
   const exclude = pkg.files.filter((g) => g.startsWith('!')).map((g) => globPattern(g.slice(1)));
   const packed = (path) =>
     include.some((re) => re.test(path)) && !exclude.some((re) => re.test(path));
+  /** @type {(path: string) => string | null} */
   let compile = () => null;
   const tsconfigPath = `${prefix}tsconfig.json`;
   if (files.includes(tsconfigPath)) {

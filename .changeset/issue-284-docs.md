@@ -1,5 +1,5 @@
 ---
-'@statebloom/local-first': patch
+'@statebloom/store': patch
 ---
 
-The README states that the multi-tab runtime and `createLocalStore.update` need a secure context (#284).
+The README states that `createLocalStore.update` needs a secure context (#284).

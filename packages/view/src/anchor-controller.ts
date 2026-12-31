@@ -37,7 +37,7 @@ export type { Placement } from '@floating-ui/dom';
 // element": a plain object exposing `getBoundingClientRect()` (see
 // https://floating-ui.com/docs/virtual-elements). `reference` below accepts one; element callers
 // (tooltip/menu/combobox/select/date-picker) pass an `HTMLElement | null`, a subtype of the union,
-// and nothing in this file branches on which kind it got. See `overlays/context-menu-element.ts`'s
+// and nothing in this file branches on which kind it got. See `overlays/context-menu.ts`'s
 // module header for the reference-selection reasoning (pointer point vs. trigger box) and why it
 // uses AnchorController rather than a hand-rolled `position:fixed` (§5b forbids the latter).
 export type { VirtualElement } from '@floating-ui/dom';
@@ -312,7 +312,7 @@ export class AnchorController implements ReactiveController {
     // combobox listboxes) are hidden in print through the Tailwind `print:` variant rather than a
     // new public name. `classList.add` is idempotent, and like the inline coordinates above it is
     // never removed.
-    floating.classList.add('print:hidden');
+    floating.classList.add('sb:print:hidden');
     // Expose the resolved side so consumers can style directional affordances (e.g. a tooltip arrow)
     // off `[data-placement^='top']`: the ADR-0008 styling hook, with appearance owned by the
     // consumer.

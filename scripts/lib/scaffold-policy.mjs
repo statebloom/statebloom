@@ -1,6 +1,6 @@
 // Loads a scaffolded app in real browsers and fails when the server sends no Content-Security-Policy,
 // when the page breaks it, or when the page does not work under it. The smoke
-// (scripts/create-statebloom-smoke.mjs) runs it against the app's `vite preview`.
+// (scripts/check-create-statebloom-smoke.mjs) runs it against the app's `vite preview`.
 import { chromium, firefox, webkit } from '@playwright/test';
 
 export const ENGINES = { chromium, firefox, webkit };
@@ -46,7 +46,9 @@ export async function checkScaffoldPolicy(url, engines = requestedEngines()) {
         return {
           counter: document.querySelector('sb-hello-counter button')?.textContent?.trim(),
           failure: document.getElementById('app-failed') !== null,
-          skipLink: globalThis.getComputedStyle(document.querySelector('.sr-only')).position,
+          skipLink: globalThis.getComputedStyle(
+            /** @type {Element} */ (document.querySelector(String.raw`.sb\:sr-only`))
+          ).position,
           violations: globalThis.policyViolations,
         };
       });

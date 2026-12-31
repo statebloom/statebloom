@@ -1,0 +1,24 @@
+{
+  "name": "reference-server",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "A small sync server for @statebloom/store: the bookmark API of the reference consumer over SQLite and HTTP.",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc -w",
+    "start": "node src/main.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@statebloom/core": "workspace:*",
+    "@statebloom/store": "workspace:*",
+    "@statebloom/testing": "workspace:*",
+    "@types/node": "^26.6.5",
+    "reference-consumer": "workspace:*",
+    "typescript": "^7.1.2"
+  }
+}

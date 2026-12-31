@@ -1,5 +1,5 @@
 // scripts/lib/boot-server.mjs — the server step of the scaffold smoke
-// (scripts/create-statebloom-smoke.mjs), apart so that a test can interrupt it.
+// (scripts/check-create-statebloom-smoke.mjs), apart so that a test can interrupt it.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
@@ -80,7 +80,7 @@ export async function bootCheck(projectDir, script, whileRunning) {
             throw new Error(`curl ${url} returned HTTP ${httpCode}, expected 200`);
           }
           await whileRunning(url);
-          resolvePromise();
+          resolvePromise(undefined);
         } catch (error) {
           reject(error);
         } finally {

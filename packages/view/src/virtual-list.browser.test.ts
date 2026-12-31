@@ -49,7 +49,7 @@ window.list = createVirtualList({
   ],
   onEditCommit: (commit) => window.commits.push(commit.value),
 });
-window.list.apply({ type: 'reset', result: { rows, start: 0, count: rows.length } });
+window.list.apply({ kind: 'reset', result: { rows, start: 0, count: rows.length } });
 window.ready = true;
 `;
 

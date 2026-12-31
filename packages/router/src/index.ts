@@ -21,6 +21,8 @@
 //                   A host-invoked `createRouteTransition(...).apply(location, meta)`, never a hidden
 //                   navigator subscription (see below, and that module's header).
 //
+//   • startRouter  — the loop that joins them, for a host that needs no policy of its own.
+//
 // A host composes these: it news up a navigator, defines a `RouteObject<HostDepKey>[]` table, matches
 // on each navigation, mounts the matched leaf, and writes `setCurrentMatch`. The package prescribes no
 // composition policy (singleton navigator, environment detection, DI binder) — that stays with the host.
@@ -28,6 +30,7 @@ export * from './location.js';
 export * from './intercept.js';
 export * from './navigator.js';
 export * from './match.js';
-export * from './urlCodec.js';
-export * from './currentMatch.js';
+export * from './url-codec.js';
+export * from './current-match.js';
 export * from './transition.js';
+export * from './start-router.js';

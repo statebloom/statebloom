@@ -2,7 +2,7 @@
 // Node only: tests a command-line tool.
 import { describe, expect, it } from 'vitest';
 import { DIAGNOSTICS } from './diagnostic-registry.js';
-import { type ExportRecord, runHelp } from './help-cli.js';
+import { type ExportRecord, type HelpDocument, type RemovedExport, runHelp } from './help-cli.js';
 
 const EXPORTS: readonly ExportRecord[] = [
   {
@@ -108,6 +108,116 @@ describe('statebloom-help', () => {
       'RovingTabindexController  (class, from @statebloom/view/controllers)'
     );
     expect(result.out).not.toContain('signal  (function');
+  });
+
+  describe('for an export that a release removed', () => {
+    const removed: readonly RemovedExport[] = [
+      {
+        importPath: '@statebloom/view',
+        migration: 'Call `signal` with the initial value.',
+        name: 'createCell',
+        replacement: { importPath: '@statebloom/view', name: 'signal' },
+        version: '0.2.0',
+      },
+      {
+        importPath: '@statebloom/view/async',
+        migration: 'Write the three lines yourself.',
+        name: 'gone',
+        version: '0.3.0',
+      },
+    ];
+    const ask = (...argv: string[]) => {
+      const out: string[] = [];
+      const io = { err: (line: string) => out.push(line), out: (line: string) => out.push(line) };
+      return { code: runHelp(argv, io, EXPORTS, removed), out: out.join('\n') };
+    };
+
+    it('prints the version, the migration and the replacement', () => {
+      const { code, out } = ask('createCell');
+      expect(code).toBe(0);
+      expect(out).toContain('createCell  (not in @statebloom/view since @statebloom/view 0.2.0)');
+      expect(out).toContain('Migration: Call `signal` with the initial value.');
+      expect(out).toContain('function signal<T>(initial: T): Signal<T>');
+      expect(out).toContain("import { signal } from '@statebloom/view';");
+      expect(ask('gone').out).toContain('Nothing takes its place.');
+    });
+
+    it('prints the same with --json', () => {
+      const answer = JSON.parse(ask('--json', 'CREATECELL').out) as HelpDocument;
+      expect(answer).toMatchObject({
+        match: 'removed',
+        removed: [removed[0]],
+        exports: [EXPORTS[0]],
+      });
+    });
+
+    it('answers a name that exists again with the export', () => {
+      const again = [{ ...(removed[0] as RemovedExport), name: 'signal' }];
+      const out: string[] = [];
+      runHelp(['signal'], { err: () => {}, out: (line) => out.push(line) }, EXPORTS, again);
+      expect(out[0]).toBe('signal  (function, from @statebloom/view)');
+    });
+  });
+
+  describe('with --json', () => {
+    const json = (argv: readonly string[], index?: readonly ExportRecord[] | 'none') => {
+      const { code, err, out } = run(['--json', ...argv], index);
+      return { answer: JSON.parse(out) as HelpDocument, code, err };
+    };
+
+    it('prints the facts of a code', () => {
+      const { answer, code } = json(['SB201']);
+      expect(code).toBe(0);
+      expect(answer).toMatchObject({ version: 1, query: 'SB201', match: 'exact', exports: [] });
+      expect(answer.diagnostics).toEqual([
+        {
+          code: 'SB201',
+          title: 'Bare signal read in a template interpolation',
+          rewrite: expect.stringContaining('Write ${count()} instead of ${count}'),
+          url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',
+        },
+      ]);
+    });
+
+    it('prints the record of an export, and finds one by its description', () => {
+      expect(json(['signal']).answer).toMatchObject({ match: 'exact', exports: [EXPORTS[0]] });
+      expect(json(['reactive']).answer).toMatchObject({
+        match: 'description',
+        exports: [EXPORTS[0]],
+      });
+    });
+
+    it('says how many matches it left out', () => {
+      const many = Array.from({ length: 7 }, (_, i) => ({
+        ...(EXPORTS[0] as ExportRecord),
+        name: `cell${i}`,
+      }));
+      const { answer } = json(['reactive'], many);
+      expect(answer.exports).toHaveLength(5);
+      expect(answer.omitted).toBe(2);
+    });
+
+    it('prints an empty answer with suggestions for an unknown name, and exits as without it', () => {
+      const { answer, code, err } = json(['signl']);
+      expect(code).toBe(1);
+      expect(err).toContain('no diagnostic code or export');
+      expect(answer).toEqual({
+        version: 1,
+        query: 'signl',
+        match: 'none',
+        diagnostics: [],
+        exports: [],
+        suggestions: ['signal'],
+      });
+      expect(json(['signal'], 'none')).toMatchObject({ code: 1, answer: { match: 'none' } });
+    });
+
+    it('lists every code', () => {
+      const { answer, code } = json(['--list']);
+      expect(code).toBe(0);
+      expect(answer.match).toBe('list');
+      expect(answer.diagnostics).toHaveLength(DIAGNOSTICS.length);
+    });
   });
 
   it('says so when an export is asked for but the install has no index', () => {

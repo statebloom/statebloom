@@ -23,8 +23,13 @@ overrides:
   nanoid: ^3.3.18
   # GHSA-mh99-v99m-4gvg and GHSA-rgw5-rvv9-x895, fixed in 5.0.9.
   brace-expansion: ^5.0.9
+  # Cache advisories fixed in 11.0.11 and 11.0.12; 11.0.22 is the newest release past the cooldown.
   # GHSA-3924-r96c-gp9w, fixed in 11.0.10.
-  minimatch: ^11.0.10
+  minimatch: ^11.0.22
+  # Six domutils and three css-what advisories, fixed in 4.1.0 and 8.1.0. svgo 4.1.0 (reached through
+  # astro) declares css-select 6, which accepts neither; remove these once svgo declares css-select 7.
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
   # GHSA-p4f5-76q4-ffq7 (the development server permits remote code execution): vite 8.0.0 to 8.1.6,
   # 8.2.0 to 8.2.4 and 8.3.0 to 8.3.6 are affected, fixed in 8.1.7, 8.2.5 and 8.3.7. One Vite 8 across
   # the workspace.
@@ -33,8 +38,8 @@ overrides:
   vitest: ^5.0.5
   # Security floor (no advisory recorded with it).
   happy-dom: ^21.0.4
-  # Security floor (no advisory recorded with it).
-  ws: ^8.20.1
+  # ws memory exhaustion through retained buffers, GHSA-rx28-c24h-x234, fixed in 8.23.2.
+  ws: ^8.23.2
   # postcss source-map path traversal, fixed in 8.5.18.
   postcss: ^8.5.18
   # GHSA-wp8c-jm64-5g84, fixed in 8.1.1; reached through babel-preset-solid, which compiles the Solid
@@ -43,6 +48,9 @@ overrides:
   # Optional screen recorder of the screen reader setup CLI. Unused here, and it would add
   # ffmpeg-static with its install script; `-` removes it.
   '@guidepup/setup>@guidepup/record': '-'
+  # The design system that the OpenACR command copies beside a report (35 MB). scripts/conformance/report-html.mjs
+  # uses the template that needs no other file.
+  '@openacr/openacr>uswds': '-'
 
 # Same install layout whether or not CI is set, so a later pnpm command does not reinstall.
 enableGlobalVirtualStore: false

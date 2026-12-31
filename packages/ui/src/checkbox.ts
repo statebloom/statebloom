@@ -43,14 +43,14 @@ import {
 import { composeDescribedBy } from './aria.js';
 import { authoredBoxClass, checkboxMarkup, handleCheckboxKey } from './checkbox-markup.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage } from './field-label.js';
+import { fieldErrorMessage, separateLabelClass } from './field-label.js';
 import { TARGET_ROW_CLASS } from './target-size.js';
 
 const checkboxMessages: MessageSource<ControlMessages> = formMessageSource;
 
 /** What `<sb-checkbox>` and `checkbox()` take. */
 export const checkboxDeclaration = /* @__PURE__ */ declareElement({
-  display: 'inline-flex',
+  display: 'sb:inline-flex',
   props: {
     /** The text beside the box, and its name. */
     label: { type: 'string' },
@@ -178,7 +178,7 @@ export class CheckboxElement
 
   protected override decorateTag(): { readonly class: string } {
     // The error message wraps onto its own line under the control.
-    return { class: 'flex-wrap' };
+    return { class: cn('sb:flex-wrap', this.authoredControl !== null && separateLabelClass) };
   }
 
   protected override decorate(): ControlAdditions {
@@ -188,7 +188,7 @@ export class CheckboxElement
       class: cn(authoredBoxClass, this.rootClass),
       content: this.#error(errorId),
       describedBy: [this.describedby, errorId],
-      labelClass: `inline-flex items-center gap-2 text-sm font-semibold text-app-fg ${TARGET_ROW_CLASS}`,
+      labelClass: `sb:inline-flex sb:items-center sb:gap-2 sb:text-sm sb:font-semibold sb:text-app-fg ${TARGET_ROW_CLASS}`,
     };
   }
 
@@ -227,7 +227,7 @@ export class CheckboxElement
   }
 
   #error(id: string | undefined): TemplateResult | typeof nothing {
-    return id === undefined ? nothing : fieldErrorMessage(id, this.errorMessage!, 'basis-full');
+    return id === undefined ? nothing : fieldErrorMessage(id, this.errorMessage!, 'sb:basis-full');
   }
 
   readonly #toggle = (): void => {

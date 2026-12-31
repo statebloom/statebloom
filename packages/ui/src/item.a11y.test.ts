@@ -92,7 +92,7 @@ describe('itemClass — override contract', () => {
     // on the same element that declares `@container` never applies), so the row shape lives on a
     // descendant (see the "row shape" describe block below) and is not part of this string.
     const cls = itemClass({});
-    expect(cls).toContain('@container');
+    expect(cls).toContain('sb:@container');
   });
 
   it('appends escape-hatch class last', () => {
@@ -102,7 +102,7 @@ describe('itemClass — override contract', () => {
   it('lets a conflicting consumer utility deterministically win on the root box', () => {
     const el = mount(item({ heading: html`<h3>x</h3>`, class: 'opacity-50' }));
     expect(el.className).toContain('opacity-50');
-    expect(el.className).toContain('@container');
+    expect(el.className).toContain('sb:@container');
   });
 
   it("does not extend the override surface to the row's own layout shape", () => {
@@ -112,27 +112,27 @@ describe('itemClass — override contract', () => {
     const el = mount(item({ heading: html`<h3>x</h3>`, class: 'justify-start' }));
     // The root box has no `justify-between` (it lives on the row), so `justify-start` is simply
     // appended there rather than winning a tailwind-merge conflict.
-    expect(el.className).not.toContain('justify-between');
+    expect(el.className).not.toContain('sb:justify-between');
     expect(el.className).toContain('justify-start');
     // The row's own `justify-between` is untouched by the caller's `class`.
-    expect(el.firstElementChild?.className).toContain('justify-between');
+    expect(el.firstElementChild?.className).toContain('sb:justify-between');
   });
 });
 
 describe('item — row shape responds to its own container, not the viewport', () => {
   it('establishes container-type on its own root via the `@container` utility', () => {
     const el = mount(item({ heading: html`<h3>x</h3>` }));
-    expect(el.className).toContain('@container');
+    expect(el.className).toContain('sb:@container');
   });
 
   it("the row div (root's sole child) carries the flex-direction container-query variants, not `md:`", () => {
     const el = mount(item({ heading: html`<h3>x</h3>` }));
     const row = el.firstElementChild;
     expect(row).not.toBeNull();
-    expect(row?.className).toContain('flex-col');
-    expect(row?.className).toContain('@sb-lg:flex-row');
-    expect(row?.className).toContain('@sb-lg:items-center');
-    expect(row?.className).not.toMatch(/(?:^|\s)md:/);
+    expect(row?.className).toContain('sb:flex-col');
+    expect(row?.className).toContain('sb:@sb-lg:flex-row');
+    expect(row?.className).toContain('sb:@sb-lg:items-center');
+    expect(row?.className).not.toMatch(/(?:^|\s)(?:sb:)?md:/);
   });
 
   it('the actions block responds to the same container via `@sb-lg:justify-end`, not `md:`', () => {
@@ -140,8 +140,8 @@ describe('item — row shape responds to its own container, not the viewport', (
       item({ heading: html`<h3>x</h3>`, actions: html`<button data-testid="edit">Edit</button>` })
     );
     const actionsWrapper = el.querySelector('[data-testid="edit"]')?.parentElement;
-    expect(actionsWrapper?.className).toContain('@sb-lg:justify-end');
-    expect(actionsWrapper?.className).not.toMatch(/(?:^|\s)md:/);
+    expect(actionsWrapper?.className).toContain('sb:@sb-lg:justify-end');
+    expect(actionsWrapper?.className).not.toMatch(/(?:^|\s)(?:sb:)?md:/);
   });
 });
 

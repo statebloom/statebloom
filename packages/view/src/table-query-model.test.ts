@@ -62,7 +62,7 @@ const TITLE = 2;
 const STATUS = 3;
 
 afterEach(() => {
-  current?.destroy();
+  current?.dispose();
   current = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -129,13 +129,13 @@ describe('Table — data-filtered reflection', () => {
     expect(headerCell(TITLE).dataset.filtered).toBeUndefined();
   });
 
-  it('removes data-filtered on destroy()', () => {
+  it('removes data-filtered on dispose()', () => {
     const table = mount();
     table.setFilters({ status: ['todo'] });
     table.setGlobalFilter('design');
     const status = headerCell(STATUS);
     const title = headerCell(TITLE);
-    table.destroy();
+    table.dispose();
     current = undefined;
     expect(status.dataset.filtered).toBeUndefined();
     expect(title.dataset.filtered).toBeUndefined();
@@ -222,9 +222,11 @@ describe('Table — `query` composes sort + both filter kinds', () => {
     expect(headerCell(STATUS).getAttribute('aria-sort')).toBe('descending');
   });
 
-  it('does not fire onSort when filter state changes (no gesture, no hook)', () => {
+  it('does not fire onSortChange when filter state changes (no gesture, no hook)', () => {
     const calls: Array<[string, string]> = [];
-    const table = mount({ onSort: (columnKey, direction) => calls.push([columnKey, direction]) });
+    const table = mount({
+      onSortChange: (columnKey, direction) => calls.push([columnKey, direction]),
+    });
     table.setFilters({ status: ['todo'] });
     table.setGlobalFilter('design');
     expect(calls).toEqual([]);

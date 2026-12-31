@@ -14,14 +14,14 @@
 // grid's own subtree.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [
+const columns: VirtualListColumn<Row>[] = [
   { key: 'id', cell: (r) => r.id },
   { key: 'title', cell: (r) => r.title },
 ];
@@ -49,7 +49,7 @@ const mkRows = (n: number): Row[] =>
   Array.from({ length: n }, (_unused, i) => ({ id: `t${i}`, title: `Task ${i}` }));
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -58,7 +58,7 @@ const allRowIds = (): string[] =>
   [...document.querySelectorAll<HTMLElement>('[data-rowindex]')].map((el) => el.id);
 
 afterEach(() => {
-  for (const l of lists.splice(0)) l.destroy();
+  for (const l of lists.splice(0)) l.dispose();
   for (const c of containers.splice(0)) c.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
 });

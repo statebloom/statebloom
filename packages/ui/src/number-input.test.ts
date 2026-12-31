@@ -298,22 +298,26 @@ describe('what assistive technology is told', () => {
   const values = (input: HTMLInputElement) =>
     ['now', 'min', 'max', 'text'].map((name) => input.getAttribute(`aria-value${name}`));
 
-  it('has the number, its limits, and its text where that differs', async () => {
+  it('has the number, its limits, and always a text, so no percentage is made up', async () => {
     const { el, input } = mount({ max: 5000, min: 0, value: 999 });
     expect(input.getAttribute('role')).toBe('spinbutton');
-    expect(values(input)).toEqual(['999', '0', '5000', null]);
+    expect(values(input)).toEqual(['999', '0', '5000', '999']);
     await type(input, '{ArrowUp}');
     await el.updateComplete;
     expect(values(input)).toEqual(['1000', '0', '5000', '1,000']);
     input.select();
     await pressKeys('1,5');
     await el.updateComplete;
-    expect(values(input)).toEqual([null, '0', '5000', null]);
+    expect(values(input)).toEqual([null, '0', '5000', '1,5']);
     el.value = null;
     el.min = undefined;
     el.max = undefined;
     await el.updateComplete;
-    expect(values(input)).toEqual([null, null, null, null]);
+    // The field still shows that text.
+    expect(values(input)).toEqual([null, null, null, '1,5']);
+    await userEvent.clear(input);
+    await el.updateComplete;
+    expect(values(input)).toEqual([null, null, null, '\u00a0']);
     el.formatOptions = { currency: 'USD', style: 'currency' };
     el.value = 5;
     await el.updateComplete;

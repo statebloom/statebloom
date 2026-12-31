@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# SB403: an overlay built by hand where StateBloom ships one. A modal, menu, popover or tooltip owes
+# its users focus trapping and return, Escape and outside-click dismissal, scroll locking, stacking
+# and the matching ARIA; a hand-built one usually gets some of that wrong. `@statebloom/ui` provides
+# `openDialog()`, `openAlertDialog()` and `openDrawer()`; `@statebloom/view` provides `<sb-popover>`, `<sb-menu>`,
+# `<sb-context-menu>`, `<sb-menubar>`, `<sb-tooltip>`, `<sb-select>`, `<sb-combobox>` and
+# `<sb-command>`.
+#
+# The rule fires on:
+#   - template text (a `string_fragment` of an `html`/`svg`/`mathml`/`raw` template, matched by regex because
+#     ast-grep does not parse the markup) that opens a `<dialog>`, declares `role="dialog"`,
+#     `alertdialog`, `menu`, `menubar` or `tooltip`, sets `aria-modal`, or uses the native
+#     `popover` attribute. The three attributes count only inside an open tag: after a `<name` with
+#     no `>` in between, or at the start of a piece that continues a tag across an interpolation.
+#     The same words in the text of an element do not;
+#   - `$EL.showModal()` and `document.createElement('dialog')`.
+#
+# `role="listbox"` is not in the list: a listbox is as often an always-visible list as a popup, and the
+# primitives' advice does not apply to the inline one. A hand-built popup listbox still shows up through
+# `popover`, `aria-modal` or the dialog/menu roles it needs.
+#
+# Advisory (warning): a design the primitives cannot express is a legitimate reason to build one, and
+# StateBloom's own primitives are built this way. Put `// ast-grep-ignore` on the line above it.
+id: hand-built-overlay
+language: TypeScript
+severity: warning
+message: >-
+  [SB403] Hand-built overlay. Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or
+  <sb-popover>, <sb-menu>, <sb-tooltip>, <sb-select> or <sb-combobox> from @statebloom/view: they
+  handle focus, dismissal, stacking and ARIA. See:
+  https://docs.statebloom.dev/diagnostics/#hand-built-overlay
+rule:
+  any:
+    - kind: string_fragment
+      any:
+        - regex: '<dialog[\s>/]'
+        # The tag opens in this piece.
+        - regex: '<[A-Za-z][^<>]*(?:\srole\s*=\s*["'']?(?:dialog|alertdialog|menu|menubar|tooltip)\b|\saria-modal\b|\spopover(?:[\s=/>]|$))'
+        # The tag opened in an earlier piece and is still open.
+        - regex: '^[^<>]*(?:\srole\s*=\s*["'']?(?:dialog|alertdialog|menu|menubar|tooltip)\b|\saria-modal\b|\spopover(?:[\s=/>]|$))'
+          follows:
+            kind: string_fragment
+            regex: '<[A-Za-z][^<>]*$'
+            stopBy: { kind: string_fragment, regex: '[<>]' }
+      inside:
+        kind: template_string
+        inside:
+          kind: call_expression
+          has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
+    - pattern: $EL.showModal()
+    - pattern: document.createElement('dialog')

@@ -16,7 +16,7 @@ function elementDemo(): TemplateResult {
   let rows = makeTasks(500);
   const chosen = signal<readonly string[]>([]);
   const element = document.createElement('sb-virtual-list');
-  element.className = 'gallery-vlist';
+  element.className = 'gallery-virtual-list';
   const columns = [
     { key: 'title', header: 'Task', cell: (row: Task) => row.title },
     {
@@ -63,7 +63,7 @@ export const section: GallerySection = {
   group: 'Data display',
   module: '@statebloom/view/virtual-list',
   summary:
-    'A scrolling grid of 2,000 rows that renders only the rows in view. It is one tab stop: arrows move the cursor by row and by cell, Space and Shift select rows, and an enumerated cell edits in place.',
+    'A virtual list of 2,000 rows that renders only the rows in view. It is one tab stop: arrows move the cursor by row and by cell, Space and Shift select rows, and an enumerated cell edits in place.',
   keys: [
     {
       keys: 'Arrow Down / Arrow Up',
@@ -123,7 +123,7 @@ export const section: GallerySection = {
     const opened = signal('none');
     const selected = signal('nothing');
     const edited = signal('none');
-    const grid = mountInto('gallery-vlist', (container) => {
+    const grid = mountInto('gallery-virtual-list', (container) => {
       container.setAttribute('aria-label', 'Tasks');
       const list = createVirtualList<Task>({
         columns: [
@@ -138,12 +138,12 @@ export const section: GallerySection = {
         ],
         container,
         multiselectable: true,
-        onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
+        onRowActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onEditCommit: ({ columnKey, rank, row, value }) => {
           const next = { ...row, [columnKey]: value } as Task;
           rows[rank] = next;
           edited.set(`${next.title} is now ${value}`);
-          list.apply({ changes: [{ pos: rank, row: next }], count: rows.length, type: 'patch' });
+          list.apply({ changes: [{ pos: rank, row: next }], count: rows.length, kind: 'patch' });
         },
         onSelectionChange: (...report) => selected.set(selectionText(...report)),
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
@@ -151,10 +151,10 @@ export const section: GallerySection = {
         rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
       });
-      list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+      list.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
     });
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Click a row or Tab into the grid, then use the keys below
       </h3>
       ${grid}
@@ -162,7 +162,7 @@ export const section: GallerySection = {
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         As an element, with a checkbox for each row
       </h3>
       ${elementDemo()}

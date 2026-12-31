@@ -10,14 +10,14 @@
 // row.
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, type VirtualList, createVirtualList } from './virtual-list.js';
 
 interface Row {
   id: string;
   title: string;
 }
 
-const columns: Column<Row>[] = [{ key: 'title', cell: (r) => r.title }];
+const columns: VirtualListColumn<Row>[] = [{ key: 'title', cell: (r) => r.title }];
 
 const ROW_H = 20;
 let container: HTMLElement;
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 function mount(
-  opts: { onActivate?: (row: Row | null) => void; rowId?: (row: Row) => string } = {}
+  opts: { onRowActivate?: (row: Row | null) => void; rowId?: (row: Row) => string } = {}
 ) {
   container = document.createElement('div');
   document.body.append(container);
@@ -74,7 +74,7 @@ function mount(
     viewportHeight: 100,
     overscan: 0,
     ...(opts.rowId ? { rowId: opts.rowId } : {}),
-    ...(opts.onActivate ? { onActivate: (_rank, row) => opts.onActivate?.(row) } : {}),
+    ...(opts.onRowActivate ? { onRowActivate: (_rank, row) => opts.onRowActivate?.(row) } : {}),
   });
   return currentList;
 }
@@ -82,12 +82,12 @@ function mount(
 const byId = (r: Row) => r.id;
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
 const reorder = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'patch',
+  kind: 'patch',
   count: rows.length,
   changes: rows.map((row, pos) => ({ pos, row })),
 });
@@ -189,7 +189,7 @@ describe('VirtualList — re-rank animation', () => {
   it('a click mid re-rank animation activates the row under the pointer', () => {
     stubStartViewTransition();
     const activated: string[] = [];
-    const list = mount({ rowId: byId, onActivate: (row) => activated.push(row?.id ?? 'null') });
+    const list = mount({ rowId: byId, onRowActivate: (row) => activated.push(row?.id ?? 'null') });
     list.apply(reset([A, B, C]));
 
     list.apply(reorder([C, A, B]));
@@ -222,7 +222,7 @@ describe('VirtualList — re-rank animation', () => {
     const list = mount({ rowId: byId });
     list.apply(reset([A, B]));
 
-    list.apply({ type: 'patch', count: 2, changes: [{ pos: 0, row: { id: 'a', title: 'A!' } }] });
+    list.apply({ kind: 'patch', count: 2, changes: [{ pos: 0, row: { id: 'a', title: 'A!' } }] });
 
     expect(visibleTitles()).toEqual(['A!', 'B']);
     expect(animateCalls).toHaveLength(0);
@@ -257,15 +257,15 @@ describe('VirtualList — re-rank animation', () => {
     list.apply(reorder([C, A, B]));
     const slides = animateCalls.map((call) => call.animation);
 
-    list.apply({ type: 'patch', count: 3, changes: [{ pos: 1, row: { id: 'a', title: 'A!' } }] });
+    list.apply({ kind: 'patch', count: 3, changes: [{ pos: 1, row: { id: 'a', title: 'A!' } }] });
     for (const animation of slides) expect(animation.finish).not.toHaveBeenCalled();
 
-    list.apply({ type: 'window', start: 1, rows: [A, B] });
+    list.apply({ kind: 'window', start: 1, rows: [A, B] });
     for (const animation of slides) expect(animation.finish).toHaveBeenCalledTimes(1);
 
     // The window now holds ranks 1..2 (a, b); re-rank them in place.
     list.apply({
-      type: 'patch',
+      kind: 'patch',
       count: 3,
       changes: [
         { pos: 1, row: B },
@@ -274,7 +274,7 @@ describe('VirtualList — re-rank animation', () => {
     });
     const late = animateCalls.slice(slides.length).map((call) => call.animation);
     expect(late).toHaveLength(2);
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     for (const animation of late) expect(animation.finish).toHaveBeenCalledTimes(1);
   });

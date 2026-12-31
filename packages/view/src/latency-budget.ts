@@ -12,6 +12,7 @@
 // application wrote.
 //
 // This module is pure and has no import-time side effects (see `sideEffects` in package.json).
+import type { Dispose } from './signals.js';
 import { LATENCY_BUDGET_EXCEEDED } from './diagnostic-registry.js';
 import { isProductionEnvironment, processEnv } from './environment.js';
 
@@ -273,7 +274,7 @@ export interface InputLatencyObserver {
   /** Remove the listeners; samples whose paint is still pending are dropped. */
   stop(): void;
   /** `listener` runs with the new stats after each sample. */
-  subscribe(listener: (stats: InputLatencyStats) => void): () => void;
+  subscribe(listener: (stats: InputLatencyStats) => void): Dispose;
 }
 
 const DEFAULT_INPUT_EVENTS: readonly string[] = ['keydown', 'pointerdown'];

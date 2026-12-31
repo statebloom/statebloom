@@ -1,4 +1,4 @@
-// Tooltip: class strings for `@statebloom/view`'s headless `overlays/tooltip-element.ts`
+// Tooltip: class strings for `@statebloom/view`'s headless `overlays/tooltip.ts`
 // (`<sb-tooltip>`). The element renders nothing: the `[data-tooltip-trigger]` and the
 // `[data-tooltip-content]` bubble are markup the consumer writes. The trigger is the consumer's own
 // control (a `button()` or `buttonClass()` button, usually icon-only) and already has its look, so
@@ -47,7 +47,7 @@ export interface TooltipContentClassOptions {
  */
 export function tooltipContentClass(options: TooltipContentClassOptions = {}): string {
   return cn(
-    'm-0 max-w-xs rounded-[calc(var(--sb-radius-md)-4px)] border border-transparent bg-app-fg px-2 py-1 text-start text-xs font-medium text-app-bg',
+    'sb:m-0 sb:max-w-xs sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border sb:border-transparent sb:bg-app-fg sb:px-2 sb:py-1 sb:text-start sb:text-xs sb:font-medium sb:text-app-bg',
     options.class
   );
 }

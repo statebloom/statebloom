@@ -2,8 +2,8 @@
 // Node only: builds a production bundle and reads it.
 //
 // The reports of too many rendered cells (SB408), of an incomplete selection column (SB409), of a
-// row height that is no length (SB410) and of rows that cannot grow (SB411) are absent from a production bundle of the list, shown
-// with esbuild (same method as `duplicate-runtime-check.prod-bundle.node.test.ts`).
+// row height that is no length (SB410), of rows that cannot grow (SB411) and of a pinned column after others
+// (SB413) are absent from a production bundle of the list, shown with esbuild (same method as `duplicate-runtime-check.prod-bundle.node.test.ts`).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -87,6 +87,9 @@ const TOKENS = [
   'reportGrowth',
   'call enableGrowingRows()',
   'SB411',
+  'reportOrder',
+  'has a pinned column after',
+  'SB413',
 ];
 
 describe('production bundle drops the development reports of the list', () => {

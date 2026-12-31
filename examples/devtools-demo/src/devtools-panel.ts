@@ -1,9 +1,9 @@
 // Time-travel over an append-only intent log, using `@statebloom/devtools`'s time-travel panel (a
 // slider, the projection at each step, and a diff). This example wires that panel over
-// the fixed demo log through the package's `staticIntentLogSource` adapter and mounts it, so it
+// the fixed demo log through the package's `createStaticIntentLogSource` adapter and mounts it, so it
 // consumes the shipped panel rather than duplicating it.
 //
-// The demo log is a fixed seed `IntentLog` (`buildDemoLog`), so `staticIntentLogSource` is the
+// The demo log is a fixed seed `IntentLog` (`buildDemoLog`), so `createStaticIntentLogSource` is the
 // right full-fidelity adapter (no store, nothing changes). The panel reconstructs each tracked
 // entity's value at every step through the kernel `project`/`logAtStep` primitives.
 //
@@ -11,7 +11,7 @@
 // separate installations cannot clobber each other's source. This example assigns `source` on the
 // panel instance it creates, before appending it, the same way `installStatebloomDevtools()`
 // wires its hosts.
-import { staticIntentLogSource, TimeTravelPanelElement } from '@statebloom/devtools';
+import { createStaticIntentLogSource, TimeTravelPanelElement } from '@statebloom/devtools';
 import { defineElement, tag } from '@statebloom/view';
 import { buildDemoLog } from './demo-log';
 
@@ -34,7 +34,7 @@ export function mountDemoTimeTravelPanel(
 ): TimeTravelPanelElement {
   defineElement(DEVTOOLS_PANEL_TAG, TimeTravelPanelElement);
   const panel = document.createElement(DEVTOOLS_PANEL_TAG) as TimeTravelPanelElement;
-  panel.source = staticIntentLogSource(buildDemoLog());
+  panel.source = createStaticIntentLogSource(buildDemoLog());
   target.append(panel);
   // The panel is closed by default in a real app (it is a ⌥⇧T-toggled dev overlay that must not sit
   // over the app when idle). This demo exists to show the scrubber, so it opens the panel.

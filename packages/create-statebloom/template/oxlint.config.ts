@@ -1,5 +1,5 @@
 import { defineConfig } from 'oxlint';
-import statebloom from 'statebloom-lint-preset/oxlint/preset.js';
+import statebloom from '@statebloom/lint-preset/oxlint';
 
 export default defineConfig({
   extends: [statebloom],

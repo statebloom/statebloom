@@ -3,8 +3,8 @@
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
 import { callout } from '@statebloom/ui/callout';
-import { dialog } from '@statebloom/ui/dialog';
-import { emptyState } from '@statebloom/ui/emptyState';
+import { openDialog } from '@statebloom/ui/dialog';
+import { emptyState } from '@statebloom/ui/empty-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
@@ -32,7 +32,8 @@ const CASES: Record<string, () => TemplateResult> = {
           ? emptyState({
               announce: true,
               description: 'No members match the filter.',
-              title: 'No matches',
+              heading: 'No matches',
+              headingLevel: 2,
             })
           : html`<p>Three members (${count})</p>`,
         host
@@ -87,15 +88,15 @@ const CASES: Record<string, () => TemplateResult> = {
   'toast-in-dialog': () => {
     defineToaster();
     const open = (): void => {
-      const handle = dialog({
+      const handle = openDialog({
         heading: 'Edit member',
         actions: [
           {
             label: 'Apply',
-            onSelect: () => toast.error('Could not apply the change.', { duration: 60_000 }),
+            onSelect: () => void toast.error('Could not apply the change.', { duration: 60_000 }),
           },
         ],
-        onClose: () => handle.destroy(),
+        onClose: () => handle.dispose(),
       });
     };
     return html`${button({ onClick: open }, 'Edit member…')}<sb-toaster></sb-toaster>`;
@@ -140,11 +141,7 @@ const CASES: Record<string, () => TemplateResult> = {
     defineToggleGroup();
     const item = (value: string, label: string): TemplateResult =>
       html`<sb-toggle class=${segmentedItemClass()} value=${value}>${label}</sb-toggle>`;
-    return html`<sb-toggle-group
-      aria-label="Formatting"
-      class=${segmentedControlClass()}
-      type="multiple"
-    >
+    return html`<sb-toggle-group aria-label="Formatting" class=${segmentedControlClass()} multiple>
       <div role="group" aria-label="Weight">${item('bold', 'Bold')} ${item('light', 'Light')}</div>
       <div role="group" aria-label="Slant">${item('italic', 'Italic')}</div>
     </sb-toggle-group>`;
@@ -156,7 +153,7 @@ const CASES: Record<string, () => TemplateResult> = {
       title: `Annual calibration summary for the northern facility, part ${index + 1}`,
     }));
     const container = document.createElement('div');
-    container.className = 'gallery-vlist';
+    container.className = 'gallery-virtual-list';
     container.style.cssText = 'position: relative; overflow: auto; height: 252px; width: 280px;';
     queueMicrotask(() => {
       const table = createTable<(typeof rows)[number]>({
@@ -174,7 +171,7 @@ const CASES: Record<string, () => TemplateResult> = {
         rowId: (row) => row.id,
         viewportHeight: 216,
       });
-      table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
     });
     return html`${container}`;
   },
@@ -287,6 +284,59 @@ CASES['reference-states'] = () => {
     </table>`;
 };
 
+/** A group of links as the side navigation's, written with `<details>` alone and no styles. */
+CASES['reference-details'] = () =>
+  html`<details>
+    <summary>Reference group</summary>
+    <ul>
+      ${['Reference one', 'Reference two', 'Reference three', 'Reference four'].map(
+        (label) => html`<li><a href="#reference">${label}</a></li>`
+      )}
+    </ul>
+  </details>`;
+
+/**
+ * File inputs with each way to a label, with and without a description, for the authored form of the file
+ * input. The last four have their label around them and are named a second time.
+ */
+CASES['reference-files'] = () =>
+  html`<p>
+      <label>Reference around <input type="file" /></label>
+    </p>
+    <p>
+      <label>
+        Reference around described <input type="file" aria-describedby="reference-file-hint" />
+      </label>
+    </p>
+    <p>
+      <label for="reference-file-for">Reference apart</label>
+      <input type="file" id="reference-file-for" />
+    </p>
+    <p>
+      <label for="reference-file-described">Reference apart described</label>
+      <input type="file" id="reference-file-described" aria-describedby="reference-file-hint" />
+    </p>
+    <p>
+      <label for="reference-file-both">
+        Reference both <input type="file" id="reference-file-both" />
+      </label>
+    </p>
+    <p>
+      <label id="reference-file-label">
+        Reference labelledby <input type="file" aria-labelledby="reference-file-label" />
+      </label>
+    </p>
+    <p>
+      <label>
+        <span id="reference-file-text">Reference text</span>
+        <input type="file" aria-labelledby="reference-file-text" />
+      </label>
+    </p>
+    <p>
+      <label>Reference aria <input type="file" aria-label="Reference aria" /></label>
+    </p>
+    <p id="reference-file-hint">Reference file hint.</p>`;
+
 /** A popup that closes as the package's do: the state is set, the popup hidden, then focus returns. */
 CASES['reference-popup'] = () => {
   const show = (event: Event): void => {
@@ -312,6 +362,14 @@ CASES['reference-popup'] = () => {
       <button type="button" role="menuitem">Reference item</button>
     </div>`;
 };
+
+/** A popover tied to its button by HTML alone, with the button in a box of its own as the app shell's. */
+CASES['reference-popover'] = () =>
+  html`<div>
+      <button type="button" popovertarget="reference-popover">Reference popover</button>
+    </div>
+    <p>Reference text between.</p>
+    <div popover id="reference-popover"><button type="button">Reference inside</button></div>`;
 
 /** Native modal dialogs: one that opens on a field with a value, and an alert dialog with a message. */
 CASES['reference-dialogs'] = () => {

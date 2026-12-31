@@ -36,7 +36,7 @@ export interface PerformanceMeasureOptions {
 /** The `detail` of every measure {@link withPerformanceMeasures} writes. */
 export interface TraceMeasureDetail {
   ok: boolean;
-  parentId?: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
+  parentSpanId?: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   spanId: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
   traceId: string; // parse-once-exempt: opaque telemetry correlation id, not a domain id
 }
@@ -83,7 +83,7 @@ export function withPerformanceMeasures(
       traceId: event.traceId,
       spanId: event.spanId,
       ok: event.ok,
-      ...(event.parentId === undefined ? {} : { parentId: event.parentId }),
+      ...(event.parentSpanId === undefined ? {} : { parentSpanId: event.parentSpanId }),
     };
     const start = event.t - perf.timeOrigin;
     if (event.queuedMs !== undefined && event.queuedMs > 0) {
@@ -198,7 +198,7 @@ export function observeMainThread(
       params: block.params,
       traceId: span.traceId,
       spanId: newId(),
-      parentId: span.spanId,
+      parentSpanId: span.spanId,
       t: to,
       durationMs: 0,
       queuedMs: to - from,

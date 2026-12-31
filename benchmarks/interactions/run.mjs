@@ -10,11 +10,12 @@
 //               checks again before every round. Interrupted or refused, the same command continues
 //               where it stopped. Writes benchmarks/results/interactions-<time>-<sha>.json.
 //   --smoke     every scenario once, after one warm-up, headless and without the preflight. Prints for
-//               each whether its end state held, and neither prints nor writes a time.
+//               each whether its end state held, and neither prints nor writes a time. Then plays them
+//               again with a mistake in each (planted.mjs), and requires every one to fail for it.
 //   --headless  run the measured browser headless (the default shows its window)
 //   --restart   discard an unfinished measured run instead of continuing it
 // Exit: 0 done, or every end state held; 1 the machine is not ready, or an end state did not hold;
-//       2 bad usage or a failure.
+//       2 bad usage or a failure, or a planted mistake that was not noticed.
 
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -28,9 +29,18 @@ import { openRun, writeJson } from '../harness/run-store.mjs';
 import { shuffledRounds } from '../harness/schedule.mjs';
 import { interactionStatistics } from '../harness/summary.mjs';
 import { MEASURED, SCENARIOS, settingsOf, SMOKE } from './config.mjs';
-import { browserVersion, EndStateError, playScenario, servePage } from './driver.mjs';
+import {
+  browserVersion,
+  buildPackages,
+  EndStateError,
+  playScenario,
+  servePage,
+} from './driver.mjs';
+import { PLANTED, plantMistakes } from './planted.mjs';
 
 const NAME = 'bench:interactions';
+/** How long a page with a planted mistake may take to show it. It never shows the right end state. */
+const PLANTED_DEADLINE_MS = 10_000;
 const say = (message) => console.log(`${NAME}: ${message}`);
 
 function parseCommand(argv) {
@@ -48,24 +58,46 @@ function parseCommand(argv) {
   }
 }
 
-async function smoke() {
-  const served = await servePage();
-  let failed = 0;
+/** Plays every scenario once on the page `served`. Returns the end states that did not hold, by scenario. */
+async function playEach(served, options) {
+  const failed = new Map();
   try {
     for (const id of Object.keys(SCENARIOS)) {
       try {
-        await playScenario(id, { ...SMOKE, url: served.url, headless: true });
-        say(`ok   ${id}: the end state held after the input and not before it`);
+        await playScenario(id, { ...SMOKE, ...options, url: served.url, headless: true });
       } catch (error) {
         if (!(error instanceof EndStateError)) throw new Error(id, { cause: error });
-        failed += 1;
-        console.error(`${NAME}: FAIL ${id}: ${error.message}`);
+        failed.set(id, error);
       }
     }
   } finally {
     await served.close();
   }
-  return failed === 0 ? 0 : 1;
+  return failed;
+}
+
+async function smoke() {
+  buildPackages();
+  const failed = await playEach(await servePage());
+  for (const id of Object.keys(SCENARIOS)) {
+    const error = failed.get(id);
+    if (error) console.error(`${NAME}: FAIL ${id}: ${error.message}`);
+    else say(`ok   ${id}: the end state held after the input and not before it`);
+  }
+  if (failed.size > 0) return 1;
+
+  const noticed = await playEach(await servePage([plantMistakes()]), {
+    deadlineMs: PLANTED_DEADLINE_MS,
+  });
+  for (const id of Object.keys(SCENARIOS)) {
+    const error = noticed.get(id);
+    if (!error) throw new Error(`${id} passes with a wrong end state`);
+    if (!error.shown.startsWith(PLANTED[id].shows)) {
+      throw new Error(`${id} fails, but not for its planted mistake: ${error.message}`);
+    }
+    say(`ok   ${id}: fails when its end state is wrong`);
+  }
+  return 0;
 }
 
 async function measure({ headless, restart }) {
@@ -83,6 +115,7 @@ async function measure({ headless, restart }) {
     { restart }
   );
   const { header, done } = run;
+  buildPackages();
   const served = await servePage();
   try {
     const units = shuffledRounds({

@@ -1,8 +1,8 @@
 // SyncStatus primitive: a stateless lit-html template function, `syncStatus(opts) =>
 // TemplateResult`, one line saying whether the writes made on this device have reached the server:
 // offline, saving N changes, retrying, or N changes not sent. The numbers come from the application;
-// `syncStatusState()` derives them from a local-first intent log or the worker store handle's sync
-// state, with no dependency on `@statebloom/local-first`.
+// `syncStatusState()` derives them from an intent log or the synced store's sync
+// state, with no dependency on `@statebloom/store`.
 //
 // Rules:
 //   - Quiet when synced: the line renders empty. It keeps its one-line height in every phase, so
@@ -49,15 +49,8 @@ export interface SyncStatusState {
 
 const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messageSource({
   syncStatus: {
-    offline: (pending, mayBeDeleted) => {
-      if (pending === 0) {
-        return mayBeDeleted
-          ? 'Offline. Changes are saved on this device, but the browser may delete them.'
-          : 'Offline. Changes are kept on this device.';
-      }
-      const sent = `Offline. ${pending} ${pending === 1 ? 'change' : 'changes'} will be sent when you are back online.`;
-      return mayBeDeleted ? `${sent} Until then the browser may delete them.` : sent;
-    },
+    offline: (pending) =>
+      `Offline. ${pending === 0 ? 'Changes' : `${pending} ${pending === 1 ? 'change' : 'changes'}`} will be sent when you are back online.`,
     retrying: () => 'The server did not answer. Trying again.',
     saving: (pending) => `Saving ${pending} ${pending === 1 ? 'change' : 'changes'}.`,
     stalled: (unanswered) =>
@@ -68,14 +61,9 @@ const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messag
 
 /** What `<sb-sync-status>` takes: its attributes and the shared options of `syncStatus()`. */
 export const syncStatusDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   messages: syncStatusText,
   props: {
-    /**
-     * What the browser promises about the data on this device, as the store's `durability()` says. With
-     * `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.
-     */
-    durability: { type: ['best-effort', 'memory', 'persistent'] },
     /** No connection. */
     offline: false,
     /** Writes the server has not confirmed yet: queued, or sent and not answered. */
@@ -109,8 +97,8 @@ export function syncStatusPhase(state: {
 
 /**
  * What `syncStatusState()` reads: an intent log (`intents`) or the number of writes not confirmed
- * yet (`pending`), with the coordinator's lists when there is one. The sync state of the worker
- * store handle (`subscribeSyncState`) and of the coordinator (`syncState()`) carries `pending`,
+ * yet (`pending`), with the coordinator's lists when there is one. The sync state of the synced
+ * store (`subscribeSyncState`) and of the coordinator (`syncState()`) carries `pending`,
  * `rejects` and `retrying`, so `{ online, ...state }` fits.
  */
 export type SyncStatusSource = {
@@ -131,7 +119,7 @@ export type SyncStatusSource = {
 );
 
 /**
- * The numbers for `syncStatus()` from a local-first intent log or sync state: `pending` counts the
+ * The numbers for `syncStatus()` from an intent log or sync state: `pending` counts the
  * `queued` and `pending` intents (or is the given count), `retrying` the retried writes and
  * `unanswered` the rejects with reason `'unanswered'`.
  *
@@ -142,7 +130,7 @@ export type SyncStatusSource = {
  *   retrying: coordinator.listRetrying(),
  *   rejects: coordinator.listRejects(),
  * }));
- * // In a worker-tier app, from the store handle:
+ * // With the synced store, from its handle:
  * store.subscribeSyncState((state) => render(syncStatus(syncStatusState({ online, ...state }))));
  * ```
  */
@@ -167,10 +155,10 @@ export function syncStatusState(source: SyncStatusSource): SyncStatusState {
 }
 
 const phaseClasses: Record<SyncStatusPhase, string> = {
-  offline: 'px-2 bg-warning-soft text-warning-soft-text',
-  retrying: 'px-2 bg-warning-soft text-warning-soft-text',
-  saving: 'text-text-muted',
-  stalled: 'px-2 bg-danger-soft text-danger-soft-text font-medium',
+  offline: 'sb:px-2 sb:bg-warning-soft sb:text-warning-soft-text',
+  retrying: 'sb:px-2 sb:bg-warning-soft sb:text-warning-soft-text',
+  saving: 'sb:text-text-muted',
+  stalled: 'sb:px-2 sb:bg-danger-soft sb:text-danger-soft-text sb:font-medium',
   synced: '',
 };
 
@@ -181,7 +169,7 @@ export function syncStatusClass(
 ): string {
   // `min-h-5` is the line height of `text-sm`: the empty synced line keeps the height of a full one.
   return cn(
-    'm-0 inline-flex min-h-5 items-center rounded-control text-sm',
+    'sb:m-0 sb:inline-flex sb:min-h-5 sb:items-center sb:rounded-control sb:text-sm',
     phaseClasses[phase],
     options.class
   );
@@ -194,10 +182,7 @@ function statusText(
 ): string {
   switch (phase) {
     case 'offline':
-      return messages.offline(
-        state.pending ?? 0,
-        state.durability !== undefined && state.durability !== 'persistent'
-      );
+      return messages.offline(state.pending ?? 0);
     case 'stalled':
       return messages.stalled(state.unanswered ?? 0);
     case 'retrying':
@@ -237,7 +222,6 @@ function track(phase: SyncStatusPhase, spoken: string): (element?: Element) => v
  * ```ts
  * syncStatus({ offline: !navigator.onLine, pending: 3 }); // "Offline. 3 changes will be sent…"
  * syncStatus({ ...syncStatusState(source), messages: { synced: i18n.t('sync.saved') } });
- * syncStatus({ ...syncStatusState(source), durability: await store.durability() });
  * ```
  */
 export function syncStatus(options: SyncStatusOptions): TemplateResult {
@@ -247,7 +231,7 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
   const text = statusText(phase, options, messages);
   return html`<p
     class=${syncStatusClass(phase, options)}
-    data-sb-sync-status
+    data-sync-status
     data-phase=${phase}
     data-testid=${testId ?? nothing}
     ${ref(track(phase, text))}
@@ -264,7 +248,6 @@ export class SyncStatusElement extends /* @__PURE__ */ declaredElement(syncStatu
   protected override template(): TemplateResult {
     return syncStatus({
       class: this.rootClass,
-      durability: this.durability,
       messages: this.messages,
       offline: this.offline,
       pending: this.pending,

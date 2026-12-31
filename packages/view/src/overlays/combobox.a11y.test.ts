@@ -71,15 +71,15 @@ describe('ComboboxElement a11y', () => {
   it('tracks the active option with aria-activedescendant / data-highlighted via arrow keys', () => {
     const { el, input } = mount();
     key(input, 'ArrowDown'); // opens, highlights index 0
-    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-0`);
+    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-0`);
     expect(options(el)[0]!.hasAttribute('data-highlighted')).toBe(true);
 
     key(input, 'ArrowDown'); // highlights index 1
-    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-1`);
+    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-1`);
     expect(options(el)[1]!.hasAttribute('data-highlighted')).toBe(true);
 
     key(input, 'ArrowUp');
-    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-0`);
+    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-0`);
   });
 
   it('selects the active option on Enter — commits value, closes, notifies onChange', () => {
@@ -165,7 +165,7 @@ describe('ComboboxElement a11y', () => {
       input.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
-    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-1`);
+    expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-1`);
     expect(options(el)[1]!.hasAttribute('data-highlighted')).toBe(true);
   });
 
@@ -201,7 +201,7 @@ describe('ComboboxElement a11y', () => {
       const { el, input } = mount();
       expect(status(el).getAttribute('role')).toBe('status');
       expect(status(el).getAttribute('aria-live')).toBe('polite');
-      expect(status(el).className).toContain('sr-only');
+      expect(status(el).className).toContain('sb:sr-only');
       expect(status(el).textContent?.trim()).toBe('');
       key(input, 'ArrowDown');
       expect(listbox(el)!.getAttribute('aria-label')).toBe('Assignee');
@@ -303,7 +303,7 @@ describe('ComboboxElement a11y', () => {
       const { el, input, onChange } = mount({ options: many(250) });
       key(input, 'ArrowDown');
       for (let i = 0; i < 300; i += 1) key(input, 'ArrowDown');
-      expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-99`);
+      expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-99`);
       key(input, 'Enter');
       expect(onChange).toHaveBeenCalledWith('v99');
       expect(options(el)).toHaveLength(0); // closed
@@ -312,7 +312,7 @@ describe('ComboboxElement a11y', () => {
     it('opens on ArrowUp at the last rendered option', () => {
       const { input } = mount({ options: many(250) });
       key(input, 'ArrowUp');
-      expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-opt-99`);
+      expect(input.getAttribute('aria-activedescendant')).toBe(`${input.id}-option-99`);
     });
 
     it('narrowing the query reaches options beyond the cap', () => {

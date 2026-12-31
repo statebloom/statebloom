@@ -19,7 +19,7 @@ import { cn } from './cn.js';
 
 /** What `<sb-skeleton>` takes: its attribute and the shared options of `skeleton()`. */
 export const skeletonDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   props: {
     /** The silhouette. */
     shape: { type: ['text', 'block', 'circle'], default: 'text' },
@@ -45,12 +45,12 @@ export interface SkeletonOptions extends FactoryOptions<typeof skeletonDeclarati
 // `motion-reduce:animate-none`, as on `progress()`'s indeterminate bar: the placeholder stays a
 // still muted shape when the user asks for reduced motion. Unlike a spinner, a still skeleton does
 // not read as "hung", because it is a stand-in for content, not a progress signal.
-const skeletonBase = 'animate-pulse motion-reduce:animate-none bg-surface-muted';
+const skeletonBase = 'sb:animate-pulse sb:motion-reduce:animate-none sb:bg-surface-muted';
 
 const skeletonShapes: Record<SkeletonShape, string> = {
-  text: 'h-4 w-full rounded-control',
-  block: 'h-24 w-full rounded-surface',
-  circle: 'h-10 w-10 rounded-full',
+  text: 'sb:h-4 sb:w-full sb:rounded-control',
+  block: 'sb:h-24 sb:w-full sb:rounded-surface',
+  circle: 'sb:h-10 sb:w-10 sb:rounded-full',
 };
 
 /** Compose the resolved class string for a skeleton (exported for callers and tests). */

@@ -1,5 +1,0 @@
----
-'@statebloom/local-first': minor
----
-
-**Breaking:** a takeover (`takeOver`) and a wipe (`wipeStore`, `wipeSchema`) now also drop the tables that earlier versions of the application's `ClientSchema` defined. They used to drop only the tables of the current schema, so a table a later version removed or renamed stayed in the store with the previous user's rows. The store now records the names of all tables its schema versions defined; `stampSchema` writes the record. A store written before this change that holds a table the current schema does not define is not taken over: the boot fails with `StoreOwnerError` and deletes nothing, and `wipeSchema` keeps that table and the store's owner. A schema upgrade by the same user still keeps such a table. Migration: when a boot with `takeOver` rejects with `StoreOwnerError`, open another `dataDir`, or close every store on it and call `removeDataDir`, which also deletes unsent writes. Tables created outside `ClientSchema` are never dropped; clear them yourself.

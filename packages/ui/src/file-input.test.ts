@@ -3,7 +3,7 @@
 // `form-control.conformance.test.ts`; a real server, Back and the page policy are in
 // `file-input.browser.test.ts`.
 import './test-setup.js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { signal } from '@statebloom/view';
 import { taskEnd, renderInto } from './declared.test.support.js';
@@ -78,6 +78,61 @@ function folderNamed(name: string): void {
     return { isDirectory, isFile: !isDirectory, name } as FileSystemEntry;
   });
 }
+
+describe('the name of an input the author wrote', () => {
+  // A locator finds the input by its name, so each expectation makes its own.
+  const expectName = async (name: string): Promise<void> => {
+    await taskEnd();
+    const input = page.elementLocator(document.querySelector('input')!);
+    await expect.element(input).toHaveAccessibleName(name);
+  };
+
+  it.each([
+    ['its label', '<label>Logo <input type="file"></label>', 'Logo'],
+    [
+      'its aria-label',
+      '<label>Logo <input type="file" aria-label="Company logo"></label>',
+      'Company logo',
+    ],
+    [
+      'its aria-labelledby',
+      '<b id="other">Emblem</b><label>Logo <input type="file" aria-labelledby="other"></label>',
+      'Emblem',
+    ],
+    [
+      'each of its labels',
+      '<label>Logo <input type="file" id="logo"></label><label for="logo">of the company</label>',
+      'Logo of the company',
+    ],
+  ])('is %s', async (_case, children, name) => {
+    document.body.innerHTML = `<sb-file-input hint="A PNG.">${children}</sb-file-input>`;
+    await expectName(name);
+  });
+
+  // The full-width button takes away the file status that VoiceOver says, so only the wrapped input has it.
+  it('takes the status text away only from an input inside its label', async () => {
+    document.body.innerHTML = `
+      <sb-file-input><label>Logo <input type="file"></label></sb-file-input>
+      <sb-file-input><label for="apart">Logo</label><input type="file" id="apart"></sb-file-input>`;
+    await taskEnd();
+    const [around, apart] = document.querySelectorAll('input');
+    expect(around!.classList).toContain('sb:file:w-full');
+    expect(apart!.classList).not.toContain('sb:file:w-full');
+    expect(apart!.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('follows its label, keeps an id of the author, and gives way to a later aria-label', async () => {
+    document.body.innerHTML =
+      '<sb-file-input><label id="mine">Logo <input type="file"></label></sb-file-input>';
+    await expectName('Logo');
+    const label = document.querySelector('label')!;
+    expect(label.id).toBe('mine');
+    label.firstChild!.nodeValue = 'Emblem ';
+    await expectName('Emblem');
+    document.querySelector('input')!.setAttribute('aria-label', 'Company logo');
+    await expectName('Company logo');
+  });
+});
 
 describe.each(['attributes', 'authored'] as const)('the %s form', (form) => {
   const source = form === 'authored' ? 'input' : 'sb-file-input';
@@ -404,6 +459,37 @@ describe('an authored input', () => {
     expect(el.files).toEqual([]);
     expect(rows(el)).toEqual([]);
     expect(el.validity.valid).toBe(true);
+  });
+});
+
+describe('the label of an authored input', () => {
+  const sheet = document.createElement('link');
+  beforeAll(async () => {
+    sheet.rel = 'stylesheet';
+    sheet.href = new URL('../styles.css', import.meta.url).href;
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    sheet.addEventListener('load', () => resolve());
+    sheet.addEventListener('error', reject);
+    document.head.append(sheet);
+    await promise;
+  });
+  afterAll(() => sheet.remove());
+
+  it('looks the same beside the input as around it, and yields to a class of the author', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <style>.author { font-weight: 400 }</style>
+      <sb-file-input><label>Around <input type="file"></label></sb-file-input>
+      <sb-file-input><label for="beside">Beside</label><input type="file" id="beside"></sb-file-input>
+      <sb-file-input><label class="author" for="own">Own</label><input type="file" id="own"></sb-file-input>`;
+    document.body.append(host);
+    const [around, beside, own] = [...host.querySelectorAll('label')].map((label) => {
+      const { color, fontSize, fontWeight } = getComputedStyle(label);
+      return { color, fontSize, fontWeight };
+    });
+    expect(beside).toEqual(around);
+    expect(beside!.fontWeight).toBe('600');
+    expect(own!.fontWeight).toBe('400');
   });
 });
 

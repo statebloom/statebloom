@@ -10,6 +10,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- The page has no styles on purpose: what it checks does not depend on them. -->
+    <style>
+      :root {
+        --sb-styles: own;
+      }
+    </style>
     <title>StateBloom element conformance</title>
   </head>
   <body>
@@ -103,6 +109,10 @@
         </form>
       </section>
 
+      <section id="sb-conflict-notice:attributes">
+        <form><sb-conflict-notice></sb-conflict-notice></form>
+      </section>
+
       <section id="sb-data-list:attributes">
         <form><sb-data-list></sb-data-list></form>
       </section>
@@ -120,7 +130,11 @@
 
       <section id="sb-empty-state:attributes">
         <form>
-          <sb-empty-state heading="No members" description="Invite someone."></sb-empty-state>
+          <sb-empty-state
+            heading="No members"
+            heading-level="2"
+            description="Invite someone."
+          ></sb-empty-state>
         </form>
       </section>
 
@@ -154,8 +168,8 @@
         </form>
       </section>
 
-      <section id="sb-input-otp:attributes">
-        <form><sb-input-otp label="Code" name="code" value="123456"></sb-input-otp></form>
+      <section id="sb-otp-input:attributes">
+        <form><sb-otp-input label="Code" name="code" value="123456"></sb-otp-input></form>
       </section>
 
       <section id="sb-item:attributes">
@@ -190,7 +204,7 @@
 
       <section id="sb-popover:attributes">
         <form>
-          <sb-popover align="start">
+          <sb-popover placement="bottom-start">
             <button type="button" data-popover-trigger>Share</button>
             <div data-popover-content role="dialog" aria-label="Share options">
               <button type="button">Copy link</button>
@@ -352,13 +366,9 @@
         </form>
       </section>
 
-      <section id="sb-overlay:attributes">
+      <section id="sb-dialog:attributes">
         <form>
-          <sb-overlay
-            heading="Delete project"
-            description="This cannot be undone."
-            open
-          ></sb-overlay>
+          <sb-dialog heading="Delete project" description="This cannot be undone." open></sb-dialog>
         </form>
       </section>
     </main>

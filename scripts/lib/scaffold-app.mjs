@@ -1,5 +1,5 @@
 // Uses the application `create-statebloom` writes in real browsers, the way its user does. The smoke
-// (scripts/create-statebloom-smoke.mjs) runs it against the application's `vite preview`, in full, and
+// (scripts/check-create-statebloom-smoke.mjs) runs it against the application's `vite preview`, in full, and
 // against its dev server, where the policy and the module graph differ, in a short form.
 //
 // In each engine it requires that
@@ -144,7 +144,7 @@ class AppPage {
     await this.page.getByRole('navigation').getByRole('link', { name: link }).click();
     await this.page.getByRole('heading', { level: 1, name: heading }).waitFor();
     const { focus, title } = await this.page.evaluate(() => ({
-      focus: globalThis.document.activeElement.textContent.trim(),
+      focus: globalThis.document.activeElement?.textContent.trim(),
       title: globalThis.document.title,
     }));
     this.expect(focus === heading, `after the link ${link} the focus is on "${focus}"`);

@@ -105,9 +105,9 @@ const inPage = {
           .getAnimations()
           .some(
             ({ effect, transitionProperty }) =>
-              effect.target === target &&
+              effect?.target === target &&
               transitionProperty === propertyName &&
-              (effect.pseudoElement ?? '') === pseudoElement
+              (effect?.pseudoElement ?? '') === pseudoElement
           );
         if (running) return;
         // One slow frame can hold a whole transition: only the event is left to tell of it.
@@ -174,7 +174,7 @@ export async function takeMotion(page) {
     section,
     name,
     label,
-    problem: motionProblem(motion),
+    problem: motionProblem(/** @type {any} */ (motion)),
   }));
 }
 

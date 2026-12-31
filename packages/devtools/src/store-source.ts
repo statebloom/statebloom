@@ -13,7 +13,7 @@
 // The consumer passes an adapter over whatever holds their store (for example an active-store signal
 // and its subscribe function). A store-less tool (the render
 // HUD) never touches this seam and stays enableable with no store at all.
-import type { StoreHandle } from '@statebloom/local-first';
+import type { StoreHandle, Unsubscribe } from '@statebloom/store';
 
 /**
  * A minimal reactive read seam over the consumer's active store. `getStore` returns the current
@@ -23,7 +23,7 @@ import type { StoreHandle } from '@statebloom/local-first';
  */
 export interface StoreSource {
   getStore(): StoreHandle | null;
-  subscribe(onChange: () => void): () => void;
+  subscribe(onChange: () => void): Unsubscribe;
 }
 
 /**
@@ -31,7 +31,7 @@ export interface StoreSource {
  * tests) that hold one store for the page's lifetime. `subscribe` is a no-op (nothing ever changes),
  * so it correctly never fires.
  */
-export function storeSourceFromHandle(handle: StoreHandle | null): StoreSource {
+export function createStoreSource(handle: StoreHandle | null): StoreSource {
   return {
     getStore: () => handle,
     subscribe: () => () => {},

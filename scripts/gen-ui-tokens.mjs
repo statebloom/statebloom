@@ -3,8 +3,8 @@
 //
 // Generates packages/ui/tokens.css from packages/ui/tokens.json, the single source of
 // @statebloom/ui's design tokens. tokens.css is never edited by hand: change tokens.json and run
-// `node scripts/gen-ui-tokens.mjs` (or `node scripts/check-statebloom-generated.mjs --write`, which
-// runs this too). `node scripts/check-statebloom-generated.mjs` regenerates and fails when the
+// `node scripts/gen-ui-tokens.mjs` (or `node scripts/check-generated.mjs --write`, which
+// runs this too). `node scripts/check-generated.mjs` regenerates and fails when the
 // committed tokens.css differs, so CI catches a hand edit or a forgotten regeneration.
 //
 // What tokens.css gets, in this order (packages/ui/README.md § Design tokens has the rationale):
@@ -34,7 +34,7 @@
 // Tailwind colour keys and utility classes drop it (`--sb-surface` → `--color-surface`, `bg-surface`).
 //
 // It also stamps the WCAG 2 contrast of the pairs `button()` and `badge()` paint with, per theme,
-// into the `<!-- generated:ui-token-contrast -->` region of guides/design_system_tokens.md, so the
+// into the `<!-- generated:ui-token-contrast -->` region of guides/design-system-tokens.md, so the
 // table always reports the shipped values. A pair below its minimum fails the run.
 //
 // packages/ui/theme/ has what this script shares with `statebloom-theme`, the published command that
@@ -67,12 +67,12 @@ import {
 } from '../packages/ui/theme/tokens.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 /** Repository-relative paths this generator reads and writes. */
 export const UI_TOKENS_JSON = 'packages/ui/tokens.json';
 export const UI_TOKENS_CSS = 'packages/ui/tokens.css';
-export const UI_TOKENS_GUIDE = 'guides/design_system_tokens.md';
+export const UI_TOKENS_GUIDE = 'guides/design-system-tokens.md';
 /** The committed files this generator writes. */
 export const UI_TOKEN_ARTIFACTS = [UI_TOKENS_CSS, UI_TOKENS_GUIDE];
 
@@ -208,10 +208,11 @@ const CONTRAST_TONES = [
   ['info', 'info'],
   ['success', 'success'],
   ['warning', 'warning'],
-  ['destructive', 'danger'],
+  ['danger', 'danger'],
 ];
 
 /** The pairs the table reports, as `[heading, (family) => [foreground, background]]`. */
+/** @type {[string, (family: string) => string[]][]} */
 const CONTRAST_COLUMNS = [
   ['Primary button text', (f) => [`${f}-contrast`, `${f}-strong`]],
   ['Primary button text, hovered', (f) => [`${f}-contrast`, `${f}-strong-hover`]],
@@ -231,13 +232,17 @@ function markdownTable(header, rows) {
   return [line(header), line(widths.map((w) => '-'.repeat(w))), ...rows.map(line)].join('\n');
 }
 
-/** `[theme, colour(name)]` for every theme. */
+/**
+ * `[theme, colour(name)]` for every theme.
+ *
+ * @returns {[string, ReturnType<typeof colourLookup>][]}
+ */
 const eachTheme = (tokens) => THEME_NAMES.map((theme) => [theme, colourLookup(tokens, theme)]);
 
 const ratio = (fg, bg) => `${contrastRatio(fg, bg).toFixed(2)}:1`;
 
 /**
- * The per-theme WCAG 2 contrast tables stamped into guides/design_system_tokens.md: the text and
+ * The per-theme WCAG 2 contrast tables stamped into guides/design-system-tokens.md: the text and
  * fill pairs `button()` and `badge()` use, then the focus ring against each surface.
  */
 export function renderContrastTable(tokens) {
@@ -270,7 +275,7 @@ export function renderContrastTable(tokens) {
  * Every colour token with its CSS colour in each theme, for the swatch page:
  * `[{ name, group, values: { [theme]: 'oklch(…)' } }]` in file order, `name` being the CSS name
  * without `--` and `group` the group key without `sb-`. Values go through the same conversion as `tokens.css`, so a swatch is the colour
- * the stylesheet paints. A `rootVar: false` alias (`destructive-*`) is listed too, resolved to its
+ * the stylesheet paints. A `rootVar: false` alias (`danger-hover`) is listed too, resolved to its
  * target's value.
  */
 export function colourMatrix(tokens) {
@@ -287,13 +292,13 @@ export function colourMatrix(tokens) {
     }));
 }
 
-/** The tone families the docs show, as `[tone name, token family]`; `destructive` reads `danger-*`. */
+/** The tone families the docs show, as `[tone name, token family]`. */
 export const TONE_FAMILIES = [
   ['neutral', 'neutral'],
   ['info', 'info'],
   ['success', 'success'],
   ['warning', 'warning'],
-  ['destructive', 'danger'],
+  ['danger', 'danger'],
 ];
 
 /** The slots every tone family carries, in the order the tone matrix lists them. */

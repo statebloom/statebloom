@@ -1,0 +1,132 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// Keyboard shortcuts: bindShortcuts, shortcutText and shortcutAria of @statebloom/view/shortcuts. The samples
+// are docgen-example regions of examples/devtools-demo/src/docs/shortcuts.ts
+// (site/scripts/lib/doc-examples.mjs), read at build time; shortcuts.test.ts beside it checks what this page
+// says they do. The rules are pinned in packages/view/src/shortcuts.test.ts.
+import samplesSource from '../../../examples/devtools-demo/src/docs/shortcuts.ts?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
+
+const SAMPLES = 'examples/devtools-demo/src/docs/shortcuts.ts';
+const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
+---
+<DocsLayout
+  title="Keyboard shortcuts"
+  description="Give an application keyboard shortcuts: the platform key, sequences, other layouts, text fields and dialogs, the text to show, and one action behind a button, a shortcut and a command list."
+>
+  <h1>Keyboard shortcuts</h1>
+
+  <p>
+    <code>bindShortcuts()</code> from <code>@statebloom/view/shortcuts</code> runs a function when the user
+    presses its keys. You say what a shortcut does and when it is allowed. It listens, matches the keys and
+    leaves alone what the user types.
+  </p>
+
+  <h2 id="action">One action for a button, a shortcut and a command list</h2>
+
+  <p>
+    Write each action once, with its label, its keys and the rule that disables it. <code>disabled</code> is a
+    function, so a <a href="/signals/#computed">computed value</a> fits:
+  </p>
+  <CodeBlock lang="ts" code={sample('actions')} />
+  <p>
+    The button, the shortcut and <code>sb-command</code> then read the same rule. While a shortcut is
+    disabled its keys do nothing, in the browser either, so <code>mod+s</code> with nothing to save opens no
+    dialog of the browser. <code>shortcutText()</code> writes the keys for a person, <code>⌘S</code> on a
+    Mac and <code>Ctrl+S</code> elsewhere, and <code>shortcutAria()</code> writes them for
+    <code>aria-keyshortcuts</code>:
+  </p>
+  <CodeBlock lang="ts" code={sample('toolbar')} />
+  <p>
+    <code>bindShortcuts()</code> returns a function that ends it. Called in <code>state()</code>, it also ends
+    when the component is removed. For shortcuts of the whole application, call it once where the application
+    starts, outside of any component. The page has one listener for all shortcuts, and none while there are no
+    shortcuts.
+  </p>
+
+  <h2 id="keys">How to write the keys</h2>
+
+  <table>
+    <thead>
+      <tr><th>Keys</th><th>What the user presses</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>mod+k</code></td>
+        <td>Command+K on a Mac, Ctrl+K elsewhere. The key of the other platform does nothing.</td>
+      </tr>
+      <tr>
+        <td><code>mod+shift+z</code>, <code>alt+ArrowUp</code></td>
+        <td>
+          The modifiers are <code>mod</code>, <code>ctrl</code>, <code>alt</code> and <code>shift</code>. A named
+          key is written like <code>KeyboardEvent.key</code>, and <code>Space</code>.
+        </td>
+      </tr>
+      <tr><td><code>g i</code></td><td>G, then I within 1.5 seconds.</td></tr>
+      <tr>
+        <td><code>?</code>, <code>mod+/</code></td>
+        <td>
+          That character, whatever keys make it on the user's keyboard. Do not write <code>shift</code> with it.
+          Shift counts for letters, digits and named keys.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    A letter is found by what the key writes. On a layout of another script, such as Cyrillic, Greek or
+    Hebrew, it is found by its place on the keyboard. Development reports a shortcut that cannot be read, and
+    two of one scope that cannot be told apart (<a href="/diagnostics/#shortcut-setup">SB414</a>).
+  </p>
+
+  <h2 id="quiet">When a shortcut does nothing</h2>
+
+  <ul>
+    <li>
+      While the user types in a text field, a shortcut without Ctrl or Command does nothing, and neither does
+      one with Option on a Mac, which writes characters. During the composition of an input method no shortcut
+      runs.
+    </li>
+    <li>While a modal dialog is open, the shortcuts of the page do nothing. A dialog can have its own (below).</li>
+    <li>
+      A key that a component handled is left alone, such as an arrow key in a menu. So are Enter and Space on a
+      focused button or link.
+    </li>
+    <li>A key that is held down runs its shortcut once.</li>
+  </ul>
+
+  <h2 id="setting">Let the user switch them off or change them</h2>
+
+  <p>
+    A person who speaks to the computer, or whose hand hits keys by accident, can trigger a shortcut of one
+    character without wanting to. <a
+      href="https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html"
+    >WCAG 2.2, success criterion 2.1.4</a>, asks for one of three things for every shortcut without Ctrl, Command
+    or Alt: the user can switch it off, the user can change its keys, or it works only while a control has the
+    focus. Shift does not count as a modifier here, and a sequence such as <code>g i</code> is made of characters
+    too.
+  </p>
+  <p>
+    The function you pass runs again when a signal it reads changes. So a setting of your application is
+    enough:
+  </p>
+  <CodeBlock lang="ts" code={sample('setting')} />
+
+  <h2 id="scope">Shortcuts of one component or dialog</h2>
+
+  <p>
+    With <code>scope</code>, a shortcut works only while the focus is in that element, which also meets 2.1.4.
+    Two scopes may use the same keys, and the innermost one runs. For a dialog, take an element inside it, such
+    as the component that renders its content:
+  </p>
+  <CodeBlock lang="ts" code={sample('scope')} />
+
+  <p>
+    The key names in <code>shortcutText()</code> are in the <a href="/translation/">message catalog</a>, since a
+    German keyboard says <code>Strg</code>. The application that <code>create-statebloom</code> makes has no
+    shortcuts: it has nothing a user does often enough to learn one. <a href={publicSourceUrl(SAMPLES)}
+      ><code>shortcuts.ts</code></a> holds the code above, and <code>shortcuts.test.ts</code> beside it runs each
+    sample.
+  </p>
+</DocsLayout>

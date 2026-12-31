@@ -4,11 +4,13 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 import { PUBLIC_REPO, publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts,
 // and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it. The policy
-// is packages/view/src/content-security-policy.ts, which the browser tests of view, ui and local-first use.
-// The threat model of local data states only what local-first's, observe's, devtools' and ui's code and
-// tests hold; the detail and the tables stay in those packages' READMEs.
-const localFirst = (anchor: string) =>
-  publicSourceUrl('packages/local-first', { tree: true, suffix: `#${anchor}` });
+// is packages/view/src/content-security-policy.ts, which the browser tests of view, ui and store use.
+// The threat model of local data states only what store's, observe's, devtools' and ui's code and
+// tests hold, and each statement links the one that holds it; the detail and the tables stay in those
+// packages' READMEs.
+const at = (path: string) => publicSourceUrl(`packages/${path}`);
+const storeReadme = (anchor: string) =>
+  publicSourceUrl('packages/store', { tree: true, suffix: `#${anchor}` });
 const ui = (anchor: string) => publicSourceUrl('packages/ui/README.md', { suffix: `#${anchor}` });
 
 const textAndAttr = `const name = signal('<img src=x onerror=alert(1)>');
@@ -183,7 +185,7 @@ const value = policyHeader({
     </li>
   </ul>
   <p>
-    The lint rules of <code>statebloom-lint-preset</code> report the same mistakes before the code
+    The lint rules of <code>@statebloom/lint-preset</code> report the same mistakes before the code
     runs, and the import of <code>unsafeHTML</code>, <code>unsafeSVG</code>,
     <code>unsafeMathML</code> and <code>unsafeStatic</code>:
     <a href="/diagnostics/#event-handler-attribute">SB210</a> to
@@ -250,16 +252,16 @@ const value = policyHeader({
   <p>
     <code>@statebloom/core</code>, <code>@statebloom/boundaries</code>, <code>@statebloom/observe</code> and
     <code>@statebloom/router</code> need only <code>script-src</code>.
-    <code>@statebloom/vite-hmr</code> runs in the dev server only and works under the same policy.
+    <code>@statebloom/vite-plugin</code> runs in the dev server only and works under the same policy.
   </p>
 
   <h3 id="worker-policy">A worker has a policy of its own</h3>
   <p>
     A worker started from a URL follows the policy of its own response. The page's does not reach it. The store worker
-    of <code>@statebloom/local-first</code> needs <code>script-src 'self' 'wasm-unsafe-eval'</code>, because
+    of <code>@statebloom/store</code> needs <code>script-src 'self' 'wasm-unsafe-eval'</code>, because
     PGlite is WebAssembly, and <code>connect-src</code> for PGlite's files and your server.
     <code>STORE_WORKER_POLICY</code> is that policy. The page needs neither. It needs a Trusted Types policy
-    for the worker's address. The <a href={publicSourceUrl('packages/local-first', { tree: true, suffix: '#content-security-policy' })}>package README</a>
+    for the worker's address. The <a href={publicSourceUrl('packages/store', { tree: true, suffix: '#content-security-policy' })}>package README</a>
     has the code for both.
   </p>
 
@@ -319,127 +321,189 @@ const value = policyHeader({
 
   <h2 id="local-data">Local data: the threat model</h2>
   <p>
-    <code>@statebloom/local-first</code> keeps a copy of your server's rows in the browser, with the
-    writes that are not sent yet. The worker store is experimental:
-    <a href={localFirst('the-worker-store-is-experimental')}>what may change</a>.
+    Each statement below links the code or the test that supports it; a test's name follows in quotes.
+    Duties marked <strong>Application</strong> are yours, and StateBloom holds none of them.
+  </p>
+  <p>
+    <code>@statebloom/store</code> keeps a copy of your server's rows in the memory of the page and
+    its worker, with the writes that are not sent yet. It writes nothing to IndexedDB, the origin private
+    file system or <code>localStorage</code>, and the copy ends with the page
+    (<a href={at('store/src/online-first.browser.test.ts')}><code>online-first.browser.test.ts</code></a>,
+    "writes nothing to IndexedDB, OPFS or localStorage"). In WebKit the test does not cover the private file
+    system, which Playwright's build does not let it read.
   </p>
   <p><strong>What StateBloom does not protect:</strong></p>
   <ul>
-    <li>The store is not encrypted.</li>
-    <li>Script that runs on your origin can read and change it.</li>
-    <li>Whoever can read the browser profile can read its files.</li>
-    <li>A device that stays offline does not learn that access was withdrawn.</li>
+    <li>
+      Script that runs on your origin can read the data and send writes as the user. The store a page
+      holds has <code>query</code> and <code>emit</code>, and asks its caller for nothing
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>createSyncedStore</code>).
+    </li>
+    <li>
+      Whoever uses an open page sees what it shows, until your application closes the store. A closed
+      store answers no more reads
+      (<a href={at('store/src/client.source.test.ts')}><code>client.source.test.ts</code></a>,
+      "a read made after dispose() rejects at once").
+    </li>
+    <li>
+      A page that stays open without a connection does not learn that access was withdrawn, and goes on
+      showing its rows. Rows leave the store when your application calls <code>revokeWorkspace</code> or
+      <code>revokeProject</code>, or when your sync feed deletes them
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>StoreAdmin</code>).
+    </li>
   </ul>
   <p>
-    The checks on this page and the policy above make it harder for foreign script to run. They do
-    nothing for the data once it runs.
+    The checks on this page
+    (<a href={at('view/src/render.security.test.ts')}><code>render.security.test.ts</code></a>,
+    <a href={at('view/src/script-sinks.browser.test.ts')}><code>script-sinks.browser.test.ts</code></a>)
+    and the policy above
+    (<a href={at('view/src/content-security-policy.browser.test.ts')}><code>content-security-policy.browser.test.ts</code></a>)
+    make it harder for foreign script to run. They do nothing for the data once it runs.
   </p>
 
-  <h3 id="who-reads">Who can read the local store</h3>
+  <h3 id="who-reads">Who can read the store</h3>
   <ul>
     <li>
-      A store that survives a reload is plain files in IndexedDB or the origin private file system.
-      <code>createLocalStore</code> and a <code>memory://</code> store write nothing to disk.
+      Every tab has a store of its own, and no tab can ask another for its rows. StateBloom opens no
+      <code>BroadcastChannel</code> and listens on none, so it trusts no message from another tab: a write
+      in one tab reaches the other through your server
+      (<a href={at('store/src/online-first.browser.test.ts')}><code>online-first.browser.test.ts</code></a>,
+      "is one per tab").
     </li>
     <li>
-      A store belongs to one user and holds one workspace, and a boot for another of either is
-      refused. This is a check in the
-      library. It does not hide the files from script or from the browser profile.
+      That is no barrier to hostile script: script on the origin can start a store, or call your server,
+      by itself. <code>createSyncedStore</code> takes any caller's worker and ids
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>).
     </li>
     <li>
-      Every script on the origin can list the names of data directories, so put no user id in a name of
-      your own. The list of stores holds no user id, but someone who knows an id can
-      <a href={localFirst('where-a-store-is-kept')}>check whether that user has a store</a>.
+      A store belongs to one user and one workspace. A <code>setAuth</code> for another of either is
+      refused, so the writes of one user are not sent with the credentials of another
+      (<a href={at('store/src/store-core.test.ts')}><code>store-core.test.ts</code></a>,
+      "gives the submit port the credentials of its user and workspace, and refuses those of another").
+    </li>
+    <li>
+      StateBloom does not store the credentials of <code>setAuth</code>. The worker holds them in memory
+      (<a href={at('store/src/store-core.ts')}><code>store-core.ts</code></a>, <code>StoreAuth</code>).
+    </li>
+    <li>
+      The library leaves no file behind
+      (<a href={at('store/src/online-first.browser.test.ts')}><code>online-first.browser.test.ts</code></a>).
+      The operating system may still write memory to disk, in a swap file or a crash report.
     </li>
   </ul>
 
   <h3 id="sign-out">What sign-out and revocation remove</h3>
   <ul>
     <li>
-      StateBloom does not know when a user signs out. Your application calls <code>wipeUser</code>, and
-      handles its rejection: some stores may then be left.
-      <a href={localFirst('users-and-sign-out')}>Users and sign-out</a> says which stores it reaches.
+      StateBloom does not know when a user signs out. <strong>Application:</strong> call
+      <code>dispose()</code> on the store, in every tab. It closes the database and terminates the worker,
+      and the data goes with it
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>shutDown</code>;
+      <a href={at('store/src/client.emit.test.ts')}><code>client.emit.test.ts</code></a>,
+      "settles every pending emit on dispose").
+      <a href={storeReadme('users-and-sign-out')}>Users and sign-out</a> has the details.
     </li>
     <li>
-      A revocation happens when your application asks for it, so it reaches a device that connects.
-      <code>evict(workspaceId, 'revoked')</code> and <code>evictProject</code> delete the rows and the
-      unsent writes of what was revoked. The deleted bytes stay in the files, unless you pass
-      <code>{'{ erase: true }'}</code> to <code>evict</code>, which removes the whole store.
+      A revocation happens when your application asks for it, so it reaches a page that is connected.
+      <code>revokeWorkspace(workspaceId)</code> deletes the rows, the unsent writes and the conflicts of the
+      workspace from the open store
+      (<a href={at('store/src/revoke-workspace.test.ts')}><code>revoke-workspace.test.ts</code></a>,
+      "deletes the writes, the conflicts and the scoped rows"), and
+      <code>revokeProject(projectId)</code> those of one project
+      (<a href={at('store/src/revoke-delete.test.ts')}><code>revoke-delete.test.ts</code></a>, suites
+      "revokeProject" and "revokeProject and the conflicts of the project").
+      <a href={storeReadme('when-access-is-withdrawn')}>When access is withdrawn</a> says what to do when a
+      deletion fails.
     </li>
     <li>
-      An <a href={localFirst('refuse-a-store-that-was-offline-too-long')}>offline limit</a> locks a
-      store that your server has not confirmed for a while. It is a barrier in the application. It
-      deletes and encrypts nothing, and it does not stop someone who goes around the application. A
-      clock that was set back before the store was last used is not detected.
-    </li>
-    <li>
-      A removal takes files out of the reach of script. It does not promise that the browser or the disk
-      overwrites them.
+      <strong>Application:</strong> remove the rows you copied out of the store, into your own state or
+      into browser storage. A revocation deletes from the store alone
+      (<a href={at('store/src/revoke.ts')}><code>revoke.ts</code></a>).
     </li>
   </ul>
-
-  <h3 id="on-disk">What stays on disk</h3>
-  <p>
-    A deleted row is not an erased row. Leaving a workspace keeps the unsent writes for the next visit.
-    <a href={localFirst('what-stays-on-disk')}>What stays on disk</a> lists what each call leaves. The
-    browser may also <a href={localFirst('when-the-browser-may-delete-the-store')}>delete the whole
-    store</a>, so do not treat it as the only copy of anything.
-  </p>
-
-  <h3 id="channel">What <code>BroadcastChannel</code> trusts</h3>
-  <p>
-    Tabs that share a store talk over a <code>BroadcastChannel</code> with no authentication. Any script
-    on the origin that knows the name of the data directory can read the changes sent to other tabs and
-    post requests, evictions included. StateBloom drops a malformed message, which catches mistakes. A
-    hostile script can send well-formed ones. The credentials of <code>setAuth</code> are not
-    sent to another tab and are not stored.
-    <a href={localFirst('several-tabs-on-one-data-directory')}>Several tabs on one data directory</a> has
-    the details.
-  </p>
 
   <h3 id="production-tools">Devtools and traces in production</h3>
   <ul>
     <li>
       <code>installStatebloomDevtools()</code> installs nothing in a production build, unless you pass
-      <code>allowInProduction</code>. A page with no bundler and no <code>process</code> does not count
-      as production.
+      <code>allowInProduction</code>. So does a page with no bundler and no <code>process</code>, which
+      cannot say that it is in development
+      (<a href={at('devtools/src/install.test.ts')}><code>install.test.ts</code></a>, "installs nothing in
+      production", "installs nothing on a page with no `process` global").
     </li>
     <li>
-      <code>store.inspect()</code> answers in production too. Its snapshot replaces strings, most
-      numbers, entity ids, audit labels and other ids with tags. Projection names, keys that look like
-      field names and booleans in query params stay readable, so put no personal data in them. The
-      <code>showRawIds</code> option of <code>createStoreCore</code> shows the ids: set it in
-      development only.
+      The dev server of <code>@statebloom/vite-plugin</code> serves the snapshot of an open page to this
+      computer only
+      (<a href={at('vite-plugin/src/dev-snapshot-endpoint.test.ts')}><code>dev-snapshot-endpoint.test.ts</code></a>,
+      suite "the peers of the snapshot endpoint").
+    </li>
+    <li>
+      <code>store.inspect()</code> answers in production too: nothing in it asks which build it is in
+      (<a href={at('store/src/inspect.ts')}><code>inspect.ts</code></a>). Its snapshot replaces
+      strings, most numbers, entity ids, audit labels and other ids with tags
+      (<a href={at('store/src/store-core.test.ts')}><code>store-core.test.ts</code></a>, "reaches
+      neither the snapshot nor a trace";
+      <a href={at('store/src/inspect.test.ts')}><code>inspect.test.ts</code></a>).
+    </li>
+    <li>
+      Projection names, keys that look like field names and booleans in query params stay readable, so put
+      no personal data in them
+      (<a href={at('observe/src/redact.ts')}><code>redact.ts</code></a>;
+      <a href={at('observe/src/observe.test.ts')}><code>observe.test.ts</code></a>, "strips strings and
+      unlisted numbers but keeps booleans and structure").
       <a href={publicSourceUrl('packages/observe', { tree: true, suffix: '#public-exports-at-minimum' })}>The observe
       README</a> says which numbers stay.
     </li>
     <li>
-      A production build records a trace only when you pass <code>enabled</code> or a
-      <code>sampleRate</code>.
+      The <code>showRawIds</code> option of <code>createStoreCore</code> shows the ids: set it in
+      development only
+      (<a href={at('store/src/inspect.ts')}><code>inspect.ts</code></a>, <code>createIdTags</code>).
     </li>
-    <li>Redaction is for what leaves the store through these tools. It is not access control.</li>
+    <li>
+      A production build, and a page with no bundler and no <code>process</code>, records a trace only
+      when you pass <code>enabled</code> or a <code>sampleRate</code>
+      (<a href={at('observe/src/trace.prod-bundle.node.test.ts')}><code>trace.prod-bundle.node.test.ts</code></a>;
+      <a href={at('observe/src/observe.test.ts')}><code>observe.test.ts</code></a>, "samples in production
+      by trace id when sampleRate > 0").
+    </li>
+    <li>
+      Redaction is for what leaves the store through these tools. It is not access control: a query of the
+      store returns the rows as they are
+      (<a href={at('store/src/client.ts')}><code>client.ts</code></a>, <code>query</code>).
+    </li>
   </ul>
 
   <h3 id="secrets">Card numbers, one-time codes and passwords</h3>
   <p>
-    <strong>Do not put them in the store.</strong> A write is kept as plain text until it is sent, a row
-    as long as the row exists, and its bytes may stay after that.
+    <strong>Do not put them in the store.</strong> A write is kept as plain text until it is sent, and a row
+    as long as the store is open
+    (<a href={at('store/src/intent/table.ts')}><code>intent/table.ts</code></a>: a write's
+    <code>change</code> is a plain <code>jsonb</code> column). Any script on the page can read both.
   </p>
   <p>
-    A form field can leave a copy on disk too. The elements of <code>@statebloom/ui</code> leave
+    A form field can leave a copy on disk. The elements of <code>@statebloom/ui</code> leave
     <a href={ui('passwords-one-time-codes-and-card-numbers-are-empty-after-back')}>secret fields empty
-    after Back</a>. Chromium and Firefox still write what a control submits to the session files of the
-    profile. To keep a secret out, set <code>autocomplete="off"</code> on the form that holds the field.
-    <code>sb-declarative-form</code> sets it on its own form once it has had a secret field, and a form
-    around it needs it too. A field
-    you wrote yourself inside an element behaves as plain HTML. See
-    <a href={ui('keep-secrets-out-of-the-browsers-session-files')}>Keep secrets out of the browser's
+    after Back</a>
+    (<a href={at('ui/src/secret-restore.browser.test.ts')}><code>secret-restore.browser.test.ts</code></a>,
+    "leaves every rendered secret empty and an authored one to the browser"). Chromium and Firefox still
+    write what a control submits to the session files of the profile. To keep a secret out, set
+    <code>autocomplete="off"</code> on the form that holds the field. The same test reads those files.
+  </p>
+  <p>
+    <code>sb-declarative-form</code> sets it on its own form once it has had a secret field
+    (<a href={at('ui/src/forms/declarative-form.test.ts')}><code>declarative-form.test.ts</code></a>,
+    suite "secret fields stay out of the restorable state"), and a form around it needs it too. A field you
+    wrote yourself inside an element behaves as plain HTML
+    (<a href={at('ui/src/secret-restore.browser.test.ts')}><code>secret-restore.browser.test.ts</code></a>).
+    See <a href={ui('keep-secrets-out-of-the-browsers-session-files')}>Keep secrets out of the browser's
     session files</a> for what each engine does.
   </p>
 
   <h3 id="server">What your server has to do</h3>
   <p>
-    StateBloom ships no server. These duties are the application's. Whatever the client checks, a user
+    StateBloom ships no server: it hands each write to a port you supply
+    (<a href={at('store/src/intent/coordinator.ts')}><code>coordinator.ts</code></a>,
+    <code>IntentSubmitPort</code>). These duties are the application's. Whatever the client checks, a user
     or a script can send any request.
   </p>
   <ul>
@@ -447,20 +511,23 @@ const value = policyHeader({
     <li><strong>Application:</strong> send each user only the rows that user may read.</li>
     <li>
       <strong>Application:</strong> check access again before it answers with a conflict, which carries
-      the server's row.
+      the server's row, and the client keeps that row
+      (<a href={at('store/src/intent/coordinator.test.ts')}><code>coordinator.test.ts</code></a>,
+      "surfaces a conflict from the API and rolls the projection back to base").
     </li>
     <li>
       <strong>Application:</strong> reject a write whose expected revision is stale, and treat a repeated
-      <code>intent_id</code> as the same write. <a href={localFirst('the-server-is-bring-your-own')}>The
-      server is bring-your-own</a> says how long to remember the ids.
-    </li>
-    <li>
-      <strong>Application:</strong> call <code>confirmAccess()</code> only after the server has confirmed
-      the session.
+      <code>intent_id</code> as the same write. The client sends a write again when its answer was lost
+      (<a href={at('store/src/intent/coordinator.test.ts')}><code>coordinator.test.ts</code></a>,
+      "requeues a pending intent when the transport fails, then replays it on the next flush").
+      <a href={storeReadme('the-server-is-bring-your-own')}>The server is bring-your-own</a> says how long
+      to remember the ids.
     </li>
     <li>
       <strong>Application:</strong> send the <a href="#policy">Content-Security-Policy</a>, to the page
-      and to the worker.
+      and to the worker
+      (<a href={at('view/src/content-security-policy.ts')}><code>content-security-policy.ts</code></a>;
+      <a href={at('store/src/csp.browser.test.ts')}><code>csp.browser.test.ts</code></a>).
     </li>
   </ul>
 

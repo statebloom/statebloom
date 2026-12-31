@@ -4,16 +4,16 @@ import './test-setup.js';
 // The merge entry: `font-[family-name:inherit]` must not be merged away, nor take a weight with it.
 import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
-import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
+import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
-import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineDeclarativeForm } from './forms/declarative-form.js';
 import { defineFileInput } from './file-input.js';
 import { defineNumberInput } from './number-input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineInput } from './input.js';
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from './menu.js';
 import { pagination } from './pagination.js';
@@ -36,12 +36,12 @@ beforeAll(async () => {
   defineNumberInput();
   defineInput();
   defineTextarea();
-  defineInputOtp();
+  defineOtpInput();
   defineDatePicker();
   defineDeclarativeForm();
   defineCombobox();
   defineCommand();
-  defineOverlay();
+  defineDialog();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -115,7 +115,7 @@ describe('native controls take the parent font', () => {
       prefixAddon: { content: 'https://', kind: 'text' },
     });
     configured(host, 'sb-textarea', { label: 'Note' });
-    configured(host, 'sb-input-otp', { label: 'Code' });
+    configured(host, 'sb-otp-input', { label: 'Code' });
     configured(host, 'sb-file-input', { label: 'Files' });
     configured(host, 'sb-number-input', { label: 'Seats' });
     expectParentFont(
@@ -123,7 +123,7 @@ describe('native controls take the parent font', () => {
       'sb-input:first-of-type input',
       'sb-input:nth-of-type(2) input',
       'textarea',
-      'sb-input-otp input',
+      'sb-otp-input input',
       'sb-file-input input',
       'sb-number-input input',
       'sb-number-input button'
@@ -137,15 +137,15 @@ describe('native controls take the parent font', () => {
       mode: 'range',
       value: ['2026-03-10', '2026-03-12'],
     });
-    host.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-date-picker-trigger]')!.click();
     await taskEnd();
     expectParentFont(
       host,
-      '[data-dp-trigger]',
-      '[data-dp-prev-month]',
-      '[data-dp-next-month]',
-      '[data-dp-clear]',
-      '[data-dp-preset]',
+      '[data-date-picker-trigger]',
+      '[data-date-picker-prev-month]',
+      '[data-date-picker-next-month]',
+      '[data-date-picker-clear]',
+      '[data-date-picker-preset]',
       'button'
     );
   });
@@ -156,7 +156,7 @@ describe('native controls take the parent font', () => {
   ])('the date picker text entry ($label)', (options) => {
     const host = mount(html``);
     configured(host, 'sb-date-picker', options);
-    expectParentFont(host, '[data-dp-input]', '[data-dp-trigger]');
+    expectParentFont(host, '[data-date-picker-input]', '[data-date-picker-trigger]');
   });
 
   it('the declarative form', () => {
@@ -202,8 +202,8 @@ describe('native controls take the parent font', () => {
 
   it('the overlay close button', () => {
     const host = mount(html``);
-    configured(host, 'sb-overlay', { body: 'Text', heading: 'Details', open: true });
-    expectParentFont(host, '[data-overlay-close]');
+    configured(host, 'sb-dialog', { body: 'Text', heading: 'Details', open: true });
+    expectParentFont(host, '[data-dialog-close]');
   });
 });
 
@@ -211,7 +211,7 @@ describe('with the merge entry loaded', () => {
   it('keeps font-medium beside the inherited family', () => {
     for (const classes of [buttonClass(), menuTriggerClass(), popoverTriggerClass()]) {
       expect(classes.split(' ')).toEqual(
-        expect.arrayContaining(['font-medium', 'font-[family-name:inherit]'])
+        expect.arrayContaining(['sb:font-medium', 'sb:font-[family-name:inherit]'])
       );
     }
     const host = mount(button({}, 'Save'));

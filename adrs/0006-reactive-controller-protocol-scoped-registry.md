@@ -113,7 +113,7 @@ removed from a connected host is disconnected at once.
 directly, and returns the teardown. This let existing call sites survive while behavior moved to
 controllers one at a time. It is not a recommended way to write a new component; use `defineView` for
 components and a controller for shared behavior. The `mount-host-compose` lint rule in
-`packages/statebloom-lint-preset` reports an exported `mount*` function that wires its own lifecycle,
+`packages/lint-preset` reports an exported `mount*` function that wires its own lifecycle,
 in files that import `MountHost` or `ReactiveController`.
 
 ### 2. The default is a configurable prefix and a registration guard
@@ -121,7 +121,7 @@ in files that import `MountHost` or `ReactiveController`.
 Light DOM rules out a shadow-root registry as the default (constraint 2), so StateBloom registers in
 the global registry and manages the names. The code is `packages/view/src/define-element.ts`.
 
-- **`configureTagPrefix(prefix)`** sets the prefix, which is `sb` by default. An application calls it
+- **`setTagPrefix(prefix)`** sets the prefix, which is `sb` by default. An application calls it
   once at startup, before anything registers.
 - **`tag(localName)`** resolves a name under the current prefix: `tag('toaster')` returns `sb-toaster`.
   It only builds the name. Library code resolves its tags through it, so the prefix has one source of
@@ -178,7 +178,7 @@ both defaults and the override.
 Without a plugin, nothing accepts a hot update for a module that registers an element, so Vite reloads
 the page. The new page starts with an empty registry, and no collision occurs.
 
-State-preserving hot reload is an opt-in for `defineView`. `@statebloom/vite-hmr` provides it, and the
+State-preserving hot reload is an opt-in for `defineView`. `@statebloom/vite-plugin` provides it, and the
 `create-statebloom` template enables it. It has to avoid the collision path, because a registered
 class cannot be replaced and re-running the module creates a new one:
 
@@ -187,7 +187,7 @@ class cannot be replaced and re-running the module creates a new one:
   and re-renders the live instances in place, keeping compatible state. `defineElement` is not called.
   A changed `schedule` or `devtools.redact` takes effect with the swap, and a changed `properties`
   default for elements created after it: live ones keep their value.
-- **Opt-in.** The swap happens only after `installDefineViewHotReload()` runs, which the plugin injects
+- **Opt-in.** The swap happens only after `installDefineViewHmr()` runs, which the plugin injects
   in the dev server. Without it, a repeated `defineView` with one tag throws as described above. With
   it, a repeated tag is read as an edit of the same component, including when two components have
   picked the same tag by mistake. That is the tradeoff of turning it on.
@@ -233,7 +233,7 @@ exposed, because the consumer owns the bundler configuration.
 
 So importing a StateBloom package registers no elements. Registration happens in a function the
 application calls: `defineInput()`, `defineSelect()`, `defineView({ tag })`, or a function such as
-`dialog()` that registers the element it is about to create. A bundler keeps a call the application
+`openDialog()` that registers the element it is about to create. A bundler keeps a call the application
 makes, and the guard in §2 makes repeating it safe. Spectrum Web Components addresses the same problem
 with a separate registering entry point per component.
 
@@ -302,7 +302,7 @@ export function mountMemberPicker(container: HTMLElement, config: MemberPickerCo
 }
 ```
 
-[The tutorial](../guides/one_spectrum_tutorial.md) walks through both versions.
+[The tutorial](../guides/one-spectrum-tutorial.md) walks through both versions.
 
 ## Consequences
 

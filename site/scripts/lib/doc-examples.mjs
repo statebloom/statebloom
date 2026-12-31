@@ -28,9 +28,9 @@
 // truncated example.
 //
 // Hand-written pages read a block without the registry: a page imports the file with `?raw` and
-// calls `exampleFromText`. The Local-first data, Routing and Testing guides read their samples
+// calls `exampleFromText`. The Data store, Routing and Testing guides read their samples
 // this way from the scaffold template, examples/router-demo, examples/reference-consumer and
-// packages/local-first/src/sync/sync-source.ts, and the Concepts pages (signals, templates,
+// packages/store/src/sync/sync-source.ts, and the Concepts pages (signals, templates,
 // defining-components, composition, controllers, forms, async-resources) and the Tools page from
 // examples/devtools-demo/src/docs/, where a test beside each file runs every sample; none of these
 // has a registry entry. A missing or unbalanced block fails the build when the page renders.
@@ -63,6 +63,7 @@ export const EXAMPLE_SOURCES = [
 function extractMarkedBlocks(text, repoRelativePath, fail) {
   const lines = text.split('\n');
   const found = new Map();
+  /** @type {{ id: string, startIdx: number } | null} */
   let open = null; // { id, startIdx }
   for (let i = 0; i < lines.length; i += 1) {
     const startMatch = lines[i].match(START_RE);
@@ -110,7 +111,7 @@ function extractMarkedBlocks(text, repoRelativePath, fail) {
 /**
  * The dedented code of the `<id>` block in `text`, the contents of the registered file
  * `repoRelativePath`, for a caller that already has the file's text (an Astro page's `?raw` import,
- * scripts/gen-statebloom-intro.mjs). Throws on a malformed marker pair or a missing block.
+ * scripts/gen-intro.mjs). Throws on a malformed marker pair or a missing block.
  */
 export function exampleFromText(text, repoRelativePath, id) {
   const fail = (message) => {

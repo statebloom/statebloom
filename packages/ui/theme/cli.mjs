@@ -5,7 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { URL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { parseFonts, parseLength, readBrandFile, ThemeInputError } from './brand-file.mjs';
+import {
+  messageOf,
+  parseFonts,
+  parseLength,
+  readBrandFile,
+  ThemeInputError,
+} from './brand-file.mjs';
 import { toHex } from './colour.mjs';
 import { deriveTheme, explainFailures } from './derive.mjs';
 import { PAIRS } from './pairs.mjs';
@@ -42,8 +48,8 @@ and prints what became of its colors. Load the CSS after @statebloom/ui/styles.c
 Exits with 1 when a color the file sets for a StateBloom token misses its contrast, and with 2 when it
 cannot read the options or a file.`;
 
-const text = { type: 'string' };
-const OPTIONS = {
+const text = /** @type {const} */ ({ multiple: false, type: 'string' });
+const OPTIONS = /** @type {const} */ ({
   accent: text,
   dark: text,
   'dark-high-contrast': text,
@@ -54,7 +60,7 @@ const OPTIONS = {
   neutral: text,
   out: text,
   radius: text,
-};
+});
 
 const DEFAULT_OUT = 'theme.css';
 const BANNER =
@@ -372,6 +378,7 @@ function parseOptions(argv) {
     }
     return { file: positionals[0], values };
   } catch (error) {
+    if (!(error instanceof Error && 'code' in error)) throw error;
     if (!String(error.code).startsWith('ERR_PARSE_ARGS_')) throw error;
     throw new ThemeInputError(error.message);
   }
@@ -390,7 +397,7 @@ function build(argv, { cwd, err, out }) {
       try {
         content = readFileSync(resolve(cwd, path), 'utf8');
       } catch (error) {
-        throw new ThemeInputError(`${path} cannot be read: ${error.message}`);
+        throw new ThemeInputError(`${path} cannot be read: ${messageOf(error)}`);
       }
       opened.set(path, readBrandFile(content, path));
     }
@@ -468,7 +475,7 @@ function build(argv, { cwd, err, out }) {
     writeFileSync(path, renderCss(modes, fixed, tokens));
   } catch (error) {
     if (error instanceof ThemeInputError) throw error;
-    throw new ThemeInputError(`${target} cannot be written: ${error.message}`);
+    throw new ThemeInputError(`${target} cannot be written: ${messageOf(error)}`);
   }
   out(`Wrote ${target}. Load it after @statebloom/ui/styles.css or tokens.css.`);
   return 0;

@@ -25,7 +25,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   }
 }`} />
 
-  <CodeBlock lang="bash" code={`npx --no statebloom-theme brand.json --accent color.brand.primary --out src/theme.css`} />
+  <CodeBlock lang="bash" code={`npx --no -- statebloom-theme brand.json --accent color.brand.primary --out src/theme.css`} />
 
   <p>
     <code>--no</code> makes <code>npx</code> use the installed command and never download one of that name.
@@ -111,7 +111,7 @@ dark
     file of each mode:
   </p>
 
-  <CodeBlock lang="bash" code={`npx --no statebloom-theme light.json --dark dark.json --accent color.brand.primary --font "Source Sans 3"`} />
+  <CodeBlock lang="bash" code={`npx --no -- statebloom-theme light.json --dark dark.json --accent color.brand.primary --font "Source Sans 3"`} />
 
   <p>
     This follows <a href="https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables">Figma's

@@ -51,15 +51,15 @@ import { checkboxGroup, defineCheckboxGroup } from './checkbox-group.js';
 import { checkbox, defineCheckbox } from './checkbox.js';
 import { dataList, defineDataList } from './data-list.js';
 import { datePicker, defineDatePicker } from './date-picker.js';
-import { alertDialog, dialog } from './dialog.js';
-import { drawer } from './drawer.js';
+import { openAlertDialog, openDialog } from './dialog.js';
+import { openDrawer } from './drawer.js';
 import { callout, defineCallout } from './callout.js';
-import { defineEmptyState, emptyState } from './emptyState.js';
-import { defineErrorState, errorState } from './errorState.js';
+import { defineEmptyState, emptyState } from './empty-state.js';
+import { defineErrorState, errorState } from './error-state.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
 import { defineFileInput, fileInput } from './file-input.js';
 import { defineNumberInput, numberInput } from './number-input.js';
-import { defineInputOtp, inputOtp } from './input-otp.js';
+import { defineOtpInput, otpInput } from './otp-input.js';
 import { defineInput, input } from './input.js';
 import { defineItem, item } from './item.js';
 import {
@@ -76,6 +76,7 @@ import { definePagination, pagination } from './pagination.js';
 import { popoverContentClass, popoverTriggerClass } from './popover.js';
 import { defineProgress, progress } from './progress.js';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
+import { conflictNotice, defineConflictNotice } from './conflict-notice.js';
 import { defineRejectNotice, rejectNotice } from './reject-notice.js';
 import {
   resizableClass,
@@ -96,6 +97,7 @@ import { defineSyncStatus, syncStatus } from './sync-status.js';
 import { defineTabs } from './tabs.js';
 import { defineTextarea, textarea } from './textarea.js';
 import { taskEnd } from './declared.test.support.js';
+import { scaledTimeout } from './timeout-scale.test.support.js';
 import { tooltipContentClass } from './tooltip.js';
 
 declare global {
@@ -207,7 +209,7 @@ const scenes: Record<string, Scene> = {
   accordion: (host) => {
     defineAccordion();
     render(
-      html`<sb-accordion class=${accordionClass()} type="single" value="a">
+      html`<sb-accordion class=${accordionClass()} value="a">
         ${['a', 'b'].map(
           (value) =>
             html`<sb-accordion-item class=${accordionItemClass()} value=${value}>
@@ -357,7 +359,7 @@ const scenes: Record<string, Scene> = {
   'date-picker/open': async (host) => {
     defineDatePicker();
     render(datePicker({ label: 'Due', value: range[0] }), host);
-    await click('[data-dp-trigger]');
+    await click('[data-date-picker-trigger]');
   },
   'date-picker/range': async (host) => {
     defineDatePicker();
@@ -371,7 +373,7 @@ const scenes: Record<string, Scene> = {
       }),
       host
     );
-    await click('[data-dp-trigger]');
+    await click('[data-date-picker-trigger]');
   },
   'declarative-form': async (host) => {
     defineDeclarativeForm();
@@ -408,7 +410,7 @@ const scenes: Record<string, Scene> = {
   'declarative-form/parts': (host) => {
     render(
       html`${field(
-        { id: 'part', label: 'Name', help: 'A hint.', error: 'An error.' },
+        { id: 'part', label: 'Name', hint: 'A hint.', errorMessage: 'An error.' },
         () => html`Control`
       )}
       ${formErrorSummary({ errors: [{ fieldId: 'part', label: 'Name', message: 'An error.' }] })}
@@ -424,17 +426,18 @@ const scenes: Record<string, Scene> = {
   },
   'dialog/message': () => {
     cleanups.push(
-      dialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined }).destroy
+      openDialog({ heading: 'Saved', message: 'Nothing else to do.', onClose: () => undefined })
+        .dispose
     );
   },
   dialog: () => {
-    cleanups.push(dialog(dialogContent).destroy);
+    cleanups.push(openDialog(dialogContent).dispose);
   },
   'dialog/alert': () => {
-    cleanups.push(alertDialog(dialogContent).destroy);
+    cleanups.push(openAlertDialog(dialogContent).dispose);
   },
   drawer: () => {
-    cleanups.push(drawer({ ...dialogContent, placement: 'inline-end' }).destroy);
+    cleanups.push(openDrawer({ ...dialogContent, placement: 'inline-end' }).dispose);
   },
   callout: (host) => {
     defineCallout();
@@ -463,7 +466,7 @@ const scenes: Record<string, Scene> = {
           action: button({}, 'Add'),
         })
       )}
-      ${emptyState({ heading: 'Nothing', size: 'sm' })}`,
+      ${emptyState({ heading: 'Nothing', headingLevel: 3, size: 'sm' })}`,
       host
     );
     host.append(element('sb-empty-state', { heading: 'Element', description: 'It shows here.' }));
@@ -509,11 +512,11 @@ const scenes: Record<string, Scene> = {
     defineNumberInput();
     render(numberInput({ label: 'Seats', required: true, value: 1234.5, ...note }), host);
   },
-  'input-otp': (host) => {
-    defineInputOtp();
+  'otp-input': (host) => {
+    defineOtpInput();
     render(
-      html`${inputOtp({ label: 'Code', ...note })}
-      ${inputOtp({ label: 'Code', disabled: true, value: '12' })}`,
+      html`${otpInput({ label: 'Code', ...note })}
+      ${otpInput({ label: 'Code', disabled: true, value: '12' })}`,
       host
     );
   },
@@ -570,7 +573,7 @@ const scenes: Record<string, Scene> = {
   'nested-layers': async () => {
     defineSelect();
     cleanups.push(
-      dialog({
+      openDialog({
         heading: 'Move',
         body: html`<sb-select class=${selectClass()} value="inbox">
           <sb-select-trigger aria-label="Folder" class=${selectTriggerClass()}
@@ -581,7 +584,7 @@ const scenes: Record<string, Scene> = {
           </sb-select-content>
         </sb-select>`,
         onClose: () => undefined,
-      }).destroy
+      }).dispose
     );
     await click('sb-select-trigger');
   },
@@ -625,6 +628,15 @@ const scenes: Record<string, Scene> = {
       </sb-radio-group>`,
       host
     );
+  },
+  'conflict-notice': (host) => {
+    defineConflictNotice();
+    const conflicts = (intentId: string) => [
+      { fields: [{ attempted: 'Mine', current: 'Theirs', field: 'title' }], intentId },
+    ];
+    const options = { keepMine: () => undefined, store: { clearConflict: () => undefined } };
+    render(conflictNotice({ ...options, conflicts: conflicts('one') }), host);
+    host.append(element('sb-conflict-notice', { ...options, conflicts: conflicts('two') }));
   },
   'reject-notice': (host) => {
     defineRejectNotice();
@@ -682,12 +694,7 @@ const scenes: Record<string, Scene> = {
   'segmented-control': (host) => {
     defineToggleGroup();
     render(
-      html`<sb-toggle-group
-        aria-label="Range"
-        class=${segmentedControlClass()}
-        type="single"
-        value="day"
-      >
+      html`<sb-toggle-group aria-label="Range" class=${segmentedControlClass()} value="day">
         <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
         <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
       </sb-toggle-group>`,
@@ -793,8 +800,8 @@ const scenes: Record<string, Scene> = {
     Object.assign(element, { ...grid, caption: 'Element', rows: gridRows });
     host.append(container, element);
     const table = createTable({ ...grid, caption: 'Factory', container });
-    table.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
-    cleanups.push(() => table.destroy());
+    table.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, kind: 'reset' });
+    cleanups.push(() => table.dispose());
   },
   tabs: (host) => {
     defineTabs();
@@ -845,8 +852,8 @@ const scenes: Record<string, Scene> = {
     Object.assign(element, { ...grid, label: 'Element', rows: gridRows });
     host.append(container, element);
     const list = createVirtualList({ ...grid, container });
-    list.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, type: 'reset' });
-    cleanups.push(() => list.destroy());
+    list.apply({ result: { count: gridRows.length, rows: gridRows, start: 0 }, kind: 'reset' });
+    cleanups.push(() => list.dispose());
   },
 };
 
@@ -887,7 +894,19 @@ async function shoot(scene: Scene): Promise<Measured[]> {
   document.body.append(host);
   await scene(host);
   await settle();
-  const measured = measure();
+  // What a scene shows may be placed a frame or more later: wait until the layout holds still.
+  let measured = measure();
+  await expect
+    .poll(
+      async () => {
+        const before = JSON.stringify(measured);
+        await settle();
+        measured = measure();
+        return JSON.stringify(measured) === before;
+      },
+      { timeout: scaledTimeout(10_000) }
+    )
+    .toBe(true);
   for (const element of document.body.querySelectorAll('*')) tags.add(element.localName);
   for (const cleanup of cleanups.splice(0)) cleanup();
   document.body.replaceChildren();
@@ -949,19 +968,24 @@ afterAll(async () => {
 });
 
 describe('styles.css without a CSS reset places and sizes what a component renders like preflight', () => {
-  it.each(Object.entries(scenes))('%s', async (_name, scene) => {
-    const plain = await shoot(scene);
-    // First in the document, so its layer is the first one.
-    document.head.prepend(preflight);
-    // Without this a preflight that did not load would leave both sides equal.
-    const probe = document.createElement('p');
-    document.body.append(probe);
-    expect(getComputedStyle(probe).marginBlockEnd).toBe('0px');
-    probe.remove();
-    const reset = await shoot(scene).finally(() => preflight.remove());
+  // A scene is mounted and measured twice.
+  it.each(Object.entries(scenes))(
+    '%s',
+    { timeout: scaledTimeout(30_000) },
+    async (_name, scene) => {
+      const plain = await shoot(scene);
+      // First in the document, so its layer is the first one.
+      document.head.prepend(preflight);
+      // Without this a preflight that did not load would leave both sides equal.
+      const probe = document.createElement('p');
+      document.body.append(probe);
+      expect(getComputedStyle(probe).marginBlockEnd).toBe('0px');
+      probe.remove();
+      const reset = await shoot(scene).finally(() => preflight.remove());
 
-    expect(differences(plain, reset)).toEqual([]);
-  });
+      expect(differences(plain, reset)).toEqual([]);
+    }
+  );
 });
 
 describe('the comparison renders every component', () => {

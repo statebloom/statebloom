@@ -1,7 +1,7 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Hot reloading and devtools: @statebloom/vite-hmr (its sample is the scaffold's own vite.config.ts)
+// Hot reloading and devtools: @statebloom/vite-plugin (its sample is the scaffold's own vite.config.ts)
 // and @statebloom/devtools (its sample is a docgen-example region of
 // examples/devtools-demo/src/docs/tools.ts, checked by tools.test.ts). Both samples are read at build
 // time (site/scripts/lib/doc-examples.mjs). The packages' READMEs hold the full contracts.
@@ -17,7 +17,7 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
 ---
 <DocsLayout
   title="Hot reloading and devtools"
-  description="Keep component state across edits with the @statebloom/vite-hmr Vite plugin, and inspect signals, renders and the intent log with @statebloom/devtools."
+  description="Keep component state across edits with the @statebloom/vite-plugin Vite plugin, and inspect signals, renders and the intent log with @statebloom/devtools."
 >
   <h1>Hot reloading and devtools</h1>
 
@@ -31,7 +31,7 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
 
   <p>
     A project made by <code>create-statebloom</code> already has it. To add it to an existing Vite
-    app, install the plugin with <code>npm install --save-dev @statebloom/vite-hmr</code> and add it
+    app, install the plugin with <code>npm install --save-dev @statebloom/vite-plugin</code> and add it
     to <code>vite.config.ts</code>; this is the scaffold's file:
   </p>
 
@@ -54,7 +54,7 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
     plugin checks the installed <code>@statebloom/view</code> against the version it was built for
     and stops with an error that names both if they do not match. It applies only to
     <code>vite serve</code>. The
-    <a href={publicSourceUrl('packages/vite-hmr', { tree: true, suffix: '#readme' })}>plugin's README</a>
+    <a href={publicSourceUrl('packages/vite-plugin', { tree: true, suffix: '#readme' })}>plugin's README</a>
     says which edits keep state.
   </p>
 
@@ -67,6 +67,12 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
 
   <CodeBlock lang="ts" code={devtoolsSample} />
 
+  <p>
+    Install it with <code>npm install --save-dev @statebloom/devtools</code>. It takes
+    <code>@statebloom/view</code> and <code>@statebloom/store</code> as peer dependencies, so the panels
+    read the same copies as your app. Both are required, also for an app that creates no store.
+  </p>
+
   <ul>
     <li>
       <strong>Inspector</strong> (<kbd>⌥⇧I</kbd>): the <a href="/glossary/#intent">intents</a>,
@@ -74,7 +80,8 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
     </li>
     <li>
       <strong>Render profiler</strong> (<kbd>⌥⇧P</kbd>): the time from input to paint, the cost of
-      passing on each signal change, and the renders per element.
+      passing on each signal change, and for each element how often it rendered and which signal, input,
+      context or <code>requestUpdate()</code> caused the last render.
     </li>
     <li>
       <strong>Signal graph</strong> (<kbd>⌥⇧G</kbd>): what a <a href="/glossary/#signal">signal</a>
@@ -88,6 +95,13 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
       personal data never leaves the worker.
     </li>
   </ul>
+
+  <p>
+    A coding agent or a script reads the renders, the signal graph and the intent log from the page with
+    <code>devSnapshot()</code> of <code>@statebloom/view/dev</code>:
+    <a href="/agent-tools/#snapshot">Read what a running page did</a>. So do <code>statebloom-verify --browser --json</code> and
+    the <code>dev_snapshot</code> tool of <code>statebloom-mcp</code>.
+  </p>
 
   <p>
     If a production build calls <code>installStatebloomDevtools</code> anyway, it warns once and

@@ -11,24 +11,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { THEMES } from '../lib/gallery/config.mjs';
 import { body, entries, lineAt } from './workflow-text.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CI = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
 
 const ENGINES = ['chromium', 'firefox', 'webkit'];
-/** The themes check:gallery knows. The script runs when imported, so its list is read as text. */
-const THEMES = [
-  .../^const THEMES = \[([^\]]*)\]/m
-    .exec(readFileSync(resolve(REPO_ROOT, 'scripts/check-gallery.mjs'), 'utf8'))![1]
-    .matchAll(/'([^']+)'/g),
-].map(([, id]) => id);
-
 const SCAN = [
   '- env:',
   'THEMES: ${{ matrix.themes }}',
   'REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json',
-  'run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"',
+  'run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --jobs 3 --report "$REPORT"',
 ];
 const JUDGE = /^- run: node scripts\/check-gallery-stale\.mjs --reports "[^"]+"$/;
 /** The one condition that may skip the gallery jobs. */
@@ -49,7 +43,7 @@ const SCOPE = [
   'if [ "$EVENT" = pull_request ]; then',
   'node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
   'else',
-  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true local_first=true >> "$GITHUB_OUTPUT"`,
+  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true >> "$GITHUB_OUTPUT"`,
   'fi',
 ];
 /** The only step of the required check. */
@@ -273,8 +267,8 @@ describe('the required accessibility checks of CI', () => {
     ],
     [
       'a push that skips the macOS jobs',
-      'webkit=true webkit_gallery=true local_first=true >>',
-      'webkit=false webkit_gallery=false local_first=true >>',
+      'webkit=true webkit_gallery=true store_tests=true >>',
+      'webkit=false webkit_gallery=false store_tests=true >>',
       'must take its outputs',
     ],
     [
@@ -399,8 +393,8 @@ describe('the required accessibility checks of CI', () => {
       const docs = commit('site/src/pages/index.astro');
       const record = commit('packages/ui/conformance/menu.json');
       const source = commit('packages/view/src/signals.ts');
-      const lines = (gallery: boolean, webkit: boolean, localFirst: boolean) =>
-        `gallery=${gallery}\nwebkit=${webkit}\nwebkit_gallery=${webkit}\nlocal_first=${localFirst}\n`;
+      const lines = (gallery: boolean, webkit: boolean, storeTests: boolean) =>
+        `gallery=${gallery}\nwebkit=${webkit}\nwebkit_gallery=${webkit}\nstore_tests=${storeTests}\n`;
       expect(scope(base, docs)).toBe(lines(false, false, false));
       expect(scope(base, record)).toBe(lines(true, false, false));
       expect(scope(record, source)).toBe(lines(true, true, true));

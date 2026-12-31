@@ -1,7 +1,7 @@
 // The design-system motion tokens in the numeric form code needs. A leaf module with no imports, so
 // a module that only needs the timing (the virtual list's re-rank slide, `@statebloom/ui`'s drawer
 // slide, both run through native `Element.animate`) does not load `animation-controller.ts` and,
-// through it, `motion`. The root entry exports them; `/animation` does not repeat them.
+// through it, `motion`. `/element` exports them; `/animation` does not repeat them.
 //
 // Timing defaults match `@statebloom/ui`'s motion tokens (`--transition-duration-fast: 120ms`,
 // `--transition-duration-base: 200ms`, `--transition-duration-slow: 300ms`, `--ease-standard:

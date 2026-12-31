@@ -39,7 +39,7 @@ describe('the section-to-element map (COMPONENT_MAP)', () => {
   it('accepts an element listed by two sections, and rejects an unknown element, section or related id', () => {
     const tampered = {
       ...COMPONENT_MAP,
-      accordion: { ...COMPONENT_MAP.accordion, elements: [...COMPONENT_MAP.accordion.elements, 'sb-overlay', 'sb-nope'] },
+      accordion: { ...COMPONENT_MAP.accordion, elements: [...COMPONENT_MAP.accordion.elements, 'sb-dialog', 'sb-nope'] },
       ghost: {},
       badge: { ...COMPONENT_MAP.badge, related: ['missing'] },
     };

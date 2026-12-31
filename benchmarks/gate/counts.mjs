@@ -8,9 +8,9 @@
 // are counted as well. None of these depends on how fast or busy the machine is, so this runs on
 // every pull request, in Playwright's Chromium (pinned by the lockfile).
 //
-// Usage: node benchmarks/gate/counts.mjs   (pnpm run check:benchmark-counts)
+// Usage: node benchmarks/gate/counts.mjs   (pnpm run check:bench-counts)
 // Exit: 0 the counts equal benchmarks/baselines/counts.json and the size is within its tolerance;
-//       1 they differ; 2 the check could not run, repeated runs disagreed, or the planted
+//       1 they differ; 2 the check could not run, repeated runs disagreed, or a planted
 //       regression passed.
 // Remedy: undo the extra work. When the change is intended (or removed work), record it with
 // `pnpm bench:baseline counts --reason "<why>"` and commit both files it writes.
@@ -19,8 +19,9 @@
 // (gate/page-probe.js, components-page.ts), the size is that bundle's, and the signal counts come
 // from the runtime's own meters (`getPropagationStats` and the render profiler), which only a
 // development build has. Every run repeats the measurement and requires identical counts, then
-// measures the benchmark implementation with `keyedRepeat` replaced by a list matched by position
-// and requires the comparison to reject it.
+// plants each regression of `PLANTED` in a bundle of its own and requires the counts to show it: a
+// list matched by position in place of `keyedRepeat`, a row pool that is rebuilt on every scroll, a
+// field that renders twice and a dialog that renders its page.
 
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -35,7 +36,8 @@ import { compareCounts } from './counts-compare.mjs';
 
 export const COUNTS_BASELINE = join(BENCHMARKS_DIR, 'baselines/counts.json');
 const REPEATS = 3;
-export const BLIND = 'replacing keyedRepeat by an unkeyed list changes no count';
+/** What a run says about the planted regressions that its counts did not show. */
+export const blindMessage = (blind) => `no count shows ${blind.join(', or ')}`;
 const ORIGIN = 'http://benchmark.test';
 
 const ENTRY = join(BENCHMARKS_DIR, 'statebloom/src/main.ts');
@@ -114,7 +116,7 @@ const scrollToMiddle = async (page) => {
 };
 /** The same with 200 columns of 120px, scrolled to the 21st: columns are kept on both sides too. */
 const scrollWideToMiddle = async (page) => {
-  await page.evaluate(() => window.widenTable());
+  await page.evaluate(() => /** @type {any} */ (window).widenTable());
   await settle(page);
   await scrollSideways(page, 20 * 120);
   await scrollToMiddle(page);
@@ -140,7 +142,7 @@ const activeRow = (page) =>
 const fieldState = (page) =>
   page.evaluate(() => {
     const input = document.querySelector('sb-declarative-form input');
-    return `${input.value} ${input.getAttribute('aria-invalid')}`;
+    return `${/** @type {any} */ (input).value} ${input?.getAttribute('aria-invalid')}`;
   });
 /** Types two characters, leaves the field so that it validates while typing, and comes back. */
 const touchField = async (page) => {
@@ -150,7 +152,8 @@ const touchField = async (page) => {
   await settle(page);
   await input.focus();
 };
-const dialogOpen = (page) => page.evaluate(() => document.querySelector('sb-overlay dialog').open);
+const dialogOpen = (page) =>
+  page.evaluate(() => /** @type {any} */ (document.querySelector('sb-dialog dialog')).open);
 
 const COMPONENT_OPERATIONS = {
   tableScrollByRow: {
@@ -202,7 +205,7 @@ const COMPONENT_OPERATIONS = {
   },
   dialogClose: {
     setup: (page) => press(page, '#open'),
-    act: (page) => press(page, '[data-overlay-close]'),
+    act: (page) => press(page, '[data-dialog-close]'),
     state: dialogOpen,
     expected: false,
   },
@@ -232,22 +235,128 @@ const PAGES = [
   },
 ];
 
-/** Replaces `keyedRepeat` by a list matched by position: the regression the gate must notice. */
-const unkeyed = {
-  name: 'unkeyed',
+/** Gives `importer` the module `contents` where it imports `specifier`; the module may import it. */
+const replaceImport = (specifier, importer, contents) => ({
+  name: 'planted',
   setup(build) {
-    build.onResolve({ filter: /^@statebloom\/view$/ }, ({ importer }) =>
-      importer === ENTRY ? { path: 'unkeyed', namespace: 'planted' } : undefined
+    const filter = new RegExp(`^${specifier}$`);
+    build.onResolve({ filter }, (args) =>
+      args.importer === importer ? { path: specifier, namespace: 'planted' } : undefined
     );
-    build.onLoad({ filter: /^unkeyed$/, namespace: 'planted' }, () => ({
-      contents: `
-        export * from '@statebloom/view';
-        export const keyedRepeat = (items, _key, row) => Array.from(items, row);
-      `,
+    build.onLoad({ filter, namespace: 'planted' }, () => ({
+      contents,
       resolveDir: BENCHMARKS_DIR,
     }));
   },
+});
+
+/** Replaces `keyedRepeat` by a list matched by position. */
+const unkeyed = replaceImport(
+  '@statebloom/view',
+  ENTRY,
+  `
+    export * from '@statebloom/view';
+    export const keyedRepeat = (items, _key, row) => Array.from(items, row);
+  `
+);
+
+/** Makes the grid drop its row hosts, and build new ones, whenever other rows come into view. */
+const rebuiltPool = {
+  name: 'planted',
+  setup(build) {
+    build.onLoad({ filter: /[\\/]view[\\/]dist[\\/]virtual-list-rows\.js$/ }, ({ path }) => {
+      const source = readFileSync(path, 'utf8');
+      const anchor = 'const grows = s.pool.length < end - start;';
+      if (!source.includes(anchor)) throw new Error(`${path} no longer has "${anchor}"`);
+      const drop = 'for (const { host } of s.pool.splice(0)) host.remove();';
+      return { contents: source.replace(anchor, `${drop}\n    ${anchor}`) };
+    });
+  },
 };
+
+/** Makes a field ask for a second render after each one. */
+const fieldTwice = replaceImport(
+  '@statebloom/ui/input',
+  COMPONENTS,
+  `
+    import { InputElement } from '@statebloom/ui/input';
+    export * from '@statebloom/ui/input';
+    const updated = InputElement.prototype.updated;
+    const again = new WeakSet();
+    InputElement.prototype.updated = function () {
+      updated.call(this);
+      if (again.delete(this)) return;
+      again.add(this);
+      this.requestUpdate();
+    };
+  `
+);
+
+/** Makes the page's render effect read whether a dialog is open. */
+const dialogRendersPage = {
+  name: 'planted',
+  setup(build) {
+    replaceImport(
+      '@statebloom/view',
+      COMPONENTS,
+      `
+        import { effect as run, signal } from '@statebloom/view';
+        import { DialogElement } from '@statebloom/view/overlays';
+        export * from '@statebloom/view';
+        const opened = signal(0);
+        const open = new WeakMap();
+        const updated = DialogElement.prototype.updated;
+        DialogElement.prototype.updated = function () {
+          updated.call(this);
+          if ((open.get(this) ?? false) === this.open) return;
+          open.set(this, this.open);
+          queueMicrotask(() => opened.set(opened.peek() + 1));
+        };
+        export const effect = (body) => run(() => (opened(), body()));
+      `
+    ).setup(build);
+  },
+};
+
+/** Whether the planted `operation` counts more of what `read` picks than the real one. */
+const counts = (operation, read) => (planted, real) =>
+  read(planted[operation]) > read(real[operation]);
+
+/**
+ * The regressions every run plants, each in a bundle of the page at `page` in `PAGES`. `run` names
+ * the operations measured again, and `shows` tells whether their counts show the regression.
+ */
+const PLANTED = [
+  {
+    what: 'an unkeyed list in place of keyedRepeat',
+    page: 0,
+    plugin: unkeyed,
+    run: Object.keys(BENCHMARK_OPERATIONS),
+    shows: (planted, real) =>
+      Object.entries(planted).some(([name, { dom }]) => !isDeepStrictEqual(dom, real[name].dom)),
+  },
+  {
+    what: 'a row pool that is rebuilt',
+    page: 1,
+    plugin: rebuiltPool,
+    run: ['tableScrollByRow'],
+    shows: counts('tableScrollByRow', ({ dom }) => dom.calls.create),
+  },
+  {
+    what: 'a field that renders twice',
+    page: 1,
+    plugin: fieldTwice,
+    run: ['formTypeCharacter'],
+    shows: counts('formTypeCharacter', ({ renders }) => renders.field),
+  },
+  {
+    what: 'a dialog that renders its page',
+    page: 1,
+    plugin: dialogRendersPage,
+    run: ['dialogOpen'],
+    shows: counts('dialogOpen', ({ renders }) => renders.page),
+  },
+];
 
 /** Runs every operation of `target` in a fresh page and returns what the `meters` counted. */
 async function countOperations(browser, target, script, meters) {
@@ -273,12 +382,13 @@ async function countOperations(browser, target, script, meters) {
       await setup(page);
       await settle(page);
       await page.evaluate((globals) => {
-        for (const global of globals) window[global].reset();
+        for (const global of globals) /** @type {any} */ (window)[global].reset();
       }, Object.values(meters));
       await act(page);
       await settle(page);
       const measured = await page.evaluate(
-        (entries) => entries.map(([key, global]) => [key, window[global].read()]),
+        (entries) =>
+          entries.map(([key, global]) => [key, /** @type {any} */ (window)[global].read()]),
         Object.entries(meters)
       );
       const left = await state(page);
@@ -314,10 +424,28 @@ async function countPages(browser, production, development) {
   return operations;
 }
 
+/** The planted regressions that the counts `real` do not show. */
+async function unnoticed(browser, real) {
+  const blind = [];
+  for (const { what, page, plugin, run, shows } of PLANTED) {
+    const target = PAGES[page];
+    const operations = Object.fromEntries(run.map((name) => [name, target.operations[name]]));
+    const script = await bundleEntry(target.entry, { plugins: [plugin] });
+    const planted = await countOperations(
+      browser,
+      { ...target, operations },
+      script,
+      target.meters
+    );
+    if (!shows(planted, real)) blind.push(what);
+  }
+  return blind;
+}
+
 /**
- * Builds the packages, counts, and checks that the counts repeat. `blind` is true when the planted
- * regression has the same counts, which means the implementation is itself unkeyed or the counters
- * miss the difference.
+ * Builds the packages, counts, and checks that the counts repeat. `blind` names the planted
+ * regressions with the same counts, which means the implementation already does that work or the
+ * counters miss it.
  */
 export async function measureCounts() {
   const built = spawnSync('pnpm', ['--filter', '@statebloom/ui...', 'run', 'build'], {
@@ -329,7 +457,6 @@ export async function measureCounts() {
   const development = await Promise.all(
     PAGES.map(({ instrumented }) => bundleEntry(instrumented, DEVELOPMENT))
   );
-  const planted = await bundleEntry(ENTRY, { plugins: [unkeyed] });
 
   const browser = await chromium.launch();
   try {
@@ -342,12 +469,7 @@ export async function measureCounts() {
         throw new Error(`run ${repeat} differs from run 1:\n  ${differences.join('\n  ')}`);
       }
     }
-    // Only the first page is replaced, so only its operations are counted again.
-    const unkeyedCounts = await countOperations(browser, PAGES[0], planted, PAGES[0].meters);
-    const blind = Object.entries(unkeyedCounts).every(([name, { dom }]) =>
-      isDeepStrictEqual(dom, counts.operations[name].dom)
-    );
-    return { counts, blind };
+    return { counts, blind: await unnoticed(browser, counts.operations) };
   } finally {
     await browser.close();
   }
@@ -359,9 +481,9 @@ async function main() {
   const { counts, blind } = await measureCounts();
   const differences = compareCounts(baseline, counts);
   if (differences.length === 0) {
-    if (blind) throw new Error(BLIND);
+    if (blind.length > 0) throw new Error(blindMessage(blind));
     console.log(
-      `benchmark-counts: ${Object.keys(counts.operations).length} operations match the baseline in ${REPEATS} runs, ${counts.bytes} bytes gzip; an unkeyed list is rejected.`
+      `benchmark-counts: ${Object.keys(counts.operations).length} operations match the baseline in ${REPEATS} runs, ${counts.bytes} bytes gzip; ${PLANTED.length} planted regressions are rejected.`
     );
     return 0;
   }

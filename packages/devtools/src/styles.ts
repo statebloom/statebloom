@@ -134,7 +134,7 @@ const RENDER_HUD_CSS = `
   left: 1rem;
   bottom: 1rem;
   z-index: var(--z-index-dev, 2147483000);
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(36rem, calc(100vw - 2rem));
   max-height: min(24rem, calc(100dvh - 2rem));
   overflow: auto;
   padding: 8px 10px;
@@ -189,7 +189,8 @@ const RENDER_HUD_CSS = `
   font-size: 10px;
   padding: 2px 6px;
 }
-.sb-render-hud__table th:first-child {
+.sb-render-hud__table th:first-child,
+.sb-render-hud__table th:last-child {
   text-align: left;
 }
 .sb-render-hud__table td {
@@ -205,7 +206,7 @@ const RENDER_HUD_CSS = `
 `;
 
 const TIME_TRAVEL_CSS = `
-.sb-time-travel {
+.sb-time-travel-panel {
   position: fixed;
   right: 1rem;
   top: 1rem;
@@ -222,15 +223,15 @@ const TIME_TRAVEL_CSS = `
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
-.sb-time-travel__header {
+.sb-time-travel-panel__header {
   padding: 8px 10px;
   border-bottom: 1px solid var(--sb-border, #55555c);
 }
-.sb-time-travel__title {
+.sb-time-travel-panel__title {
   font-weight: 600;
   margin: 0 0 6px;
 }
-.sb-time-travel__slider {
+.sb-time-travel-panel__slider {
   display: block;
   width: 100%;
   height: 18px;
@@ -239,7 +240,7 @@ const TIME_TRAVEL_CSS = `
   outline-offset: 2px;
   position: relative;
 }
-.sb-time-travel__thumb {
+.sb-time-travel-panel__thumb {
   position: absolute;
   top: 2px;
   bottom: 2px;
@@ -250,44 +251,44 @@ const TIME_TRAVEL_CSS = `
 }
 @media (forced-colors: active) {
   /* Backgrounds are replaced: a border draws the track (the outline stays free for focus). */
-  .sb-time-travel__slider {
+  .sb-time-travel-panel__slider {
     box-sizing: border-box;
     border: 1px solid CanvasText;
   }
-  .sb-time-travel__thumb {
+  .sb-time-travel-panel__thumb {
     background: Highlight;
   }
 }
-.sb-time-travel__body {
+.sb-time-travel-panel__body {
   overflow: auto;
   padding: 8px 10px;
 }
-.sb-time-travel__row {
+.sb-time-travel-panel__row {
   display: flex;
   gap: 8px;
   align-items: baseline;
   padding: 2px 0;
 }
-.sb-time-travel__status {
+.sb-time-travel-panel__status {
   text-transform: uppercase;
   font-size: 10px;
   opacity: 0.8;
 }
-.sb-time-travel__value {
+.sb-time-travel-panel__value {
   font-variant-numeric: tabular-nums;
   opacity: 0.9;
 }
-.sb-time-travel__diff {
+.sb-time-travel-panel__diff {
   color: var(--sb-warning-soft-text, #f90);
 }
-.sb-time-travel__notice {
+.sb-time-travel-panel__notice {
   margin: 0 0 6px;
   padding: 4px 6px;
   background: var(--sb-warning-soft, #3a2a00);
   border-left: 3px solid var(--sb-warning-soft-text, #f90);
   font-size: 11px;
 }
-.sb-time-travel__section-title {
+.sb-time-travel-panel__section-title {
   font-weight: 600;
   margin: 8px 0 4px;
   opacity: 0.8;
@@ -295,7 +296,7 @@ const TIME_TRAVEL_CSS = `
 `;
 
 const SIGNAL_GRAPH_CSS = `
-.sb-signal-graph {
+.sb-signal-graph-panel {
   position: fixed;
   left: 1rem;
   top: 1rem;
@@ -312,68 +313,68 @@ const SIGNAL_GRAPH_CSS = `
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
-.sb-signal-graph__header {
+.sb-signal-graph-panel__header {
   padding: 8px 10px;
   border-bottom: 1px solid var(--sb-border, #55555c);
 }
-.sb-signal-graph__title {
+.sb-signal-graph-panel__title {
   font-weight: 600;
   margin: 0 0 6px;
 }
-.sb-signal-graph__controls {
+.sb-signal-graph-panel__controls {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.sb-signal-graph__controls select {
+.sb-signal-graph-panel__controls select {
   max-width: 18rem;
 }
-.sb-signal-graph__body {
+.sb-signal-graph-panel__body {
   overflow: auto;
   padding: 8px 10px;
 }
-.sb-signal-graph__node {
+.sb-signal-graph-panel__node {
   margin: 0 0 6px;
   font-weight: 600;
   outline-offset: 2px;
 }
-.sb-signal-graph__kind {
+.sb-signal-graph-panel__kind {
   text-transform: uppercase;
   font-size: 10px;
   font-weight: 400;
   opacity: 0.8;
 }
-.sb-signal-graph__facts {
+.sb-signal-graph-panel__facts {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 2px 10px;
   margin: 0 0 4px;
 }
-.sb-signal-graph__facts dt {
+.sb-signal-graph-panel__facts dt {
   opacity: 0.7;
 }
-.sb-signal-graph__facts dd {
+.sb-signal-graph-panel__facts dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.sb-signal-graph__section-title {
+.sb-signal-graph-panel__section-title {
   font-weight: 600;
   margin: 8px 0 4px;
   opacity: 0.8;
 }
-.sb-signal-graph__body ul {
+.sb-signal-graph-panel__body ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.sb-signal-graph__row {
+.sb-signal-graph-panel__row {
   display: flex;
   gap: 8px;
   align-items: baseline;
   padding: 2px 0;
 }
-.sb-signal-graph__none,
-.sb-signal-graph__empty {
+.sb-signal-graph-panel__none,
+.sb-signal-graph-panel__empty {
   margin: 0;
   opacity: 0.7;
 }

@@ -18,11 +18,11 @@ function mount(options: PickerOptions = {}, parent?: Element) {
     { label: 'Due', locale: 'en-US', onChange, textEntry: true, ...options },
     parent
   );
-  return { el, onChange, trigger: el.querySelector<HTMLElement>('[data-dp-trigger]')! };
+  return { el, onChange, trigger: el.querySelector<HTMLElement>('[data-date-picker-trigger]')! };
 }
-const dialog = (el: DatePickerElement) => el.querySelector('[data-dp-dialog]');
+const dialog = (el: DatePickerElement) => el.querySelector('[data-date-picker-dialog]');
 const fields = (el: DatePickerElement) => [
-  ...el.querySelectorAll<HTMLInputElement>('[data-dp-input]'),
+  ...el.querySelectorAll<HTMLInputElement>('[data-date-picker-input]'),
 ];
 async function type(input: HTMLInputElement, text: string): Promise<void> {
   await userEvent.click(input);
@@ -61,7 +61,7 @@ describe('Alt+ArrowDown after typing', () => {
     await pressKeys('{Alt>}{ArrowDown}{/Alt}');
     await taskEnd();
     expect(document.activeElement?.getAttribute('data-date')).toBe('2026-06-10');
-    expect(el.querySelector('[data-dp-error]')).not.toBeNull();
+    expect(el.querySelector('[data-date-picker-error]')).not.toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 });

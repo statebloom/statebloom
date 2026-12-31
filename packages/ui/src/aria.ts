@@ -1,6 +1,6 @@
 // Shared aria-composition helpers. Chaining several description sources into one aria-describedby
 // is a small, testable function here rather than a nested ternary in each primitive; the text-entry
-// primitives (`input.ts`, `textarea.ts`, `input-otp.ts`, `date-picker.ts`) all compose through it.
+// primitives (`input.ts`, `textarea.ts`, `otp-input.ts`, `date-picker.ts`) all compose through it.
 //
 // It follows the ordering convention of `packages/view/src/forms/field.ts`'s `fieldA11y()` (help id
 // before error id) as a convention, not a hard dependency, since `field()`'s helper is bundled with

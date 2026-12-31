@@ -14,13 +14,13 @@ interface Row {
 
 const HELD_MS = 600;
 let container: HTMLElement;
-let destroy: (() => void) | undefined;
+let dispose: (() => void) | undefined;
 
 const rowsOf = (...ids: string[]): Row[] => ids.map((id) => ({ id, title: `Task ${id}` }));
 const FIVE = rowsOf('a', 'b', 'c', 'd', 'e');
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -36,7 +36,7 @@ function mount(opts: Partial<VirtualListOptions<Row>> = {}, rows = FIVE): Virtua
     multiselectable: true,
     ...opts,
   });
-  destroy = () => list.destroy();
+  dispose = () => list.dispose();
   list.apply(reset(rows));
   return list;
 }
@@ -77,8 +77,8 @@ const ariaSelected = (): number[] =>
   );
 
 afterEach(() => {
-  destroy?.();
-  destroy = undefined;
+  dispose?.();
+  dispose = undefined;
   container?.remove();
 });
 
@@ -198,7 +198,7 @@ describe('VirtualList keymap: preview key', () => {
   it('keeps its row while the window scrolls away, and reports a row delivered later', () => {
     const { calls, list } = mountPreview();
     const page = (start: number, rows: Row[]): ProjectionDelta<Row> => ({
-      type: 'reset',
+      kind: 'reset',
       result: { rows, start, count: 100 },
     });
     list.apply(page(0, FIVE));
@@ -284,7 +284,7 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
     for (const opts of [{}, { keymap: {} }, { onSelectionChange: () => {} }]) {
       mount({ ...opts, multiselectable: false });
       expect(container.hasAttribute('aria-multiselectable')).toBe(false);
-      destroy?.();
+      dispose?.();
     }
     mount({ keymap: {} });
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
@@ -296,9 +296,9 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
   ])(
     'takes no selection key and no modifier click %s, and still moves and activates',
     (_, opts) => {
-      const onActivate = vi.fn();
+      const onRowActivate = vi.fn();
       const onSelectionChange = vi.fn();
-      const list = mount({ ...opts, multiselectable: false, onActivate, onSelectionChange });
+      const list = mount({ ...opts, multiselectable: false, onRowActivate, onSelectionChange });
       list.selectIndex(1);
       for (const [k, init] of [
         ['x', {}],
@@ -323,18 +323,18 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
       expect(list.selectedRank).toBe(1);
       expect(list.selectedRanks).toEqual([]);
       expect(onSelectionChange).not.toHaveBeenCalled();
-      expect(onActivate).not.toHaveBeenCalled();
+      expect(onRowActivate).not.toHaveBeenCalled();
 
       down('ArrowDown');
       down('Enter');
-      expect(onActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
+      expect(onRowActivate).toHaveBeenCalledExactlyOnceWith(2, FIVE[2]);
     }
   );
 
   it('selects nothing from the keyboard of a user, who still reaches every row', async () => {
-    const onActivate = vi.fn();
+    const onRowActivate = vi.fn();
     const onSelectionChange = vi.fn();
-    const list = mount({ multiselectable: false, onActivate, onSelectionChange });
+    const list = mount({ multiselectable: false, onRowActivate, onSelectionChange });
     container.focus();
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
@@ -358,7 +358,7 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
       expect(list.selectedRank, keys).toBe(rank);
     }
     await userEvent.keyboard('{Enter}');
-    expect(onActivate).toHaveBeenCalledExactlyOnceWith(0, FIVE[0]);
+    expect(onRowActivate).toHaveBeenCalledExactlyOnceWith(0, FIVE[0]);
   });
 });
 
@@ -430,7 +430,7 @@ describe('createTable keymap', () => {
       multiselectable: true,
       keymap: { preview: { key: 'p', onPreview }, toggleSelection: ['x'] },
     });
-    destroy = () => table.destroy();
+    dispose = () => table.dispose();
     table.apply(reset(FIVE));
     down('ArrowUp'); // to the header row
     down('x');

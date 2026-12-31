@@ -30,7 +30,7 @@ describe('icon — unregistered name (fail-loud dev/test, fail-soft prod)', () =
       }).not.toThrow();
       expect(el?.tagName.toLowerCase()).toBe('svg');
       expect(el?.childElementCount).toBe(0); // blank — no path content
-      expect(el?.getAttribute('class')).toBe('size-6 stroke-icon');
+      expect(el?.getAttribute('class')).toBe('sb:size-6 sb:stroke-icon');
       expect(el?.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(el?.getAttribute('aria-hidden')).toBe('true');
       expect(el?.hasAttribute('data-icon-directional')).toBe(false); // nothing to mirror
@@ -52,10 +52,10 @@ describe('icon — unregistered name (fail-loud dev/test, fail-soft prod)', () =
     });
   });
 
-  it('production fallback still honors ariaLabel (role=img, accessible name) when given', () => {
+  it('production fallback still honors label (role=img, accessible name) when given', () => {
     withNodeEnv('production', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const el = mount(icon('LabelledUnregisteredName', { ariaLabel: 'Missing' }));
+      const el = mount(icon('LabelledUnregisteredName', { label: 'Missing' }));
       expect(el.getAttribute('role')).toBe('img');
       expect(el.getAttribute('aria-label')).toBe('Missing');
       warnSpy.mockRestore();

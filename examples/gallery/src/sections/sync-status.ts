@@ -67,7 +67,7 @@ export const section: GallerySection = {
         )}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         ${live(
           () =>
             html`<sb-sync-status

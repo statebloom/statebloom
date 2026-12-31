@@ -67,8 +67,8 @@ export interface FormErrorSummaryMessages {
   readonly title: string;
 }
 
-/** Text of `<sb-overlay>`, and of `dialog()` and `drawer()`. */
-export interface OverlayMessages {
+/** Text of `<sb-dialog>`, and of `openDialog()` and `openDrawer()`. */
+export interface DialogMessages {
   /** Accessible name of the close button. */
   readonly close: string;
 }
@@ -112,6 +112,16 @@ export interface GridMessages {
   readonly selectRow: (name: string) => string;
 }
 
+/** Text of `shortcutText()` of `@statebloom/view/shortcuts`. */
+export interface ShortcutMessages {
+  /**
+   * What the key `name` is called on a keyboard of this language, for example `Strg` for `Control`. `name` is
+   * `Control`, `Alt`, `Shift` or the key as the shortcut has it (`Escape`, `Space`, `F2`). Return `name` for
+   * a key whose name stays. A Mac shows symbols for the modifiers.
+   */
+  readonly keyName: (name: string) => string;
+}
+
 /** Text of `<sb-table>`, beside {@link GridMessages}. */
 export interface TableMessages {
   /** Accessible description of a sortable header: that it can be activated. */
@@ -133,12 +143,13 @@ export interface ResizableMessages {
 export interface MessageCatalog {
   readonly combobox: ComboboxMessages;
   readonly command: CommandMessages;
+  readonly dialog: DialogMessages;
   readonly fieldArray: FieldArrayMessages;
   readonly form: FormMessages;
   readonly formErrorSummary: FormErrorSummaryMessages;
   readonly grid: GridMessages;
-  readonly overlay: OverlayMessages;
   readonly resizable: ResizableMessages;
+  readonly shortcut: ShortcutMessages;
   readonly table: TableMessages;
   readonly toaster: ToasterMessages;
 }
@@ -154,7 +165,7 @@ export interface MessageSource<M extends object> {
   /** The text now, with `override` over it. Tracked, like a signal. */
   read(override?: Partial<M>): M;
   /** Call `listener` after a change, until the returned function is called. */
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => void): Dispose;
 }
 
 /** A {@link MessageSource} whose text is in the catalog. */
@@ -205,7 +216,7 @@ const listeners = /* @__PURE__ */ new Set<() => void>();
 let stopListening: Dispose | undefined;
 
 /** One effect for all elements, for as long as there is one. */
-function subscribe(listener: () => void): () => void {
+function subscribe(listener: () => void): Dispose {
   // A closure of its own, so that two elements sharing a listener both stay subscribed.
   const entry = (): void => listener();
   listeners.add(entry);

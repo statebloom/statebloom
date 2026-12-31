@@ -73,7 +73,7 @@ describe('radio card composition — role/aria/custom states match the plain pri
     const radios = Array.from(el.querySelectorAll<HTMLElement>('[role="radio"]'));
     for (const radio of radios) {
       expect(radio.className).toContain('state-checked:');
-      expect(radio.className).toContain('forced-colors:state-checked:border-2');
+      expect(radio.className).toContain('sb:forced-colors:state-checked:border-2');
     }
   });
 });
@@ -86,7 +86,7 @@ describe('radio card composition — one interactive element per card, it IS the
     expect(first.querySelectorAll('button, input, [tabindex], a[href]')).toHaveLength(0);
     // The card's own class carries the focus ring directly; no has-[:focus-visible] indirection is
     // needed (see `radio-card.ts`'s file header).
-    expect(first.className).toContain('focus-visible:ring-focus');
+    expect(first.className).toContain('sb:focus-visible:ring-focus');
   });
 
   it('clicking the card selects it — the same click path the plain primitive uses', () => {
@@ -109,13 +109,13 @@ describe('radio card composition — no fixed height, reflow-safe layout', () =>
   it('neither the group nor a card class sets a fixed height utility', () => {
     const el = mount();
     const radio = el.querySelector<HTMLElement>('[role="radio"]');
-    expect(el.className).not.toMatch(/(^|\s)h-\d/);
-    expect(radio?.className).not.toMatch(/(^|\s)h-\d/);
+    expect(el.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(radio?.className).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
   });
 
   it('the group is an intrinsic auto-fit grid that collapses to one column when two cards do not fit', () => {
     const el = mount();
-    expect(el.className).not.toContain('@container');
+    expect(el.className).not.toContain('sb:@container');
     expect(el.className).toContain('grid-cols-[repeat(auto-fit,');
   });
 });

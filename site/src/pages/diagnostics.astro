@@ -21,6 +21,10 @@ import { defineTable } from '@statebloom/view/table';
 
 enableGrowingRows();
 defineTable();`;
+const pinnedColumns = `table.columns = [
+  { key: 'title', header: 'Task', cell: (task) => task.title, pinned: true },
+  { key: 'owner', header: 'Owner', cell: (task) => task.owner },
+];`;
 const formNoValidate = `protected template() {
   return html\`<form novalidate @submit=\${this.handleSubmit}>...</form>\`;
 }`;
@@ -92,7 +96,7 @@ const dedupe = `npm ls @statebloom/view
 pnpm why @statebloom/view`;
 
 const lintRun = `ast-grep scan src          # with the scaffold's sgconfig.yml
-ast-grep scan -r node_modules/statebloom-lint-preset/rules/signal-polling.yml src`;
+ast-grep scan -r node_modules/@statebloom/lint-preset/rules/signal-polling.yml src`;
 
 const signalPolling = `// Wrong: checks every 500 ms whether the signal changed.
 setInterval(() => {
@@ -108,8 +112,8 @@ const handBuiltOverlay = `// Wrong: focus, Escape, scroll locking and stacking a
 html\`<div role="dialog" aria-modal="true">…</div>\`;
 
 // Right: the library dialog handles them.
-import { dialog } from '@statebloom/ui';
-const handle = dialog({ heading: 'Rename project', body, actions, onClose });`;
+import { openDialog } from '@statebloom/ui';
+const handle = openDialog({ heading: 'Rename project', body, actions, onClose });`;
 
 const storeAnyCast = `// Wrong: every field read after this is unchecked.
 const todo = store.project(id) as any;
@@ -156,6 +160,9 @@ measureBudget('render-list', 50, () => renderList(rows));
 // Report overruns without throwing, for every gate or for one.
 setBudgetMode('lenient');
 measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onReport: log });`;
+const tailwindEntry = `@import '@statebloom/ui/variants.css';
+@source '../node_modules/@statebloom/ui/dist';
+@source '../node_modules/@statebloom/view/dist';`;
 ---
 <DocsLayout
   title="Diagnostics"
@@ -172,7 +179,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
 
   <p>
     Some mistakes are also, or only, reported before the code runs, by the ast-grep rules in
-    <code>statebloom-lint-preset</code>. A project created with <code>create-statebloom</code> runs
+    <code>@statebloom/lint-preset</code>. A project created with <code>create-statebloom</code> runs
     them as part of <code>npm run lint</code>; elsewhere, run them with the
     <a href="https://ast-grep.github.io/">ast-grep</a> CLI. A rule's message carries the same code and
     link as the runtime check. Error-severity rules fail the scan; warnings are advice and do not. To
@@ -182,11 +189,11 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
 
   <p>
     Each diagnostic also has a short code such as <code>SB201</code>, printed in brackets before the
-    message. Codes and section ids are stable: a code is never renumbered, reused or removed, so a
-    message copied from a log or an issue keeps resolving. The hundreds digit names the area, and the
-    sections below follow it: 1xx registration and hosts, 2xx <a href="/glossary/#signal">signals</a> and templates, 3xx component
+    message. Codes and section ids are stable: a code is never renumbered or reused, and no released one
+    is removed, so a message copied from a log or an issue keeps resolving. The hundreds digit names the
+    area, and the sections below follow it: 1xx registration and hosts, 2xx <a href="/glossary/#signal">signals</a> and templates, 3xx component
     inputs and events, 4xx widgets, 5xx store data, 6xx performance gates. Each section has two
-    anchors, its code (<code>#SB201</code>) and its name (<code>#bare-signal-read</code>).
+    anchors, its code (<code>#SB201</code>) and its name in words (<code>#bare-signal-read</code>).
   </p>
 
   <table>
@@ -297,10 +304,11 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   </p>
   <p>
     <code>@statebloom/ui</code>, <code>@statebloom/router</code>, <code>@statebloom/devtools</code> and
-    <code>@statebloom/vite-hmr</code> declare <code>@statebloom/view</code> as a peer dependency, so
+    <code>@statebloom/vite-plugin</code> declare <code>@statebloom/view</code> as a peer dependency, so
     your app installs it once and the package manager reports a version outside the peer range at
-    install time. In development builds, when a second copy loads on the same page, StateBloom logs one
-    warning naming both versions. The warning is absent from production bundles.
+    install time. <code>@statebloom/devtools</code> declares <code>@statebloom/store</code> as a peer
+    too. In development builds, when a second copy of <code>@statebloom/view</code> loads on the same
+    page, StateBloom logs one warning naming both versions. The warning is absent from production bundles.
   </p>
   <p>
     <strong>Fix:</strong> make sure your lockfile holds a single <code>@statebloom/view</code>. Find
@@ -334,9 +342,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     A <code>defineView</code> element re-renders when its signals change and drives its reactive controllers. After each update it lets controllers run their <code>hostUpdated()</code> hook, and a
     controller that requests another update there is drained in the same turn. When that drain
-    still has not settled after the iteration cap, StateBloom throws a <code>DefineViewFlushLoopError</code> from the
-    update: there is no defined way to recover from a synchronous loop that never stops, so it fails
-    loudly instead of freezing the tab. The cause is almost always a controller that calls
+    still has not settled after the iteration cap, the update fails with a
+    <code>DefineViewFlushLoopError</code> instead of freezing the tab. The element
+    <a href="#render-error-contained">contains the error</a> and shows its fallback. The cause is almost always a controller that calls
     <code>requestUpdate()</code> unconditionally, so every update causes the next one.
   </p>
   <CodeBlock lang="ts" code={flushLoop} />
@@ -372,6 +380,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     (see <a href="/content-projection/">content projection</a>). The mount function needs a working callback.
   </p>
 
+  <h3 id="render-error-contained"><span id="SB107"></span>Render error contained in its element <code class="diag-code">{codeOf('render-error-contained')}</code></h3>
+
+  <p>
+    <code>template()</code> or <code>state()</code> of a <code>defineView</code> element threw, or a controller
+    during an update. The element shows its <code>fallback</code>, or nothing, and the write that caused the
+    update returned as usual. The message names the tag, and the error follows it with its stack. Every build
+    reports it, production included, and so does <code>onRenderError()</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> correct what threw, or handle the data the template cannot show, such as a missing
+    value. Give the component a <a href="/defining-components/#errors"><code>fallback</code></a> for what the
+    user sees until the next change of what the template read.
+  </p>
+
   <h2 id="signals-and-templates">Signals and templates</h2>
 
   <h3 id="bare-signal-read"><span id="SB201"></span>Bare signal read in a template interpolation <code class="diag-code">{codeOf('bare-signal-read')}</code></h3>
@@ -380,13 +402,13 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     A StateBloom signal is a callable reactive cell: <code>count()</code> reads its value (and
     subscribes when read inside an <a href="/glossary/#effect">effect</a> or <a href="/glossary/#computed">computed</a>), and <code>count.set(v)</code> writes it. If
     you are used to React, Vue or Svelte, you may write <code>{'${count}'}</code> in an
-    <code>html</code> template. That inserts the signal function without reading its value, and TypeScript does not
+    <code>html</code> template. That inserts the signal function without reading its value, and <code>tsc</code> does not
     report it, because a template interpolation accepts almost any type.
   </p>
   <CodeBlock lang="ts" code={bareSignal} />
   <p>
     In development builds, converting a signal to a string throws a
-    <code>SignalStringifiedError</code> that names the signal (when it has a debug name) and tells you
+    <code>BareSignalReadError</code> that names the signal (when it has a debug name) and tells you
     to call it. This covers text and attribute interpolations, <code>String(count)</code> and string
     template literals. Property, event and boolean bindings never convert to a string, so passing a
     signal there is fine. Production builds skip the check.
@@ -399,7 +421,10 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     The lint rule <code>bare-signal-read</code> (error) reports the same mistake before the code runs,
     when the interpolated name is declared from <code>signal()</code> or <code>computed()</code> in an
     enclosing scope or in a <code>defineView</code> <code>state</code> object. A signal that reaches
-    the template any other way is left to the runtime check.
+    the template any other way, such as an import or a prop, is reported by
+    <code>statebloom-template-check</code>, which reads the types: see
+    <a href="/editor-support/">Editor support</a>. A project created with <code>create-statebloom</code>
+    runs both in <code>npm run lint</code>.
   </p>
 
   <h3 id="inert-key-attribute"><span id="SB202"></span>Inert <code>key=</code> attribute in an <code>html</code> template <code class="diag-code">{codeOf('inert-key-attribute')}</code></h3>
@@ -463,8 +488,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     Signals, computeds and effects form a graph that StateBloom settles in order. A
     <code>ReactiveCycleError</code> means a reaction touched itself while it was running: an
     <code>effect()</code> that writes a signal it also reads, a <code>computed()</code> that reads
-    itself (directly, or through other computeds), a <code>reducerSignal</code> whose reducer
-    dispatches from inside its own <code>apply()</code>, or two effects that keep writing each other's
+    itself (directly, or through other computeds), or two effects that keep writing each other's
     inputs so the graph is still unsettled after 10,000 rounds. The graph has no defined result for any
     of these, so it throws instead of running once silently or overflowing the stack. The error is
     thrown in every build.
@@ -639,7 +663,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     value either step rejects is a defect in the markup. A published element such as
     <code>&lt;sb-button&gt;</code> uses its default, and development builds log this diagnostic with the
     values it accepts. An element made with <code>defineView</code> is stricter: in development and test builds it
-    throws a <code>DefineViewInvalidAttributeError</code> naming the tag, attribute and value. In
+    throws a <code>InvalidAttributeValueError</code> naming the tag, attribute and value. In
     production it logs this diagnostic and falls back to the prop's declared default.
   </p>
   <CodeBlock lang="html" code={invalidAttr} />
@@ -812,7 +836,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     A dialog, menu, popover or tooltip owes its users focus trapping and return, Escape and
     outside-click dismissal, scroll locking, stacking and the matching ARIA. StateBloom ships these:
-    <code>dialog()</code>, <code>alertDialog()</code> and <code>drawer()</code> in
+    <code>openDialog()</code>, <code>openAlertDialog()</code> and <code>openDrawer()</code> in
     <code>@statebloom/ui</code>, and <code>&lt;sb-popover&gt;</code>, <code>&lt;sb-menu&gt;</code>,
     <code>&lt;sb-context-menu&gt;</code>, <code>&lt;sb-menubar&gt;</code>,
     <code>&lt;sb-tooltip&gt;</code>, <code>&lt;sb-select&gt;</code>, <code>&lt;sb-combobox&gt;</code>
@@ -965,12 +989,60 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   </p>
   <CodeBlock lang="ts" code={formNoValidate} />
 
+  <h3 id="pinned-column-order"><span id="SB413"></span>Pinned column after others <code class="diag-code">{codeOf('pinned-column-order')}</code></h3>
+
+  <p>
+    A list or table has a column with <code>pinned: true</code> after one that is not pinned. Only the pinned
+    columns that come first stay in view, so this one scrolls away with the others. The grid does not move a
+    column itself: the declared order is the one the keyboard and a screen reader follow. Development builds
+    warn once per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> declare the pinned columns before all others.
+  </p>
+  <CodeBlock lang="ts" code={pinnedColumns} />
+
+  <h3 id="shortcut-setup"><span id="SB414"></span>Shortcut that cannot work <code class="diag-code">{codeOf('shortcut-setup')}</code></h3>
+
+  <p>
+    <code>bindShortcuts()</code> got a shortcut that never runs. Its <code>keys</code> cannot be read, or another
+    shortcut of the same scope answers first. That is one with the same keys, on one platform at least, or one
+    whose keys begin a sequence: with <code>g</code> and <code>g i</code>, pressing G runs the first. Development
+    builds report each case once.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the keys as in <a href="/shortcuts/#keys"><code>mod+shift+k</code>, <code>g i</code>
+    or <code>?</code></a>, give one of the two other keys, or give one the <code>scope</code> of an element.
+  </p>
+
+  <h3 id="missing-stylesheet"><span id="SB415"></span>Stylesheet of the components is missing <code class="diag-code">{codeOf('missing-stylesheet')}</code></h3>
+
+  <p>
+    Components of <code>@statebloom/ui</code> are on the page, and their styles are not, so they show as bare
+    controls. Development builds check this once per page, after it has loaded. The message says which part is
+    missing. Only a browser can tell: <code>npm run verify -- --browser</code> fails on it, and the steps that run in
+    happy-dom say nothing.
+  </p>
+  <p>
+    <strong>Fix, without Tailwind:</strong> load <code>@statebloom/ui/styles.css</code>, with an import or a
+    <code>&lt;link&gt;</code>.
+  </p>
+  <p>
+    <strong>Fix, with Tailwind:</strong> Tailwind does not read <code>node_modules</code>, so its CSS file needs
+    these three lines. The paths start at that file:
+  </p>
+  <CodeBlock lang="css" code={tailwindEntry} />
+  <p>
+    <strong>Styles of your own:</strong> if your application styles the elements itself, switch the check off in
+    its stylesheet with <code>{':root { --sb-styles: own }'}</code>.
+  </p>
+
   <h2 id="store-data">Store data</h2>
 
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>
 
   <p>
-    A <code>@statebloom/local-first</code> store is generic over its value type, so
+    A <code>@statebloom/store</code> store is generic over its value type, so
     <code>store.project(id)</code> is already typed. Casting a read to <code>any</code>, or assigning
     it to a variable typed <code>any</code>, turns off every check after it, which is where a renamed
     or dropped field would have been caught. The lint rule <code>store-data-any-cast</code> (error)
@@ -1003,7 +1075,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <code>grid-key-handler</code>, times the synchronous key handler of a
     <code>createVirtualList</code> or <code>createTable</code> grid and stops before the browser
     paints; <code>observeInputLatency()</code> measures input to paint. The gate never throws in any
-    mode: its time includes your <code>onActivate</code>, <code>onSelect</code>,
+    mode: its time includes your <code>onRowActivate</code>, <code>onCursorChange</code>,
     <code>onSelectionChange</code> and <code>onPreview</code> callbacks, so a development build
     prints the first overrun of each list as a <code>console.warn</code> instead.
   </p>

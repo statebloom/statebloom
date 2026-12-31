@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import {
-  type Column,
+  type VirtualListColumn,
   type VirtualList,
   type VirtualListOptions,
   createVirtualList,
@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  currentList?.destroy();
+  currentList?.dispose();
   currentList = undefined;
   container?.remove();
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
@@ -79,7 +79,7 @@ function mkRows(n: number): Row[] {
 }
 
 const reset = (rows: Row[]): ProjectionDelta<Row> => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start: 0, count: rows.length },
 });
 
@@ -91,7 +91,7 @@ function mount(initialHeight: number, extra: Partial<VirtualListOptions<Row>> = 
   Object.defineProperty(container, 'clientHeight', { configurable: true, get: () => height });
   document.body.append(container);
   const idCell = vi.fn((r: Row) => r.id);
-  const columns: Column<Row>[] = [{ key: 'id', cell: idCell }];
+  const columns: VirtualListColumn<Row>[] = [{ key: 'id', cell: idCell }];
   const list = createVirtualList<Row>({
     container,
     rowHeight: ROW_H,
@@ -155,7 +155,7 @@ describe('VirtualList — container resize', () => {
     const observer = StubResizeObserver.instances[0];
     expect(observer?.targets.has(container)).toBe(true);
 
-    list.destroy();
+    list.dispose();
     currentList = undefined;
     expect(observer?.disconnected).toBe(true);
   });
@@ -231,7 +231,7 @@ describe('VirtualList — container resize', () => {
     height = 600;
     container.dispatchEvent(new Event('scroll'));
     expect(visibleRanks()).toEqual(range(0, 34));
-    expect(() => list.destroy()).not.toThrow();
+    expect(() => list.dispose()).not.toThrow();
     currentList = undefined;
   });
 

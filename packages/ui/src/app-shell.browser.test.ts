@@ -342,8 +342,9 @@ describe.each<[string, BrowserType]>([
       await page.keyboard.press(TAB);
       expect((await look(page)).focus).toBe('Home');
       await page.keyboard.press('Escape');
-      await expanded(page).toBe('false');
-      expect(await look(page)).toMatchObject({ focus: 'toggle', nav: null });
+      await expect
+        .poll(() => look(page))
+        .toMatchObject({ expanded: 'false', focus: 'toggle', nav: null });
 
       // Escape with the focus still on the button.
       await openPanel(page);
@@ -419,11 +420,11 @@ describe.each<[string, BrowserType]>([
       };
       await openPanel(page);
       await walk();
-      expect(await lastInView()).toBe(true);
+      await expect.poll(lastInView).toBe(true);
       await page.keyboard.press('Escape');
       await resize(page, WIDE);
       await walk();
-      expect(await lastInView()).toBe(true);
+      await expect.poll(lastInView).toBe(true);
       await page.context().close();
     });
 

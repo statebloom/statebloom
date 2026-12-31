@@ -1,6 +1,9 @@
 // The React samples of the component pages, one for each gallery section with a typed factory
 // (site/scripts/gen-component-pages.mjs reads the marked blocks). samples.test.ts mounts them all.
 // What a sample takes from the application is declared first, as stand-ins.
+import type {} from '@statebloom/ui/jsx/react';
+import type {} from '@statebloom/view/jsx/react';
+
 /** What the samples told their application, in order. */
 export const told: unknown[] = [];
 const save = (value: unknown) => void told.push(value);
@@ -37,6 +40,9 @@ const parse = (draft: unknown) => ({ data: draft, success: true as const });
 const rejects: never[] = [];
 const store = { acknowledgeReject: () => {} };
 const reapply = () => {};
+const conflicts: never[] = [];
+const conflictStore = { clearConflict: () => {} };
+const keepMine = () => {};
 const series = [3, 5, 4, 8, 9];
 const columns = [{ cell: (row: typeof task) => row.title, header: 'Task', key: 'title' }];
 const tasks = [task];
@@ -188,10 +194,10 @@ export const DeclarativeForm = () => (
 
 export const Dialog = () => (
   // docgen-example:start dialog
-  <sb-overlay
+  <sb-dialog
     body="This removes its tasks too."
     heading="Delete the project?"
-    onoverlay-close={() => setAsking(false)}
+    ondialog-close={() => setAsking(false)}
     open={asking}
   />
   // docgen-example:end dialog
@@ -199,10 +205,10 @@ export const Dialog = () => (
 
 export const Drawer = () => (
   // docgen-example:start drawer
-  <sb-overlay
+  <sb-dialog
     body="No filters yet."
     heading="Filters"
-    onoverlay-close={() => setFiltering(false)}
+    ondialog-close={() => setFiltering(false)}
     open={filtering}
     placement="inline-end"
   />
@@ -211,7 +217,11 @@ export const Drawer = () => (
 
 export const EmptyState = () => (
   // docgen-example:start empty-state
-  <sb-empty-state description="Invite someone to start." heading="No members yet" />
+  <sb-empty-state
+    description="Invite someone to start."
+    heading="No members yet"
+    headingLevel={2}
+  />
   // docgen-example:end empty-state
 );
 
@@ -221,10 +231,10 @@ export const ErrorState = () => (
   // docgen-example:end error-state
 );
 
-export const InputOtp = () => (
-  // docgen-example:start input-otp
-  <sb-input-otp label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
-  // docgen-example:end input-otp
+export const OtpInput = () => (
+  // docgen-example:start otp-input
+  <sb-otp-input label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
+  // docgen-example:end otp-input
 );
 
 export const FileInput = () => (
@@ -287,6 +297,12 @@ export const Progress = () => (
   // docgen-example:start progress
   <sb-progress label="Uploading" value={percent} />
   // docgen-example:end progress
+);
+
+export const ConflictNotice = () => (
+  // docgen-example:start conflict-notice
+  <sb-conflict-notice conflicts={conflicts} keepMine={keepMine} store={conflictStore} />
+  // docgen-example:end conflict-notice
 );
 
 export const RejectNotice = () => (
@@ -376,7 +392,7 @@ export const Tabs = () => (
   // docgen-example:start tabs
   <sb-tabs
     label="Sections"
-    onchange={(event) => setSection(event.currentTarget.value)}
+    ontab-change={(event) => setSection(event.detail.value)}
     tabs={sections}
     value={section}
   />

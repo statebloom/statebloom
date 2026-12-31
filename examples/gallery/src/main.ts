@@ -30,7 +30,7 @@ function tableOfContents(): unknown {
   return GALLERY_GROUPS.map((group) => {
     const members = sections.filter((section) => section.group === group);
     if (members.length === 0) return null;
-    return html`<div class="gallery-toc-group">
+    return html`<div>
       <h3>${group}</h3>
       <ul>
         ${members.map((section) => html`<li><a href=${`#${section.id}`}>${section.title}</a></li>`)}

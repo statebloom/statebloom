@@ -1,0 +1,19 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check:types": "tsc --noEmit",
+    "verify": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@awesome.me/webawesome": "3.16.0",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.3.7"
+  }
+}

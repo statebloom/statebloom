@@ -34,14 +34,14 @@ import { announcesContent } from './announce-content.js';
 import { button } from './button.js';
 import { calloutGlyph } from './callout-icons.js';
 import { cn } from './cn.js';
-import type { EmptyStateHeadingLevel } from './emptyState.js';
+import type { EmptyStateHeadingLevel } from './empty-state.js';
 import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 import type { CalloutMessages } from './messages.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
 const calloutText: MessageSource<CalloutMessages> = /* @__PURE__ */ messageSource({
   callout: {
-    destructive: 'Error',
+    danger: 'Error',
     dismiss: 'Dismiss',
     info: 'Information',
     neutral: 'Note',
@@ -53,7 +53,7 @@ const calloutText: MessageSource<CalloutMessages> = /* @__PURE__ */ messageSourc
 /** What `<sb-callout>` takes: its attributes, its properties, its event and the shared options of
  * `callout()`. */
 export const calloutDeclaration = /* @__PURE__ */ declareElement({
-  display: 'contents',
+  display: 'sb:contents',
   events: {
     /** The user pressed the close button. Cancel it to keep the callout. */
     dismiss: eventType({ cancelable: true }),
@@ -61,7 +61,7 @@ export const calloutDeclaration = /* @__PURE__ */ declareElement({
   messages: calloutText,
   props: {
     /** Semantic intent. It gives the colours, the icon and the word a screen reader hears. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
     /** The title. An attribute takes text; the property also takes a template or a DOM element. */
     heading: { type: 'string', rich: true },
     /** Text under the title. The property also takes a template or a DOM element. */
@@ -112,16 +112,16 @@ export interface CalloutOptions extends Omit<
 // `overflow-wrap: anywhere` lets a long word break, and lets the flex column shrink below it. A column
 // narrower than its basis takes a row of its own: beside the glyph and the close button, large text in a
 // wide font would leave no room for a button.
-const calloutBase = `relative flex flex-wrap items-start gap-3 border ${INLINE_MESSAGE_CLASS} [overflow-wrap:anywhere] print:break-inside-avoid`;
+const calloutBase = `sb:relative sb:flex sb:flex-wrap sb:items-start sb:gap-3 sb:border ${INLINE_MESSAGE_CLASS} sb:[overflow-wrap:anywhere] sb:print:break-inside-avoid`;
 
 // The families of `badge()` and `card()`, with the border styles that tell the tones apart where the
 // colours are gone.
 const calloutTones: Record<CalloutTone, string> = {
-  neutral: `border-border-control bg-neutral-soft text-neutral-soft-text ${TONE_FORCED_COLORS_CLASS.neutral}`,
-  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
-  success: `border-success-soft-border bg-success-soft text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
-  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  neutral: `sb:border-border-control sb:bg-neutral-soft sb:text-neutral-soft-text ${TONE_FORCED_COLORS_CLASS.neutral}`,
+  info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
+  success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
+  warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger}`,
 };
 
 /** Compose the resolved class string for a callout's box (exported for callers and tests). */
@@ -138,7 +138,7 @@ function calloutHeading(
   level: EmptyStateHeadingLevel | undefined,
   title: ElementContent
 ): TemplateResult {
-  const classes = 'm-0 text-sm font-semibold';
+  const classes = 'sb:m-0 sb:text-sm sb:font-semibold';
   switch (level) {
     case 2:
       return html`<h2 class=${classes} data-callout-text>${title}</h2>`;
@@ -202,19 +202,21 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
       ${ref(this.announce ? announcesContent(ANNOUNCED_PARTS) : undefined)}
     >
       ${calloutGlyph(tone)}
-      <div class="min-w-0 grow basis-24">
-        <span class="sr-only" data-callout-text>${messages[tone]}</span>
+      <div class="sb:min-w-0 sb:grow sb:basis-24">
+        <span class="sb:sr-only" data-callout-text>${messages[tone]}</span>
         ${calloutHeading(this.headingLevel as EmptyStateHeadingLevel | undefined, this.heading!)}
         ${
           this.description
-            ? html`<div class="mt-1" data-callout-text>${this.description}</div>`
+            ? html`<div class="sb:mt-1" data-callout-text>${this.description}</div>`
             : nothing
         }
         ${
           // An inline box: the underline that marks some tones in forced colors stops at it, so the
           // buttons do not look like links.
           action
-            ? html`<div class="mt-3 inline-flex w-full flex-wrap items-center gap-2 align-top">
+            ? html`<div
+                class="sb:mt-3 sb:inline-flex sb:w-full sb:flex-wrap sb:items-center sb:gap-2 sb:align-top"
+              >
                 ${action}
               </div>`
             : nothing
@@ -224,7 +226,7 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
         this.dismissible
           ? button(
               {
-                class: 'ms-auto shrink-0 print:hidden',
+                class: 'sb:ms-auto sb:shrink-0 sb:print:hidden',
                 label: messages.dismiss,
                 onClick: this.#dismiss,
                 size: 'sm',

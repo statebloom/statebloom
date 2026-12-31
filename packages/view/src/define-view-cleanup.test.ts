@@ -1,17 +1,18 @@
-// defineView component-owned lifecycle cleanup (`host.addDisposer`).
+// defineView component-owned lifecycle cleanup (`host.addDisposer`, and the effects `state()` creates).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html } from 'lit-html';
+import type { DefineViewHost } from './define-view-types.js';
 import type { ReactiveControllerHost } from './reactive-controller.js';
-import { computed, effect, onCleanup, signal } from './signals.js';
+import { computed, effect, onCleanup, signal, unowned, type Dispose } from './signals.js';
 import { defineView } from './define-view.js';
 import { createAsyncResource } from './async-resource.js';
 import { render } from './render.js';
 import { keyedRepeat } from './template-directives.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
@@ -46,8 +47,8 @@ function captureMicrotasks(): { readonly restore: () => void; readonly run: () =
 afterEach(cleanup);
 
 // Component-owned lifecycle cleanup. `host.addDisposer(dispose)` gives a `state()` factory a place
-// to register raw disposables (an `effect()` call, a `setInterval`, an `AsyncResource.dispose`)
-// without a one-off `ReactiveController`. Ownership-interval semantics (see the comment on
+// to register raw disposables (a `setInterval`, an `AsyncResource.dispose`) without a one-off
+// `ReactiveController`. Ownership-interval semantics (see the comment on
 // `DefinedView.addDisposer` in define-view-element.ts): registered work is scoped to the element's
 // overall lifetime, not each connect/disconnect cycle. It runs once the element has been removed and
 // not reconnected by the end of that microtask (a move is not a removal), and that is terminal (a
@@ -174,7 +175,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
     expect(disposed).toBe(1); // no new disposer was ever registered, so nothing new to run
   });
 
-  it('tears down disposers registered before state() throws, then still propagates the error (failed setup)', () => {
+  it('tears down disposers registered before state() throws (failed setup)', () => {
     const tag = freshTag();
     let disposed = 0;
     defineView({
@@ -317,7 +318,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
   });
 
   it('an HMR rebuild tears down the old generation of disposers exactly once and does not leak the new one (AC4)', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       let generation1Disposed = 0;
@@ -338,7 +339,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       mountElement(el, { parent: document.body });
       expect(generation1Disposed).toBe(0);
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts(2)).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts(2)).kind).toBe('swapped');
       // The old generation's disposer ran exactly once as part of the swap's teardown, before the new
       // generation registered its own: never left dangling, never double-run.
       expect(generation1Disposed).toBe(1);
@@ -349,12 +350,12 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       expect(generation1Disposed).toBe(1); // unchanged: no double-dispose across the HMR swap
       expect(generation2Disposed).toBe(1);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
   it('an HMR swap after a removal and a reconnect registers the new generation instead of running it immediately', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const disposed: string[] = [];
@@ -375,7 +376,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
 
       // A plain append: `mountElement` already tracks this fixture.
       document.body.append(el);
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       await settleTeardown();
       expect(disposed).toEqual(['gen1']); // gen2 waits while the element stays connected
 
@@ -383,7 +384,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       await settleTeardown();
       expect(disposed).toEqual(['gen1', 'gen2']); // and runs once, at the removal
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
@@ -454,7 +455,7 @@ describe('defineView — component-owned lifecycle cleanup', () => {
   });
 
   it('a throwing teardown stage still drops the instance from HMR tracking', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const makeOpts = () => ({
@@ -478,16 +479,16 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       );
 
       // The instance left HMR tracking, so the swap does not refresh a disconnected element.
-      const result = applyDefineViewHotUpdate(tag, makeOpts());
+      const result = applyDefineViewHmrUpdate(tag, makeOpts());
       expect(result.kind).toBe('swapped');
       if (result.kind === 'swapped') expect(result.instances).toBe(0);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
   it('a throwing controller during an HMR teardown still clears controllers and runs the old disposers', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const ran: string[] = [];
@@ -514,12 +515,12 @@ describe('defineView — component-owned lifecycle cleanup', () => {
       mountElement(el, { parent: document.body });
 
       // The swap's teardown fails (recovered to a full reload by the apply seam),
-      const result = applyDefineViewHotUpdate(tag, makeOpts(2));
+      const result = applyDefineViewHmrUpdate(tag, makeOpts(2));
       expect(result.kind).toBe('reload');
       // but only after the old generation's disposer ran.
       expect(ran).toEqual(['gen1']);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
@@ -560,6 +561,126 @@ describe('defineView — component-owned lifecycle cleanup', () => {
     expect(ran).toEqual(['controller']);
     await settleTeardown();
     expect(ran).toEqual(['controller', 'disposer']);
+  });
+});
+
+// `state()` owns the effects it creates (ADR-0045 §7). `price` stands for a store: it outlives every element.
+describe('defineView — effects created by state()', () => {
+  /** An element whose `state()` runs `setUp`, and the values its effects saw. `watch` is the effect. */
+  function show(setUp: (watch: () => Dispose, host: DefineViewHost) => void) {
+    const price = signal(1);
+    const seen: number[] = [];
+    const watch = (): Dispose =>
+      effect(() => {
+        seen.push(price());
+      });
+    const tag = freshTag();
+    defineView({
+      tag,
+      state: (_inputs, host) => setUp(watch, host),
+      template: () => html`<i>x</i>`,
+    });
+    const el = document.createElement(tag);
+    return { connect: () => mountElement(el, { parent: document.body }), el, price, seen };
+  }
+
+  it('stop when the element is removed, and do not start again when it comes back', async () => {
+    const { connect, el, price, seen } = show((watch) => void watch());
+    connect();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+
+    el.remove();
+    await settleTeardown();
+    price.set(3);
+    expect(seen).toEqual([1, 2]);
+
+    document.body.append(el);
+    price.set(4);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it('go on after a move within one microtask, and still stop at the removal', async () => {
+    const { connect, el, price, seen } = show((watch) => void watch());
+    connect();
+    const section = document.createElement('section');
+    mountElement(section, { parent: document.body });
+    section.append(el);
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+
+    el.remove();
+    await settleTeardown();
+    price.set(3);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it('go on after the removal when they were created in unowned()', async () => {
+    let stop: Dispose | undefined;
+    const { connect, el, price, seen } = show((watch) => {
+      stop = unowned(watch);
+    });
+    connect();
+    el.remove();
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 2]);
+    stop!();
+  });
+
+  it('include those a controller creates in its constructor, and not those of hostConnected', async () => {
+    let stop: Dispose | undefined;
+    const { connect, el, price, seen } = show((watch, host) => {
+      class Watcher {
+        constructor() {
+          watch();
+          host.addController(this);
+        }
+        hostConnected(): void {
+          stop = watch();
+        }
+      }
+      new Watcher();
+    });
+    connect();
+    expect(seen).toEqual([1, 1]);
+    el.remove();
+    await settleTeardown();
+    price.set(2);
+    expect(seen).toEqual([1, 1, 2]); // the controller did not stop its own
+    stop!();
+  });
+
+  it('may be stopped by their author, or registered with addDisposer too', async () => {
+    let cleanups = 0;
+    const { connect, el } = show((watch, host) => {
+      watch()();
+      host.addDisposer(
+        effect(() => () => {
+          cleanups += 1;
+        })
+      );
+    });
+    connect();
+    const microtasks = captureMicrotasks();
+    try {
+      el.remove();
+      expect(microtasks.run).not.toThrow();
+    } finally {
+      microtasks.restore();
+    }
+    expect(cleanups).toBe(1);
+  });
+
+  it('stop when state() throws', () => {
+    const { connect, price, seen } = show((watch) => {
+      watch();
+      throw new Error('not ready');
+    });
+    expect(() => surfaceReactionErrors(connect)).toThrow('not ready');
+    price.set(2);
+    expect(seen).toEqual([1]);
   });
 });
 
@@ -669,7 +790,7 @@ describe('defineView — addDisposer work survives a DOM move', () => {
   });
 
   it('an HMR swap after a move registers the new generation instead of running it immediately', async () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const disposed: string[] = [];
@@ -692,13 +813,13 @@ describe('defineView — addDisposer work survives a DOM move', () => {
       await settleTeardown();
       expect(disposed).toEqual([]);
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       expect(disposed).toEqual(['gen1']); // gen2 registered, not run at registration time
       el.remove();
       await settleTeardown();
       expect(disposed).toEqual(['gen1', 'gen2']);
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 

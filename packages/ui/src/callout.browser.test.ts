@@ -28,7 +28,7 @@ vi.setConfig({ testTimeout: scaled(60_000) });
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const TONES = ['neutral', 'info', 'success', 'warning', 'destructive'];
+const TONES = ['neutral', 'info', 'success', 'warning', 'danger'];
 const THEMES = [
   'light',
   'dark',
@@ -261,7 +261,7 @@ describe.each<[string, BrowserType]>([
       const page = await open(path, { viewport: { width: 320, height: 700 } });
       const measured = await page.evaluate(() => {
         const box = document.querySelector('[data-tone]')!.getBoundingClientRect();
-        const outside = [...document.querySelectorAll('[data-tone] *:not(.sr-only)')]
+        const outside = [...document.querySelectorAll(String.raw`[data-tone] *:not(.sb\:sr-only)`)]
           // A `display: contents` wrapper has no box.
           .filter((el) => el.getClientRects().length > 0)
           .map((el) => el.getBoundingClientRect())

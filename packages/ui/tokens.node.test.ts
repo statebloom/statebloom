@@ -19,11 +19,11 @@ const tokensJson = readFileSync(new URL('./tokens.json', import.meta.url), 'utf8
 const tokensCss = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 
 describe('tokens.css generation', () => {
-  it('names a group root from DTCG $root, so tools and tokens.css agree on `destructive`', () => {
+  it('names a group root from DTCG $root, so tools and tokens.css agree on `danger`', () => {
     const tokens = JSON.parse(tokensJson);
-    expect(Object.keys(tokens.destructive)).not.toContain('DEFAULT');
+    expect(Object.keys(tokens.danger)).not.toContain('DEFAULT');
     expect(flattenTokens(tokens)).toContainEqual(
-      expect.objectContaining({ path: 'destructive.$root', name: 'destructive' })
+      expect.objectContaining({ path: 'danger.$root', name: 'danger' })
     );
   });
 
@@ -34,9 +34,9 @@ describe('tokens.css generation', () => {
   });
 
   it('every token is in the tables of the Tokens page, with its default', () => {
-    // guides/design_system_tokens.md is the source of the page.
+    // guides/design-system-tokens.md is the source of the page.
     const guide = readFileSync(
-      new URL('../../guides/design_system_tokens.md', import.meta.url),
+      new URL('../../guides/design-system-tokens.md', import.meta.url),
       'utf8'
     );
     const section = guide.slice(guide.indexOf('## Every token, by group'));

@@ -1,4 +1,4 @@
-// Test-only helper for the `*.browser.test.ts` files of `view`, `ui` and `local-first`: serves a page
+// Test-only helper for the `*.browser.test.ts` files of `view`, `ui` and `store`: serves a page
 // from a loopback origin under the policy of `content-security-policy.ts`, and fails the file when a
 // browser reports a violation. WebKit sends no report from a worker. The other packages import the compiled file from this package's
 // `dist`. The `.test.` in the name keeps it out of the published package, and the name does not match
@@ -33,6 +33,11 @@ interface ViolationReport {
 }
 
 export interface PolicyPage {
+  /**
+   * Adds a page that links `sheets`, in this order, before its `</head>`, and returns its address. For
+   * a file whose tests differ in markup and styles.
+   */
+  add: (markup: string, sheets?: readonly string[]) => string;
   /** Stops the server. Rejects when a browser reported a violation. Close the browser first. */
   close: () => Promise<void>;
   /** The address of the page at `/`. */
@@ -56,6 +61,8 @@ export async function servePolicyPage(
   { deliberate = () => false, handle, policy = () => PAGE_POLICY }: PolicyPageOptions = {}
 ): Promise<PolicyPage> {
   const violations: string[] = [];
+  const added = new Map<string, string>();
+  const sheetPaths = new Map<string, string>();
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
@@ -71,7 +78,7 @@ export async function servePolicyPage(
       return;
     }
     if (handle?.(url, (body) => res.end(body), req) === true) return;
-    const body = files[path];
+    const body = added.get(path) ?? files[path];
     const directives = policy(path);
     if (directives !== undefined) {
       res.setHeader(
@@ -87,7 +94,20 @@ export async function servePolicyPage(
   const listening = Promise.withResolvers<void>();
   server.listen(0, '127.0.0.1', listening.resolve);
   await listening.promise;
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
+    add(markup, sheets = []) {
+      if (!markup.includes('</head>')) throw new Error('the markup of a page has no </head>');
+      const links = sheets.map((sheet) => {
+        const path = sheetPaths.get(sheet) ?? `/added-${added.size}.css`;
+        sheetPaths.set(sheet, path);
+        added.set(path, sheet);
+        return `<link rel="stylesheet" href="${path}">`;
+      });
+      const path = `/added-${added.size}.html`;
+      added.set(path, markup.replace('</head>', `${links.join('')}</head>`));
+      return origin + path;
+    },
     async close() {
       const closed = Promise.withResolvers<void>();
       server.close(() => closed.resolve());
@@ -97,7 +117,7 @@ export async function servePolicyPage(
         throw new Error(`Content-Security-Policy violations:\n${broken.join('\n')}`);
       }
     },
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    url: `${origin}/`,
     violations: () => violations,
   };
 }

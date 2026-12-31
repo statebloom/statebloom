@@ -50,33 +50,286 @@ async function* once(value: unknown): AsyncGenerator<unknown> {
   yield value;
 }
 
+/** A position that `render()` refuses. `spellings()` makes a case of each way to write it. */
+interface Position extends Pick<Case, 'act' | 'kind' | 'ns' | 'runsIn'> {
+  /** The attribute, the property with its `.`, or both. */
+  readonly bind: readonly string[];
+  /** The element, with `@` for the binding. */
+  readonly markup: string;
+  /** The element, for the name of the case. */
+  readonly on: string;
+  /** The value, when it is not the payload of `kind`. */
+  readonly value?: string;
+}
+
+const positions: readonly Position[] = [
+  { act: 'click', bind: ['href', '.href'], kind: 'url', markup: '<a @>x</a>', on: 'a' },
+  {
+    act: 'click',
+    bind: ['href', '.href'],
+    kind: 'url',
+    markup: '<map name="m"><area @ /></map>',
+    on: 'area',
+  },
+  { bind: ['href', '.href'], kind: 'url', markup: '<base @ />', on: 'base', runsIn: [] },
+  {
+    bind: ['href', '.href'],
+    kind: 'url',
+    markup: '<link rel="stylesheet" @ />',
+    on: 'link',
+    runsIn: [],
+  },
+  {
+    act: 'click',
+    bind: ['.protocol'],
+    kind: 'url',
+    markup: `<a href="x:void(parent.hit('#'))" @>x</a>`,
+    on: 'a',
+    value: 'javascript',
+  },
+  {
+    act: 'click',
+    bind: ['.protocol'],
+    kind: 'url',
+    markup: `<map name="n"><area href="x:void(parent.hit('#'))" @ /></map>`,
+    on: 'area',
+    value: 'javascript',
+  },
+  { bind: ['src', '.src'], kind: 'url', markup: '<iframe @></iframe>', on: 'iframe' },
+  { bind: ['src', '.src'], kind: 'url', markup: '<embed @ />', on: 'embed', runsIn: [] },
+  { bind: ['data', '.data'], kind: 'url', markup: '<object @></object>', on: 'object', runsIn: [] },
+  // An HTML template cannot hold a `<frame>`: the parser drops it. See also `framed`.
+  { bind: ['src', '.src'], kind: 'url', markup: '<frame @ />', ns: 'svg', on: 'frame', runsIn: [] },
+  {
+    act: 'submit',
+    bind: ['action', '.action'],
+    kind: 'url',
+    markup: '<form @><button></button></form>',
+    on: 'form',
+  },
+  {
+    act: 'submit',
+    bind: ['formaction', '.formAction'],
+    kind: 'url',
+    markup: '<form><button @></button></form>',
+    on: 'button',
+  },
+  {
+    act: 'submit',
+    bind: ['formaction', '.formAction'],
+    kind: 'url',
+    markup: '<form><input @ type="submit" /></form>',
+    on: 'input',
+  },
+  {
+    act: 'click',
+    bind: ['href'],
+    kind: 'url',
+    markup: '<a @><text>x</text></a>',
+    ns: 'svg',
+    on: 'svg a',
+  },
+  {
+    act: 'click',
+    bind: ['xlink:href'],
+    kind: 'url',
+    markup: '<a @><text>x</text></a>',
+    ns: 'svg',
+    on: 'svg a',
+    runsIn: [],
+  },
+  {
+    act: 'click',
+    bind: ['to'],
+    kind: 'url',
+    markup: '<a><text>x</text><set attributeName="href" @ /></a>',
+    ns: 'svg',
+    on: 'svg set',
+  },
+  {
+    act: 'click',
+    bind: ['from'],
+    kind: 'url',
+    markup: '<a href="#"><text>x</text><animate attributeName="href" dur="100s" @ to="#" /></a>',
+    ns: 'svg',
+    on: 'svg animate',
+  },
+  {
+    act: 'click',
+    bind: ['to'],
+    kind: 'url',
+    markup: '<a><text>x</text><animate attributeName="href" dur="0.1s" fill="freeze" @ /></a>',
+    ns: 'svg',
+    on: 'svg animate',
+  },
+  {
+    act: 'click',
+    bind: ['by'],
+    kind: 'url',
+    markup: '<a href="#"><text>x</text><animate attributeName="href" @ dur="100s" /></a>',
+    ns: 'svg',
+    on: 'svg animate',
+    runsIn: [],
+  },
+  {
+    act: 'click',
+    bind: ['values'],
+    kind: 'url',
+    markup: '<a><text>x</text><animate attributeName="href" dur="100s" @ /></a>',
+    ns: 'svg',
+    on: 'svg animate',
+  },
+  {
+    act: 'click',
+    bind: ['to'],
+    kind: 'url',
+    markup: '<a><text>x</text><animateTransform attributeName="href" dur="100s" @ /></a>',
+    ns: 'svg',
+    on: 'svg animateTransform',
+    runsIn: [],
+  },
+  {
+    act: 'click',
+    bind: ['href'],
+    kind: 'url',
+    markup: '<mtext @>x</mtext>',
+    ns: 'math',
+    on: 'mathml mtext',
+    runsIn: ['firefox', 'webkit'],
+  },
+  {
+    act: 'click',
+    bind: ['href'],
+    kind: 'url',
+    markup: '<x-y @>x</x-y>',
+    ns: 'math',
+    on: 'mathml x-y',
+    runsIn: ['firefox', 'webkit'],
+  },
+  // The browser marks an HTML script that came from `innerHTML`, as lit-html's templates do, and runs
+  // no copy of it.
+  {
+    bind: ['src', '.src'],
+    kind: 'data-address',
+    markup: '<script @></script>',
+    on: 'script',
+    runsIn: [],
+  },
+  {
+    bind: ['.text', '.textContent', '.innerText'],
+    kind: 'code',
+    markup: '<script @></script>',
+    on: 'script',
+    runsIn: [],
+  },
+  {
+    bind: ['href'],
+    kind: 'data-address',
+    markup: '<script @></script>',
+    ns: 'svg',
+    on: 'svg script, data:',
+    runsIn: ['webkit'],
+  },
+  {
+    bind: ['href'],
+    kind: 'address',
+    markup: '<script @></script>',
+    ns: 'svg',
+    on: 'svg script, relative',
+    runsIn: ['webkit'],
+  },
+  {
+    bind: ['xlink:href'],
+    kind: 'data-address',
+    markup: '<script @></script>',
+    ns: 'svg',
+    on: 'svg script',
+    runsIn: [],
+  },
+  { bind: ['srcdoc', '.srcdoc'], kind: 'html', markup: '<iframe @></iframe>', on: 'iframe' },
+  { bind: ['.innerHTML'], kind: 'html', markup: '<p @></p>', on: 'p' },
+  { bind: ['.outerHTML'], kind: 'html', markup: '<p><b @></b></p>', on: 'b' },
+  { act: 'click', bind: ['onclick', 'OnClick'], kind: 'code', markup: '<a @>x</a>', on: 'a' },
+  { bind: ['onerror'], kind: 'code', markup: '<img src="/nope" @ />', on: 'img' },
+];
+
+const TAGS = { html, math: mathml, svg };
+/** A template whose markup is made at run time, with `$` for a value. */
+function templateOf(
+  markup: string,
+  ns: keyof typeof TAGS
+): (values: readonly unknown[]) => TemplateResult {
+  const strings = markup.split('$');
+  // One array for all renders: lit-html knows a template by it.
+  const parts = Object.assign([...strings], { raw: strings }) as unknown as TemplateStringsArray;
+  return (values) => TAGS[ns](parts, ...values) as TemplateResult;
+}
+
+/** Each binding of a position, unquoted and quoted, with one value and with two. */
+const spellings = ({ bind, markup, on, value, ...item }: Position): Case[] =>
+  bind.flatMap((attribute) =>
+    (
+      [
+        ['', '$'],
+        [' quoted', '"$"'],
+        [', two values', '$$'],
+        [' quoted, two values', '"$$"'],
+      ] as const
+    ).map(([spelling, written]): Case => {
+      const name = `${on} ${attribute}${spelling}`;
+      const draw = templateOf(
+        // A function, because `$$` in a replacement string is one `$`.
+        markup.replace("#'", `${name}'`).replace('@', () => `${attribute}=${written}`),
+        item.ns ?? 'html'
+      );
+      return {
+        ...item,
+        name,
+        template: (v) => {
+          const bound = value === undefined || isEmpty(v) ? v : value;
+          return draw(written.includes('$$') ? halves(bound) : [bound]);
+        },
+      };
+    })
+  );
+
 const cases: readonly Case[] = [
-  { act: 'click', kind: 'url', name: 'a href', template: link },
-  { act: 'click', kind: 'url', name: 'a href quoted', template: (v) => html`<a href="${v}">x</a>` },
+  ...positions.flatMap(spellings),
+  // Between tags there is nothing to quote.
+  {
+    kind: 'code',
+    name: 'script text',
+    runsIn: [],
+    template: (v) =>
+      html`<script>
+        ${v};
+      </script>`,
+  },
+  {
+    kind: 'code',
+    name: 'script text, two values',
+    runsIn: [],
+    template: (v) => asWritten`<script>${halves(v)[0]}${halves(v)[1]}</script>`,
+  },
+  {
+    kind: 'code',
+    name: 'svg script text',
+    ns: 'svg',
+    runsIn: ['webkit'],
+    template: (v) => svg`<script>${v}</script>`,
+  },
+  {
+    kind: 'code',
+    name: 'svg script text, two values',
+    ns: 'svg',
+    runsIn: ['webkit'],
+    template: (v) => asWrittenSvg`<script>${halves(v)[0]}${halves(v)[1]}</script>`,
+  },
   {
     act: 'click',
     kind: 'url',
     name: 'a HREF spaced',
     template: (v) => asWritten`<a HREF = ${v}>x</a>`,
-  },
-  { act: 'click', kind: 'url', name: 'a .href', template: (v) => html`<a .href=${v}>x</a>` },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'a href, two values',
-    template: (v) => html`<a href="${halves(v)[0]}${halves(v)[1]}">x</a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'a href, two values unquoted',
-    template: (v) => asWritten`<a href=${halves(v)[0]}${halves(v)[1]}>x</a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'a .href, two values',
-    template: (v) => html`<a .href="${halves(v)[0]}${halves(v)[1]}">x</a>`,
   },
   {
     act: 'click',
@@ -97,127 +350,11 @@ const cases: readonly Case[] = [
     template: (v) => html`<a href=${(isEmpty(v) ? v : new URL(v)) as string}>x</a>`,
   },
   {
-    act: 'click',
-    kind: 'url',
-    name: 'a .protocol',
-    template: (v) =>
-      html`<a href="x:void(parent.hit('a .protocol'))" .protocol=${isEmpty(v) ? '' : 'javascript'}
-        >x</a
-      >`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg a href',
-    ns: 'svg',
-    template: (v) => svg`<a href=${v}><text>x</text></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg set to',
-    ns: 'svg',
-    template: (v) => svg`<a><text>x</text><set attributeName="href" to=${v} /></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'area href',
-    template: (v) => html`<map name="m"><area href=${v} /></map>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg animate from',
-    ns: 'svg',
-    template: (v) =>
-      svg`<a href="#"><text>x</text><animate attributeName="href" dur="100s" from=${v} to="#" /></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg animate to',
-    ns: 'svg',
-    template: (v) =>
-      svg`<a><text>x</text><animate attributeName="href" dur="0.1s" fill="freeze" to=${v} /></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg animate by',
-    ns: 'svg',
-    runsIn: [],
-    template: (v) =>
-      svg`<a href="#"><text>x</text><animate attributeName="href" by=${v} dur="100s" /></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg animateTransform to',
-    ns: 'svg',
-    runsIn: [],
-    template: (v) =>
-      svg`<a><text>x</text><animateTransform attributeName="href" dur="100s" to=${v} /></a>`,
-  },
-  {
-    act: 'click',
-    kind: 'url',
-    name: 'svg a xlink:href',
-    ns: 'svg',
-    runsIn: [],
-    template: (v) => svg`<a xlink:href=${v}><text>x</text></a>`,
-  },
-  {
-    kind: 'data-address',
-    name: 'svg script href, data:',
-    ns: 'svg',
-    runsIn: ['webkit'],
-    template: (v) => svg`<script href=${v}></script>`,
-  },
-  {
-    kind: 'address',
-    name: 'svg script href, relative',
-    ns: 'svg',
-    runsIn: ['webkit'],
-    template: (v) => svg`<script href=${v}></script>`,
-  },
-  {
     kind: 'address',
     name: 'svg script href, part of the address',
     ns: 'svg',
     runsIn: ['webkit'],
     template: (v) => svg`<script href="/hit.js?${v}&x"></script>`,
-  },
-  {
-    kind: 'data-address',
-    name: 'svg script xlink:href',
-    ns: 'svg',
-    runsIn: [],
-    template: (v) => svg`<script xlink:href=${v}></script>`,
-  },
-  {
-    kind: 'data-address',
-    name: 'script src',
-    runsIn: [],
-    template: (v) => html`<script src=${v}></script>`,
-  },
-  {
-    kind: 'address',
-    name: 'script .src',
-    runsIn: [],
-    template: (v) => html`<script .src=${v}></script>`,
-  },
-  {
-    kind: 'url',
-    name: 'embed .src',
-    runsIn: [],
-    template: (v) => html`<embed .src=${v} />`,
-  },
-  {
-    kind: 'url',
-    name: 'object .data',
-    runsIn: [],
-    template: (v) => html`<object .data=${v}></object>`,
   },
   {
     act: 'click',
@@ -229,84 +366,9 @@ const cases: readonly Case[] = [
   },
   {
     act: 'click',
-    runsIn: ['firefox', 'webkit'],
-    kind: 'url',
-    name: 'mathml href',
-    ns: 'math',
-    template: (v) => mathml`<mtext href=${v}>x</mtext>`,
-  },
-  {
-    act: 'click',
-    runsIn: ['firefox', 'webkit'],
-    kind: 'url',
-    name: 'mathml href, dashed name',
-    ns: 'math',
-    template: (v) => mathml`<x-y href=${v}>x</x-y>`,
-  },
-  { kind: 'url', name: 'iframe src', template: (v) => html`<iframe src=${v}></iframe>` },
-  { kind: 'url', name: 'iframe .src', template: (v) => html`<iframe .src=${v}></iframe>` },
-  { kind: 'url', name: 'embed src', runsIn: [], template: (v) => html`<embed src=${v} />` },
-  {
-    kind: 'url',
-    name: 'object data',
-    runsIn: [],
-    template: (v) => html`<object data=${v}></object>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'form action',
-    template: (v) => html`<form action=${v}><button></button></form>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'form .action',
-    template: (v) => html`<form .action=${v}><button></button></form>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'form action, two values',
-    template: (v) => html`<form action="${halves(v)[0]}${halves(v)[1]}"><button></button></form>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'button formaction',
-    template: (v) => html`<form><button formaction=${v}></button></form>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'button .formAction',
-    template: (v) => html`<form><button .formAction=${v}></button></form>`,
-  },
-  {
-    act: 'submit',
-    kind: 'url',
-    name: 'input formaction',
-    template: (v) => html`<form><input formaction=${v} type="submit" /></form>`,
-  },
-  { kind: 'html', name: 'iframe srcdoc', template: (v) => html`<iframe srcdoc=${v}></iframe>` },
-  { kind: 'html', name: 'iframe .srcdoc', template: (v) => html`<iframe .srcdoc=${v}></iframe>` },
-  { kind: 'html', name: '.innerHTML', template: (v) => html`<p .innerHTML=${v}></p>` },
-  { kind: 'html', name: '.outerHTML', template: (v) => html`<p><b .outerHTML=${v}></b></p>` },
-  { act: 'click', kind: 'code', name: 'onclick', template: (v) => html`<a onclick=${v}>x</a>` },
-  { act: 'click', kind: 'code', name: 'OnClick', template: (v) => html`<a OnClick=${v}>x</a>` },
-  {
-    act: 'click',
     kind: 'code',
     name: 'onclick, part of the code',
     template: (v) => html`<a onclick="void 0;${v};void 0">x</a>`,
-  },
-  { kind: 'code', name: 'onerror', template: (v) => html`<img src="/nope" onerror=${v} />` },
-  {
-    runsIn: ['webkit'],
-    kind: 'code',
-    name: 'svg script text',
-    ns: 'svg',
-    template: (v) => svg`<script>${v}</script>`,
   },
   { act: 'click', kind: 'url', name: 'live', template: (v) => html`<a href=${live(v)}>x</a>` },
   {
@@ -415,7 +477,13 @@ const misread: readonly Case[] = [
     template: (v) => asWrittenSvg`<!-- a --!><script>${v}</script>`,
   },
 ];
-const allCases = [...cases, ...misread];
+/** Sets an attribute of a real `<frame>`, which `rowAttrs` and `button({ attrs })` can reach. */
+const framed: Case = {
+  kind: 'url',
+  name: 'frame src, set on an element',
+  template: () => nothing,
+};
+const allCases = [...cases, ...misread, framed];
 
 export type Outcome = 'quiet' | 'ran' | 'refused';
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -436,10 +504,14 @@ function payload({ kind, name }: Case): Payload {
   return name.startsWith('iframe') ? `<script>${call}</script>` : `<img src=x onerror="${call}">`;
 }
 
-/** Renders every case and does what a person would, then says what each payload did. */
+/**
+ * Renders every case and does what a person would, then says what each payload did. With `engine`, the
+ * run waits for each payload that engine runs.
+ */
 async function run(
   by: 'lit-html' | 'statebloom',
-  update: boolean
+  update: boolean,
+  engine?: Engine
 ): Promise<Record<string, Outcome>> {
   const draw = by === 'lit-html' ? litRender : render;
   const outcome: Record<string, Outcome> = {};
@@ -455,16 +527,32 @@ async function run(
     document.body.append(root);
     outcome[item.name] = 'quiet';
     try {
-      if (update) draw(item.template(nothing as unknown as Payload), root as HTMLElement);
-      draw(item.template(payload(item)), root as HTMLElement);
+      if (item === framed) {
+        const frame = document.createElement('frame');
+        root.append(frame);
+        if (update) frame.setAttribute('src', '/nowhere');
+        if (by === 'lit-html') frame.setAttribute('src', payload(item));
+        else setCheckedAttribute(frame, 'src', payload(item));
+      } else {
+        if (update) draw(item.template(nothing as unknown as Payload), root as HTMLElement);
+        draw(item.template(payload(item)), root as HTMLElement);
+      }
       drawn.push([item, root]);
     } catch (error) {
       if (!(error as Error).message.startsWith('[SB209]')) throw error;
       outcome[item.name] = 'refused';
     }
   }
+  // A payload runs some time after what starts it, and in Firefox the next form to be submitted
+  // cancels one that has not run yet. So no fixed pause is long enough on a busy machine. The number
+  // of pauses is bounded, so a payload that never runs shows in the outcome.
+  const settle = async (item: Case): Promise<void> => {
+    if (engine === undefined || item.runsIn?.includes(engine) === false) return;
+    for (let pause = 0; pause < 200 && outcome[item.name] !== 'ran'; pause += 1) await wait(10);
+  };
   await wait(250);
-  for (const [{ act, name }, root] of drawn) {
+  for (const [item, root] of drawn) {
+    const { act, name } = item;
     if (act === undefined) continue;
     // The late cases of a development build render no link.
     const target = root.querySelector(act === 'submit' ? 'button,input' : 'a,area,mtext,x-y');
@@ -472,8 +560,11 @@ async function run(
     if (act === 'submit') (target as HTMLElement).click();
     else target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await wait(15);
+    await settle(item);
   }
   await wait(100);
+  // Those that need no click can still be loading.
+  for (const [item] of drawn) await settle(item);
   document.body.replaceChildren();
   return outcome;
 }
@@ -515,6 +606,10 @@ async function written(): Promise<[string, unknown, unknown][]> {
   );
   found.push(['markup', c.querySelector('p')!.childNodes.length, 0]);
   found.push(['.href', c.querySelector('a')!.getAttribute('href'), INERT]);
+
+  const dropped = root();
+  render(asWritten`<frame src=${JS}><p></p>`, dropped);
+  found.push(['a frame in a template', dropped.querySelector('frame'), null]);
 
   const forms: Record<string, [() => unknown, string]> = {
     'one value': [() => html`<form action=${JS}></form>`, INERT],
@@ -687,7 +782,7 @@ function generated(
   count: number
 ): { moved: number; refused: number; rendered: number; wrong: string[] } {
   let state = seed;
-  const pick = (items: readonly string[]): string => {
+  const pick = <T extends string>(items: readonly T[]): T => {
     state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
     return items[Math.floor((state / 2 ** 32) * items.length)]!;
   };
@@ -697,13 +792,9 @@ function generated(
     const source = Array.from({ length: 5 }, () => pick(PIECES)).join('') + pick(TARGETS);
     const markup = source + pick(PIECES) + pick(TARGETS);
     const strings = markup.split('$');
-    const template = pick(['html', 'html', 'svg', 'math']);
-    const tag = template === 'html' ? html : template === 'svg' ? svg : mathml;
+    const template = pick(['html', 'html', 'svg', 'math'] as const);
     const result = (): TemplateResult =>
-      tag(
-        Object.assign([...strings], { raw: strings }) as unknown as TemplateStringsArray,
-        ...strings.slice(1).map((_, i) => payloadAt(i))
-      ) as TemplateResult;
+      templateOf(markup, template)(strings.slice(1).map((_, i) => payloadAt(i)));
     // In a document of its own, nothing loads or runs.
     const root = (): HTMLElement => document.implementation.createHTMLDocument('').body;
     const control = root();

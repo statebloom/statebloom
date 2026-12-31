@@ -70,8 +70,8 @@ const panelsOf = (root: HTMLElement): CompoundHostElement[] =>
 
 describe('accordion styling: roles, ARIA and custom states match the plain primitive', () => {
   it('a styled and a plain accordion expose the same attributes and states; only class differs', () => {
-    const styled = mount({ type: 'single', value: 'returns' });
-    const plain = mount({ type: 'single', value: 'returns' }, false);
+    const styled = mount({ value: 'returns' });
+    const plain = mount({ value: 'returns' }, false);
     const pairs = [
       [triggersOf(styled), triggersOf(plain)],
       [panelsOf(styled), panelsOf(plain)],
@@ -105,7 +105,7 @@ describe('accordion styling: roles, ARIA and custom states match the plain primi
     expect(first!.hasCustomState('open')).toBe(true);
     expect(first!.getAttribute('aria-expanded')).toBe('true');
     expect(second!.hasCustomState('open')).toBe(false);
-    expect(first!.className).toContain('state-open:after:rotate-[225deg]');
+    expect(first!.className).toContain('sb:state-open:after:rotate-[225deg]');
   });
 
   it('a disabled item sets :state(disabled) and aria-disabled on its trigger and leaves the tab order', () => {
@@ -114,14 +114,14 @@ describe('accordion styling: roles, ARIA and custom states match the plain primi
     expect(disabled.hasCustomState('disabled')).toBe(true);
     expect(disabled.getAttribute('aria-disabled')).toBe('true');
     expect(disabled.getAttribute('tabindex')).toBe('-1');
-    expect(disabled.className).toContain('state-disabled:text-text-muted');
+    expect(disabled.className).toContain('sb:state-disabled:text-text-muted');
   });
 
   it('the panel padding applies only while open: the primitive zeroes it inline when collapsed', () => {
     const root = mount({ value: 'shipping' });
     const [open, closed] = panelsOf(root);
     expect(open!.style.padding).toBe('');
-    expect(open!.className).toContain('pb-4');
+    expect(open!.className).toContain('sb:pb-4');
     expect(closed!.style.padding).toMatch(/^0(px)?$/);
     expect(closed!.getAttribute('hidden')).toBe('until-found');
   });
@@ -132,12 +132,12 @@ describe('accordion styling: behaviour is the primitive’s', () => {
     const root = mount();
     for (const trigger of triggersOf(root)) {
       expect(trigger.querySelectorAll('button, input, [tabindex], a[href]')).toHaveLength(0);
-      expect(trigger.className).toContain('focus-visible:ring-focus');
+      expect(trigger.className).toContain('sb:focus-visible:ring-focus');
     }
   });
 
   it('single, collapsible: a click opens, a second click closes', () => {
-    const root = mount({ collapsible: '', type: 'single' });
+    const root = mount({ collapsible: '' });
     const first = triggersOf(root)[0]!;
     first.click();
     expect(root.value).toBe('shipping');
@@ -146,13 +146,13 @@ describe('accordion styling: behaviour is the primitive’s', () => {
   });
 
   it('single, not collapsible: clicking the open item keeps it open', () => {
-    const root = mount({ type: 'single', value: 'shipping' });
+    const root = mount({ value: 'shipping' });
     triggersOf(root)[0]!.click();
     expect(root.value).toBe('shipping');
   });
 
   it('multiple: items open independently', () => {
-    const root = mount({ type: 'multiple' });
+    const root = mount({ multiple: '' });
     const [first, second] = triggersOf(root);
     first!.click();
     second!.click();
@@ -160,7 +160,7 @@ describe('accordion styling: behaviour is the primitive’s', () => {
   });
 
   it('a disabled item rejects activation', () => {
-    const root = mount({ type: 'multiple' });
+    const root = mount({ multiple: '' });
     triggersOf(root)[2]!.click();
     expect(root.values).toEqual([]);
   });

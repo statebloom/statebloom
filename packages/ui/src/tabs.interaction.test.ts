@@ -21,7 +21,7 @@ function mount(orientation: 'horizontal' | 'vertical' = 'horizontal') {
     ],
     value: 'one',
   });
-  element.addEventListener('change', () => onChange(element.value));
+  element.addEventListener('tab-change', () => onChange(element.value));
   document.body.append(element);
   const tabs = [...element.querySelectorAll<HTMLElement>('[role="tab"]')];
   return { one: tabs[0]!, two: tabs[1]!, onChange };

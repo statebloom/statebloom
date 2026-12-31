@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runVerify, spawnPlan } from './cli.js';
+import type { VerifyDocument } from './report.js';
 
 /** A path segment cmd.exe would split on (space) or reinterpret (`&`, `%`, `^`, `(`, `)`). */
 const HOSTILE = 'Jane Doe & 100% ^(x)';
@@ -25,7 +26,7 @@ const HOSTILE = 'Jane Doe & 100% ^(x)';
 /** The tools the ladder spawns, by bin name. */
 const LADDER_TOOLS = [
   'tsc',
-  'statebloom-templates',
+  'statebloom-template-check',
   'oxlint',
   'ast-grep',
   'vitest',
@@ -74,12 +75,12 @@ function installLadder(): void {
     { 'bin/tsc': NODE_SCRIPT, 'bin/tsserver': NODE_SCRIPT }
   );
   installPackage(
-    join(modules, 'statebloom-lint-preset'),
+    join(modules, '@statebloom', 'template-check'),
     {
-      name: 'statebloom-lint-preset',
-      bin: { 'statebloom-templates': './bin/statebloom-templates.mjs' },
+      name: '@statebloom/template-check',
+      bin: { 'statebloom-template-check': './bin/statebloom-template-check.mjs' },
     },
-    { 'bin/statebloom-templates.mjs': NODE_SCRIPT }
+    { 'bin/statebloom-template-check.mjs': NODE_SCRIPT }
   );
   installPackage(
     join(modules, 'oxlint'),
@@ -279,8 +280,8 @@ describe('spawnPlan', () => {
       expect(out).toEqual(
         expect.arrayContaining([
           '  - typecheck: TypeScript is not installed (npm install -D typescript)',
-          '  - template: statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)',
-          '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)',
+          '  - template: @statebloom/template-check is not installed, so html`...` templates were not type-checked (npm install -D @statebloom/template-check @ast-grep/cli typescript)',
+          '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint @statebloom/lint-preset @ast-grep/cli)',
           '  - boot: the app was not started in a DOM: it needs vitest and happy-dom (npm install -D vitest happy-dom)',
         ])
       );
@@ -368,7 +369,7 @@ describe("resolving the app's own packages", () => {
       NODE_SCRIPT,
       "const { writeFileSync } = require('node:fs');",
       'const nodePath = Object.keys(process.env).filter((key) => /^node_path$/i.test(key));',
-      "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.SB_VERIFY_MARKER ?? null }));",
+      "writeFileSync('seen-env.json', JSON.stringify({ nodePath, marker: process.env.STATEBLOOM_VERIFY_MARKER ?? null }));",
       "console.log('{}'); // what `tsc --showConfig` prints for an empty config",
       '',
     ].join('\n');
@@ -379,14 +380,17 @@ describe("resolving the app's own packages", () => {
         { name: 'typescript', bin: { tsc: './bin/tsc' } },
         { 'bin/tsc': RECORD_ENV }
       );
-      const saved = { marker: process.env.SB_VERIFY_MARKER, nodePath: process.env.NODE_PATH };
-      process.env.SB_VERIFY_MARKER = 'kept';
+      const saved = {
+        marker: process.env.STATEBLOOM_VERIFY_MARKER,
+        nodePath: process.env.NODE_PATH,
+      };
+      process.env.STATEBLOOM_VERIFY_MARKER = 'kept';
       process.env.NODE_PATH = join(tmp, 'outside');
       try {
         await verifyOutput(root, false);
       } finally {
-        if (saved.marker === undefined) delete process.env.SB_VERIFY_MARKER;
-        else process.env.SB_VERIFY_MARKER = saved.marker;
+        if (saved.marker === undefined) delete process.env.STATEBLOOM_VERIFY_MARKER;
+        else process.env.STATEBLOOM_VERIFY_MARKER = saved.marker;
         if (saved.nodePath === undefined) delete process.env.NODE_PATH;
         else process.env.NODE_PATH = saved.nodePath;
       }
@@ -519,7 +523,7 @@ describe('the lint rung over ast-grep', () => {
   };
 
   it('fails when ast-grep cannot read its rule directory', async () => {
-    const app = lintApp('ruleDirs:\n  - node_modules/statebloom-lint-preset/rules\n');
+    const app = lintApp('ruleDirs:\n  - node_modules/@statebloom/lint-preset/rules\n');
     mkdirSync(join(app, 'src'));
     writeFileSync(join(app, 'src', 'a.ts'), 'export const a = 1;\n');
     const out: string[] = [];
@@ -542,13 +546,25 @@ describe('a check that did not run', () => {
     expect(output).toContain('a11y: the page was not scanned, because it was not booted');
   });
 
-  it('lists the missing axe scan of the browser rung', async () => {
+  /** An app whose Playwright loads pages without a Tab stop, and whose router has `routes`. */
+  function browserApp(routes: readonly string[] = []): string {
     const app = plainApp(join(tmp, 'plain'));
     installPackage(
       join(app, 'node_modules', 'playwright'),
       { name: 'playwright', main: 'index.js' },
       {
-        'index.js': `const page = { on() {}, goto: async () => {}, waitForTimeout: async () => {} };
+        'index.js': `const { appendFileSync } = require('node:fs');
+const page = {
+  close: async () => {},
+  evaluate: async (code) =>
+    code.includes('devSnapshot') ? { version: 1 } :
+    code.includes('route-tables') ? ${JSON.stringify(routes)} : { previousIndicator: null, repeatOf: -1, stop: null },
+  goto: async (url) => appendFileSync(${JSON.stringify(join(app, 'visited.txt'))}, url + '\\n'),
+  keyboard: { press: async () => {} },
+  on() {},
+  route: async () => {},
+  waitForTimeout: async () => {},
+};
 exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
       }
     );
@@ -563,9 +579,41 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
 });\n`,
       }
     );
-    const output = await verifyOutput(app, true);
+    return app;
+  }
+
+  it('puts the snapshot of the page into the JSON of a browser run, when the app has it', async () => {
+    const app = browserApp();
+    const snapshotOf = async (json: boolean): Promise<unknown> => {
+      const lines: string[] = [];
+      const io = { err: () => {}, out: (line: string) => lines.push(line) };
+      await runVerify({ browser: true, json, root: app }, io);
+      return json ? (JSON.parse(lines.join('\n')) as { snapshot?: unknown }).snapshot : lines;
+    };
+    expect(await snapshotOf(true)).toBeUndefined();
+    installPackage(
+      join(app, 'node_modules/@statebloom/view'),
+      { name: '@statebloom/view', exports: { './dev': './dev.js' } },
+      { 'dev.js': '' }
+    );
+    expect(await snapshotOf(true)).toEqual({ version: 1 });
+    expect(await snapshotOf(false)).not.toContain('snapshot');
+  });
+
+  it('lists the missing axe scan of the browser rung', async () => {
+    const output = await verifyOutput(browserApp(), true);
     expect(output).toContain('  pass  browser');
     expect(output).toContain('browser: axe-core is not installed, so the page was not scanned');
+  });
+
+  it('visits the pages of the route table, and names the ones it cannot', async () => {
+    const app = browserApp(['/', '/summary', '/tasks/:id']);
+    const output = await verifyOutput(app, true);
+    const visited = new Set(readFileSync(join(app, 'visited.txt'), 'utf8').trim().split('\n'));
+    expect([...visited]).toEqual(['http://127.0.0.1:1/', 'http://127.0.0.1:1/summary']);
+    expect(output).toContain('note: /summary: Tab reaches nothing on this page');
+    expect(output).toContain('browser: /tasks/:id not visited');
+    expect(output).toContain('a11y: views and states that the visited pages show only later');
   });
 
   it('type-checks the projects a solution tsconfig.json only references', async () => {
@@ -582,7 +630,7 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
     mkdirSync(join(app, 'src'));
     writeFileSync(join(app, 'src', 'a.ts'), "export const n: number = 'x';\n");
     const output = await verifyOutput(app, false);
-    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no tsc -b --noEmit)');
+    expect(output).toContain('  FAIL  typecheck  1 problem  (npx --no -- tsc -b --noEmit)');
     expect(output).toContain('src/a.ts:1  TS2322');
   });
 });
@@ -746,7 +794,7 @@ describe('the commands the report prints', () => {
     const scripts: Record<string, string> = {
       // `--showConfig` prints a JSON object.
       'typescript/bin/tsc': "console.log('{}');",
-      'statebloom-lint-preset/bin/statebloom-templates.mjs': '',
+      '@statebloom/template-check/bin/statebloom-template-check.mjs': '',
       'oxlint/bin/oxlint': '',
       '@ast-grep/cli/ast-grep': "console.log('[]');",
       // The boot run gets the report path in its environment; the a11y run does not and fails.
@@ -766,11 +814,144 @@ else { console.log(' FAIL  src/menu.a11y.test.ts'); process.exit(1); }`,
     writeFileSync(join(root, 'src', 'menu.a11y.test.ts'), '');
   }
 
+  describe('with --json', () => {
+    const BIN = fileURLToPath(new URL('../../bin/statebloom-verify.mjs', import.meta.url));
+    const verify = (...args: string[]) => {
+      const { status, stdout } = spawnSync(process.execPath, [BIN, ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      return { status, stdout };
+    };
+    const json = (...args: string[]) => {
+      const { status, stdout } = verify('--json', ...args);
+      // Fails when anything but the document reached stdout.
+      return { document: JSON.parse(stdout) as VerifyDocument, status };
+    };
+    const PASSING_TESTS = `import { writeFileSync } from 'node:fs';
+const report = process.env.STATEBLOOM_VERIFY_REPORT;
+if (report) writeFileSync(report, '${CLEAN_BOOT_REPORT}');`;
+    const SCAN = JSON.stringify([
+      {
+        file: 'src/a.ts',
+        message: '[SB201] Bare signal.',
+        range: { start: { line: 2, column: 4 } },
+        ruleId: 'bare-signal-read',
+        severity: 'error',
+      },
+    ]);
+    const TEMPLATE_CHECK = JSON.stringify({
+      version: 1,
+      ok: false,
+      files: 1,
+      templates: 1,
+      findings: [
+        {
+          code: 'SB201',
+          column: 5,
+          file: 'src/a.ts',
+          fix: 'Call it.',
+          line: 3,
+          message: '[SB201] Bare signal.',
+          rule: 'bare-signal-read',
+        },
+      ],
+    });
+    const BROKEN_BOOT = JSON.stringify({
+      ...(JSON.parse(CLEAN_BOOT_REPORT) as object),
+      unregistered: ['x-row'],
+    });
+
+    it('prints a passing run, with the hand checks', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const { document, status } = json();
+      expect(status).toBe(0);
+      expect(document).toMatchObject({ version: 1, ok: true });
+      expect(document.steps.map((step) => [step.name, step.status])).toEqual([
+        ['typecheck', 'pass'],
+        ['template', 'pass'],
+        ['lint', 'pass'],
+        ['boot', 'pass'],
+        ['a11y', 'pass'],
+        ['browser', 'skipped'],
+      ]);
+      expect(document.handChecks).toHaveLength(5);
+    });
+
+    it.each<[string, Record<string, string>, object]>([
+      [
+        'typecheck',
+        {
+          'typescript/bin/tsc':
+            "console.log('src/a.ts(1,14): error TS2322: Wrong type.'); process.exit(2);",
+        },
+        { code: 'TS2322', file: 'src/a.ts', line: 1, message: 'TS2322: Wrong type.' },
+      ],
+      [
+        'template',
+        {
+          '@statebloom/template-check/bin/statebloom-template-check.mjs': `console.log(${JSON.stringify(TEMPLATE_CHECK)}); process.exit(1);`,
+        },
+        { code: 'SB201', file: 'src/a.ts', fix: 'Call it.', line: 3, rule: 'bare-signal-read' },
+      ],
+      [
+        'lint',
+        { '@ast-grep/cli/ast-grep': `console.log(${JSON.stringify(SCAN)}); process.exit(1);` },
+        { code: 'SB201', file: 'src/a.ts', line: 3, message: '[SB201] Bare signal.' },
+      ],
+      [
+        'boot',
+        { 'vitest/vitest.mjs': PASSING_TESTS.replace(CLEAN_BOOT_REPORT, BROKEN_BOOT) },
+        { code: 'SB101', selector: 'x-row' },
+      ],
+      ['a11y', {}, { message: expect.stringContaining('accessibility tests failed') }],
+    ])('names the failing %s step, and exits as the text report does', (step, bins, finding) => {
+      installPassingApp(bins);
+      const { document, status } = json();
+      expect(status).toBe(1);
+      expect(verify().status).toBe(1);
+      expect(document).toMatchObject({ ok: false, failedAt: step });
+      const failed = document.steps.find((entry) => entry.status === 'fail');
+      expect(failed?.name).toBe(step);
+      expect(failed?.findings[0]).toMatchObject(finding);
+      expect(failed?.findings[0]).not.toHaveProperty('toolFailed');
+    });
+
+    it('fails at the browser step, and says that the tool and not the app failed', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const { document, status } = json('--browser');
+      expect(status).toBe(1);
+      expect(document.failedAt).toBe('browser');
+      expect(document.steps.at(-1)?.findings).toMatchObject([
+        { message: expect.stringContaining('--browser needs Playwright'), toolFailed: true },
+      ]);
+    });
+
+    it('marks a tool that crashed', () => {
+      installPassingApp({ 'oxlint/bin/oxlint': "console.error('panic'); process.exit(101);" });
+      expect(json().document.steps[2]?.findings).toMatchObject([
+        { message: expect.stringContaining('panic'), toolFailed: true },
+      ]);
+    });
+
+    it('keeps what the Vite config of the app prints out of stdout', () => {
+      installPassingApp({ 'vitest/vitest.mjs': PASSING_TESTS });
+      const modules = join(root, 'node_modules');
+      installPackage(join(modules, 'playwright'), { name: 'playwright' }, FAKE_FILES);
+      installPackage(
+        join(modules, 'vite'),
+        { name: 'vite' },
+        { 'index.js': "console.log('a plugin');\n" }
+      );
+      expect(json('--browser').document.failedAt).toBe('browser');
+    });
+  });
+
   it('are never a bare npx, so a tool that is not installed is not fetched from the registry', async () => {
     installPassingApp();
     const output = await verifyOutput(root, false);
-    expect(output).toContain('npx --no tsc --noEmit');
-    expect(output).toContain('npx --no statebloom-templates');
+    expect(output).toContain('npx --no -- tsc --noEmit');
+    expect(output).toContain('npx --no statebloom-template-check');
     expect(output).toContain('npx --no oxlint . && npx --no ast-grep scan src');
     expect(output).toContain('npx --no vitest run src/menu.a11y.test.ts');
     expectNoBareNpx(output);
@@ -783,7 +964,7 @@ else { console.log(' FAIL  src/menu.a11y.test.ts'); process.exit(1); }`,
     expect(output).not.toContain('npx --no tsc');
     expect(output).not.toContain('npx --no oxlint');
     expect(output).toContain('(needs @playwright/test and `npx --no playwright install chromium`)');
-    expect(output).toContain('npx --no statebloom-verify --browser');
+    expect(output).toContain('npx --no -- statebloom-verify --browser');
     expectNoBareNpx(output);
   });
 

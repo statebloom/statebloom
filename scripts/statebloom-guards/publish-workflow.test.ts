@@ -24,6 +24,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 /** A pinned action: `owner/repo[/path]@<40-hex commit> # v<version>`. */
 const PINNED_ACTION = /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40} # v\d/;
 
+/** The one action that is no pin: it comes from the checked-out commit and pins its own (setup-action.test.ts). */
+const SETUP = './.github/actions/setup';
+
 /** An input reaching a step through its `env:` block: `NAME: ${{ inputs.<name> }}`. */
 const INPUT_IN_ENV = /^[A-Z][A-Z0-9_]*: \$\{\{ inputs\.[\w-]+ \}\}$/;
 
@@ -50,7 +53,7 @@ const INSTALL_OR_BUILD = /\bpnpm\b|\bnpx\b|\bnpm (?:install|i|ci|run|exec|rebuil
  */
 function publishWorkflowFindings(text: string): string[] {
   const lines = text.split('\n');
-  const findings = [];
+  const findings: string[] = [];
 
   const triggers = lines.filter((line) => /^["']?(?:on|true)["']?\s*:/.test(line));
   const on = lineAt(lines, /^on:$/, 0);
@@ -115,7 +118,9 @@ function publishWorkflowFindings(text: string): string[] {
   }
 
   const publishSteps = publishJob === -1 ? [] : body(lines, publishJob).map((line) => line.trim());
-  const installs = publishSteps.filter((line) => INSTALL_OR_BUILD.test(line));
+  const installs = publishSteps.filter(
+    (line) => INSTALL_OR_BUILD.test(line) || line.endsWith(SETUP)
+  );
   if (installs.length > 0) {
     findings.push(
       'The `publish` job holds `id-token: write`, so it installs and builds nothing; the `pack` ' +
@@ -150,6 +155,7 @@ function publishWorkflowFindings(text: string): string[] {
     );
   }
 
+  const dryRunSteps = dryRunJob === -1 ? [] : body(lines, dryRunJob).map((line) => line.trim());
   const disclosureSteps =
     disclosureJob === -1 ? [] : body(lines, disclosureJob).map((line) => line.trim());
   if (
@@ -169,9 +175,18 @@ function publishWorkflowFindings(text: string): string[] {
   const uses = lines.flatMap((line) => /^\s*(?:- )?uses:\s*(.*)$/.exec(line)?.[1] ?? []);
   if (uses.length === 0) findings.push('The workflow uses no action; expected the setup steps.');
   for (const action of uses) {
-    if (PINNED_ACTION.test(action)) continue;
+    if (PINNED_ACTION.test(action) || action === SETUP) continue;
     findings.push(
       `\`uses: ${action}\` is not pinned to a 40-hex commit SHA with a \`# v<version>\` comment.`
+    );
+  }
+
+  const cached = [...packSteps, ...dryRunSteps].filter(
+    (line) => line === `- uses: ${SETUP}`
+  ).length;
+  if ([...packSteps, ...dryRunSteps].filter((line) => line === 'cache: false').length !== cached) {
+    findings.push(
+      'The `pack` and `dry-run` jobs must restore no cache (`cache: false` on the setup action).'
     );
   }
 
@@ -272,6 +287,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@${SHA} # v6.1.0
+      - uses: ${SETUP}
+        with:
+          cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm release --pack-only release-pack
       - uses: actions/upload-artifact@${SHA} # v7.0.2
@@ -295,7 +313,7 @@ jobs:
         with:
           name: release-pack
           path: release-pack
-      - run: node scripts/statebloom-release.mjs --publish-packed release-pack
+      - run: node scripts/release.mjs --publish-packed release-pack
 `;
 
 describe('publish workflow', () => {
@@ -372,15 +390,33 @@ describe('publish workflow', () => {
     },
     {
       name: 'an install in the publish job',
-      from: '      - run: node scripts/statebloom-release',
-      to: '      - run: pnpm install --frozen-lockfile\n      - run: node scripts/statebloom-release',
+      from: '      - run: node scripts/release',
+      to: '      - run: pnpm install --frozen-lockfile\n      - run: node scripts/release',
       expected: 'installs and builds nothing',
     },
     {
       name: 'a build in the publish job',
-      from: '      - run: node scripts/statebloom-release',
-      to: '      - run: npm ci && npm run build\n      - run: node scripts/statebloom-release',
+      from: '      - run: node scripts/release',
+      to: '      - run: npm ci && npm run build\n      - run: node scripts/release',
       expected: 'installs and builds nothing',
+    },
+    {
+      name: 'the setup action, which installs, in the publish job',
+      from: '      - run: node scripts/release',
+      to: `      - uses: ${SETUP}\n      - run: node scripts/release`,
+      expected: 'installs and builds nothing',
+    },
+    {
+      name: 'a pack job that restores a cache',
+      from: '        with:\n          cache: false\n',
+      to: '',
+      expected: 'must restore no cache',
+    },
+    {
+      name: 'a local action other than the setup',
+      from: `uses: ${SETUP}\n        with:\n          cache: false\n`,
+      to: 'uses: ./.github/actions/other\n',
+      expected: '`uses: ./.github/actions/other` is not pinned',
     },
     {
       name: 'a pack job in the environment',

@@ -40,7 +40,7 @@ const view = (entry: string, name: string, ...holds: string[]): Factory => ({
   name,
 });
 
-/** By tag. `<sb-overlay>` has no factory: `dialog()` and `drawer()` open it. */
+/** By tag. `<sb-dialog>` has no factory: `openDialog()` and `openDrawer()` open it. */
 const FACTORIES: Record<string, Factory> = {
   'sb-app-shell': ui('appShell', 'AppShellElement'),
   'sb-avatar': ui('avatar', 'AvatarElement'),
@@ -53,6 +53,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-checkbox-group': ui('checkboxGroup', 'CheckboxGroupElement'),
   'sb-combobox': view('/overlays', 'combobox', 'ComboboxElement'),
   'sb-command': view('/overlays', 'command', 'CommandElement'),
+  'sb-conflict-notice': ui('conflictNotice'),
   'sb-data-list': ui('dataList'),
   'sb-date-picker': ui('datePicker', 'DatePickerElement'),
   'sb-declarative-form': {
@@ -65,7 +66,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-error-state': ui('errorState'),
   'sb-file-input': ui('fileInput', 'FileInputElement'),
   'sb-input': ui('input', 'InputElement'),
-  'sb-input-otp': ui('inputOtp', 'InputOtpElement'),
+  'sb-otp-input': ui('otpInput', 'OtpInputElement'),
   'sb-item': ui('item'),
   'sb-number-input': ui('numberInput', 'NumberInputElement'),
   'sb-pagination': ui('pagination'),
@@ -115,7 +116,7 @@ describe('a bundle with one factory', () => {
     const declared = elements
       .filter((element) => element.attributes?.some(({ name }) => name === 'defer-hydration'))
       .map((element) => element.tagName!)
-      .filter((tag) => tag !== 'sb-overlay');
+      .filter((tag) => tag !== 'sb-dialog');
     expect(Object.keys(FACTORIES).sort()).toEqual(declared.sort());
   });
 

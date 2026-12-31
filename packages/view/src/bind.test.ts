@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta, ProjectionSource } from '@statebloom/boundaries';
 import { bindProjection } from './bind.js';
 import { coalesce } from './coalesce.js';
-import { type Column, createVirtualList } from './virtual-list.js';
+import { type VirtualListColumn, createVirtualList } from './virtual-list.js';
 
 // Instrumentation: wrap the real `coalesce` (still delegating to it, so every test's observable
 // behaviour is unchanged) and record how many deltas each call receives. This is the one call-site
@@ -82,12 +82,12 @@ describe('bindProjection', () => {
         schedule: sched.schedule,
       }
     );
-    emit({ type: 'count', count: 1 });
-    emit({ type: 'count', count: 2 });
-    emit({ type: 'count', count: 3 });
+    emit({ kind: 'count', count: 1 });
+    emit({ kind: 'count', count: 2 });
+    emit({ kind: 'count', count: 3 });
     expect(applied).toHaveLength(0); // nothing until the frame fires
     sched.frame();
-    expect(applied).toEqual([{ type: 'count', count: 3 }]); // one coalesced apply
+    expect(applied).toEqual([{ kind: 'count', count: 3 }]); // one coalesced apply
   });
 
   it('schedules a fresh flush for each subsequent frame', () => {
@@ -102,13 +102,13 @@ describe('bindProjection', () => {
         schedule: sched.schedule,
       }
     );
-    emit({ type: 'count', count: 1 });
+    emit({ kind: 'count', count: 1 });
     sched.frame();
-    emit({ type: 'count', count: 2 });
+    emit({ kind: 'count', count: 2 });
     sched.frame();
     expect(applied).toEqual([
-      { type: 'count', count: 1 },
-      { type: 'count', count: 2 },
+      { kind: 'count', count: 1 },
+      { kind: 'count', count: 2 },
     ]);
   });
 
@@ -125,7 +125,7 @@ describe('bindProjection', () => {
         schedule: sched.schedule,
       }
     );
-    emit({ type: 'count', count: 1 });
+    emit({ kind: 'count', count: 1 });
     off();
     sched.frame();
     expect(applied).toHaveLength(0);
@@ -136,16 +136,16 @@ describe('bindProjection', () => {
     const sched = manualScheduler();
     const container = document.createElement('div');
     document.body.append(container);
-    const columns: Column<Row>[] = [{ key: 'id', cell: (r) => r.id }];
+    const columns: VirtualListColumn<Row>[] = [{ key: 'id', cell: (r) => r.id }];
     const list = createVirtualList<Row>({ container, rowHeight: 20, columns, viewportHeight: 100 });
     bindProjection(source, { workspaceId: 'ws' }, list, { schedule: sched.schedule });
-    emit({ type: 'reset', result: { rows: [{ id: 'a' }, { id: 'b' }], start: 0, count: 2 } });
+    emit({ kind: 'reset', result: { rows: [{ id: 'a' }, { id: 'b' }], start: 0, count: 2 } });
     sched.frame();
     expect(container.getAttribute('aria-rowcount')).toBe('3');
-    list.destroy();
+    list.dispose();
   });
 
-  // rAF is suspended for hidden/backgrounded tabs, but this is a sync-driven local-first app, so a
+  // rAF is suspended for hidden/backgrounded tabs, but this is a sync-driven app, so a
   // backgrounded tab keeps receiving deltas indefinitely. Buffering each delta until the suspended
   // frame fires would grow memory linearly with sync traffic while hidden, and the eventual flush
   // would run `coalesce()` over the entire accumulated batch. The binding folds each delta into a
@@ -165,7 +165,7 @@ describe('bindProjection', () => {
     // Simulate a tab hidden for a long time: thousands of deltas arrive before rAF ever fires.
     const burst: ProjectionDelta<Row>[] = [];
     for (let i = 0; i < 3000; i++) {
-      burst.push({ type: 'count', count: i });
+      burst.push({ kind: 'count', count: i });
     }
 
     coalesceCallSizes.length = 0;
@@ -200,11 +200,11 @@ describe('bindProjection', () => {
     );
 
     const burst: ProjectionDelta<Row>[] = [
-      { type: 'reset', result: { rows: [{ id: 'seed-0' }, { id: 'seed-1' }], start: 0, count: 2 } },
-      { type: 'patch', changes: [{ pos: 0, row: { id: 'p0' } }], count: 2 },
-      { type: 'window', start: 0, rows: [{ id: 'w0' }, { id: 'w1' }] },
-      { type: 'patch', changes: [{ pos: 1, row: null }], count: 1 },
-      { type: 'count', count: 5 },
+      { kind: 'reset', result: { rows: [{ id: 'seed-0' }, { id: 'seed-1' }], start: 0, count: 2 } },
+      { kind: 'patch', changes: [{ pos: 0, row: { id: 'p0' } }], count: 2 },
+      { kind: 'window', start: 0, rows: [{ id: 'w0' }, { id: 'w1' }] },
+      { kind: 'patch', changes: [{ pos: 1, row: null }], count: 1 },
+      { kind: 'count', count: 5 },
     ];
 
     for (const d of burst) emit(d);
@@ -249,14 +249,14 @@ describe('bindProjection over a source that delivers per frame', () => {
       { schedule: sched.schedule }
     );
     const burst: ProjectionDelta<Row>[] = [
-      { type: 'reset', result: { rows: [{ id: 'a' }], start: 0, count: 1 } },
-      { type: 'patch', changes: [{ pos: 0, row: { id: 'A' } }], count: 2 },
+      { kind: 'reset', result: { rows: [{ id: 'a' }], start: 0, count: 1 } },
+      { kind: 'patch', changes: [{ pos: 0, row: { id: 'A' } }], count: 2 },
     ];
     frame(burst);
     expect(applied).toEqual([coalesce(burst)]);
 
     unbind();
-    frame([{ type: 'count', count: 5 }]);
+    frame([{ kind: 'count', count: 5 }]);
     expect(applied).toHaveLength(1);
   });
 
@@ -270,10 +270,10 @@ describe('bindProjection over a source that delivers per frame', () => {
       { apply: (d) => applied.push(d) },
       { schedule: sched.schedule }
     );
-    emit({ type: 'count', count: 1 });
-    emit({ type: 'count', count: 2 });
+    emit({ kind: 'count', count: 1 });
+    emit({ kind: 'count', count: 2 });
     expect(applied).toHaveLength(0);
     sched.frame();
-    expect(applied).toEqual([{ type: 'count', count: 2 }]);
+    expect(applied).toEqual([{ kind: 'count', count: 2 }]);
   });
 });

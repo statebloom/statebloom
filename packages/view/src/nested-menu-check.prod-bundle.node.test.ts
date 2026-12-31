@@ -49,7 +49,7 @@ async function bundleMenu(nodeEnv: 'development' | 'production'): Promise<string
   const build = await loadEsbuild();
   const result = await build({
     stdin: {
-      contents: `export * from './overlays/menu-element.js';`,
+      contents: `export * from './overlays/menu.js';`,
       resolveDir: here,
       sourcefile: 'entry.ts',
       loader: 'ts',

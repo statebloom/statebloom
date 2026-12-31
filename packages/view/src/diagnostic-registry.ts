@@ -1,5 +1,5 @@
 // The one registry of StateBloom's diagnostics: the development-time checks and the lint rules of
-// `statebloom-lint-preset`. Every diagnostic has a short stable code (`SB` + three digits, the
+// `@statebloom/lint-preset`. Every diagnostic has a short stable code (`SB` + three digits, the
 // hundreds digit names the area) and a section on the public diagnostics page. The registry is the
 // single source for:
 //   - the code and doc link each diagnostic prints (the emitters import their entry from here; a
@@ -9,12 +9,14 @@
 //   - `statebloom-help <code>` (help-cli.ts), which prints an entry offline,
 //   - the doc anchors on the diagnostics page, which this list is the source of.
 //
-// Public contract, like the anchors: a code is never renumbered, reused or removed, and an anchor is
-// never renamed, so a message copied from a log keeps resolving. `diagnostic-registry.node.test.ts` pins
-// the frozen list. Add new diagnostics at the end of their area.
+// Public contract, like the anchors: a code is never renumbered or reused, no released one is removed, and an
+// anchor is never renamed, so a message copied from a log keeps resolving. `diagnostic-registry.node.test.ts`
+// pins the frozen list, and the codes retired before the first release, whose numbers stay unused (SB215). Add
+// new diagnostics at the end of their area. A diagnostic has one name: its constant
+// is its anchor in capitals (ADR-0048 §3).
 //
 // Areas: SB1xx elements and registration, SB2xx reactivity and templates, SB3xx component
-// inputs, SB4xx widgets, SB5xx local-first data, SB6xx performance gates.
+// inputs, SB4xx widgets, SB5xx the data store, SB6xx performance gates.
 //
 // Each diagnostic is its own `const` of plain literals (hence the spelled-out `url`; a template literal
 // is not provably pure to a bundler) so a production bundle drops every entry whose emitter sits in a
@@ -30,8 +32,6 @@ export interface DiagnosticEntry {
   readonly anchor: string;
   /** Stable code printed in brackets before the message, `SB` + three digits. Never reused. */
   readonly code: string;
-  /** Former and symbolic name: the SCREAMING_SNAKE identifier the check used before it had a code. */
-  readonly name: string;
   /** The rewrite that fixes the mistake, as one imperative sentence. */
   readonly rewrite: string;
   /** Repo-relative files that emit the diagnostic. */
@@ -43,10 +43,9 @@ export interface DiagnosticEntry {
 }
 
 /** SB101: a custom-element tag in the DOM that nothing registered. */
-export const UNREGISTERED_ELEMENT = {
+export const UNREGISTERED_CUSTOM_ELEMENT = {
   anchor: 'unregistered-custom-element',
   code: 'SB101',
-  name: 'UNREGISTERED_ELEMENT',
   rewrite:
     'Call defineView({ tag, ... }) or defineElement(tag, Class) for the tag, and import the module that does.',
   sources: ['packages/view/src/define-unregistered-element-check.ts'],
@@ -55,10 +54,9 @@ export const UNREGISTERED_ELEMENT = {
 } as const satisfies DiagnosticEntry;
 
 /** SB102: defineElement()/defineView() collision (same tag, different class; same class, second tag). */
-export const REGISTRATION_COLLISION = {
+export const CUSTOM_ELEMENT_REGISTRATION_SAFETY = {
   anchor: 'custom-element-registration-safety',
   code: 'SB102',
-  name: 'REGISTRATION_COLLISION',
   rewrite:
     'Give each component its own tag name, define a subclass for the second tag, or pass an onCollision option.',
   sources: ['packages/view/src/define-element.ts'],
@@ -67,10 +65,9 @@ export const REGISTRATION_COLLISION = {
 } as const satisfies DiagnosticEntry;
 
 /** SB103: a second copy of `@statebloom/view` on the page. */
-export const DUPLICATE_RUNTIME = {
+export const DUPLICATE_RUNTIME_COPIES = {
   anchor: 'duplicate-runtime-copies',
   code: 'SB103',
-  name: 'DUPLICATE_RUNTIME',
   rewrite:
     'Install one copy: declare @statebloom/view once in your app, let @statebloom/ui, router and devtools use it as a peer, and find the second copy with `pnpm why @statebloom/view`.',
   sources: ['packages/view/src/duplicate-runtime-check.ts'],
@@ -82,7 +79,6 @@ export const DUPLICATE_RUNTIME = {
 export const MOUNT_HOST_FLUSH_LOOP = {
   anchor: 'mount-host-flush-loop',
   code: 'SB104',
-  name: 'MOUNT_HOST_FLUSH_LOOP',
   rewrite:
     'Make the controller request an update only in response to a state change, never unconditionally from hostUpdated().',
   sources: ['packages/view/src/define-view-errors.ts'],
@@ -94,7 +90,6 @@ export const MOUNT_HOST_FLUSH_LOOP = {
 export const DEFINE_VIEW_FLUSH_LOOP = {
   anchor: 'define-view-flush-loop',
   code: 'SB105',
-  name: 'DEFINE_VIEW_FLUSH_LOOP',
   rewrite:
     'Make the controller request an update only in response to a state change, never unconditionally from hostUpdated().',
   sources: ['packages/view/src/define-view-errors.ts'],
@@ -106,24 +101,33 @@ export const DEFINE_VIEW_FLUSH_LOOP = {
 export const MOUNT_HOST_COMPOSE = {
   anchor: 'mount-host-compose',
   code: 'SB106',
-  name: 'MOUNT_HOST_COMPOSE',
   rewrite:
     'Create the element your class defines and append it, or build a real new MountHost(render) and call host.connect() and host.disconnect(); an empty new MountHost(() => {}) satisfies nothing.',
-  sources: ['packages/statebloom-lint-preset/rules/mount-host-compose.yml'],
+  sources: ['packages/lint-preset/rules/mount-host-compose.yml'],
   title: 'mount function without a MountHost',
   url: 'https://docs.statebloom.dev/diagnostics/#mount-host-compose',
+} as const satisfies DiagnosticEntry;
+
+/** SB107: an element whose `template()` or `state()` threw, and that shows its fallback instead. */
+export const RENDER_ERROR_CONTAINED = {
+  anchor: 'render-error-contained',
+  code: 'SB107',
+  rewrite:
+    'Fix what template() or state() threw, or handle the data it cannot show; give defineView a fallback for what the user sees meanwhile.',
+  sources: ['packages/view/src/render-errors.ts'],
+  title: 'Render error contained in its element',
+  url: 'https://docs.statebloom.dev/diagnostics/#render-error-contained',
 } as const satisfies DiagnosticEntry;
 
 /** SB201: a signal accessor interpolated into a template or string instead of called. */
 export const BARE_SIGNAL_READ = {
   anchor: 'bare-signal-read',
   code: 'SB201',
-  name: 'SIGNAL_STRINGIFIED',
   rewrite: 'Write ${count()} instead of ${count}: call the signal to read its value.',
   sources: [
-    'packages/view/src/signal-stringify-check.ts',
-    'scripts/check-template-signal-read.ts',
-    'packages/statebloom-lint-preset/rules/bare-signal-read.yml',
+    'packages/view/src/bare-signal-read-check.ts',
+    'packages/lint-preset/rules/bare-signal-read.yml',
+    'packages/template-check/lib/check.mjs',
   ],
   title: 'Bare signal read in a template interpolation',
   url: 'https://docs.statebloom.dev/diagnostics/#bare-signal-read',
@@ -133,24 +137,19 @@ export const BARE_SIGNAL_READ = {
 export const INERT_KEY_ATTRIBUTE = {
   anchor: 'inert-key-attribute',
   code: 'SB202',
-  name: 'INERT_KEY_ATTRIBUTE',
   rewrite: 'Replace key= with keyedRepeat(items, keyFn, itemTemplate) from @statebloom/view.',
-  sources: [
-    'scripts/check-inert-key-attr.ts',
-    'packages/statebloom-lint-preset/rules/inert-key-attribute.yml',
-  ],
+  sources: ['packages/lint-preset/rules/inert-key-attribute.yml'],
   title: 'Inert key= attribute in an html template',
   url: 'https://docs.statebloom.dev/diagnostics/#inert-key-attribute',
 } as const satisfies DiagnosticEntry;
 
 /** SB203: a signal or prop read at the top level of `state()`, outside any tracking scope. */
-export const UNTRACKED_STATE_READ = {
+export const TOP_LEVEL_SIGNAL_READ = {
   anchor: 'top-level-signal-read',
   code: 'SB203',
-  name: 'STRICT_READ_UNTRACKED',
   rewrite:
     'Read the signal inside computed(), effect(), template() or a returned closure, or wrap a deliberate snapshot in untrack() or .peek().',
-  sources: ['packages/view/src/strict-read-check.ts'],
+  sources: ['packages/view/src/top-level-signal-read-check.ts'],
   title: 'Signal read at the top level of state()',
   url: 'https://docs.statebloom.dev/diagnostics/#top-level-signal-read',
 } as const satisfies DiagnosticEntry;
@@ -159,10 +158,9 @@ export const UNTRACKED_STATE_READ = {
 export const SIGNAL_POLLING = {
   anchor: 'signal-polling',
   code: 'SB204',
-  name: 'SIGNAL_POLLING',
   rewrite:
     'Read the signal in effect(() => ...) to act when it changes, or derive a value with computed(), instead of polling it with setInterval.',
-  sources: ['packages/statebloom-lint-preset/rules/signal-polling.yml'],
+  sources: ['packages/lint-preset/rules/signal-polling.yml'],
   title: 'Polling a signal with setInterval',
   url: 'https://docs.statebloom.dev/diagnostics/#signal-polling',
 } as const satisfies DiagnosticEntry;
@@ -171,7 +169,6 @@ export const SIGNAL_POLLING = {
 export const REACTIVE_CYCLE = {
   anchor: 'reactive-cycle',
   code: 'SB205',
-  name: 'REACTIVE_CYCLE',
   rewrite:
     'Break the loop: write to a signal an effect does not read, move the write out of the effect, or read it with .peek() or untrack(). A computed() that reads itself throws with those too.',
   sources: ['packages/view/src/signals.ts'],
@@ -183,7 +180,6 @@ export const REACTIVE_CYCLE = {
 export const CLEANUP_OUTSIDE_SCOPE = {
   anchor: 'cleanup-outside-scope',
   code: 'SB206',
-  name: 'CLEANUP_OUTSIDE_SCOPE',
   rewrite:
     'Call onCleanup() while an effect or computed is running, synchronously in its body or in a helper it calls.',
   sources: ['packages/view/src/signals.ts'],
@@ -195,7 +191,6 @@ export const CLEANUP_OUTSIDE_SCOPE = {
 export const STYLE_PROPERTIES_POSITION = {
   anchor: 'style-properties-position',
   code: 'SB207',
-  name: 'STYLE_PROPERTIES_POSITION',
   rewrite:
     'Bind styleProperties() on the element itself, <div ${styleProperties(...)}>, never as an attribute value or child.',
   sources: ['packages/view/src/style-properties.ts'],
@@ -207,7 +202,6 @@ export const STYLE_PROPERTIES_POSITION = {
 export const SCRIPT_URL_REFUSED = {
   anchor: 'script-url-refused',
   code: 'SB208',
-  name: 'SCRIPT_URL_REFUSED',
   rewrite:
     'Link to a URL with another scheme, or use a <button> for an action; safeUrl() refuses javascript:, vbscript: and data: URLs.',
   sources: ['packages/view/src/safe-url.ts'],
@@ -219,7 +213,6 @@ export const SCRIPT_URL_REFUSED = {
 export const SCRIPT_BINDING_REFUSED = {
   anchor: 'script-binding-refused',
   code: 'SB209',
-  name: 'SCRIPT_BINDING_REFUSED',
   rewrite:
     'Bind an event with @event=${handler}, a link with safeUrl(), and markup as a template; wrap markup your application wrote in trustedHtml(), and a script URL or the address of a <script> in trustedUrl().',
   sources: ['packages/view/src/script-sinks.ts'],
@@ -231,9 +224,8 @@ export const SCRIPT_BINDING_REFUSED = {
 export const EVENT_HANDLER_ATTRIBUTE = {
   anchor: 'event-handler-attribute',
   code: 'SB210',
-  name: 'EVENT_HANDLER_ATTRIBUTE',
   rewrite: 'Replace onclick=${handler} with @click=${handler}: bind the function to the event.',
-  sources: ['packages/statebloom-lint-preset/rules/event-handler-attribute.yml'],
+  sources: ['packages/lint-preset/rules/event-handler-attribute.yml'],
   title: 'Value in an on* attribute',
   url: 'https://docs.statebloom.dev/diagnostics/#event-handler-attribute',
 } as const satisfies DiagnosticEntry;
@@ -242,10 +234,9 @@ export const EVENT_HANDLER_ATTRIBUTE = {
 export const UNMARKED_MARKUP_BINDING = {
   anchor: 'unmarked-markup-binding',
   code: 'SB211',
-  name: 'UNMARKED_MARKUP_BINDING',
   rewrite:
     'Bind text between tags, or wrap markup your application wrote or sanitized in trustedHtml().',
-  sources: ['packages/statebloom-lint-preset/rules/unmarked-markup-binding.yml'],
+  sources: ['packages/lint-preset/rules/unmarked-markup-binding.yml'],
   title: 'Markup bound without trustedHtml()',
   url: 'https://docs.statebloom.dev/diagnostics/#unmarked-markup-binding',
 } as const satisfies DiagnosticEntry;
@@ -254,9 +245,8 @@ export const UNMARKED_MARKUP_BINDING = {
 export const UNMARKED_SCRIPT_ADDRESS = {
   anchor: 'unmarked-script-address',
   code: 'SB212',
-  name: 'UNMARKED_SCRIPT_ADDRESS',
   rewrite: 'Wrap an address your application wrote in trustedUrl(): src=${trustedUrl(url)}.',
-  sources: ['packages/statebloom-lint-preset/rules/unmarked-script-address.yml'],
+  sources: ['packages/lint-preset/rules/unmarked-script-address.yml'],
   title: 'Script address bound without trustedUrl()',
   url: 'https://docs.statebloom.dev/diagnostics/#unmarked-script-address',
 } as const satisfies DiagnosticEntry;
@@ -265,10 +255,9 @@ export const UNMARKED_SCRIPT_ADDRESS = {
 export const UNSAFE_DIRECTIVE_IMPORT = {
   anchor: 'unsafe-directive-import',
   code: 'SB213',
-  name: 'UNSAFE_DIRECTIVE_IMPORT',
   rewrite:
     'Remove the import: write the markup as an html or svg template, or bind markup your application wrote or sanitized with .innerHTML=${trustedHtml(value)}.',
-  sources: ['packages/statebloom-lint-preset/rules/unsafe-directive-import.yml'],
+  sources: ['packages/lint-preset/rules/unsafe-directive-import.yml'],
   title: 'Import of an unsafe lit-html directive',
   url: 'https://docs.statebloom.dev/diagnostics/#unsafe-directive-import',
 } as const satisfies DiagnosticEntry;
@@ -277,7 +266,6 @@ export const UNSAFE_DIRECTIVE_IMPORT = {
 export const RENDERS_BETWEEN_FRAMES = {
   anchor: 'renders-between-frames',
   code: 'SB214',
-  name: 'RENDERS_BETWEEN_FRAMES',
   rewrite:
     'Write data that arrives on its own with createFrameWriter() from @statebloom/view/async, or put writes that are one change in batch().',
   sources: ['packages/view/src/frame-commit-check.ts'],
@@ -289,7 +277,6 @@ export const RENDERS_BETWEEN_FRAMES = {
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
   code: 'SB301',
-  name: 'CALLBACK_PROP_INTERCEPTED',
   rewrite:
     'Assign the callback as a DOM property (a ref in React and Svelte, .onX= in Vue, prop:onX= in Solid) instead of an event binding.',
   sources: ['packages/view/src/define-view-callback-collision-check.ts'],
@@ -301,13 +288,9 @@ export const CALLBACK_PROP_INTERCEPTED = {
 export const INVALID_ATTRIBUTE_VALUE = {
   anchor: 'invalid-attribute-value',
   code: 'SB302',
-  name: 'INVALID_ATTRIBUTE_FALLBACK',
   rewrite:
     'Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.',
-  sources: [
-    'packages/view/src/define-view-attributes.ts',
-    'packages/view/src/declared-element-checks.ts',
-  ],
+  sources: ['packages/view/src/define-view-attributes.ts', 'packages/view/src/invalid-value.ts'],
   title: 'Invalid attribute value',
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-attribute-value',
 } as const satisfies DiagnosticEntry;
@@ -316,7 +299,6 @@ export const INVALID_ATTRIBUTE_VALUE = {
 export const UNDECLARED_EVENT = {
   anchor: 'undeclared-event',
   code: 'SB303',
-  name: 'UNDECLARED_EVENT',
   rewrite: "Declare the event in the definition's events option, or emit a name that is declared.",
   sources: ['packages/view/src/define-view-element.ts'],
   title: 'Emitting an undeclared event',
@@ -327,7 +309,6 @@ export const UNDECLARED_EVENT = {
 export const DUPLICATE_ATTRIBUTE_NAME = {
   anchor: 'duplicate-attribute-name',
   code: 'SB304',
-  name: 'DUPLICATE_ATTRIBUTE_NAME',
   rewrite: 'Give one of the two props a different key or a different attribute name.',
   sources: ['packages/view/src/define-view-definition.ts'],
   title: 'Two props with one attribute name',
@@ -338,7 +319,6 @@ export const DUPLICATE_ATTRIBUTE_NAME = {
 export const INPUT_IN_TWO_CHANNELS = {
   anchor: 'input-in-two-channels',
   code: 'SB305',
-  name: 'INPUT_IN_TWO_CHANNELS',
   rewrite:
     'Declare the name in only one of props (reflected attribute) and properties (property only).',
   sources: ['packages/view/src/define-view-definition.ts'],
@@ -350,7 +330,6 @@ export const INPUT_IN_TWO_CHANNELS = {
 export const RESERVED_CONTENT_INPUT = {
   anchor: 'reserved-content-input',
   code: 'SB306',
-  name: 'RESERVED_CONTENT_INPUT',
   rewrite:
     'Rename the props or properties entry; inputs.content already carries the light-DOM children.',
   sources: ['packages/view/src/define-view-definition.ts'],
@@ -362,7 +341,6 @@ export const RESERVED_CONTENT_INPUT = {
 export const EMPTY_EVENT_NAME = {
   anchor: 'empty-event-name',
   code: 'SB307',
-  name: 'EMPTY_EVENT_NAME',
   rewrite: 'Name every entry of the events option with the event type a consumer listens for.',
   sources: ['packages/view/src/define-view-definition.ts'],
   title: 'Empty event name',
@@ -373,7 +351,6 @@ export const EMPTY_EVENT_NAME = {
 export const INVALID_CSS_STATE_NAME = {
   anchor: 'invalid-css-state-name',
   code: 'SB308',
-  name: 'INVALID_CSS_STATE_NAME',
   rewrite:
     'Start the state name with a letter, underscore or dash, and use only letters, digits, underscores and dashes.',
   sources: ['packages/view/src/define-view-definition.ts'],
@@ -385,7 +362,6 @@ export const INVALID_CSS_STATE_NAME = {
 export const MISSING_REQUIRED_OPTION = {
   anchor: 'missing-required-option',
   code: 'SB309',
-  name: 'MISSING_REQUIRED_OPTION',
   rewrite:
     'Set the options the message names, as attributes or as properties in the task that adds the element.',
   sources: ['packages/view/src/declared-element-checks.ts'],
@@ -397,7 +373,6 @@ export const MISSING_REQUIRED_OPTION = {
 export const UNUSABLE_CHILDREN = {
   anchor: 'unusable-children',
   code: 'SB310',
-  name: 'UNUSABLE_CHILDREN',
   rewrite:
     'Write the native control inside the tag, or leave the tag empty and set its label attribute, as the message shows.',
   sources: ['packages/view/src/declared-element-checks.ts'],
@@ -409,7 +384,6 @@ export const UNUSABLE_CHILDREN = {
 export const OPTION_OF_AUTHORED_CONTROL = {
   anchor: 'option-of-authored-control',
   code: 'SB311',
-  name: 'OPTION_OF_AUTHORED_CONTROL',
   rewrite: 'Move the attribute from the tag to the native control you wrote inside it.',
   sources: ['packages/view/src/declared-element-checks.ts'],
   title: 'Option of the control written on the tag',
@@ -420,7 +394,6 @@ export const OPTION_OF_AUTHORED_CONTROL = {
 export const FORM_ASSOCIATED_OPTION = {
   anchor: 'form-associated-option',
   code: 'SB312',
-  name: 'FORM_ASSOCIATED_OPTION',
   rewrite:
     'Write formAssociated: formValue({ default }) with formValue from @statebloom/view/forms, and use host.field for the value, the name, disabled, required, input and change.',
   sources: ['packages/view/src/define-view-form-check.ts'],
@@ -432,7 +405,6 @@ export const FORM_ASSOCIATED_OPTION = {
 export const CAPTURED_CHILDREN_CHANGED = {
   anchor: 'captured-children-changed',
   code: 'SB313',
-  name: 'CAPTURED_CHILDREN_CHANGED',
   rewrite:
     'Give the defineView call shadow: shadowRoot(), with shadowRoot from @statebloom/view/shadow, or take the content that changes as a property of type Renderable.',
   sources: ['packages/view/src/captured-children-check.ts'],
@@ -441,10 +413,9 @@ export const CAPTURED_CHILDREN_CHANGED = {
 } as const satisfies DiagnosticEntry;
 
 /** SB401: `createVirtualList` selection or edits keyed by rank because `rowId` is missing. */
-export const VLIST_RANK_IDENTITY = {
+export const VIRTUAL_LIST_ROW_IDENTITY = {
   anchor: 'virtual-list-row-identity',
   code: 'SB401',
-  name: 'VLIST_RANK_IDENTITY',
   rewrite: 'Pass rowId: (row) => row.id to createVirtualList.',
   sources: ['packages/view/src/virtual-list.ts'],
   title: 'Virtual list without a row identity',
@@ -455,7 +426,6 @@ export const VLIST_RANK_IDENTITY = {
 export const UNREGISTERED_ICON = {
   anchor: 'unregistered-icon',
   code: 'SB402',
-  name: 'UNREGISTERED_ICON',
   rewrite: 'Register the icon with registerIcons({ name: entry }) at boot, or correct the name.',
   sources: ['packages/view/src/icon.ts'],
   title: 'Unregistered icon name',
@@ -466,10 +436,9 @@ export const UNREGISTERED_ICON = {
 export const HAND_BUILT_OVERLAY = {
   anchor: 'hand-built-overlay',
   code: 'SB403',
-  name: 'HAND_BUILT_OVERLAY',
   rewrite:
-    'Use dialog(), alertDialog() or drawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.',
-  sources: ['packages/statebloom-lint-preset/rules/hand-built-overlay.yml'],
+    'Use openDialog(), openAlertDialog() or openDrawer() from @statebloom/ui, or sb-popover, sb-menu, sb-tooltip, sb-select or sb-combobox from @statebloom/view.',
+  sources: ['packages/lint-preset/rules/hand-built-overlay.yml'],
   title: 'Hand-built overlay',
   url: 'https://docs.statebloom.dev/diagnostics/#hand-built-overlay',
 } as const satisfies DiagnosticEntry;
@@ -478,7 +447,6 @@ export const HAND_BUILT_OVERLAY = {
 export const NESTED_MENU = {
   anchor: 'nested-menu',
   code: 'SB404',
-  name: 'NESTED_MENU',
   rewrite:
     'Use a submenu: follow an item of the outer menu with its popup as the next sibling, instead of nesting sb-menu.',
   sources: ['packages/view/src/nested-menu-check.ts'],
@@ -490,7 +458,6 @@ export const NESTED_MENU = {
 export const UNNAMED_CONTROL = {
   anchor: 'unnamed-control',
   code: 'SB405',
-  name: 'UNNAMED_CONTROL',
   rewrite:
     'Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.',
   sources: ['packages/view/src/name-check.ts'],
@@ -502,7 +469,6 @@ export const UNNAMED_CONTROL = {
 export const CONTROL_ROLE_CONFLICT = {
   anchor: 'control-role-conflict',
   code: 'SB406',
-  name: 'CONTROL_ROLE_CONFLICT',
   rewrite: 'Remove the role attribute from the native control; the element sets the one it needs.',
   sources: ['packages/view/src/declared-element-checks.ts'],
   title: 'Authored control with another role',
@@ -513,7 +479,6 @@ export const CONTROL_ROLE_CONFLICT = {
 export const UNTRANSLATED_TEXT = {
   anchor: 'untranslated-text',
   code: 'SB407',
-  name: 'UNTRANSLATED_TEXT',
   rewrite:
     'Register a translation with provideMessages() from @statebloom/view/messages, or set the messages property of the element.',
   sources: ['packages/view/src/untranslated-text-check.ts'],
@@ -525,10 +490,9 @@ export const UNTRANSLATED_TEXT = {
 export const TOO_MANY_CELLS = {
   anchor: 'too-many-cells',
   code: 'SB408',
-  name: 'TOO_MANY_CELLS',
   rewrite:
     'Give the grid a height, so that only the rows in view render, and it and its columns a width, so that only the columns in view do.',
-  sources: ['packages/view/src/vlist-rows.ts'],
+  sources: ['packages/view/src/virtual-list-rows.ts'],
   title: 'Too many rendered cells',
   url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',
 } as const satisfies DiagnosticEntry;
@@ -537,10 +501,9 @@ export const TOO_MANY_CELLS = {
 export const SELECTION_COLUMN_SETUP = {
   anchor: 'selection-column-setup',
   code: 'SB409',
-  name: 'SELECTION_COLUMN_SETUP',
   rewrite:
     'Set multiselectable together with selectionColumn, and give the grid a rowLabel function that returns what the user calls a row.',
-  sources: ['packages/view/src/vlist-selection-column.ts'],
+  sources: ['packages/view/src/virtual-list-selection-column.ts'],
   title: 'Incomplete selection column',
   url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
 } as const satisfies DiagnosticEntry;
@@ -549,10 +512,9 @@ export const SELECTION_COLUMN_SETUP = {
 export const ROW_HEIGHT_LENGTH = {
   anchor: 'row-height-length',
   code: 'SB410',
-  name: 'ROW_HEIGHT_LENGTH',
   rewrite:
     "Set rowHeight to a number of pixels above zero, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
-  sources: ['packages/view/src/vlist-row-height.ts'],
+  sources: ['packages/view/src/virtual-list-row-height.ts'],
   title: 'Row height that cannot be measured',
   url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',
 } as const satisfies DiagnosticEntry;
@@ -561,10 +523,9 @@ export const ROW_HEIGHT_LENGTH = {
 export const ROW_GROWTH_SETUP = {
   anchor: 'row-growth-setup',
   code: 'SB411',
-  name: 'ROW_GROWTH_SETUP',
   rewrite:
     "For rowHeight 'auto', call enableGrowingRows() from '@statebloom/view/growing-rows' before the grid is created, pass rowId, and keep to 1,000,000 rows.",
-  sources: ['packages/view/src/vlist-row-height.ts'],
+  sources: ['packages/view/src/virtual-list-row-height.ts'],
   title: 'Rows that cannot grow',
   url: 'https://docs.statebloom.dev/diagnostics/#row-growth-setup',
 } as const satisfies DiagnosticEntry;
@@ -573,7 +534,6 @@ export const ROW_GROWTH_SETUP = {
 export const FORM_WITHOUT_NOVALIDATE = {
   anchor: 'form-without-novalidate',
   code: 'SB412',
-  name: 'FORM_WITHOUT_NOVALIDATE',
   rewrite:
     'Write novalidate on the <form> in the template of the FormAssociatedElement; parseDraft decides what is valid.',
   sources: ['packages/view/src/native-validation-check.ts'],
@@ -581,14 +541,45 @@ export const FORM_WITHOUT_NOVALIDATE = {
   url: 'https://docs.statebloom.dev/diagnostics/#form-without-novalidate',
 } as const satisfies DiagnosticEntry;
 
-/** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
+/** SB413: a pinned column that is declared after one that is not pinned. */
+export const PINNED_COLUMN_ORDER = {
+  anchor: 'pinned-column-order',
+  code: 'SB413',
+  rewrite: 'Declare the columns with pinned: true before all others in columns.',
+  sources: ['packages/view/src/virtual-list-columns.ts'],
+  title: 'Pinned column after others',
+  url: 'https://docs.statebloom.dev/diagnostics/#pinned-column-order',
+} as const satisfies DiagnosticEntry;
+
+/** SB414: a keyboard shortcut that cannot be read, or that another one of its scope hides. */
+export const SHORTCUT_SETUP = {
+  anchor: 'shortcut-setup',
+  code: 'SB414',
+  rewrite:
+    'Give each shortcut of a scope keys of its own, written like "mod+shift+k", "g i" or "?", and none that another sequence starts with.',
+  sources: ['packages/view/src/shortcut-check.ts'],
+  title: 'Shortcut that cannot work',
+  url: 'https://docs.statebloom.dev/diagnostics/#shortcut-setup',
+} as const satisfies DiagnosticEntry;
+
+/** SB415: components of `@statebloom/ui` on a page without their stylesheet. */
+export const MISSING_STYLESHEET = {
+  anchor: 'missing-stylesheet',
+  code: 'SB415',
+  rewrite:
+    'Without Tailwind, load @statebloom/ui/styles.css. In a Tailwind CSS file, import @statebloom/ui/variants.css and add an @source line for the dist of @statebloom/ui and of @statebloom/view. With styles of your own, set :root { --sb-styles: own }.',
+  sources: ['packages/ui/src/stylesheet-check.ts'],
+  title: 'Stylesheet of the components is missing',
+  url: 'https://docs.statebloom.dev/diagnostics/#missing-stylesheet',
+} as const satisfies DiagnosticEntry;
+
+/** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
   code: 'SB501',
-  name: 'STORE_DATA_ANY_CAST',
   rewrite:
     'Type the store (createLocalStore<Todo>(...)) and use the typed projection, or parse the value, instead of casting it to any.',
-  sources: ['packages/statebloom-lint-preset/rules/store-data-any-cast.yml'],
+  sources: ['packages/lint-preset/rules/store-data-any-cast.yml'],
   title: 'any on store data',
   url: 'https://docs.statebloom.dev/diagnostics/#store-data-any-cast',
 } as const satisfies DiagnosticEntry;
@@ -600,25 +591,25 @@ export const STORE_DATA_ANY_CAST = {
 export const LATENCY_BUDGET_EXCEEDED = {
   anchor: 'latency-budget-exceeded',
   code: 'SB601',
-  name: 'LATENCY_BUDGET_EXCEEDED',
   rewrite:
     "Make the measured work faster, or raise the budget for that gate on purpose. To report overruns without throwing, call setBudgetMode('lenient') at bootstrap or pass { mode: 'lenient' } to that gate; the library's own gates never throw.",
-  sources: ['packages/view/src/latency-budget.ts', 'packages/view/src/vlist-input.ts'],
+  sources: ['packages/view/src/latency-budget.ts', 'packages/view/src/virtual-list-input.ts'],
   title: 'Latency budget exceeded',
   url: 'https://docs.statebloom.dev/diagnostics/#latency-budget-exceeded',
 } as const satisfies DiagnosticEntry;
 
 /** Every diagnostic, in code order. Dropped from a production bundle unless reached from production code. */
 export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
-  UNREGISTERED_ELEMENT,
-  REGISTRATION_COLLISION,
-  DUPLICATE_RUNTIME,
+  UNREGISTERED_CUSTOM_ELEMENT,
+  CUSTOM_ELEMENT_REGISTRATION_SAFETY,
+  DUPLICATE_RUNTIME_COPIES,
   MOUNT_HOST_FLUSH_LOOP,
   DEFINE_VIEW_FLUSH_LOOP,
   MOUNT_HOST_COMPOSE,
+  RENDER_ERROR_CONTAINED,
   BARE_SIGNAL_READ,
   INERT_KEY_ATTRIBUTE,
-  UNTRACKED_STATE_READ,
+  TOP_LEVEL_SIGNAL_READ,
   SIGNAL_POLLING,
   REACTIVE_CYCLE,
   CLEANUP_OUTSIDE_SCOPE,
@@ -643,7 +634,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   OPTION_OF_AUTHORED_CONTROL,
   FORM_ASSOCIATED_OPTION,
   CAPTURED_CHILDREN_CHANGED,
-  VLIST_RANK_IDENTITY,
+  VIRTUAL_LIST_ROW_IDENTITY,
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,
   NESTED_MENU,
@@ -655,18 +646,31 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   ROW_HEIGHT_LENGTH,
   ROW_GROWTH_SETUP,
   FORM_WITHOUT_NOVALIDATE,
+  PINNED_COLUMN_ORDER,
+  SHORTCUT_SETUP,
+  MISSING_STYLESHEET,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];
 
-/** The entry for a code (`SB201`), anchor (`bare-signal-read`) or former name (`SIGNAL_STRINGIFIED`),
- * compared case-insensitively. */
+/**
+ * Lint rules of `@statebloom/lint-preset` that have no code: they advise, and no check of the runtime
+ * reports what they find. The id of every other rule is the anchor of its diagnostic.
+ */
+export const ADVISORY_LINT_RULES: readonly string[] = [
+  'bare-custom-element-define',
+  'click-on-non-interactive',
+  'custom-element-registration',
+];
+
+/**
+ * The entry for a code (`SB201`), an anchor (`bare-signal-read`) or its constant
+ * (`BARE_SIGNAL_READ`), compared case-insensitively.
+ */
 export function findDiagnostic(query: string): DiagnosticEntry | undefined {
   const needle = query.trim().toLowerCase();
+  const anchor = needle.replaceAll('_', '-');
   return DIAGNOSTICS.find(
-    (entry) =>
-      entry.code.toLowerCase() === needle ||
-      entry.anchor === needle ||
-      entry.name.toLowerCase() === needle
+    (entry) => entry.code.toLowerCase() === needle || entry.anchor === anchor
   );
 }

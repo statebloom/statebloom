@@ -1,7 +1,7 @@
 // The `@statebloom/ui/forms` subpath barrel: the schema-driven form composer.
 //
 // It lives in `@statebloom/ui`, not `@statebloom/view/forms`, because
-// `guides/design_system_authoring.md` §5k Rule 1 puts a composer of `@statebloom/ui`
+// `guides/design-system-authoring.md` §5k Rule 1 puts a composer of `@statebloom/ui`
 // primitives in `@statebloom/ui`: the package graph runs `@statebloom/ui` -> `@statebloom/view` and never
 // the reverse, so a form that renders
 // `InputElement`/`TextareaElement` cannot sit below them. `FormAssociatedElement`, `field()`,
@@ -15,4 +15,6 @@ export {
   DeclarativeFormElement,
   defineDeclarativeForm,
   type DeclarativeField,
-} from './declarative-form-element.js';
+  type DeclarativeFormDraftChangeDetail,
+  type DeclarativeFormLoadingChangeDetail,
+} from './declarative-form.js';

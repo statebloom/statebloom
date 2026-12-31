@@ -39,7 +39,7 @@
 // (`define-view-types.ts`), the two error classes (`define-view-errors.ts`) and the dev hook setters
 // (`define-view-hooks.ts`). `defineView` sequences definition validation
 // (`define-view-definition.ts`, `define-view-form-check.ts`), the element class
-// (`define-view-element.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
+// (`define-view-element.ts`, `define-view-instance.ts`, `define-view-hot-steps.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
 // `define-view-inspection.ts`), the classes `shadow` and `formAssociated` make of it, the reserved-name
 // guard, the dev diagnostics and registration.
 //
@@ -53,14 +53,11 @@ import { installCallbackCollisionCheck } from './define-view-callback-collision-
 import { resolveViewDefinition } from './define-view-definition.js';
 // Dev-only, like the check above.
 import { assertFormAssociation } from './define-view-form-check.js';
-import {
-  createDefinedViewClass,
-  reservedViewInputNames,
-  viewHotReload,
-} from './define-view-element.js';
+import { createDefinedViewClass, reservedViewInputNames } from './define-view-element.js';
+import { viewHmr } from './define-view-hot-steps.js';
 import { installInputPrototypeAccessors } from './define-view-inputs.js';
 import type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefineViewOptions,
   ViewCssStates,
   ViewEventDeclaration,
@@ -74,22 +71,19 @@ import type {
   ViewPropsOf,
 } from './define-view-types.js';
 
-export { DefineViewFlushLoopError, DefineViewInvalidAttributeError } from './define-view-errors.js';
-export {
-  setDefineViewHotReloadHook,
-  setDefineViewInstrumentationHook,
-} from './define-view-hooks.js';
+export { DefineViewFlushLoopError, InvalidAttributeValueError } from './define-view-errors.js';
+export { setDefineViewHmrHook, setDefineViewInstrumentationHook } from './define-view-hooks.js';
 export type {
-  DefinedViewConstructor,
+  DefinedViewClass,
   DefinedViewElement,
   DefineViewHost,
-  DefineViewHotReloadDecision,
-  DefineViewHotReloadHook,
-  DefineViewHotReloadRegistration,
+  DefineViewHmrDecision,
+  DefineViewHmrHook,
+  DefineViewHmrRegistration,
   DefineViewInstrumentationTarget,
   DefineViewOptions,
   ElementOf,
-  HotReloadInstanceControls,
+  HmrInstanceControls,
   InputAccessors,
   InlinePropContext,
   InputDescriptor,
@@ -140,7 +134,7 @@ export function enumProp<const T extends readonly [ViewPropValue, ...ViewPropVal
  * ```ts
  * events: {
  *   'value-change': eventType<{ value: string }>(),   // host.emit('value-change', { value: 'x' })
- *   'overlay-close': eventType({ cancelable: true }), // host.emit('overlay-close')
+ *   'dialog-close': eventType({ cancelable: true }), // host.emit('dialog-close')
  * }
  * ```
  *
@@ -170,7 +164,7 @@ export function eventType<D>(init: ViewEventInit = {}): ViewEventDeclaration<D> 
  * implements {@link ReactiveControllerHost}, so reactive controllers attach directly. Returns the class
  * for direct `new`/registration, typed from the definition: its instances carry the declared
  * `props`/`properties` as typed properties and the declared `events` as typed listeners (see
- * {@link DefinedViewConstructor}; name the instance type with `ElementOf<typeof View>`).
+ * {@link DefinedViewClass}; name the instance type with `ElementOf<typeof View>`).
  */
 export function defineView<
   S,
@@ -182,7 +176,7 @@ export function defineView<
   T = never,
 >(
   options: DefineViewOptions<S, P, R, E, C, T> & InlinePropContext<V>
-): DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T> {
+): DefinedViewClass<P & ViewPropsOf<V>, R, E, T> {
   // `V` only types the result and the inline callbacks; the definition is built from `P` alone.
   // `T` types `host.field`, which the class `formAssociated` returns has.
   const definition = resolveViewDefinition(options as unknown as DefineViewOptions<S, P, R, E, C>);
@@ -255,24 +249,24 @@ export function defineView<
     // Dev-only HMR. When the hook is installed, a re-definition of an already-registered tag is a
     // hot update, not a registration collision: the hook swaps the live implementation behind the
     // stable class (which the platform forbids re-registering), and that stable class is returned
-    // instead of registering this one (`registerHotDefinition` in `define-view-element.ts`). A
-    // first-seen tag falls through to the normal `defineElement` path below. `viewHotReload` is
+    // instead of registering this one (`registerHotDefinition` in `define-view-hot-steps.ts`). A
+    // first-seen tag falls through to the normal `defineElement` path below. `viewHmr` is
     // `undefined` in a production build, which compiles this step out.
-    const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);
+    const hotClass = viewHmr?.define(options.tag, definition, DefinedView);
     if (hotClass !== undefined)
-      return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
+      return hotClass as unknown as DefinedViewClass<P & ViewPropsOf<V>, R, E, T>;
     // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already
     // holding `options.tag` throws a descriptive error in dev/test, and warns and keeps the first
     // registration in production.
     defineElement(options.tag, DefinedView);
   }
-  return DefinedView as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
+  return DefinedView as unknown as DefinedViewClass<P & ViewPropsOf<V>, R, E, T>;
 }
 
 /** What {@link defineView} returns without a DOM. */
 function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends ViewEvents, T>(
   tag: string | undefined
-): DefinedViewConstructor<P, R, E, T> {
+): DefinedViewClass<P, R, E, T> {
   const name = tag ?? '(no tag)';
   return class InertView {
     constructor() {
@@ -282,5 +276,5 @@ function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends
           'browser, or use a DOM test environment (happy-dom, jsdom).'
       );
     }
-  } as unknown as DefinedViewConstructor<P, R, E, T>;
+  } as unknown as DefinedViewClass<P, R, E, T>;
 }

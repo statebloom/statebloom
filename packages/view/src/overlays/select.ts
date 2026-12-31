@@ -45,10 +45,12 @@
 //   - A disabled root is inert (no typeahead, keys, pointer selection or highlight); disabling an
 //     open select closes it; the trigger gets `aria-disabled` and leaves the tab order, and
 //     re-enabling restores the authored tabindex.
-// - Imports only sibling `@statebloom/view` modules and ships no
-//     human text: the placeholder and item labels are the consumer's light-DOM content.
+//   - Imports only sibling `@statebloom/view` modules. Its one text of its own, for a missing choice,
+//     comes from the message catalog; the placeholder and item labels are the consumer's light-DOM
+//     content.
 import { AnchorController } from '../anchor-controller.js';
 import { reflectAttribute } from '../reflect-attribute.js';
+import { inDocumentOrder } from '../compound-items.js';
 import { CompoundHostElement } from '../compound-host-element.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from '../context.js';
 import { defineElement, getTagPrefix } from '../define-element.js';
@@ -57,7 +59,9 @@ import {
   formControl,
   type FormSubmission,
 } from '../forms/form-control.js';
+import { formMessageSource } from '../forms/form-text.js';
 import { reportChoice } from '../forms/value-events.js';
+import { type ControlMessages, InstanceMessages } from '../messages.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import {
   LabelName,
@@ -165,7 +169,7 @@ let selectSeq = 0;
 
 /** An id this module generated. A clone of a select, or a part moved to another one, carries such an
  * id; it is replaced, and any other id is the author's and is kept. */
-const GENERATED_ID = /^sb-select-\d+-(?:content|opt-\d+|trigger)$/;
+const GENERATED_ID = /^sb-select-\d+-(?:content|option-\d+|trigger)$/;
 
 const isDisabled = (option: HTMLElement): boolean => option.hasAttribute('disabled');
 
@@ -200,6 +204,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     undefined
   );
   readonly #labels = new OutsideLabelWatch(this, () => this.#readOutsideLabel());
+  readonly #messages = new InstanceMessages<ControlMessages>(formMessageSource, () =>
+    this.syncValidity()
+  );
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers `.value`/`.values` set before connection) and refreshed whenever the attribute
   // changes. Later programmatic writes do not redefine it (native `defaultValue` semantics).
@@ -272,6 +279,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     return ['value', 'multiple', 'disabled', 'name', 'required'];
   }
 
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ControlMessages> | undefined) {
+    this.#messages.override = messages;
+  }
+
   /** The kind of native `<select>` this is. */
   public get type(): 'select-multiple' | 'select-one' {
     return this.#multipleSig.peek() ? 'select-multiple' : 'select-one';
@@ -333,7 +349,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     super.connectedCallback();
     // A property written before the element was defined wins over the attribute the upgrade has
     // already applied.
-    this.upgradeProperties('multiple');
+    this.upgradeProperties('messages', 'multiple');
     this.upgradeFormProperties();
     this.upgradeProperties('values');
     this.#syncDisabled();
@@ -352,6 +368,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('focusout', this.#onFocusout);
     this.addEventListener('click', this.#onLabelClick, true);
+    this.#messages.connect();
     this.connectHost();
     this.syncForm();
     this.#readOutsideLabel();
@@ -362,6 +379,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.removeEventListener('focusout', this.#onFocusout);
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
+    this.#messages.disconnect();
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
     // `#setOpen(true)` early-return without reinstalling the outside listener that closing disposes.
     this.#close();
@@ -435,7 +453,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   protected override formViolation(): ConstraintViolation | null {
     return this.#selectedSig.peek().some((value) => this.#isSubmittable(value))
       ? null
-      : this.missingValue();
+      : this.missingValue('', this.#messages.text);
   }
 
   #readOutsideLabel(): void {
@@ -476,20 +494,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     if (current !== '' && !GENERATED_ID.test(current)) return current;
     let id = this.#optionIds.get(value);
     if (id === undefined) {
-      id = `${this.#baseId}-opt-${this.#optionIds.size}`;
+      id = `${this.#baseId}-option-${this.#optionIds.size}`;
       this.#optionIds.set(value, id);
     }
     return id;
   }
 
-  /** Registered items in DOM order (robust to registration order via `compareDocumentPosition`). */
+  /** Registered items in DOM order. */
   #orderedItems(): readonly SelectItemHandle[] {
-    return (this.#ordered ??= [...this.#items].sort((a, b) =>
-      // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
-      (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        ? -1
-        : 1
-    ));
+    return (this.#ordered ??= inDocumentOrder(this.#items));
   }
 
   #registerItem(handle: SelectItemHandle): () => void {
@@ -1072,18 +1085,24 @@ export class SelectItemElement extends SelectPartElement {
       this.#ownDisabledSig.set(value !== null);
       this.context?.itemDisabledChanged();
     } else if (name === 'value') {
-      this.#valueSig.set(value ?? '');
-      // The root resolves labels by registered value: re-register so its label/selection view follows.
-      this.#reregister?.();
+      this.#setValue(value ?? '');
     }
   }
 
+  /** The value the select submits for this option, from the `value` attribute or a write; not
+   * reflected. */
   public get value(): string {
-    return this.getAttribute('value') ?? '';
+    return this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    reflectAttribute(this, 'value', next);
+    this.#setValue(String(next ?? ''));
+  }
+
+  // The root resolves labels by registered value: re-register so its label/selection view follows.
+  #setValue(value: string): void {
+    this.#valueSig.set(value);
+    this.#reregister?.();
   }
 
   /** Whether this option is disabled: mirrors the `disabled` boolean attribute. */
@@ -1103,7 +1122,6 @@ export class SelectItemElement extends SelectPartElement {
     this.upgradeProperties('value', 'disabled');
     this.ariaDefaults.set('role', 'option');
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
-    this.#valueSig.set(this.value);
     this.setAttribute('data-select-item', '');
     this.addEventListener('click', this.#onClick);
     this.addEventListener('pointermove', this.#onPointer);
@@ -1177,7 +1195,7 @@ export const SELECT_DEFAULT_TAG = 'sb-select';
  * `<prefix>-select-content`, `<prefix>-select-item` (default prefix `sb`). The compound analog of
  * `defineCombobox`: a compound primitive registers a family of tags, so it takes a prefix rather than
  * a single tag string. Prefix-neutral by construction; equivalent to registering each `tag('select…')`
- * when the global prefix (`configureTagPrefix`) matches. Guarded + idempotent via `defineElement`.
+ * when the global prefix (`setTagPrefix`) matches. Guarded + idempotent via `defineElement`.
  */
 export function defineSelect(prefix: string = getTagPrefix()): void {
   defineElement(`${prefix}-select`, SelectElement);

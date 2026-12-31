@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { teardownAnnouncer } from '@statebloom/view';
-import { ANNOUNCE_REPEAT_DELAY_MS } from '@statebloom/view/announcer';
+import { ANNOUNCE_REPEAT_DELAY_MS, unmountAnnouncer } from '@statebloom/view/announcer';
 import { createRouteTransition } from './transition.js';
 import { createMemoryNavigator } from './navigator.js';
 import { createTestHistoryNavigator as createHistoryNavigator } from './navigator.test.support.js';
@@ -33,13 +32,13 @@ function mountMain(innerHtml = ''): HTMLElement {
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML = '';
-  teardownAnnouncer();
+  unmountAnnouncer();
   document.title = '';
   main = mountMain();
 });
 
 afterEach(() => {
-  teardownAnnouncer();
+  unmountAnnouncer();
   vi.useRealTimers();
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');

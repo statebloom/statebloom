@@ -22,13 +22,19 @@
 //   property          an attribute has a property
 //   vocabulary        an element of the ADR's tables has the names of its row and no others; any other
 //                     element spells its names as the ADR does and brings back none it retired
+//   reflects          code writes an element's own attribute only when HTML reflects one of that name
+//   invalid-value     an element that is not declared reads each attribute, but a boolean, through a
+//                     parser that reports a value it cannot use, or takes any text there
 // and, for the conformance page, a row and markup for every element, in both forms where the ADR gives
 // two, and no property set there that the ADR gives an attribute.
 //
-// Events are read from the source a second time, apart from the manifest generator: `emit('…')`,
-// `new CustomEvent('…')` and the value reporters in a module that registers elements and in what it
-// imports, up to another such module. The generator reads a class body alone, so an event a helper
-// fires is missing from the manifest, which this finds.
+// The last three are read from the source of a module that registers elements and of what it imports,
+// up to another such module. Events are read a second time, apart from the manifest generator:
+// `emit('…')`, `new CustomEvent('…')` and the value reporters. The generator reads a class body alone,
+// so an event a helper fires is missing from the manifest, which this finds. An attribute is written by
+// `reflectAttribute(this, '…'`, `this.setAttribute('…'`, `this.toggleAttribute('…'` and an option with
+// `reflect: true`. A declared element reports its invalid values itself (`parseOption`); the others
+// call `choiceValue` or `numberValue` (`invalid-value.ts`) with the attribute's name.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
@@ -111,7 +117,7 @@ export function readAdrTables(markdown, notGrid) {
     if (header === undefined || /^-+$/.test(cells[0])) continue;
     const cell = (name) => cells[header.indexOf(name)] ?? '';
     const tag = quoted(cells[0])[0];
-    const grid = (column, key) =>
+    const grid = (key) =>
       (elements['sb-table']?.[key] ?? []).filter((name) => !notGrid[key].includes(name));
 
     const attributes = cell('Attributes')
@@ -125,16 +131,13 @@ export function readAdrTables(markdown, notGrid) {
         }
         const gridOf = /^(.*) and the grid attributes of `sb-table`$/.exec(part);
         if (gridOf) {
-          return [
-            ...cellNames(gridOf[1], `the attributes of ${tag}`),
-            ...grid('Attributes', 'attributes'),
-          ];
+          return [...cellNames(gridOf[1], `the attributes of ${tag}`), ...grid('attributes')];
         }
         return cellNames(part, `the attributes of ${tag}`);
       });
     const properties =
       cell('Properties only') === 'the grid properties of `sb-table`'
-        ? grid('Properties only', 'properties')
+        ? grid('properties')
         : cell('Properties only')
             .split(';')
             // "rich `message`" is a property of an attribute the row already lists.
@@ -194,7 +197,8 @@ export function driftProblems(contract, markdown) {
  * The problems of every rule over `modules`, the manifest modules of the packages, each
  * `{ path, fired, declarations }` with `fired` the event names its source fires.
  *
- * @param {Set<string>} htmlMembers the members of `HTMLElement`
+ * @param {{ contract: any, htmlMembers: Set<string>, modules: any[] }} input `htmlMembers`: the members of
+ *   `HTMLElement`
  */
 export function contractProblems({ contract, htmlMembers, modules }) {
   const problems = [];
@@ -213,8 +217,21 @@ export function contractProblems({ contract, htmlMembers, modules }) {
     contract.additions.flatMap((entry) => (entry.reason?.trim() ? (entry.attributeOnly ?? []) : []))
   );
   const shipped = new Set();
+  const reflected = new Set(contract.reflected.names);
+  /** `tag name` pairs of `anyValue` that an element has. */
+  const anyUsed = new Set();
+  const takesAnyText = (tag, name) =>
+    contract.anyValue.some(
+      (entry) => entry.reason?.trim() && entry.elements.includes(tag) && entry.names.includes(name)
+    );
 
-  for (const { declarations, fired, path: modulePath } of modules) {
+  for (const {
+    declarations,
+    fired,
+    path: modulePath,
+    validated = new Set(),
+    written = new Set(),
+  } of modules) {
     const declared = new Set();
     for (const element of declarations) {
       const tag = element.tagName;
@@ -299,6 +316,28 @@ export function contractProblems({ contract, htmlMembers, modules }) {
         }
         if (retired.has(name)) {
           report(tag, 'vocabulary', name, `has the ${kind} \`${name}\`, a name ADR-0041 took out.`);
+        }
+      }
+
+      for (const { name, type } of attributes) {
+        if (written.has(name) && !reflected.has(name)) {
+          report(
+            tag,
+            'reflects',
+            name,
+            `${modulePath} writes the attribute \`${name}\`, which HTML does not reflect. Keep the value in a field, and show state with \`:state()\`.`
+          );
+        }
+        // A boolean takes any value, and a declared element (a row of the ADR) reports by itself.
+        if (row !== undefined || type?.text === 'boolean') continue;
+        if (takesAnyText(tag, name)) anyUsed.add(`${tag} ${name}`);
+        else if (!validated.has(name)) {
+          report(
+            tag,
+            'invalid-value',
+            name,
+            `has the attribute \`${name}\`, and ${modulePath} reports no invalid value of it. Read it with a parser of invalid-value.ts, or list it under \`anyValue\` when any text is valid.`
+          );
         }
       }
 
@@ -395,6 +434,19 @@ export function contractProblems({ contract, htmlMembers, modules }) {
     if (!shipped.has(tag))
       problems.push(`${ADR} has a row for <${tag}>, which neither manifest lists.`);
   }
+  for (const { elements, names, reason } of contract.anyValue) {
+    if (!reason?.trim())
+      problems.push(`${DATA}: \`anyValue\` ${names.join(', ')} needs a \`reason\`.`);
+    for (const tag of elements) {
+      for (const name of names) {
+        if (reason?.trim() && !anyUsed.has(`${tag} ${name}`)) {
+          problems.push(
+            `${DATA}: \`anyValue\` \`${name}\` of <${tag}> matches nothing. Remove it.`
+          );
+        }
+      }
+    }
+  }
   for (const [index, { element, name, reason, rule }] of contract.exceptions.entries()) {
     const which = `${DATA}: the exception for <${element}> [${rule}]${name === undefined ? '' : ` \`${name}\``}`;
     if (!reason?.trim()) problems.push(`${which} needs a \`reason\`.`);
@@ -460,12 +512,48 @@ export function firedEvents(code) {
   return events;
 }
 
+/** The attribute names the code of one module writes to its host, or declares as reflected. */
+export function writtenAttributes(code) {
+  const text = blankComments(code);
+  const names = new Set();
+  for (const [, name] of text.matchAll(
+    /\b(?:reflectAttribute\(\s*this,|this\.(?:set|toggle)Attribute\()\s*'([^']+)'/g
+  )) {
+    names.add(name);
+  }
+  for (const { index } of text.matchAll(/\breflect:\s*true\b/g)) {
+    // Back to the brace that opens the declaration, past any braces inside it.
+    let open = index;
+    for (let depth = 0; --open >= 0;) {
+      if (text[open] === '}') depth += 1;
+      else if (text[open] === '{' && depth-- === 0) break;
+    }
+    const key = /(?:'([^']+)'|(\w+))\s*:\s*$/.exec(text.slice(0, Math.max(open, 0)));
+    if (key === null) throw new UsageError('cannot read which option `reflect: true` belongs to');
+    const own = /\battribute:\s*'([^']+)'/.exec(text.slice(open, index))?.[1];
+    names.add(own ?? key[1] ?? key[2].replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+  }
+  return names;
+}
+
+/** The attribute names whose value the code of one module reports when it cannot use it. */
+export function validatedAttributes(code) {
+  const text = blankComments(code);
+  return new Set(
+    [...text.matchAll(/\b(?:choice|number)Value\(\s*(?:this|host),\s*'([^']+)'/g)].map(
+      (match) => match[1]
+    )
+  );
+}
+
 /**
- * The events fired by the module at `entry` and by what it imports from its package, up to another
- * module in `registering`, whose events are its own.
+ * The events fired, attributes written and values validated by the module at `entry` and by what it
+ * imports from its package, up to another module in `registering`, whose own they are.
  */
-function eventsBehind(packageDir, entry, registering) {
-  const events = new Set();
+function behaviorBehind(packageDir, entry, registering) {
+  const fired = new Set();
+  const validated = new Set();
+  const written = new Set();
   const seen = new Set();
   const queue = [entry];
   while (queue.length > 0) {
@@ -475,14 +563,16 @@ function eventsBehind(packageDir, entry, registering) {
     // The reporters themselves: their callers are what fires.
     if (file === 'src/forms/value-events.ts') continue;
     const code = blankComments(readFileSync(path.join(packageDir, file), 'utf8'));
-    for (const name of firedEvents(code)) events.add(name);
+    for (const name of firedEvents(code)) fired.add(name);
+    for (const name of validatedAttributes(code)) validated.add(name);
+    for (const name of writtenAttributes(code)) written.add(name);
     const imports =
       /^(?:import|export)\s(?!type\s)[^;]*?from\s+'(\.[^']*)\.js'|^import\s+'(\.[^']*)\.js'/gm;
     for (const [, from, bare] of code.matchAll(imports)) {
       queue.push(path.posix.join(path.posix.dirname(file), `${from ?? bare}.ts`));
     }
   }
-  return events;
+  return { fired, validated, written };
 }
 
 function readJson(root, file) {
@@ -491,7 +581,7 @@ function readJson(root, file) {
   return JSON.parse(readFileSync(full, 'utf8'));
 }
 
-/** The manifest modules of both packages, each with the events its source fires. */
+/** The manifest modules of both packages, each with what its source does. */
 export function readModules(root) {
   return PACKAGES.flatMap((pkg) => {
     const packageDir = path.join(root, 'packages', pkg);
@@ -500,7 +590,7 @@ export function readModules(root) {
     return modules.map((module) => ({
       path: `packages/${pkg}/${module.path}`,
       declarations: module.declarations,
-      fired: eventsBehind(packageDir, module.path, registering),
+      ...behaviorBehind(packageDir, module.path, registering),
     }));
   });
 }

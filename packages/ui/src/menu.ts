@@ -1,5 +1,5 @@
-// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu-element.ts`
-// (`<sb-menu>`), `context-menu-element.ts` (`<sb-context-menu>`) and `menubar-element.ts`
+// Menu: class strings for `@statebloom/view`'s three headless menu elements, `menu.ts`
+// (`<sb-menu>`), `context-menu.ts` (`<sb-context-menu>`) and `menubar.ts`
 // (`<sb-menubar>`). All three render nothing and share one menu behaviour (`menu-tree.ts`), so one
 // popup, item, separator and label look serves them all; only the part that opens the menu differs:
 // `menuTriggerClass()` for a dropdown button, `contextMenuTriggerClass()` for a right-click target
@@ -11,7 +11,7 @@
 //   - Hooks are the attributes the elements write on consumer-authored nodes (ADR-0008: these are
 //     not custom elements, so there is no `:state()`): `data-state="open"|"closed"` on a dropdown
 //     trigger, a menubar item and a submenu-owning item; `data-submenu` on a submenu-owning item;
-//     `data-context-menu-open` on a context-menu target; `data-highlighted` on the roving item.
+//     and on a context-menu target; `data-highlighted` on the roving item.
 //     Disabled is `aria-disabled="true"`, which the consumer writes and the elements read to refuse
 //     activation; it is the only disabled hook, so the look and the behaviour key off the same
 //     attribute, and the only ARIA attribute styled here (`pnpm run check:aria-styling`).
@@ -143,7 +143,7 @@ export interface MenuLabelClassOptions {
 export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    "data-[state=open]:bg-surface-muted after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none data-[state=open]:after:translate-y-0.5 data-[state=open]:after:rotate-[225deg]",
+    "sb:data-[state=open]:bg-surface-muted sb:after:block sb:after:size-2 sb:after:shrink-0 sb:after:-translate-y-0.5 sb:after:rotate-45 sb:after:border-r-2 sb:after:border-b-2 sb:after:border-current sb:after:content-[''] sb:after:transition-[rotate,translate] sb:after:duration-fast sb:after:ease-standard sb:motion-reduce:after:transition-none sb:data-[state=open]:after:translate-y-0.5 sb:data-[state=open]:after:rotate-[225deg]",
     options.class
   );
 }
@@ -151,13 +151,13 @@ export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string 
 /**
  * Classes for a `<sb-context-menu>`'s `[data-context-menu-trigger]`: the target area a right-click,
  * Shift+F10, the ContextMenu key, Enter or Space opens the menu on. A dashed outline marks it as a
- * region; while the menu is open (`data-context-menu-open`) the border turns solid and
+ * region; while the menu is open (`data-context-menu-state="open"`) the border turns solid and
  * accent-coloured. The element makes the area focusable, and gives it `role="button"` when it is a plain
  * element with no controls inside.
  */
 export function contextMenuTriggerClass(options: ContextMenuTriggerClassOptions = {}): string {
   return cn(
-    'flex min-h-24 w-full min-w-0 cursor-context-menu items-center justify-center rounded-surface border border-dashed border-border-control bg-surface-muted p-6 text-center text-sm text-app-fg transition-colors duration-fast ease-standard select-none focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface data-[context-menu-open]:border-solid data-[context-menu-open]:border-[color:var(--sb-accent-strong)] forced-colors:data-[context-menu-open]:border-2 forced-colors:data-[context-menu-open]:[border-color:Highlight]',
+    'sb:flex sb:min-h-24 sb:w-full sb:min-w-0 sb:cursor-context-menu sb:items-center sb:justify-center sb:rounded-surface sb:border sb:border-dashed sb:border-border-control sb:bg-surface-muted sb:p-6 sb:text-center sb:text-sm sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:data-[context-menu-state=open]:border-solid sb:data-[context-menu-state=open]:border-[color:var(--sb-accent-strong)] sb:forced-colors:data-[context-menu-state=open]:border-2 sb:forced-colors:data-[context-menu-state=open]:[border-color:Highlight]',
     options.class
   );
 }
@@ -168,7 +168,7 @@ export function contextMenuTriggerClass(options: ContextMenuTriggerClassOptions 
  */
 export function menubarClass(options: MenubarClassOptions = {}): string {
   return cn(
-    'flex w-fit max-w-full min-w-0 flex-wrap items-center gap-1 rounded-control border border-border bg-surface p-1 text-app-fg',
+    'sb:flex sb:w-fit sb:max-w-full sb:min-w-0 sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface sb:p-1 sb:text-app-fg',
     options.class
   );
 }
@@ -189,7 +189,7 @@ export function menubarClass(options: MenubarClassOptions = {}): string {
  */
 export function menubarTriggerClass(options: MenubarTriggerClassOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-3 py-1.5 font-[family-name:inherit] text-sm font-medium text-app-fg transition-colors duration-fast ease-standard select-none hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[state=open]:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight] forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through`,
+    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-default sb:items-center sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border-0 sb:bg-transparent sb:px-3 sb:py-1.5 sb:font-[family-name:inherit] sb:text-sm sb:font-medium sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:hover:bg-surface-muted sb:active:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[state=open]:bg-surface-muted sb:aria-disabled:cursor-not-allowed sb:aria-disabled:text-text-muted sb:aria-disabled:hover:bg-transparent sb:aria-disabled:active:bg-transparent sb:forced-colors:data-[state=open]:outline-solid sb:forced-colors:data-[state=open]:outline-2 sb:forced-colors:data-[state=open]:-outline-offset-2 sb:forced-colors:data-[state=open]:[outline-color:Highlight] sb:forced-colors:aria-disabled:[color:GrayText] sb:forced-colors:aria-disabled:line-through`,
     options.class
   );
 }
@@ -202,7 +202,7 @@ export function menubarTriggerClass(options: MenubarTriggerClassOptions = {}): s
  */
 export function menuContentClass(options: MenuContentClassOptions = {}): string {
   return cn(
-    'm-0 min-w-40 rounded-control border border-border bg-surface p-1 text-sm font-normal text-app-fg shadow-overlay',
+    'sb:m-0 sb:min-w-40 sb:rounded-control sb:border sb:border-border sb:bg-surface sb:p-1 sb:text-sm sb:font-normal sb:text-app-fg sb:shadow-overlay',
     options.class
   );
 }
@@ -225,7 +225,7 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
  */
 export function menuItemClass(options: MenuItemClassOptions = {}): string {
   return cn(
-    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center gap-2 rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-2 py-1.5 text-start font-[family-name:inherit] text-sm font-normal text-app-fg outline-none transition-colors duration-fast ease-standard select-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through data-[submenu]:after:ms-auto data-[submenu]:after:block data-[submenu]:after:size-2 data-[submenu]:after:shrink-0 data-[submenu]:after:-rotate-45 data-[submenu]:after:border-r-2 data-[submenu]:after:border-b-2 data-[submenu]:after:border-current data-[submenu]:after:content-[''] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]`,
+    `sb:flex sb:w-full sb:min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-default sb:items-center sb:gap-2 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border-0 sb:bg-transparent sb:px-2 sb:py-1.5 sb:text-start sb:font-[family-name:inherit] sb:text-sm sb:font-normal sb:text-app-fg sb:outline-none sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] sb:aria-disabled:cursor-not-allowed sb:aria-disabled:text-text-muted sb:aria-disabled:data-[highlighted]:bg-surface-muted sb:aria-disabled:data-[highlighted]:text-text-muted sb:forced-colors:aria-disabled:[color:GrayText] sb:forced-colors:aria-disabled:line-through sb:data-[submenu]:after:ms-auto sb:data-[submenu]:after:block sb:data-[submenu]:after:size-2 sb:data-[submenu]:after:shrink-0 sb:data-[submenu]:after:-rotate-45 sb:data-[submenu]:after:border-r-2 sb:data-[submenu]:after:border-b-2 sb:data-[submenu]:after:border-current sb:data-[submenu]:after:content-[''] sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]`,
     options.class
   );
 }
@@ -235,7 +235,7 @@ export function menuItemClass(options: MenuItemClassOptions = {}): string {
  * border, so it stays visible under forced colors. It runs to the popup's edges.
  */
 export function menuSeparatorClass(options: MenuSeparatorClassOptions = {}): string {
-  return cn('-mx-1 my-1 block border-0 border-t border-border', options.class);
+  return cn('sb:-mx-1 sb:my-1 sb:block sb:border-0 sb:border-t sb:border-border', options.class);
 }
 
 /**
@@ -243,5 +243,8 @@ export function menuSeparatorClass(options: MenuSeparatorClassOptions = {}): str
  * the label names through `aria-labelledby`. Not an item, so the highlight skips it.
  */
 export function menuLabelClass(options: MenuLabelClassOptions = {}): string {
-  return cn('block px-2 py-1.5 text-xs font-medium text-text-muted select-none', options.class);
+  return cn(
+    'sb:block sb:px-2 sb:py-1.5 sb:text-xs sb:font-medium sb:text-text-muted sb:select-none',
+    options.class
+  );
 }

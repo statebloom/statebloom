@@ -41,8 +41,8 @@ describe('colourMatrix', () => {
     const compared = matrix.filter(
       (colour: { name: string }) => written.get(colour.name)?.startsWith('oklch(') === true
     );
-    // Most tokens are literals in the block; a few are aliases (var(--…)) and `destructive-*` has no
-    // custom property of its own.
+    // Most tokens are literals in the block; a few are aliases (var(--…)) and `danger` and `danger-hover`
+    // have no custom property of their own.
     expect(compared.length).toBeGreaterThan(40);
     for (const colour of compared) {
       expect(colour.values[theme], `--${colour.name} in ${theme}`).toBe(written.get(colour.name));
@@ -69,13 +69,10 @@ describe('toneMatrix', () => {
   });
 
   it('matches the contrast table in the tokens guide', () => {
-    const guide = readFileSync(resolve(ROOT, 'guides/design_system_tokens.md'), 'utf8');
-    const row = rows.find(
-      (r: { theme: string; tone: string }) =>
-        r.theme === 'dark-high-contrast' && r.tone === 'warning'
-    );
+    const guide = readFileSync(resolve(ROOT, 'guides/design-system-tokens.md'), 'utf8');
+    const row = rows.find((r) => r.theme === 'dark-high-contrast' && r.tone === 'warning');
     expect(guide).toContain(
-      `| \`dark-high-contrast\` | \`warning\`     | ${row.primary.toFixed(2)}:1`
+      `| \`dark-high-contrast\` | \`warning\` | ${row!.primary.toFixed(2)}:1`
     );
   });
 });

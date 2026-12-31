@@ -2,7 +2,7 @@
 // pages (site/src/pages/composition.astro, site/src/pages/controllers.astro), each a
 // `docgen-example` region (site/scripts/lib/doc-examples.mjs) the page prints as is.
 // composition.test.ts checks what the pages say each one does.
-import { defineView, effect, html, signal } from '@statebloom/view';
+import { defineView, html, signal } from '@statebloom/view';
 import { ContextProvider, consume, createContext } from '@statebloom/view/context';
 import type { ReactiveController, ReactiveControllerHost } from '@statebloom/view/controllers';
 
@@ -67,12 +67,8 @@ export const Stopwatch = defineView({
   tag: 'docs-stopwatch',
   state: (_inputs, host) => {
     const seconds = signal(0);
-    host.addDisposer(
-      effect(() => {
-        const id = setInterval(() => seconds.set(seconds.peek() + 1), 1000);
-        return () => clearInterval(id);
-      })
-    );
+    const id = setInterval(() => seconds.set(seconds.peek() + 1), 1000);
+    host.addDisposer(() => clearInterval(id));
     return { seconds };
   },
   template: ({ seconds }) => html`<p>${seconds()} s</p>`,

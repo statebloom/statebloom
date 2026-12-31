@@ -21,7 +21,7 @@ let container: HTMLDivElement;
 
 function show(options: SyncStatusOptions): HTMLElement {
   render(syncStatus(options), container);
-  return container.querySelector<HTMLElement>('[data-sb-sync-status]')!;
+  return container.querySelector<HTMLElement>('[data-sync-status]')!;
 }
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ describe('syncStatus: what it shows', () => {
     const line = show({ pending: 0 });
     expect(line.dataset.phase).toBe('synced');
     expect(line.textContent?.trim()).toBe('');
-    expect(line.className).toContain('min-h-5');
+    expect(line.className).toContain('sb:min-h-5');
   });
 
   it('shows the number of writes on their way', () => {
@@ -50,28 +50,12 @@ describe('syncStatus: what it shows', () => {
 
   it('shows offline with the writes waiting to be sent', () => {
     expect(show({ offline: true, pending: 0 }).textContent?.trim()).toBe(
-      'Offline. Changes are kept on this device.'
+      'Offline. Changes will be sent when you are back online.'
     );
     const line = show({ offline: true, pending: 1 });
     expect(line.dataset.phase).toBe('offline');
     expect(line.textContent?.trim()).toBe(
       'Offline. 1 change will be sent when you are back online.'
-    );
-  });
-
-  it('says offline that the browser may delete changes it does not keep for good', () => {
-    const text = (options: SyncStatusOptions) =>
-      show({ offline: true, ...options }).textContent?.trim();
-    for (const durability of ['best-effort', 'memory'] as const) {
-      expect(text({ durability, pending: 0 })).toBe(
-        'Offline. Changes are saved on this device, but the browser may delete them.'
-      );
-      expect(text({ durability, pending: 2 })).toBe(
-        'Offline. 2 changes will be sent when you are back online. Until then the browser may delete them.'
-      );
-    }
-    expect(text({ durability: 'persistent', pending: 0 })).toBe(
-      'Offline. Changes are kept on this device.'
     );
   });
 
@@ -99,7 +83,7 @@ describe('syncStatus: what it shows', () => {
 
   it('keeps the same height class in every phase', () => {
     for (const phase of ['offline', 'retrying', 'saving', 'stalled', 'synced'] as const) {
-      expect(syncStatusClass(phase)).toContain('min-h-5');
+      expect(syncStatusClass(phase)).toContain('sb:min-h-5');
     }
   });
 });
@@ -135,7 +119,9 @@ describe('syncStatus: announcements', () => {
 
   it('announces a page that opens offline', () => {
     show({ offline: true, pending: 0 });
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Offline. Changes are kept on this device.');
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Offline. Changes will be sent when you are back online.'
+    );
   });
 });
 
@@ -158,7 +144,7 @@ describe('syncStatusState', () => {
     expect(syncStatusPhase(state)).toBe('stalled');
   });
 
-  it('takes the count of a sync state, as the worker store handle delivers it', () => {
+  it('takes the count of a sync state, as the handle of the synced store delivers it', () => {
     const state = syncStatusState({
       online: true,
       pending: 2,

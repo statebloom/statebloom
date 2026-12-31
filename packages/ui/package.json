@@ -1,6 +1,7 @@
 {
   "name": "@statebloom/ui",
   "version": "0.1.0",
+  "description": "Ready-made components can be used alone or inside React, Vue, and other frameworks.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -35,6 +36,15 @@
       "types": "./dist/forms/index.d.ts",
       "default": "./dist/forms/index.js"
     },
+    "./jsx/react": {
+      "types": "./jsx/react.d.ts"
+    },
+    "./jsx/preact": {
+      "types": "./jsx/preact.d.ts"
+    },
+    "./jsx/solid": {
+      "types": "./jsx/solid.d.ts"
+    },
     "./tokens.css": "./tokens.css",
     "./tokens.json": "./tokens.json",
     "./variants.css": "./variants.css",
@@ -45,14 +55,187 @@
     "./package.json": "./package.json",
     "./custom-elements.json": "./custom-elements.json",
     "./web-types.json": "./web-types.json",
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
+    "./accordion": {
+      "types": "./dist/accordion.d.ts",
+      "default": "./dist/accordion.js"
+    },
+    "./app-shell": {
+      "types": "./dist/app-shell.d.ts",
+      "default": "./dist/app-shell.js"
+    },
+    "./avatar": {
+      "types": "./dist/avatar.d.ts",
+      "default": "./dist/avatar.js"
+    },
+    "./badge": {
+      "types": "./dist/badge.d.ts",
+      "default": "./dist/badge.js"
+    },
+    "./breadcrumb": {
+      "types": "./dist/breadcrumb.d.ts",
+      "default": "./dist/breadcrumb.js"
+    },
+    "./button": {
+      "types": "./dist/button.d.ts",
+      "default": "./dist/button.js"
+    },
+    "./callout": {
+      "types": "./dist/callout.d.ts",
+      "default": "./dist/callout.js"
+    },
+    "./card": {
+      "types": "./dist/card.d.ts",
+      "default": "./dist/card.js"
+    },
+    "./checkbox": {
+      "types": "./dist/checkbox.d.ts",
+      "default": "./dist/checkbox.js"
+    },
+    "./checkbox-group": {
+      "types": "./dist/checkbox-group.d.ts",
+      "default": "./dist/checkbox-group.js"
+    },
+    "./conflict-notice": {
+      "types": "./dist/conflict-notice.d.ts",
+      "default": "./dist/conflict-notice.js"
+    },
+    "./data-list": {
+      "types": "./dist/data-list.d.ts",
+      "default": "./dist/data-list.js"
+    },
+    "./date-picker": {
+      "types": "./dist/date-picker.d.ts",
+      "default": "./dist/date-picker.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "default": "./dist/dialog.js"
+    },
+    "./drawer": {
+      "types": "./dist/drawer.d.ts",
+      "default": "./dist/drawer.js"
+    },
+    "./empty-state": {
+      "types": "./dist/empty-state.d.ts",
+      "default": "./dist/empty-state.js"
+    },
+    "./error-state": {
+      "types": "./dist/error-state.d.ts",
+      "default": "./dist/error-state.js"
+    },
+    "./file-input": {
+      "types": "./dist/file-input.d.ts",
+      "default": "./dist/file-input.js"
+    },
+    "./input": {
+      "types": "./dist/input.d.ts",
+      "default": "./dist/input.js"
+    },
+    "./item": {
+      "types": "./dist/item.d.ts",
+      "default": "./dist/item.js"
+    },
+    "./menu": {
+      "types": "./dist/menu.d.ts",
+      "default": "./dist/menu.js"
+    },
+    "./merge": {
+      "types": "./dist/merge.d.ts",
+      "default": "./dist/merge.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "default": "./dist/messages.js"
+    },
+    "./number-input": {
+      "types": "./dist/number-input.d.ts",
+      "default": "./dist/number-input.js"
+    },
+    "./otp-input": {
+      "types": "./dist/otp-input.d.ts",
+      "default": "./dist/otp-input.js"
+    },
+    "./pagination": {
+      "types": "./dist/pagination.d.ts",
+      "default": "./dist/pagination.js"
+    },
+    "./popover": {
+      "types": "./dist/popover.d.ts",
+      "default": "./dist/popover.js"
+    },
+    "./pre-upgrade": {
+      "types": "./dist/pre-upgrade.d.ts",
+      "default": "./dist/pre-upgrade.js"
+    },
+    "./progress": {
+      "types": "./dist/progress.d.ts",
+      "default": "./dist/progress.js"
+    },
+    "./radio-card": {
+      "types": "./dist/radio-card.d.ts",
+      "default": "./dist/radio-card.js"
+    },
+    "./reject-notice": {
+      "types": "./dist/reject-notice.d.ts",
+      "default": "./dist/reject-notice.js"
+    },
+    "./resizable": {
+      "types": "./dist/resizable.d.ts",
+      "default": "./dist/resizable.js"
+    },
+    "./segmented-control": {
+      "types": "./dist/segmented-control.d.ts",
+      "default": "./dist/segmented-control.js"
+    },
+    "./select": {
+      "types": "./dist/select.d.ts",
+      "default": "./dist/select.js"
+    },
+    "./side-nav": {
+      "types": "./dist/side-nav.d.ts",
+      "default": "./dist/side-nav.js"
+    },
+    "./skeleton": {
+      "types": "./dist/skeleton.d.ts",
+      "default": "./dist/skeleton.js"
+    },
+    "./slider": {
+      "types": "./dist/slider.d.ts",
+      "default": "./dist/slider.js"
+    },
+    "./sparkline": {
+      "types": "./dist/sparkline.d.ts",
+      "default": "./dist/sparkline.js"
+    },
+    "./spinner": {
+      "types": "./dist/spinner.d.ts",
+      "default": "./dist/spinner.js"
+    },
+    "./switch": {
+      "types": "./dist/switch.d.ts",
+      "default": "./dist/switch.js"
+    },
+    "./sync-status": {
+      "types": "./dist/sync-status.d.ts",
+      "default": "./dist/sync-status.js"
+    },
+    "./tabs": {
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
+    },
+    "./textarea": {
+      "types": "./dist/textarea.d.ts",
+      "default": "./dist/textarea.js"
+    },
+    "./tooltip": {
+      "types": "./dist/tooltip.d.ts",
+      "default": "./dist/tooltip.js"
     }
   },
   "files": [
     "bin",
     "dist",
+    "jsx",
     "pre-upgrade.css",
     "tokens.css",
     "tokens.json",
@@ -63,6 +246,7 @@
     "styles.entry.css",
     "styles.css",
     "custom-elements.json",
+    "vscode.html-data.json",
     "web-types.json",
     "README.md",
     "LICENSE",
@@ -74,9 +258,9 @@
     "!dist/test-setup.*"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.theme.json",
     "clean-dist": "rm -rf dist",
-    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/statebloom-package-lifecycle.mjs stamp-web-types",
+    "prepack": "pnpm run clean-dist && pnpm run build && node ../../scripts/package-lifecycle.mjs stamp-web-types",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests",
     "gen:styles": "node ../../scripts/gen-ui-styles.mjs",
@@ -86,18 +270,39 @@
     "tailwind-merge": "^3.7.0"
   },
   "peerDependencies": {
-    "@statebloom/view": "workspace:^0.1.0"
+    "@statebloom/view": "workspace:^0.1.0",
+    "@types/react": ">=19",
+    "preact": "^11.0.0",
+    "react": ">=19",
+    "solid-js": "^1.9.0"
   },
   "devDependencies": {
     "@statebloom/view": "workspace:*",
     "@tailwindcss/cli": "4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
     "happy-dom": "^21.0.4",
     "playwright": "1.65.2",
+    "preact": "^11.2.0",
+    "solid-js": "^1.9.17",
     "typescript": "^7.1.2",
     "vitest": "^5.0.5"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
   }
 }

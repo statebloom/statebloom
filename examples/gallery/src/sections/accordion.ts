@@ -43,7 +43,7 @@ const DISABLED_ENTRY: Entry = {
 
 /** One `<sb-accordion-item>`: the consumer wraps the trigger in a heading (an `<h4>` here, below
  * the demo's `<h3>` labels). */
-function item(entry: Entry): TemplateResult {
+function item(entry: Entry, open: boolean): TemplateResult {
   return html`<sb-accordion-item
     class=${accordionItemClass()}
     value=${entry.value}
@@ -52,9 +52,15 @@ function item(entry: Entry): TemplateResult {
     <h4 class=${accordionHeadingClass()}>
       <sb-accordion-trigger class=${accordionTriggerClass()}>${entry.label}</sb-accordion-trigger>
     </h4>
-    <sb-accordion-panel class=${accordionPanelClass()}>${entry.body}</sb-accordion-panel>
+    <sb-accordion-panel class=${accordionPanelClass()} ?hidden=${!open}
+      >${entry.body}</sb-accordion-panel
+    >
   </sb-accordion-item>`;
 }
+
+/** `open` names what the Root's `value` names: the other panels are `hidden` until it says otherwise. */
+const items = (entries: readonly Entry[], open: readonly string[] = []): TemplateResult[] =>
+  entries.map((entry) => item(entry, open.includes(entry.value)));
 
 export const section: GallerySection = {
   id: 'accordion',
@@ -77,21 +83,19 @@ export const section: GallerySection = {
     defineAccordion();
     return html`<div class="sb-grid">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Single (one item always open)</h3>
-        <sb-accordion class=${accordionClass()} type="single" value="shipping">
-          ${ENTRIES.map(item)}
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single (one item always open)</h3>
+        <sb-accordion class=${accordionClass()} value="shipping">
+          ${items(ENTRIES, ['shipping'])}
         </sb-accordion>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Single, collapsible</h3>
-        <sb-accordion class=${accordionClass()} type="single" collapsible>
-          ${ENTRIES.map(item)}
-        </sb-accordion>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single, collapsible</h3>
+        <sb-accordion class=${accordionClass()} collapsible> ${items(ENTRIES)} </sb-accordion>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Multiple, with a disabled item</h3>
-        <sb-accordion class=${accordionClass()} type="multiple" value="shipping,returns">
-          ${[...ENTRIES, DISABLED_ENTRY].map(item)}
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Multiple, with a disabled item</h3>
+        <sb-accordion class=${accordionClass()} multiple value="shipping,returns">
+          ${items([...ENTRIES, DISABLED_ENTRY], ['shipping', 'returns'])}
         </sb-accordion>
       </div>
     </div>`;

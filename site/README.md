@@ -108,7 +108,7 @@ Both pages render data modules, so their entries live in one place:
 
 - `scripts/lib/how-do-i.mjs` holds the rows of `/how-do-i/` (need, guide, example, export). The same rows
   are stamped into the "What the framework handles for you" table of both StateBloom skill copies by
-  `scripts/gen-statebloom-how-do-i.mjs`, which `node scripts/check-statebloom-generated.mjs` runs: the
+  `scripts/gen-how-do-i.mjs`, which `node scripts/check-generated.mjs` runs: the
   check fails when a skill copy's table differs from the rows. Edit a row in the module, then run the
   check with `--write`.
 - `scripts/lib/glossary.mjs` holds the entries of `/glossary/`: a stable `id` (the anchor, linked as
@@ -221,7 +221,8 @@ component page, add the section module and one `COMPONENT_MAP` entry.
 ## Conformance pages
 
 `npm run gen:conformance` (`scripts/gen-conformance-pages.mjs`) writes `src/pages/conformance/`
-(gitignored) from the records in `packages/ui/conformance/`: the index at `/conformance/`, and
+(gitignored) from the records in `packages/ui/conformance/`: the index at `/conformance/`, the
+accessibility conformance report at `/conformance/report/` once a release has one, and
 `/conformance/<id>/` for each gallery section, which its component page links to. The text is in
 `scripts/lib/conformance-pages.mjs`. What a page says was done, by whom and when is computed from the
 entries, so a new entry, a person's included, appears without a change to the site. The

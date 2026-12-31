@@ -13,16 +13,16 @@ const state = (start: number, rows: Array<Row | null>, count: number): WindowSta
   start,
 });
 const reset = (start: number, rows: Row[], count: number): D => ({
-  type: 'reset',
+  kind: 'reset',
   result: { rows, start, count },
 });
 const patch = (changes: Array<{ pos: number; row: Row | null }>, count: number): D => ({
-  type: 'patch',
+  kind: 'patch',
   changes,
   count,
 });
-const count = (n: number): D => ({ type: 'count', count: n });
-const windowD = (start: number, rows: Row[]): D => ({ type: 'window', start, rows });
+const count = (n: number): D => ({ kind: 'count', count: n });
+const windowD = (start: number, rows: Row[]): D => ({ kind: 'window', start, rows });
 
 describe('applyDeltaToWindow (shared window arithmetic)', () => {
   it('reset fully replaces start/rows/count', () => {

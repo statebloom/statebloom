@@ -2,6 +2,8 @@
 // from" pages say about `defaultValue`, `value`, events and `defer-hydration` holds for the code
 // they print.
 import '@angular/compiler';
+// As an adopter's page has it. Without it SB415 lands in whichever test is running when the check looks.
+import '@statebloom/ui/styles.css';
 import { createComponent as createAngularComponent } from '@angular/core';
 import { provideZonelessChangeDetection, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
@@ -15,13 +17,14 @@ import {
   defineCard,
   defineCheckbox,
   defineCheckboxGroup,
+  defineConflictNotice,
   defineDataList,
   defineDatePicker,
   defineEmptyState,
   defineErrorState,
   defineInput,
   defineFileInput,
-  defineInputOtp,
+  defineOtpInput,
   defineItem,
   defineNumberInput,
   definePagination,
@@ -38,9 +41,11 @@ import {
   defineTextarea,
 } from '@statebloom/ui';
 import { defineDeclarativeForm } from '@statebloom/ui/forms';
-import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
+import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList } from '@statebloom/view/virtual-list';
+import { h, render as renderPreact } from 'preact';
+import { act as actPreact } from 'preact/test-utils';
 import { act, createElement, type FunctionComponent } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -50,6 +55,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createApp } from 'vue';
 import uiReadme from '../../../packages/ui/README.md?raw';
 import * as angular from './samples/angular.js';
+import * as preact from './samples/preact.js';
 import EmailFieldSvelte from './samples/EmailField.svelte';
 import EmailFieldVue from './samples/EmailField.vue';
 import ProfileFormSvelte from './samples/ProfileForm.svelte';
@@ -74,6 +80,7 @@ beforeAll(() => {
     defineCheckboxGroup,
     defineCombobox,
     defineCommand,
+    defineConflictNotice,
     defineDataList,
     defineDatePicker,
     defineDeclarativeForm,
@@ -81,10 +88,10 @@ beforeAll(() => {
     defineErrorState,
     defineInput,
     defineFileInput,
-    defineInputOtp,
+    defineOtpInput,
     defineItem,
     defineNumberInput,
-    defineOverlay,
+    defineDialog,
     definePagination,
     defineProgress,
     defineRejectNotice,
@@ -133,7 +140,8 @@ interface Props {
 }
 type Unmount = () => unknown;
 interface Host {
-  email(container: HTMLElement): Promise<Unmount>;
+  /** Absent for a host whose sample has no hydration block. */
+  email?(container: HTMLElement): Promise<Unmount>;
   form(container: HTMLElement, props: Props): Promise<Unmount>;
   readonly name: string;
 }
@@ -207,6 +215,13 @@ const hosts: readonly Host[] = [
     form: (container, props) => mountAngular(container, angular.ProfileForm, props),
     email: (container) => mountAngular(container, angular.EmailField),
   },
+  {
+    name: 'Preact',
+    async form(container, props) {
+      await actPreact(() => renderPreact(h(preact.ProfileForm, props), container));
+      return () => renderPreact(null, container);
+    },
+  },
 ];
 
 /** What the browser does when the user types into `input` and leaves it. */
@@ -254,9 +269,9 @@ describe.each(hosts)('the $name samples', (host) => {
     await unmount();
   });
 
-  it('turns the field on once the host has mounted', async () => {
+  it.skipIf(!host.email)('turns the field on once the host has mounted', async () => {
     const container = appendDiv();
-    const unmount = await host.email(container);
+    const unmount = await host.email!(container);
     await act(settle);
     const field = container.querySelector('sb-input')!;
     expect(field.hasAttribute('defer-hydration')).toBe(false);

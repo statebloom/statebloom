@@ -12,10 +12,10 @@
           "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -43,13 +43,13 @@
           "js": {
             "properties": [
               {
-                "name": "type",
-                "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute.",
-                "type": "'multiple' | 'single'"
+                "name": "multiple",
+                "description": "Whether several items can be open at once, from the `multiple` boolean attribute or a write; not reflected.",
+                "type": "boolean"
               },
               {
                 "name": "collapsible",
-                "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`.",
+                "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored with `multiple`.",
                 "type": "boolean"
               },
               {
@@ -59,25 +59,20 @@
               },
               {
                 "name": "value",
-                "description": "Controlled open value for `type=\"single\"` (empty string ⇒ nothing open). For `type=\"multiple\"` use `values`.",
+                "description": "Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use `values`.",
                 "type": "string"
               },
               {
                 "name": "values",
-                "description": "Controlled open set — the `type=\"multiple\"` analog of `value`.",
+                "description": "Controlled open set — the `multiple` analog of `value`.",
                 "type": "readonly string[]"
               }
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The value changes.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The value is committed.",
-                "type": "Event"
+                "name": "open-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<AccordionOpenChangeDetail>"
               }
             ]
           }
@@ -105,7 +100,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed.",
+                "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed. From the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -516,38 +511,12 @@
           }
         },
         {
-          "name": "sb-menu",
-          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
-          "attributes": [
-            {
-              "name": "placement",
-              "value": {
-                "kind": "plain",
-                "type": "string"
-              }
-            }
-          ],
-          "js": {
-            "properties": [
-              {
-                "name": "placement",
-                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
-                "type": "Placement"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sb-menubar",
-          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it."
-        },
-        {
-          "name": "sb-overlay",
-          "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
+          "name": "sb-dialog",
+          "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
               "name": "open",
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
               "default": "false",
               "value": {
                 "kind": "no-value",
@@ -572,7 +541,7 @@
             },
             {
               "name": "placement",
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
               "default": "'center'",
               "value": {
                 "kind": "plain",
@@ -635,7 +604,7 @@
             "properties": [
               {
                 "name": "open",
-                "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+                "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
                 "type": "boolean"
               },
               {
@@ -650,7 +619,7 @@
               },
               {
                 "name": "placement",
-                "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+                "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
                 "type": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
               },
               {
@@ -696,7 +665,7 @@
               {
                 "name": "messages",
                 "description": "Overrides the built-in text for this element.",
-                "type": "Partial<OverlayMessages> | undefined"
+                "type": "Partial<DialogMessages> | undefined"
               },
               {
                 "name": "rootClass",
@@ -717,7 +686,7 @@
             ],
             "events": [
               {
-                "name": "overlay-close",
+                "name": "dialog-close",
                 "description": "bubbles: true, cancelable: false, composed: true",
                 "type": "CustomEvent"
               }
@@ -725,11 +694,11 @@
           }
         },
         {
-          "name": "sb-popover",
-          "description": "Default tag registered by `definePopover()`. The tag is configurable — pass a different value to the factory to override it.",
+          "name": "sb-menu",
+          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
-              "name": "align",
+              "name": "placement",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -739,9 +708,35 @@
           "js": {
             "properties": [
               {
-                "name": "align",
-                "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected.",
-                "type": "'center' | 'end' | 'start'"
+                "name": "placement",
+                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
+                "type": "Placement"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-menubar",
+          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it."
+        },
+        {
+          "name": "sb-popover",
+          "description": "Default tag registered by `definePopover()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "placement",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "placement",
+                "description": "Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A write moves open content. Not reflected.",
+                "type": "'bottom' | 'bottom-end' | 'bottom-start'"
               }
             ]
           }
@@ -760,8 +755,8 @@
             {
               "name": "multiple",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -835,6 +830,11 @@
                 "description": "Whether the element takes part in validation: `false` while it is disabled.",
                 "type": "boolean",
                 "read-only": true
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ControlMessages> | undefined"
               },
               {
                 "name": "type",
@@ -913,6 +913,7 @@
             "properties": [
               {
                 "name": "value",
+                "description": "The value the select submits for this option, from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -1056,6 +1057,11 @@
                 "read-only": true
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ControlMessages> | undefined"
+              },
+              {
                 "name": "value",
                 "description": "The selected value (empty string ⇒ nothing selected). Writing it leaves `defaultValue` alone.",
                 "type": "string"
@@ -1109,6 +1115,7 @@
             "properties": [
               {
                 "name": "value",
+                "description": "The value the group selects this radio by, from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -1226,20 +1233,15 @@
               },
               {
                 "name": "value",
-                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and emits `change` when the clamped value actually moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
+                "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`).",
                 "type": "number"
               }
             ],
             "events": [
               {
-                "name": "input",
-                "description": "The value changes.",
-                "type": "InputEvent"
-              },
-              {
-                "name": "change",
-                "description": "The value is committed.",
-                "type": "Event"
+                "name": "size-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<ResizableSizeChangeDetail>"
               }
             ]
           }
@@ -1509,10 +1511,10 @@
           "description": "Default tag registered by `defineToggleGroup()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -1541,13 +1543,13 @@
             "properties": [
               {
                 "name": "orientation",
-                "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
+                "description": "`\"horizontal\"` (default) or `\"vertical\"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
                 "type": "'horizontal' | 'vertical'"
               },
               {
-                "name": "type",
-                "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute.",
-                "type": "'multiple' | 'single'"
+                "name": "multiple",
+                "description": "Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected.",
+                "type": "boolean"
               },
               {
                 "name": "disabled",
@@ -1556,12 +1558,12 @@
               },
               {
                 "name": "value",
-                "description": "Controlled pressed value for `type=\"single\"` (empty string ⇒ nothing pressed). For `type=\"multiple\"` use `values`. As the initial state, a `type=\"multiple\"` group also reads a comma-separated `value` attribute: `<sb-toggle-group type=\"multiple\" value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. A `type=\"single\"` group takes the whole attribute as one value.",
+                "description": "Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. Any other group takes the whole attribute as one value.",
                 "type": "string"
               },
               {
                 "name": "values",
-                "description": "Controlled pressed set: the `type=\"multiple\"` analog of `value`.",
+                "description": "Controlled pressed set: the `multiple` analog of `value`.",
                 "type": "readonly string[]"
               }
             ],
@@ -1609,7 +1611,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The value this toggle registers under when grouped (ignored when standalone).",
+                "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected.",
                 "type": "string"
               },
               {
@@ -1770,7 +1772,7 @@
               {
                 "name": "columns",
                 "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed.",
-                "type": "ReadonlyArray<Column<never>> | undefined"
+                "type": "ReadonlyArray<VirtualListColumn<never>> | undefined"
               },
               {
                 "name": "rows",

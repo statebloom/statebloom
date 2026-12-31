@@ -10,10 +10,11 @@ import type { BreadcrumbElement } from './breadcrumb.js';
 import type { ButtonElement } from './button.js';
 import type { CardElement } from './card.js';
 import type { CheckboxGroupElement } from './checkbox-group.js';
+import type { ConflictNoticeElement } from './conflict-notice.js';
 import type { DataListElement } from './data-list.js';
 import type { CalloutElement } from './callout.js';
-import type { EmptyStateElement } from './emptyState.js';
-import type { ErrorStateElement } from './errorState.js';
+import type { EmptyStateElement } from './empty-state.js';
+import type { ErrorStateElement } from './error-state.js';
 import type { ItemElement } from './item.js';
 import type { PaginationElement } from './pagination.js';
 import type { ProgressElement } from './progress.js';
@@ -25,10 +26,10 @@ import type { SpinnerElement } from './spinner.js';
 import type { SyncStatusElement } from './sync-status.js';
 import { CheckboxElement, defineCheckbox } from './checkbox.js';
 import type { DatePickerElement } from './date-picker.js';
-import type { DeclarativeFormElement } from './forms/declarative-form-element.js';
+import type { DeclarativeFormElement } from './forms/declarative-form.js';
 import type { FileInputElement } from './file-input.js';
 import type { NumberInputElement } from './number-input.js';
-import type { InputOtpElement } from './input-otp.js';
+import type { OtpInputElement } from './otp-input.js';
 import type { InputElement } from './input.js';
 import type { SliderElement } from './slider.js';
 import type { SwitchElement } from './switch.js';
@@ -49,6 +50,7 @@ describe('HTMLElementTagNameMap', () => {
       true satisfies Equals<HTMLElementTagNameMap['sb-button'], ButtonElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-card'], CardElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-checkbox-group'], CheckboxGroupElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-conflict-notice'], ConflictNoticeElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-data-list'], DataListElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-callout'], CalloutElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-empty-state'], EmptyStateElement>,
@@ -67,7 +69,7 @@ describe('HTMLElementTagNameMap', () => {
       true satisfies Equals<HTMLElementTagNameMap['sb-input'], InputElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-file-input'], FileInputElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-number-input'], NumberInputElement>,
-      true satisfies Equals<HTMLElementTagNameMap['sb-input-otp'], InputOtpElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-otp-input'], OtpInputElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-slider'], SliderElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-switch'], SwitchElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-tabs'], TabsElement>,

@@ -1,5 +1,5 @@
 ```html
-<sb-accordion type="single" collapsible>
+<sb-accordion collapsible>
   <sb-accordion-item value="billing">
     <h3><sb-accordion-trigger>Billing</sb-accordion-trigger></h3>
     <sb-accordion-panel>Invoices and cards.</sb-accordion-panel>

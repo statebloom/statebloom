@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { MenuElement } from './menu-element.js';
+import { MenuElement } from './menu.js';
 
 beforeAll(() => {
   if (!customElements.get('zz-menu-dyn')) customElements.define('zz-menu-dyn', MenuElement);

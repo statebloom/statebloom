@@ -8,7 +8,7 @@
 // two (scenario 3, because happy-dom's upgrade departs from the specification in timing and order,
 // and the real-Enter accessibility case, because it has no OS-level key input) are marked
 // `requires: 'real-browser'` and run only in the real-browser leg
-// (`pnpm check:framework-interop`) rather than approximated here.
+// (`pnpm check:framework-interop-conformance`) rather than approximated here.
 // ADR-0017's "what happy-dom cannot prove" section is the governing rule.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFORMANCE_CASES } from './spec/conformance-spec.js';

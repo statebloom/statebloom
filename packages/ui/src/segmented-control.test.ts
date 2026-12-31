@@ -10,27 +10,27 @@ describe('segmentedControlClass', () => {
   it('is a flex-wrap track that reflows instead of overflowing at narrow widths', () => {
     const cls = segmentedControlClass();
     expect(cls).toContain('inline-flex');
-    expect(cls).toContain('flex-wrap');
+    expect(cls).toContain('sb:flex-wrap');
   });
 
   it('carries no fixed height utility', () => {
-    expect(segmentedControlClass()).not.toMatch(/(^|\s)h-\d/);
-    expect(segmentedControlClass()).not.toMatch(/(^|\s)h-\[/);
+    expect(segmentedControlClass()).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(segmentedControlClass()).not.toMatch(/(^|\s)(?:sb:)?h-\[/);
   });
 
   it('merges a caller class last (override contract)', () => {
     const cls = segmentedControlClass({ class: 'gap-4' });
     // tailwind-merge resolves the gap-1/gap-4 conflict, keeping only the caller's.
     expect(cls).toContain('gap-4');
-    expect(cls).not.toContain('gap-1');
+    expect(cls).not.toContain('sb:gap-1');
   });
 });
 
 describe('segmentedItemClass', () => {
   it('never sets a fixed height utility', () => {
     const cls = segmentedItemClass();
-    expect(cls).not.toMatch(/(^|\s)h-\d/);
-    expect(cls).not.toMatch(/(^|\s)h-\[/);
+    expect(cls).not.toMatch(/(^|\s)(?:sb:)?h-\d/);
+    expect(cls).not.toMatch(/(^|\s)(?:sb:)?h-\[/);
   });
 
   it("reacts to the PRIMITIVE'S OWN :state(on)/:state(disabled) custom states — no invented attribute, and never :state(checked) (that is radio-group's shape, not toggle-group's)", () => {
@@ -47,18 +47,18 @@ describe('segmentedItemClass', () => {
 
   it('the selected-state forced-colors channel is a width+SystemColor pair, not a color-only signal', () => {
     const cls = segmentedItemClass();
-    expect(cls).toContain('forced-colors:state-on:border-2');
-    expect(cls).toContain('forced-colors:state-on:[border-color:Highlight]');
+    expect(cls).toContain('sb:forced-colors:state-on:border-2');
+    expect(cls).toContain('sb:forced-colors:state-on:[border-color:Highlight]');
   });
 
   it('the selected state also carries an UNCONDITIONAL (not forced-colors-gated) non-colour channel: font weight', () => {
     const cls = segmentedItemClass();
-    expect(cls).toContain('state-on:font-semibold');
+    expect(cls).toContain('sb:state-on:font-semibold');
   });
 
   it('disabled text uses a muted TOKEN, never opacity', () => {
     const cls = segmentedItemClass();
-    expect(cls).toContain('state-disabled:text-text-muted');
+    expect(cls).toContain('sb:state-disabled:text-text-muted');
     expect(cls).not.toContain('opacity-');
   });
 
@@ -71,10 +71,10 @@ describe('segmentedItemClass', () => {
     // surface, surface-muted, border, text-muted are all generated theme keys there.
     const cls = segmentedItemClass();
     for (const utility of [
-      'text-app-fg',
-      'bg-surface',
-      'text-text-muted',
-      'focus-visible:ring-offset-surface',
+      'sb:text-app-fg',
+      'sb:state-on:bg-surface',
+      'sb:state-disabled:text-text-muted',
+      'sb:focus-visible:ring-offset-surface',
     ]) {
       expect(cls).toContain(utility);
     }
@@ -83,6 +83,6 @@ describe('segmentedItemClass', () => {
   it('merges a caller class last (override contract)', () => {
     const cls = segmentedItemClass({ class: 'px-6' });
     expect(cls).toContain('px-6');
-    expect(cls).not.toContain('px-3');
+    expect(cls).not.toContain('sb:px-3');
   });
 });

@@ -33,12 +33,12 @@ import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 /** What `<sb-card>` takes: its attributes and the shared options of `card()`. */
 export const cardDeclaration = /* @__PURE__ */ declareElement({
   children: 'content',
-  display: 'block',
+  display: 'sb:block',
   props: {
     /** The padding. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
     /** Semantic intent. */
-    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'danger'], default: 'neutral' },
   },
 });
 
@@ -65,39 +65,39 @@ export interface CardOptions extends FactoryOptions<typeof cardDeclaration> {
 }
 
 // `print:break-inside-avoid`: a card is never split across printed pages.
-const cardBase = 'rounded-surface border shadow-raised print:break-inside-avoid';
+const cardBase = 'sb:rounded-surface sb:border sb:shadow-raised sb:print:break-inside-avoid';
 
 // A card with a region has no padding of its own: each region but the media has the card's instead.
 const cardRegions = [
-  '[&:has(>[data-card-media],>[data-card-header],>[data-card-body],>[data-card-footer])]:p-0',
-  '[&>:is([data-card-media],[data-card-header],[data-card-body],[data-card-footer])]:m-0',
+  'sb:[&:has(>[data-card-media],>[data-card-header],>[data-card-body],>[data-card-footer])]:p-0',
+  'sb:[&>:is([data-card-media],[data-card-header],[data-card-body],[data-card-footer])]:m-0 sb:[&>:is([data-card-media],[data-card-header],[data-card-body],[data-card-footer])]:box-border',
   // The media reaches the edges. It is clipped to the corners it touches, except while something in it
   // has the focus, whose ring reaches outside of it.
-  '[&>[data-card-media]:not([hidden])]:block',
-  '[&>[data-card-media]:not(:has(:focus-visible))]:overflow-clip',
-  '[&>[data-card-media]:first-child]:rounded-t-[inherit]',
-  '[&>[data-card-media]:last-child]:rounded-b-[inherit]',
+  'sb:[&>[data-card-media]:not([hidden])]:block',
+  'sb:[&>[data-card-media]:not(:has(:focus-visible))]:overflow-clip',
+  'sb:[&>[data-card-media]:first-child]:rounded-t-[inherit]',
+  'sb:[&>[data-card-media]:last-child]:rounded-b-[inherit]',
   // An `img` or `video` that is the region or is in it.
-  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:block',
-  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:h-auto',
-  '[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:w-full',
-  '[&>[data-card-header]+[data-card-body]]:pt-0',
+  'sb:[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:block',
+  'sb:[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:h-auto',
+  'sb:[&>[data-card-media]:is(img,video),&>[data-card-media]_:is(img,video)]:w-full',
+  'sb:[&>[data-card-header]+[data-card-body]]:pt-0',
   // The line takes the color of the card's border, also in forced colors.
-  '[&>[data-card-footer]]:border-t [&>[data-card-footer]]:[border-top-color:inherit]',
+  'sb:[&>[data-card-footer]]:border-t sb:[&>[data-card-footer]]:[border-top-color:inherit]',
 ].join(' ');
 
 // size → padding, all on the existing 4px spacing rhythm (`--spacing: 0.25rem`).
 const cardSizes: Record<CardSize, string> = {
-  sm: 'p-3 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-3', // 12px
-  md: 'p-4 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-4', // 16px
-  lg: 'p-6 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-6', // 24px
+  sm: 'sb:p-3 sb:[&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-3', // 12px
+  md: 'sb:p-4 sb:[&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-4', // 16px
+  lg: 'sb:p-6 sb:[&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-6', // 24px
 };
 
 // The underline that tells some tones apart without colour reaches a button in a flex row, where it looks
 // like a link. A card with a footer has it on its other regions instead. The footer keeps the `display` of
 // the page, so it is no inline box to stop the underline, as `callout()` has.
 const cardUnderline =
-  'forced-colors:[&:has(>[data-card-footer])]:no-underline forced-colors:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline print:[&:has(>[data-card-footer])]:no-underline print:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline';
+  'sb:forced-colors:[&:has(>[data-card-footer])]:no-underline sb:forced-colors:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline sb:print:[&:has(>[data-card-footer])]:no-underline sb:print:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline';
 
 // tone → border/background/text. `neutral` is the plain surface card: a card with no semantic
 // intent should look like plain surface, not a tinted one, so it has no dedicated colour family.
@@ -109,11 +109,11 @@ const cardUnderline =
 // `neutral` keeps the plain `border-solid` baseline (no decoration), the same "no particular status"
 // stance the un-forced palette takes for it (see above).
 const cardTones: Record<CardTone, string> = {
-  neutral: `border-border bg-surface text-app-fg ${TONE_FORCED_COLORS_CLASS.neutral}`,
-  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info} ${cardUnderline}`,
-  success: `border-success-soft-border bg-success-soft text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
-  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning} ${cardUnderline}`,
-  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive} ${cardUnderline}`,
+  neutral: `sb:border-border sb:bg-surface sb:text-app-fg ${TONE_FORCED_COLORS_CLASS.neutral}`,
+  info: `sb:border-info-soft-border sb:bg-info-soft sb:text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info} ${cardUnderline}`,
+  success: `sb:border-success-soft-border sb:bg-success-soft sb:text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
+  warning: `sb:border-warning-soft-border sb:bg-warning-soft sb:text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning} ${cardUnderline}`,
+  danger: `sb:border-danger-soft-border sb:bg-danger-soft sb:text-danger-soft-text ${TONE_FORCED_COLORS_CLASS.danger} ${cardUnderline}`,
 };
 
 /** Compose the resolved class string for a card (exported for callers and tests). */

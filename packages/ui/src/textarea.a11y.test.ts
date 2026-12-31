@@ -130,10 +130,10 @@ describe('TextareaElement a11y', () => {
         mount({ errorMessage: 'Description is required', invalid: true })
       ).getAttribute('class');
       const validCls = textareaOf(mount({ invalid: false })).getAttribute('class');
-      expect(invalidCls).toContain('border-destructive');
-      expect(invalidCls).toContain('border-2');
-      expect(invalidCls).toContain('forced-colors:border-dashed');
-      expect(validCls).not.toContain('forced-colors:border-dashed');
+      expect(invalidCls).toContain('sb:border-danger');
+      expect(invalidCls).toContain('sb:border-2');
+      expect(invalidCls).toContain('sb:forced-colors:border-dashed');
+      expect(validCls).not.toContain('sb:forced-colors:border-dashed');
     });
   });
 
@@ -181,7 +181,7 @@ describe('TextareaElement a11y', () => {
     const textarea = textareaOf(el);
     const cls = textarea.getAttribute('class') ?? '';
     expect(cls).toContain('resize-none');
-    expect(cls).not.toContain('resize-y');
+    expect(cls).not.toContain('sb:resize-y');
   });
 
   // SC 1.4.12: unlike `input.ts`'s deliberate fixed `h-10` (a native `<input>` never wraps), a
@@ -190,14 +190,14 @@ describe('TextareaElement a11y', () => {
   it('never sizes the control with a fixed h-* class', () => {
     const el = mount();
     const cls = textareaOf(el).getAttribute('class') ?? '';
-    expect(cls).not.toMatch(/(?:^|\s)h-\d/);
-    expect(cls).toMatch(/(?:^|\s)min-h-/);
+    expect(cls).not.toMatch(/(?:^|\s)(?:sb:)?h-\d/);
+    expect(cls).toMatch(/(?:^|\s)(?:sb:)?min-h-/);
   });
 
   it('is full width with no fixed width class (SC 1.4.10 reflow)', () => {
     const el = mount();
     const cls = textareaOf(el).getAttribute('class') ?? '';
-    expect(cls).toContain('w-full');
+    expect(cls).toContain('sb:w-full');
   });
 });
 
@@ -228,7 +228,7 @@ describe('TextareaElement — hideLabel', () => {
     const el = mount({ hideLabel: true, label: 'Compose a comment' });
     const label = el.querySelector('label')!;
     const textarea = textareaOf(el);
-    expect(label.className).toContain('sr-only');
+    expect(label.className).toContain('sb:sr-only');
     // Still a real, associated, non-empty label.
     expect(label.textContent?.trim()).toBe('Compose a comment');
     expect(label.getAttribute('for')).toBe(textarea.id);
@@ -237,14 +237,14 @@ describe('TextareaElement — hideLabel', () => {
 
   it('leaves the visible-label default untouched when omitted', () => {
     const label = mount({ label: 'Description' }).querySelector('label')!;
-    expect(label.className).toBe('text-sm font-semibold text-app-fg');
-    expect(label.className).not.toContain('sr-only');
+    expect(label.className).toBe('sb:text-sm sb:font-semibold sb:text-app-fg');
+    expect(label.className).not.toContain('sb:sr-only');
   });
 
   it('toggles back to the visible label when hideLabel is cleared on a live element', async () => {
     const el = mount({ hideLabel: true, label: 'Compose a comment' });
     await update(el, { hideLabel: false });
-    expect(el.querySelector('label')!.className).not.toContain('sr-only');
+    expect(el.querySelector('label')!.className).not.toContain('sb:sr-only');
   });
 });
 

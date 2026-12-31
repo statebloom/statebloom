@@ -6,6 +6,17 @@ StateBloom apps.
 Dev-only overlays for StateBloom: the inspector (⌥⇧I), the render HUD (⌥⇧P), the time-travel panel
 (⌥⇧T) and the signal graph (⌥⇧G).
 
+## Install
+
+```sh
+npm install @statebloom/view @statebloom/store
+npm install --save-dev @statebloom/devtools
+```
+
+`@statebloom/view` and `@statebloom/store` are peer dependencies: the panels read the views and stores of
+your application, so it has one copy of each. Both are required, also for an application that creates no
+store.
+
 ## Setup (one call)
 
 ```ts
@@ -23,7 +34,8 @@ Components tab. No other call is needed.
 
 When `process.env.NODE_ENV` is `'production'`, `installStatebloomDevtools()` logs one `console.warn`,
 mounts nothing, installs no `window` hotkeys or runtime profilers, and returns a teardown that does
-nothing. A page with no bundler and no `process` is not treated as production. To ship the panels in
+nothing. It does the same on a page with no bundler and no `process`, which cannot say that it is in
+development: pass `allowInProduction: true` there while you develop. To ship the panels in
 a production build on purpose (a staging build, an internal tool), pass `allowInProduction: true`:
 
 ```ts
@@ -49,8 +61,11 @@ A page can hold 60 fps while every keypress waits behind a long task or a wide s
   effect flush (effect bodies, including their renders, run inside it) and computeds evaluated
   outside it, with a nested computed counted once. A graph with many bindings can spend most of a
   turn here while every frame still lands.
-- **Per host:** render count and last/average/max flush time, as before. A host with no `name` is
-  listed as `unnamed-host-N` and dropped when it disconnects.
+- **Per host:** render count, last/average/max flush time and what caused the last render: the signals
+  that were written, an input of the element, a context value, `requestUpdate()` or its connect. A signal
+  without a `name` shows where it was created, as the browser's own stack gives it, for example
+  `signal at /src/cart.ts:12`. A host with no `name` is listed as `unnamed-host-N` and dropped when it
+  disconnects.
 
 The render table updates at most once per microtask turn, so mounting many views is one HUD render.
 The input listeners and the signal subscription run only while the HUD is open. The signal numbers
@@ -90,6 +105,14 @@ the nodes cost one `!== undefined` check at creation and nothing on a read or a 
 A closed time-travel panel does not subscribe to its `IntentLogSource`, so it costs the store
 nothing. A source you write yourself for a local log (`fidelity: 'full'`) provides `getLog()`,
 `stepCount()` and `subscribe()`.
+
+## Snapshot for an agent or a script
+
+`devSnapshot()` of `@statebloom/view/dev` returns the renders with their causes, the signal graph and the intent
+logs as one plain object. An installation adds the logs of its `store` and of its `timeTravel` source, with the
+redaction below; the log of a local store goes through the same redaction, though the time-travel panel shows
+its values. `label` names the installation there. [Tools for agents](https://docs.statebloom.dev/agent-tools/#snapshot)
+has the shape and how to call it in a page.
 
 ## Ids of the synced store
 

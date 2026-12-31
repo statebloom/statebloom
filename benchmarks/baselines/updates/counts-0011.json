@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 11,
+  "previous": "517c3c9f2c3d9994af83040199e3b697f085b4b77c569cc5d8a641581d98c2fb",
+  "sha256": "4cf5897c44c884a62ba846f4c87495638cf37694d4aac17a8102afe9462f1df3",
+  "date": "2026-12-29",
+  "version": "0.1.0",
+  "reason": "The same work. The bundle grew with the render-error containment (#701), the cause of each render (#703), the snapshot for agents (#704), the stylesheet probe (#706), the report of an effect that outlives its element (#995) and the first press after a text drag (#1041)."
+}

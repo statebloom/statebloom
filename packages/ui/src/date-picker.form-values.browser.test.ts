@@ -108,15 +108,15 @@ interface Route {
   readonly value: string;
 }
 
-const openDialog = (page: Page): Promise<void> => page.click('[data-dp-trigger]');
+const openDialog = (page: Page): Promise<void> => page.click('[data-date-picker-trigger]');
 const typeDate = async (page: Page, text: string): Promise<void> => {
-  await page.fill('[data-dp-input]', text);
-  await page.press('[data-dp-input]', 'Enter');
+  await page.fill('[data-date-picker-input]', text);
+  await page.press('[data-date-picker-input]', 'Enter');
 };
 const typeRange = async (page: Page, start: string, end: string): Promise<void> => {
-  await page.fill('[data-dp-input-start]', start);
-  await page.fill('[data-dp-input-end]', end);
-  await page.press('[data-dp-input-end]', 'Enter');
+  await page.fill('[data-date-picker-input-start]', start);
+  await page.fill('[data-date-picker-input-end]', end);
+  await page.press('[data-date-picker-input-end]', 'Enter');
 };
 
 const routes: readonly Route[] = [
@@ -139,7 +139,7 @@ const routes: readonly Route[] = [
   {
     act: async (page) => {
       await openDialog(page);
-      await page.click('[data-dp-clear]');
+      await page.click('[data-date-picker-clear]');
     },
     mode: 'single',
     name: 'Clear button',
@@ -174,7 +174,7 @@ const routes: readonly Route[] = [
   {
     act: async (page) => {
       await openDialog(page);
-      await page.click('[data-dp-preset]');
+      await page.click('[data-date-picker-preset]');
     },
     end: '2026-06-07',
     mode: 'range',
@@ -184,7 +184,7 @@ const routes: readonly Route[] = [
   {
     act: async (page) => {
       await openDialog(page);
-      await page.click('[data-dp-clear]');
+      await page.click('[data-date-picker-clear]');
     },
     end: '',
     mode: 'range',
@@ -245,7 +245,8 @@ describe.each(engines)(
       await page.evaluate(`window.mount(${JSON.stringify(route.mode)})`);
       // A refused entry first, so the commit also has a validity verdict to retract. It is not a
       // commit: nothing is reported.
-      const field = route.mode === 'single' ? '[data-dp-input]' : '[data-dp-input-start]';
+      const field =
+        route.mode === 'single' ? '[data-date-picker-input]' : '[data-date-picker-input-start]';
       await page.fill(field, '2026-02-31');
       await page.press(field, 'Enter');
       expect(await page.evaluate('window.seen')).toEqual([]);

@@ -39,27 +39,27 @@ export const section: GallerySection = {
     definePagination(); // registers <sb-pagination>
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">First page of 12</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">First page of 12</h3>
         ${paged(1, 12, 'Pagination, first page')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Middle page of 12</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Middle page of 12</h3>
         ${paged(6, 12, 'Pagination, middle page')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Last page of 12</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Last page of 12</h3>
         ${paged(12, 12, 'Pagination, last page')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Few pages</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Few pages</h3>
         ${paged(2, 4, 'Pagination, few pages')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Narrow container</h3>
-        <div class="w-full max-w-sm">${paged(3, 12, 'Pagination, narrow')}</div>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Narrow container</h3>
+        <div class="sb:w-full sb:max-w-sm">${paged(3, 12, 'Pagination, narrow')}</div>
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         ${pagedElement(6, 12, 'Pagination, element')}
       </div>
     </div>`;

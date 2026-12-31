@@ -1,19 +1,19 @@
-// The store worker: the default store core, wired as the README of `@statebloom/local-first` shows it.
+// The store worker: the default store core, wired as the README of `@statebloom/store` shows it.
 // The server is a stand-in that accepts every write at once, in this worker.
 import {
   optimisticEntity,
-  type EntityOverlayDescriptor,
+  type EntityOverlayDefinition,
   type ProjectionDefinition,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import {
-  createMultiTabRuntime,
   createQueryBuilder,
   createStoreCore,
-  type TabRequest,
-} from '@statebloom/local-first/internal';
+  runStoreCore,
+  type StoreRequest,
+} from '@statebloom/store/worker';
 import { schema, type Note, type NotesParams } from './note.js';
 
-const overlay: EntityOverlayDescriptor<never> = {
+const overlay: EntityOverlayDefinition<never> = {
   baseTable: 'notes',
   passthroughTypes: {},
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
@@ -50,7 +50,7 @@ const createCore = createStoreCore<{ title: string }, 'notes'>({
   schema,
   submit: () => ({
     submit: async (intent) => ({
-      type: 'ack',
+      kind: 'ack',
       serverRevision: intent.expectedRevision + 1,
       rebaseSiblings: true,
     }),
@@ -60,11 +60,5 @@ const createCore = createStoreCore<{ title: string }, 'notes'>({
   },
 });
 
-const runtime = createMultiTabRuntime({
-  createCore,
-  emitToTab: (event) => self.postMessage(event),
-  locks: navigator.locks,
-  openChannel: (name) => new BroadcastChannel(name),
-});
-
-self.onmessage = (event: MessageEvent<TabRequest>) => runtime.handleTabRequest(event.data);
+const handle = runStoreCore(createCore, (event) => self.postMessage(event));
+self.onmessage = (event: MessageEvent<StoreRequest>) => handle(event.data);

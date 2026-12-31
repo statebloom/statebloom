@@ -4,7 +4,7 @@
 // (scripts/conformance/features.mjs). The docs site renders the same table on /conformance/
 // (site/scripts/gen-conformance-pages.mjs).
 //
-// `node scripts/check-statebloom-generated.mjs` runs this and fails when README.md changed;
+// `node scripts/check-generated.mjs` runs this and fails when README.md changed;
 // `--write` (or running this script) restamps it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,7 +15,7 @@ import { readEvidence } from './conformance/evidence.mjs';
 import { featureSection, readFeatureSources } from './conformance/features.mjs';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 import { isEntryPoint } from './lib/entry-point.mjs';
-import { stampRegions } from './lib/statebloom-generated.mjs';
+import { stampRegions } from './lib/generated.mjs';
 
 /** Tracked files this generator stamps, relative to the repository root. */
 export const ACCESSIBILITY_ARTIFACTS = ['README.md'];

@@ -1,0 +1,49 @@
+{
+  "name": "@statebloom/mcp",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statebloom/statebloom.git",
+    "directory": "packages/mcp"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.18 || ^24 || >=26"
+  },
+  "description": "An MCP server for a StateBloom project: a coding agent without a terminal looks up exports and diagnostic codes in the installed packages, offline.",
+  "bin": {
+    "statebloom-mcp": "./bin/statebloom-mcp.mjs"
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean-dist": "rm -rf dist",
+    "prepack": "pnpm run clean-dist && pnpm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@statebloom/view": "workspace:*",
+    "@types/node": "^26.6.5",
+    "typescript": "^7.1.2"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md",
+    "!dist/**/*.test.*",
+    "!dist/**/*.d.ts.map",
+    "!dist/.tsbuildinfo"
+  ]
+}

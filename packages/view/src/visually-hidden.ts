@@ -19,15 +19,19 @@
 // `import { html, nothing, type TemplateResult } from '@statebloom/view'`), so this adds no new
 // dependency edge.
 //
-// Naming (`design_system_authoring.md` §1): the grammar for "a primitive that is just classes" is
+// Naming (`design-system-authoring.md` §1): the grammar for "a primitive that is just classes" is
 // `<name>Class(options): string`, as in `buttonClass(options)`. `visuallyHiddenClass` follows it
 // rather than a bare string constant or a template-returning wrapper, which would be off-grammar for
 // a class-only primitive.
 //
+// The `sb:` in front marks a class of a StateBloom component. `@statebloom/ui/variants.css` declares it for
+// a Tailwind build, and `@statebloom/ui/styles.css` has the rules compiled; a page with neither writes the
+// rule itself, for `.sb\\:sr-only`.
+//
 // Tailwind scanning: Tailwind v4's
 // automatic content detection does not reach outside the Vite root or into workspace packages; the
 // consumer's stylesheet `@source`s both `packages/ui/src` and `packages/view/src` so utility strings
-// authored inside those packages still get scanned. Because `focus:not-sr-only` is written here as a
+// authored inside those packages still get scanned. Because `sb:focus:not-sr-only` is written here as a
 // literal string token (not built at runtime from separately-scanned fragments), the whole token
 // appears verbatim in this file's source text, so Tailwind's scanner sees it. Keep it literal.
 import { cx } from './cx.js';
@@ -57,7 +61,7 @@ export interface VisuallyHiddenOptions {
  */
 export function visuallyHiddenClass(options: VisuallyHiddenOptions = {}): string {
   const { focusable = false, class: extra } = options;
-  return cx('sr-only', focusable && 'focus:not-sr-only', extra);
+  return cx('sb:sr-only', focusable && 'sb:focus:not-sr-only', extra);
 }
 
 /** The visually-hidden declarations: the box Tailwind's `sr-only` produces, one pixel and clipped. */

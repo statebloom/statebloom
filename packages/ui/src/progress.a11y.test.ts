@@ -70,8 +70,8 @@ describe('progress — indeterminate semantics', () => {
   it('animates the fill via opacity (animate-pulse) and respects prefers-reduced-motion', () => {
     const el = mount(progress({ label: 'Working', indeterminate: true }));
     const fill = el.firstElementChild as HTMLElement;
-    expect(fill.className).toContain('animate-pulse');
-    expect(fill.className).toContain('motion-reduce:animate-none');
+    expect(fill.className).toContain('sb:animate-pulse');
+    expect(fill.className).toContain('sb:motion-reduce:animate-none');
   });
 });
 
@@ -91,7 +91,7 @@ describe('progress — override contract & testId passthrough', () => {
 
 describe('progress — tone', () => {
   it('changes colour only: the ARIA contract is the same with a tone', () => {
-    const el = mount(progress({ label: 'Upload failed', tone: 'destructive', value: 30 }));
+    const el = mount(progress({ label: 'Upload failed', tone: 'danger', value: 30 }));
     expect(el.getAttribute('aria-label')).toBe('Upload failed');
     expect(el.getAttribute('aria-valuenow')).toBe('30');
     expect((el.firstElementChild as HTMLElement).style.width).toBe('30%');
@@ -101,12 +101,12 @@ describe('progress — tone', () => {
 describe('progressClass — size mapping (bridged @theme utilities only)', () => {
   it('defaults to the md height', () => {
     const cls = progressClass({});
-    expect(cls).toContain('h-2');
+    expect(cls).toContain('sb:h-2');
   });
 
   it('maps each size to its height', () => {
-    expect(progressClass({ size: 'sm' })).toContain('h-1');
-    expect(progressClass({ size: 'lg' })).toContain('h-3');
+    expect(progressClass({ size: 'sm' })).toContain('sb:h-1');
+    expect(progressClass({ size: 'lg' })).toContain('sb:h-3');
   });
 
   it('appends escape-hatch class last', () => {

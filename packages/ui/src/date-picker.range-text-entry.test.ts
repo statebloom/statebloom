@@ -53,9 +53,9 @@ function mountRange(overrides: PickerOptions = {}): Mounted {
     textEntry: true,
     ...overrides,
   });
-  const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
-  const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
-  const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+  const start = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
+  const end = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
+  const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
   if (!start || !end) throw new Error('range text-entry fields not rendered');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, end, onChange, start, trigger };
@@ -63,12 +63,12 @@ function mountRange(overrides: PickerOptions = {}): Mounted {
 
 /** Live handles — lit re-renders in place, but re-query after a commit to be explicit about it. */
 const startField = (el: DatePickerElement): HTMLInputElement => {
-  const node = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+  const node = el.querySelector<HTMLInputElement>('[data-date-picker-input-start]');
   if (!node) throw new Error('start field missing');
   return node;
 };
 const endField = (el: DatePickerElement): HTMLInputElement => {
-  const node = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
+  const node = el.querySelector<HTMLInputElement>('[data-date-picker-input-end]');
   if (!node) throw new Error('end field missing');
   return node;
 };
@@ -102,12 +102,13 @@ async function typeRange(m: Mounted, start: string, end: string): Promise<void> 
 }
 
 const errorFor = (el: DatePickerElement, field: string): HTMLElement | null =>
-  el.querySelector(`[data-dp-error][data-dp-error-field="${field}"]`);
+  el.querySelector(`[data-date-picker-error][data-date-picker-error-field="${field}"]`);
 
-const dialog = (el: DatePickerElement): HTMLElement | null => el.querySelector('[data-dp-dialog]');
+const dialog = (el: DatePickerElement): HTMLElement | null =>
+  el.querySelector('[data-date-picker-dialog]');
 
 const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
-  const day = el.querySelector<HTMLElement>(`[data-dp-day][data-date="${date}"]`);
+  const day = el.querySelector<HTMLElement>(`[data-date-picker-day][data-date="${date}"]`);
   if (!day) throw new Error(`day cell ${date} not rendered`);
   return day;
 };
@@ -116,8 +117,8 @@ const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
 describe('date-picker range typed entry — two fields, one canonical format', () => {
   it('renders exactly two entry fields inside a labelled group, and no separator field', async () => {
     const { el, end, start } = mountRange();
-    expect(el.querySelectorAll('[data-dp-input]')).toHaveLength(2);
-    const group = el.querySelector('[data-dp-group]');
+    expect(el.querySelectorAll('[data-date-picker-input]')).toHaveLength(2);
+    const group = el.querySelector('[data-date-picker-group]');
     expect(group).toHaveAttribute('role', 'group');
     // The group carries the element's `label`; each field carries its own endpoint label.
     const groupLabelId = group?.getAttribute('aria-labelledby') ?? '';
@@ -234,9 +235,9 @@ describe('date-picker range typed entry — two fields, one canonical format', (
   it('styles endpoints off data-invalid, never aria-invalid, keeping the forced-colors affordance', async () => {
     const m = mountRange();
     for (const cls of [startField(m.el).className, endField(m.el).className]) {
-      expect(cls).toContain('data-[invalid]:border-2');
-      expect(cls).toContain('data-[invalid]:border-destructive');
-      expect(cls).toContain('forced-colors:data-[invalid]:border-dashed');
+      expect(cls).toContain('sb:data-[invalid]:border-2');
+      expect(cls).toContain('sb:data-[invalid]:border-danger');
+      expect(cls).toContain('sb:forced-colors:data-[invalid]:border-dashed');
       expect(cls).not.toContain('aria-[invalid');
     }
   });
@@ -290,8 +291,8 @@ describe('date-picker range typed entry — one canonical commit path', () => {
     expect(endField(typed.el).value).toBe(endField(picked.el).value);
     expect(startField(picked.el).value).toBe('2026-06-20');
     expect(endField(picked.el).value).toBe('2026-06-26');
-    expect(typed.el.querySelector('[data-dp-error]')).toBeNull();
-    expect(picked.el.querySelector('[data-dp-error]')).toBeNull();
+    expect(typed.el.querySelector('[data-date-picker-error]')).toBeNull();
+    expect(picked.el.querySelector('[data-date-picker-error]')).toBeNull();
     // …including the invisible half of "identical state": a commit through the shared path retires
     // the typed drafts, so neither element treats a later field-exit as new input. A typed route
     // that committed on its own (setting `#rangeValue` + calling `onChange` directly) would leave
@@ -309,7 +310,7 @@ describe('date-picker range typed entry — one canonical commit path', () => {
     });
     m.trigger.click();
     await taskEnd();
-    m.el.querySelector<HTMLButtonElement>('[data-dp-preset]')?.click();
+    m.el.querySelector<HTMLButtonElement>('[data-date-picker-preset]')?.click();
     await taskEnd();
     expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
     expect(startField(m.el).value).toBe('2026-06-20');
@@ -326,7 +327,7 @@ describe('date-picker range typed entry — one canonical commit path', () => {
     const cleared = mountRange({ value: seeded });
     cleared.trigger.click();
     await taskEnd();
-    cleared.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    cleared.el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
 
     expect(typed.onChange.mock.calls).toEqual([[['', '']]]);
@@ -342,7 +343,7 @@ describe('date-picker range typed entry — one canonical commit path', () => {
     await type(startField(m.el), '2026-01-01');
     m.trigger.click();
     await taskEnd();
-    m.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    m.el.querySelector<HTMLButtonElement>('[data-date-picker-clear]')?.click();
     await taskEnd();
     expect(startField(m.el).value).toBe('');
   });
@@ -356,7 +357,7 @@ describe('date-picker range typed entry — partial ranges never commit', () => 
     await blur(startField(m.el));
     expect(m.onChange).not.toHaveBeenCalled();
     // Calm: moving between the two fields of a half-entered range is not an error state.
-    expect(m.el.querySelector('[data-dp-error]')).toBeNull();
+    expect(m.el.querySelector('[data-date-picker-error]')).toBeNull();
     expect(startField(m.el)).toHaveAttribute('aria-invalid', 'false');
     // The typed start is preserved for the user to finish.
     expect(startField(m.el).value).toBe('2026-06-20');
@@ -510,7 +511,7 @@ describe('date-picker range typed entry — min/max apply to both endpoints', ()
     const m = mountRange();
     m.trigger.click();
     await taskEnd();
-    expect(m.el.querySelectorAll('[data-dp-day][aria-disabled="true"]')).toHaveLength(0);
+    expect(m.el.querySelectorAll('[data-date-picker-day][aria-disabled="true"]')).toHaveLength(0);
   });
 });
 
@@ -518,10 +519,10 @@ describe('date-picker range typed entry — min/max apply to both endpoints', ()
 describe('date-picker range typed entry — hint and error associations', () => {
   it('renders one shared visible format hint and points BOTH fields at it', async () => {
     const m = mountRange();
-    const hint = m.el.querySelector<HTMLElement>('[data-dp-hint]');
+    const hint = m.el.querySelector<HTMLElement>('[data-date-picker-hint]');
     expect(hint).not.toBeNull();
     expect(hint?.textContent).toContain('YYYY-MM-DD');
-    expect(hint?.className ?? '').not.toContain('sr-only');
+    expect(hint?.className ?? '').not.toContain('sb:sr-only');
     expect((m.start.getAttribute('aria-describedby') ?? '').split(' ')).toContain(hint?.id);
     expect((m.end.getAttribute('aria-describedby') ?? '').split(' ')).toContain(hint?.id);
   });
@@ -532,7 +533,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     await type(endField(m.el), '2026-06-26');
     await enter(endField(m.el));
 
-    const hintId = m.el.querySelector('[data-dp-hint]')?.id ?? '';
+    const hintId = m.el.querySelector('[data-date-picker-hint]')?.id ?? '';
     const startErrorId = descriptionIdOf(errorFor(m.el, 'start'));
     expect(startErrorId).not.toBe('');
     const startIds = (startField(m.el).getAttribute('aria-describedby') ?? '').split(' ');
@@ -575,7 +576,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     await m.el.updateComplete;
     expect(m.el.querySelector(`label[for="${m.start.id}"]`)?.textContent).toContain('Desde');
     expect(m.el.querySelector(`label[for="${m.end.id}"]`)?.textContent).toContain('Hasta');
-    expect(m.el.querySelector('[data-dp-hint]')?.textContent).toContain('Año-Mes-Día');
+    expect(m.el.querySelector('[data-date-picker-hint]')?.textContent).toContain('Año-Mes-Día');
     await type(startField(m.el), '2026-06-20');
     await enter(startField(m.el));
     expect(errorFor(m.el, 'end')?.textContent).toContain('Ambas fechas, por favor.');
@@ -583,11 +584,11 @@ describe('date-picker range typed entry — hint and error associations', () => 
 
   it('keeps the group label in the accessibility tree while visually hiding it under hideLabel', async () => {
     const m = mountRange({ hideLabel: true });
-    const group = m.el.querySelector('[data-dp-group]');
+    const group = m.el.querySelector('[data-date-picker-group]');
     const labelId = group?.getAttribute('aria-labelledby') ?? '';
     const label = m.el.querySelector(`#${labelId}`);
     expect(label?.textContent).toContain('Reporting window');
-    expect(label?.className ?? '').toContain('sr-only');
+    expect(label?.className ?? '').toContain('sb:sr-only');
   });
 
   it('disables both fields and the trigger when disabled', async () => {
@@ -605,7 +606,7 @@ describe('date-picker range typed entry — two-click flow and live region', () 
     await typeRange(m, '2026-06-20', '2026-06-26');
     m.trigger.click();
     await taskEnd();
-    const announcement = m.el.querySelector<HTMLElement>('[data-dp-range-announcement]');
+    const announcement = m.el.querySelector<HTMLElement>('[data-date-picker-range-announcement]');
     expect(announcement).not.toBeNull();
     expect(announcement).toHaveAttribute('aria-live', 'polite');
     expect(announcement?.textContent).toContain('Selected range');
@@ -644,7 +645,7 @@ describe('date-picker range typed entry — two-click flow and live region', () 
     dayCellByDate(m.el, '2026-06-26').click();
     await taskEnd();
     expect(dialog(m.el)).toBeNull();
-    expect(document.activeElement).toBe(m.el.querySelector('[data-dp-trigger]'));
+    expect(document.activeElement).toBe(m.el.querySelector('[data-date-picker-trigger]'));
   });
 
   it('inverts the grid arrows under dir=rtl in range typed-entry mode too', async () => {
@@ -652,19 +653,19 @@ describe('date-picker range typed entry — two-click flow and live region', () 
     const m = mountRange({ value: ['2026-06-17', '2026-06-26'] });
     m.trigger.click();
     await taskEnd();
-    const focused = m.el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
+    const focused = m.el.querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]');
     focused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' }));
     await taskEnd();
-    expect(m.el.querySelector('[data-dp-day][tabindex="0"]')).toHaveAttribute(
+    expect(m.el.querySelector('[data-date-picker-day][tabindex="0"]')).toHaveAttribute(
       'data-date',
       '2026-06-18'
     );
     // Negative control: the block axis does not invert.
     m.el
-      .querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')
+      .querySelector<HTMLElement>('[data-date-picker-day][tabindex="0"]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
     await taskEnd();
-    expect(m.el.querySelector('[data-dp-day][tabindex="0"]')).toHaveAttribute(
+    expect(m.el.querySelector('[data-date-picker-day][tabindex="0"]')).toHaveAttribute(
       'data-date',
       '2026-06-25'
     );
@@ -680,11 +681,11 @@ describe('date-picker range without textEntry, and single-mode entry', () => {
       mode: 'range',
       value: ['2026-06-20', '2026-06-26'],
     });
-    expect(el.querySelector('[data-dp-input]')).toBeNull();
-    expect(el.querySelector('[data-dp-group]')).toBeNull();
-    expect(el.querySelector('[data-dp-hint]')).toBeNull();
-    expect(el.querySelector('[data-dp-error]')).toBeNull();
-    const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
+    expect(el.querySelector('[data-date-picker-input]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-group]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-hint]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-error]')).toBeNull();
+    const trigger = el.querySelector<HTMLButtonElement>('[data-date-picker-trigger]');
     expect(trigger?.textContent).toContain('Jun 20, 2026');
     expect(trigger?.textContent).toContain('Jun 26, 2026');
   });
@@ -696,8 +697,8 @@ describe('date-picker range without textEntry, and single-mode entry', () => {
       textEntry: true,
       value: '2026-06-20',
     });
-    expect(el.querySelectorAll('[data-dp-input]')).toHaveLength(1);
-    expect(el.querySelector('[data-dp-input-start]')).toBeNull();
-    expect(el.querySelector('[data-dp-group]')).toBeNull();
+    expect(el.querySelectorAll('[data-date-picker-input]')).toHaveLength(1);
+    expect(el.querySelector('[data-date-picker-input-start]')).toBeNull();
+    expect(el.querySelector('[data-date-picker-group]')).toBeNull();
   });
 });

@@ -41,7 +41,7 @@ const ELEMENT_COLUMNS: ReadonlyArray<TableColumn<Task>> = [
 function elementDemo(): HTMLElement {
   const tasks = makeTasks(200);
   const element = document.createElement('sb-table');
-  element.className = 'gallery-vlist';
+  element.className = 'gallery-virtual-list';
   Object.assign(element, {
     caption: 'Tasks, element',
     columns: ELEMENT_COLUMNS,
@@ -58,6 +58,31 @@ function elementDemo(): HTMLElement {
   return element;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August'];
+
+/** `<sb-table>` that scrolls sideways under the column that names the row. */
+function pinnedDemo(): HTMLElement {
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-virtual-list gallery-virtual-list-pinned';
+  Object.assign(element, {
+    caption: 'Hours per month',
+    columns: [
+      { key: 'title', header: 'Task', cell: (row: Task) => row.title, pinned: true },
+      ...MONTHS.map((header, month) => ({
+        cell: (row: Task) => `${(Number(row.id.slice('task-'.length)) * (month + 3)) % 40} h`,
+        header,
+        key: header,
+      })),
+    ],
+    gridTemplateColumns: `12rem repeat(${MONTHS.length}, 8rem)`,
+    overscan: 0,
+    rowHeight: 'calc(1lh + 0.75rem)',
+    rowId: (row: Task) => row.id,
+    rows: makeTasks(200),
+  });
+  return element;
+}
+
 const NOTES = [
   'Waiting for the figures of the last quarter.',
   'Send it to the whole team once the two open questions about the date and the place are settled.',
@@ -68,7 +93,7 @@ const NOTES = [
 /** `<sb-table>` whose text wraps, in rows that are as high as it. */
 function growingDemo(): HTMLElement {
   const element = document.createElement('sb-table');
-  element.className = 'gallery-vlist gallery-vlist-growing';
+  element.className = 'gallery-virtual-list gallery-virtual-list-growing';
   Object.assign(element, {
     caption: 'Notes',
     columns: [
@@ -149,7 +174,7 @@ export const section: GallerySection = {
     const opened = signal('none');
     const selected = signal('nothing');
     const order = signal('unsorted');
-    const grid = mountInto('gallery-vlist', (container) => {
+    const grid = mountInto('gallery-virtual-list', (container) => {
       const table = createTable<Task>({
         caption: 'Tasks',
         columns: [
@@ -160,22 +185,22 @@ export const section: GallerySection = {
         container,
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
         multiselectable: true,
-        onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
+        onRowActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onSelectionChange: (...report) => selected.set(selectionText(...report)),
-        onSort: (key, direction) => {
+        onSortChange: (key, direction) => {
           order.set(direction === 'none' ? 'unsorted' : `${key} ${direction}`);
           const rows = sorted(original, key as keyof Task, direction);
-          table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
+          table.apply({ result: { count: rows.length, rows, start: 0 }, kind: 'reset' });
         },
         // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
         rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
       });
-      table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
+      table.apply({ result: { count: original.length, rows: original, start: 0 }, kind: 'reset' });
     });
     return html`<div class="sb-stack">
-      <h3 class="sb-heading text-sm text-text-muted">
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
         Sort by any header, select rows, open one with Enter
       </h3>
       ${grid}
@@ -183,9 +208,13 @@ export const section: GallerySection = {
         ${readout('Order', () => order())} ${readout('Selected', () => selected())}
         ${readout('Opened', () => opened())}
       </div>
-      <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
       ${elementDemo()}
-      <h3 class="gallery-label">Rows as high as their text</h3>
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+        Scroll sideways: the first column is pinned
+      </h3>
+      ${pinnedDemo()}
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">Rows as high as their text</h3>
       ${growingDemo()}
     </div>`;
   },

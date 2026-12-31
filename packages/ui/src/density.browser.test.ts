@@ -36,9 +36,9 @@ import { defineBreadcrumb, breadcrumb } from ${source('breadcrumb.ts')};
 import { button } from ${source('button.ts')};
 import { checkbox, defineCheckbox } from ${source('checkbox.ts')};
 import { datePicker, defineDatePicker } from ${source('date-picker.ts')};
-import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form.ts')};
 import { defineNumberInput, numberInput } from ${source('number-input.ts')};
-import { defineInputOtp, inputOtp } from ${source('input-otp.ts')};
+import { defineOtpInput, otpInput } from ${source('otp-input.ts')};
 import { defineInput, input } from ${source('input.ts')};
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from ${source('menu.ts')};
 import { pagination } from ${source('pagination.ts')};
@@ -50,7 +50,7 @@ import { defineSwitch, switchControl } from ${source('switch.ts')};
 import { defineTabs } from ${source('tabs.ts')};
 import { defineTextarea, textarea } from ${source('textarea.ts')};
 for (const define of [defineBreadcrumb, defineCheckbox, defineCombobox, defineCommand, defineDatePicker,
-  defineInput, defineInputOtp, defineNumberInput, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
+  defineInput, defineOtpInput, defineNumberInput, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
 registerIcons({ Calendar: svg\`<path d="M0 0h24v24H0z" />\` });
 const items = [{ id: 'apple', label: 'Apple', value: 'apple' }];
 const sizes = ['sm', 'md', 'lg'];
@@ -70,13 +70,13 @@ const region = () => html\`
   \${at('combobox-md', combobox({ hideLabel: true, options: items, label: 'Fruit', value: 'apple' }))}
   \${at('select-md', html\`<select aria-label="Fruit" class=\${formClasses.select}><option>Ågjpq</option></select>\`)}
   \${at('command', command({ items, label: 'Go' }))}
-  \${at('otp', inputOtp({ hideLabel: true, label: 'Code' }))}
+  \${at('otp', otpInput({ hideLabel: true, label: 'Code' }))}
   \${at('checkbox', checkbox({ label: 'Accept' }))}
   \${at('authored-checkbox', html\`<sb-checkbox><label><input type="checkbox"> Accept</label></sb-checkbox>\`)}
   \${at('checkbox-card', checkbox({ label: 'Accept', layout: 'card' }))}
   \${at('radio-card', html\`<div role="radio" aria-checked="false" class=\${radioCardClass()}>Plan</div>\`)}
   \${at('segment', html\`<button class=\${segmentedItemClass()}>Day</button>\`)}
-  \${at('tab', html\`<sb-tabs label="Views" value="all" .tabClass=\${'px-3 py-1.5 text-sm'} .tabs=\${[{ content: 'All', id: 'all-tab', value: 'all' }]}></sb-tabs>\`)}
+  \${at('tab', html\`<sb-tabs label="Views" value="all" .tabClass=\${'sb:px-3 sb:py-1.5 sb:text-sm'} .tabs=\${[{ content: 'All', id: 'all-tab', value: 'all' }]}></sb-tabs>\`)}
   \${at('accordion', html\`<div role="button" class=\${accordionTriggerClass()}>Shipping</div>\`)}
   \${at('menu-trigger', html\`<button class=\${menuTriggerClass()}>Actions</button>\`)}
   \${at('menu-item', html\`<button class=\${menuItemClass()}>Rename</button>\`)}
@@ -274,15 +274,20 @@ describe.each(engines)('density and target size in %s', (_name, type) => {
     await page.context().close();
   });
 
-  it.each([1280, 390])('compact cuts no text at %i px', async (width) => {
-    for (const sheet of [undefined, '/zoom.css', '/spacing.css']) {
-      const page = await open(width);
-      await setCompact(page, 'html');
-      if (sheet !== undefined) await page.addStyleTag({ url: sheet });
-      expect(await cut(page), sheet).toEqual([]);
-      await page.context().close();
-    }
-  });
+  it.each([1280, 390])(
+    'compact cuts no text at %i px',
+    async (width) => {
+      for (const sheet of [undefined, '/zoom.css', '/spacing.css']) {
+        const page = await open(width);
+        await setCompact(page, 'html');
+        if (sheet !== undefined) await page.addStyleTag({ url: sheet });
+        expect(await cut(page), sheet).toEqual([]);
+        await page.context().close();
+      }
+      // Three pages, each with a context of its own.
+    },
+    scaled(30_000)
+  );
 
   it('every control is 44px high with a coarse pointer, also compact, and 320px holds the page', async () => {
     const page = await open(320, true);

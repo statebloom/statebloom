@@ -8,7 +8,7 @@
 //     llms-full.txt (scripts/lib/llms-full.mjs, once, after the last page), from `COPYRIGHT_MARKDOWN`;
 //   - the gallery's copied `index.html` (scripts/sync-gallery.mjs), from `COPYRIGHT_HTML`: the gallery
 //     is its own app, reachable at /gallery/, so the copy that ships with the site gets a footer;
-//   - llms.txt, whose `generated:copyright` region scripts/gen-statebloom-intro.mjs stamps with
+//   - llms.txt, whose `generated:copyright` region scripts/gen-intro.mjs stamps with
 //     `COPYRIGHT_MARKDOWN`.
 // scripts/statebloom-guards/docs-site-build-output.mjs fails a built page that lacks it.
 //

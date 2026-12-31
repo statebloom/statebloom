@@ -26,7 +26,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       merged <em>last</em> through <a href="https://github.com/dcastil/tailwind-merge"><code>tailwind-merge</code></a>
       (<code>cn</code> from <code>@statebloom/ui</code>), so a conflicting utility you pass replaces
       the primitive's own default instead of sitting beside it, without <code>!important</code>.
-      <code>button({'{'} class: 'px-8' {'}'})</code> drops the built-in <code>px-4</code>
+      <code>button({'{'} class: 'px-8' {'}'})</code> drops the built-in <code>sb:px-4</code>
       and keeps <code>px-8</code>; a non-conflicting extra class is simply appended. That holds
       under the conditions listed below.
     </li>
@@ -56,21 +56,23 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <ul>
     <li>
-      <strong>The merge entry is loaded.</strong> <code>import '@statebloom/ui/merge';</code> once at
-      boot registers <code>tailwind-merge</code> with <code>cn</code>. Without it <code>cn</code> is a
-      plain join: both classes stay on the element and CSS source order picks the winner.
+      <strong>The rule of your class is stronger, or the merge entry is loaded.</strong> A component
+      marks its own classes with <code>sb:</code>, and in a Tailwind build their rules have no
+      specificity, so your utility wins in any order. <code>import '@statebloom/ui/merge';</code> once
+      at boot also registers <code>tailwind-merge</code> with <code>cn</code>, which takes the replaced
+      default off the element.
     </li>
     <li>
       <strong>Your class compiles to a rule.</strong> A Tailwind build that scans your sources
       generates every class you pass. The no-build island stylesheet (<code>styles.css</code>) holds
-      only the classes the primitives use, so a class such as <code>px-10</code> adds nothing there;
+      only the <code>sb:</code> classes the primitives use, so a class such as <code>px-10</code> adds nothing there;
       on the island, override with plain CSS (below).
     </li>
     <li>
       <strong>The default is not keyed to a state.</strong> A default such as
-      <code>data-[state=checked]:bg-accent-soft</code> is a different group to
-      <code>tailwind-merge</code>, so it stays, and its selector (specificity 0-2-0) beats your plain
-      class (0-1-0) while the state holds. Pass the same variant to override it.
+      <code>sb:data-[state=checked]:bg-accent-soft</code> is a different group to
+      <code>tailwind-merge</code>, so it stays. Its rule is as specific as your plain class and comes
+      later, so it wins while the state holds. Pass the same variant to override it.
     </li>
     <li>
       <strong>No unlayered rule targets the element.</strong> A Tailwind build puts your class in
@@ -95,6 +97,12 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
+    <code>styles.css</code> leaves your own classes alone: each class it styles starts with
+    <code>sb:</code> or <code>sb-</code>. "No-build / island styling" in the same README lists what it
+    does change on a page.
+  </p>
+
+  <p>
     No component uses <code>!important</code>. The five-layer order
     <code>tokens, base, primitives, app, overrides</code> is an example for your own stylesheet;
     <code>@statebloom/ui</code> does not ship it, and nothing checks the layer order of your stylesheet.
@@ -106,8 +114,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     If you're coming from shadcn or another <code>cva</code>-based system, the biggest adjustment is
     that StateBloom splits what shadcn folds into one <code>variant</code> enum into three orthogonal
     props — <code>variant</code> (visual weight), <code>size</code>, and <code>tone</code> (semantic
-    intent). For example, <code>variant="destructive"</code> becomes
-    <code>variant:'primary', tone:'destructive'</code>. Each primitive's own props and variants are
+    intent). For example, <code>variant="danger"</code> becomes
+    <code>variant:'primary', tone:'danger'</code>. Each primitive's own props and variants are
     in its TypeScript types.
   </p>
 

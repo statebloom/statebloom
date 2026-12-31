@@ -54,11 +54,26 @@ export {
   type TextOption,
 } from './element-declaration.js';
 export { elementFactory } from './element-factory.js';
-// For an element that draws a glyph of its own where the host's catalog has none.
-export { iconWithFallback } from './icon.js';
+// For an element that draws a glyph of its own where the host's catalog has none, and for the class of
+// an `<svg>` that `icon()` did not render.
+export { iconClass, iconWithFallback } from './icon.js';
+// For a `define…()` function that registers under the application's prefix.
+export { DEFAULT_TAG_PREFIX, getTagPrefix } from './define-element.js';
+// What the `connectedCallback` of a hand-written element needs to behave under any host: the properties
+// assigned before its tag was defined, and a `display` of its own that `hidden` still beats.
+export { setDefaultDisplay } from './default-display.js';
+export { upgradeProperties } from './upgrade-properties.js';
+// The motion tokens, for timing a native `Element.animate` (the `@statebloom/ui` drawer slide). They are
+// not on `/animation`, whose graph has `motion`.
+export {
+  MOTION_DURATION_BASE,
+  MOTION_DURATION_FAST,
+  MOTION_DURATION_SLOW,
+  MOTION_EASE_STANDARD,
+} from './motion-tokens.js';
 // For an option that takes attribute names from the caller, which no template binding sees.
 export { setCheckedAttribute } from './script-sinks.js';
-// For `statebloom-templates`, which checks html`` templates with `tsc`.
+// For `statebloom-template-check`, which checks html`` templates with `tsc`.
 export type {
   AttributesWithoutProperty,
   TemplateChecks,

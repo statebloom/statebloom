@@ -8,10 +8,10 @@
 // `local-store-todo.ts`.
 //
 // The `Todo` entity type lives here, in the app, not the kernel (the store is generic over `V`).
-// The docs site's Local-first data guide prints the code between the docgen-example markers.
+// The docs site's Data store guide prints the code between the docgen-example markers.
 // docgen-example:start todo-store
 import { asEntityId, type EntityId } from '@statebloom/core';
-import { createLocalStore, type LocalStore } from '@statebloom/local-first';
+import { createLocalStore, type LocalStore } from '@statebloom/store';
 import { computed, signal, type Computed } from '@statebloom/view';
 
 /** A todo's overlayable value. Lives in the app, not the kernel (the store is generic over `V`). */
@@ -40,11 +40,11 @@ export function createTodoStore(): TodoStore {
   // Each `update` is an optimistic write: `project` shows it at once, over the earlier writes. The
   // first write to an id the store has no row for is the create.
   const create = store.update(todo, { title: 'Write the docs', done: false }); // auto id/ts
-  // There is no server here, so the app answers its own writes with `resolve`, as a server would.
+  // There is no server here, so the app answers its own writes with `applyServerResult`, as a server would.
   // A write that nothing answers stays in `store.log` for good, and the log grows with the session.
-  store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
+  store.applyServerResult(create, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
   const markDone = store.update(todo, { title: 'Write the docs', done: true });
-  store.resolve(markDone, { type: 'ack', serverRevision: 2, rebaseSiblings: true });
+  store.applyServerResult(markDone, { kind: 'ack', serverRevision: 2, rebaseSiblings: true });
 
   const title = computed(() => store.project(todo)?.value.title ?? '(none)');
   const done = computed(() => store.project(todo)?.value.done ?? false);

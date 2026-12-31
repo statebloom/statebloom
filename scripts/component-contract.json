@@ -18,6 +18,36 @@
     "attributes": ["caption", "global-filter"],
     "properties": ["sort", "filters"]
   },
+  "reflected": {
+    "reason": "The attributes HTML itself reflects (ADR-0041 §2). Code writes no other attribute of an element's own.",
+    "names": ["disabled", "name", "open", "readonly", "required"]
+  },
+  "anyValue": [
+    {
+      "reason": "What the element is selected or submitted by, which any text can be.",
+      "elements": [
+        "sb-accordion",
+        "sb-accordion-item",
+        "sb-radio",
+        "sb-radio-group",
+        "sb-select",
+        "sb-select-item",
+        "sb-toggle",
+        "sb-toggle-group"
+      ],
+      "names": ["value"]
+    },
+    {
+      "reason": "A form field name, which any text can be.",
+      "elements": ["sb-radio-group", "sb-select"],
+      "names": ["name"]
+    },
+    {
+      "reason": "Text that names a control.",
+      "elements": ["sb-resizable"],
+      "names": ["aria-label", "aria-labelledby", "decrease-label", "increase-label"]
+    }
+  ],
   "elements": {
     "sb-app-shell": {},
     "sb-avatar": { "attributes": ["alt", "src", "initials", "size"] },
@@ -73,6 +103,17 @@
       "properties": ["items", "value"],
       "events": ["input", "change"]
     },
+    "sb-conflict-notice": {
+      "properties": [
+        "conflicts",
+        "store",
+        "keepMine",
+        "describe",
+        "fieldLabel",
+        "formatValue",
+        "returnFocus"
+      ]
+    },
     "sb-data-list": { "properties": ["items"] },
     "sb-date-picker": {
       "attributes": [
@@ -109,6 +150,8 @@
         "submitting-label",
         "cancel-label",
         "hide-cancel",
+        "hide-actions",
+        "form-id",
         "disabled",
         "readonly"
       ],
@@ -119,9 +162,10 @@
         "commit",
         "commitError",
         "body",
-        "testIds"
+        "testIds",
+        "loading"
       ],
-      "events": ["draft-change", "form-cancel"]
+      "events": ["draft-change", "form-cancel", "loading-change"]
     },
     "sb-empty-state": {
       "attributes": ["heading", "description", "heading-level", "size", "announce"],
@@ -185,7 +229,7 @@
       "events": ["input", "change"],
       "authored": true
     },
-    "sb-input-otp": {
+    "sb-otp-input": {
       "attributes": [
         "label",
         "hint",
@@ -231,7 +275,7 @@
       "events": ["input", "change"]
     },
     "sb-pagination": {
-      "attributes": ["page", "page-count", "sibling-count", "label"],
+      "attributes": ["page", "page-count", "sibling-count", "label", "silent"],
       "properties": ["pageLabel", "compactPageLabel"],
       "events": ["page-change"]
     },
@@ -287,12 +331,12 @@
       "authored": true
     },
     "sb-sync-status": {
-      "attributes": ["offline", "pending", "retrying", "unanswered", "durability"]
+      "attributes": ["offline", "pending", "retrying", "unanswered"]
     },
     "sb-tabs": {
       "attributes": ["label", "labelledby", "value", "orientation", "tab-class"],
       "properties": ["tabs"],
-      "events": ["input", "change"]
+      "events": ["tab-change"]
     },
     "sb-textarea": {
       "attributes": [
@@ -337,10 +381,10 @@
       "properties": ["items", "filter"],
       "events": ["query-change", "item-activate"]
     },
-    "sb-overlay": {
+    "sb-dialog": {
       "attributes": ["open", "heading", "description", "placement", "size", "alert", "persistent"],
       "properties": ["body", "footer", "initialFocus", "fallbackFocus", "beforeClose"],
-      "events": ["overlay-close"]
+      "events": ["dialog-close"]
     },
     "sb-table": {
       "attributes": [

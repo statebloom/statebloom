@@ -2,6 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-12-04
+- Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
+  `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export);
+  2026-12-31 (#1081: `@statebloom/store` is a peer of `devtools`)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -76,7 +79,7 @@ version B reads the sections between them and searches them for the identifiers 
 
 A codemod is written when the compatibility policy's codemod tier is met (a rename or shape change
 that would otherwise be made by hand at many call sites) and a published version already has the old
-form. Its vehicle is an ast-grep rule with a `fix:` section in `statebloom-lint-preset`, which already
+form. Its vehicle is an ast-grep rule with a `fix:` section in `@statebloom/lint-preset`, which already
 ships ast-grep rules (`rules/`, `sgconfig.yml`); a consumer applies it with
 `ast-grep scan --update-all`. No codemod framework is added.
 
@@ -87,6 +90,15 @@ breaking change they could not find in the changelog. The recorded shape is
 uses, read the installed packages' changelog sections newer than `--since`, and print the
 `**Breaking:**` and `**Deprecated:**` entries that name one of them. Rule 2 above already requires the
 identifiers such a command matches on, so the data exists before the command does.
+
+One table is inside this decision: `packages/view/removed-exports.json`, the exports that a release removed or
+renamed (#686). An agent that writes from its memory of an older version reads no changelog. `tsc` tells it that
+the export does not exist, and `statebloom-help <oldName>` then answers with the version, the replacement and the
+`Migration:` sentence. It adds no command, since `statebloom-help` exists, and no codemod, since it changes no
+file. The entry stays the source: it marks each such name with `Removed export:` or `Renamed export:`, the row is
+written in the same change, and `check:removed-exports` fails when an entry has no row or the two differ. The
+table is empty at 0.1.0. It differs from the manifest per release rejected below in that it is held to the changelog
+by that check.
 
 Alternatives:
 
@@ -113,18 +125,34 @@ Alternatives:
   `Migration:` sentence. A deprecation alias is added when the old and new forms cannot be swapped in
   one upgrade, for example when the replacement needs a staged migration in the consumer.
 - **A minor of `@statebloom/view` is a minor of the packages with a peer on it** (`ui`, `router`,
-  `devtools`, `vite-hmr`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
-  a consumer who stays on the old `view`, so it must not ship in a patch. The five packages are a
-  `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
-  bump and version, so a changeset for `view` alone takes all five from `0.1.0` to `0.2.0`
+  `devtools`, `vite-plugin`, `template-check`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
+  a consumer who stays on the old `view`, so it must not ship in a patch. `view`, those five and `store` are
+  a `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
+  bump and version, so a changeset for `view` alone takes it and the five from `0.1.0` to `0.2.0`
   (`scripts/statebloom-guards/changeset-peers.test.ts`). A patch of `view` releases no dependent, and a
   minor of a dependent does not release `view`. After such a minor the versions of the group differ,
   and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
   so give `view` a `minor` in that release, also when its change is a fix.
+- **A minor of `@statebloom/store` is a minor of `@statebloom/devtools`,** which has a peer on it, for the
+  same reason and by the same group (#1081). `store` is a peer because an application already has it, and
+  the panels read the store handles and intent logs the application made. As an exact dependency, an
+  application on any other `store` version would install two copies. The peer is required, not optional:
+  the entry of `devtools` imports `store` when it loads. Without `store` in the group, `changeset version`
+  would give `devtools` a patch with the new range. A patch of `store` releases no dependent, so an
+  installed `devtools` has to work with every patch of its `store` minor, also in what it imports from
+  `@statebloom/store/internal/inspect` (ADR-0044 §4). As with `view`, a `store` release while the versions
+  of the group differ is a `minor`. `core` and `observe` stay exact dependencies of `devtools`.
+- **Versions stay independent, and the starter is released with what it carries.** `create-statebloom`
+  carries a built copy of `view` and names StateBloom packages in its two template `package.json` files. A
+  release of any of those, or of what they depend on, needs a changeset of `create-statebloom`, and
+  its template ranges have to accept the new versions and its exact pins name them (`check:starter-release`;
+  `version-packages` moves both). One `fixed` version for the starter and everything it names was rejected: a
+  breaking store change would move `view` and `ui` to a new minor as well, so an application that
+  uses only elements would have to change its ranges, and 1.0 could not be declared per package.
 - **What a version persists or exchanges is never a call-site change.** A change to data a package
-  writes and a later version reads (the local-first intent log or `statebloom_meta`), or to messages
-  exchanged between tabs that may run different versions, ships with code that reads the old form,
-  whatever the version number.
+  writes and a later version reads, or to messages exchanged between copies that may run different
+  versions, ships with code that reads the old form, whatever the version number. No package does either
+  today: the synced store keeps nothing on disk (ADR-0042).
 - **1.0 is declared per package,** in that package's changelog and README. From then on only a major
   version breaks, and every deprecation gets the policy's one-minor-release window.
 
@@ -140,13 +168,14 @@ Alternatives:
 
 ## Consequences
 
-- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `local-first`, `observe`, `router`,
-  `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
+- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `mcp`, `store`, `observe`, `router`,
+  `template-check`, `testing`, `ui`, `view`, `vite-plugin`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
   list it in `files`. `changeset version` inserts later sections above it.
 - The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
   convention, and `@changesets/cli` is a development dependency of the workspace. The contributing
-  guide asks for a changeset with every change to a published package.
-- The first publish is `changeset publish` of `0.1.0` with no pending changesets. Every later release
-  goes through `changeset version`.
+  guide asks for a changeset with every change to a published package from the first publish on.
+- The first publish is `0.1.0` with no pending changesets: those written before it are deleted, not
+  versioned. Every later release goes through `changeset version`. `pnpm release` refuses to publish while a
+  changeset is pending, which covers both (#1030).
 - No deprecation window is owed before 1.0, except where the second bullet of Decision 3 asks for one.
 - Not built: the changes command and any codemod. Their triggers are in Decision 2.

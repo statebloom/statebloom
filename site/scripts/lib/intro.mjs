@@ -6,9 +6,11 @@
 //   - rendered from this module: the docs home page (src/pages/index.astro, as its opening
 //     paragraph, with `HOME_TITLE` as its title) and the Getting Started opener
 //     (src/pages/getting-started.astro);
-//   - stamped into a `<!-- generated:definition -->` region by scripts/gen-statebloom-intro.mjs:
+//   - stamped into a `<!-- generated:definition -->` region by scripts/gen-intro.mjs:
 //     the repository README.md, site/public/llms.txt and packages/view/README.md.
-// `node scripts/check-statebloom-generated.mjs` fails when a stamped copy differs or one of the
+// Its first two sentences are also the npm descriptions of `@statebloom/view` and `@statebloom/ui`
+// (`PACKAGE_DESCRIPTIONS`), stamped into their package.json by the same script.
+// `node scripts/check-generated.mjs` fails when a stamped copy differs or one of the
 // two pages stops rendering `DEFINITION`. Change the wording here, then run it with `--write`.
 //
 // The other helpers turn tested files into the code sample of the home page and the README (which
@@ -22,7 +24,20 @@ import { exampleFromText } from './doc-examples.mjs';
 
 export const HOME_TITLE = 'StateBloom helps you build interfaces using web standards';
 
-export const DEFINITION = `${HOME_TITLE}. Ready-made components can be used alone or inside React, Vue, and other frameworks.`;
+const COMPONENTS_SENTENCE =
+  'Ready-made components can be used alone or inside React, Vue, and other frameworks.';
+
+export const DEFINITION = `${HOME_TITLE}. ${COMPONENTS_SENTENCE} It is made for applications that run in the browser behind a login, such as dashboards, admin consoles and internal tools.`;
+
+/**
+ * The npm `description` of the two packages the definition speaks for, by manifest. Each takes the
+ * sentence about what that package holds: the whole definition is too long for npm's listing, and
+ * would give both packages the same line.
+ */
+export const PACKAGE_DESCRIPTIONS = {
+  'packages/view/package.json': `${HOME_TITLE}.`,
+  'packages/ui/package.json': COMPONENTS_SENTENCE,
+};
 
 /** Repository-relative sources the intro reads. */
 export const COUNTER_SOURCE = 'examples/devtools-demo/src/hello-counter.ts';

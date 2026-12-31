@@ -1,5 +1,5 @@
 // State-preserving, custom-element-aware HMR for `defineView`. Real Vite HMR cannot run in
-// a test, so every scenario drives the dev-only apply seam (`applyDefineViewHotUpdate`)
+// a test, so every scenario drives the dev-only apply seam (`applyDefineViewHmrUpdate`)
 // and/or a second `defineView` call with the hook installed, which is what a re-executed module
 // does through the runtime hook. AC6's five scenarios (repeated updates, multiple instances,
 // controller teardown/rebind, runtime-failure recovery, explicit fallback) each have a named test
@@ -8,13 +8,14 @@
 // The hook is opt-in: installed here in `beforeEach` and torn down in `afterEach`, so the rest of
 // the package suite (which never installs it) keeps `defineView`'s collision-throw default.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { html } from 'lit-html';
 import { signal, type Signal } from './signals.js';
 import { defineView, eventType } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
 import {
   getInspectableComponents,
@@ -23,17 +24,16 @@ import {
 } from './define-view-instrumentation.js';
 import { getRenderStats, resetRenderStats } from './render-profiler.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
-import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 
 let tagSeq = 0;
 const freshTag = (): `${string}-${string}` => `sb-hmr-view-${tagSeq++}`;
 
 beforeEach(() => {
-  installDefineViewHotReload();
+  installDefineViewHmr();
 });
 
 afterEach(() => {
-  uninstallDefineViewHotReload();
+  uninstallDefineViewHmr();
   document.body.replaceChildren();
 });
 
@@ -58,7 +58,7 @@ describe('defineView HMR — in-place swap (AC2)', () => {
     document.body.append(el);
     expect(text(el)).toBe('v1:0');
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       state: () => ({ count: signal(0) }),
       template: ({ count }) => html`<span class="v">v2:${count()}</span>`,
@@ -106,10 +106,10 @@ describe('defineView HMR — state preservation across repeated updates (AC3, AC
     el.querySelector('button')!.click(); // count = 2
     expect(text(el, 'button')).toBe('v1:2');
 
-    expect(applyDefineViewHotUpdate(tag, makeOpts('v2')).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts('v2')).kind).toBe('swapped');
     expect(text(el, 'button')).toBe('v2:2'); // state survived edit 1
 
-    expect(applyDefineViewHotUpdate(tag, makeOpts('v3')).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts('v3')).kind).toBe('swapped');
     expect(text(el, 'button')).toBe('v3:2'); // survived edit 2
 
     // The refreshed handler still works against the preserved state.
@@ -132,7 +132,7 @@ describe('defineView HMR — state preservation across repeated updates (AC3, AC
     el.label = 'set';
     expect(text(el)).toBe('v1:set');
 
-    expect(applyDefineViewHotUpdate(tag, makeOpts('v2')).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts('v2')).kind).toBe('swapped');
     expect(text(el)).toBe('v2:set'); // prop value preserved, template refreshed
     expect(el.label).toBe('set');
   });
@@ -156,7 +156,7 @@ describe('defineView HMR — multiple instances (AC6 multiple)', () => {
     a.querySelector('button')!.click(); // a = 3
     b.querySelector('button')!.click(); // b = 1
 
-    const result = applyDefineViewHotUpdate(tag, makeOpts('v2'));
+    const result = applyDefineViewHmrUpdate(tag, makeOpts('v2'));
     expect(result.kind).toBe('swapped');
     expect(result.kind === 'swapped' && result.instances).toBe(2);
     expect(text(a, 'button')).toBe('v2:3'); // independent state preserved
@@ -201,7 +201,7 @@ describe('defineView HMR — controller teardown/rebind (AC4, AC6 controller)', 
     expect(disconnects).toBe(0);
     const updatesAfterConnect = updates; // one hostUpdate from the initial render
 
-    expect(applyDefineViewHotUpdate(tag, makeOpts()).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts()).kind).toBe('swapped');
     expect(disconnects).toBe(1); // old controller released
     expect(connects).toBe(2); // a fresh controller acquired
 
@@ -270,7 +270,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
     });
     expect(edgeLog).toEqual(['connected']);
 
-    expect(applyDefineViewHotUpdate(tag, makeOpts(2)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts(2)).kind).toBe('swapped');
     expect(edgeLog).toEqual(['connected', 'disconnected', 'connected']);
     expect(text(el)).toBe('gen2:0');
 
@@ -291,7 +291,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
     expect(edges(log)).toEqual(['ext1:connected', 'state1:connected', 'ext2:connected']);
 
     log.length = 0;
-    expect(applyDefineViewHotUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
     expect(edges(log)).toEqual([
       // Released in reverse attach order.
       'ext2:disconnected',
@@ -305,7 +305,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
 
     // The order is stable from then on, and nothing stacks: one slot per controller.
     log.length = 0;
-    expect(applyDefineViewHotUpdate(tag, generation(tag, 3, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, generation(tag, 3, log)).kind).toBe('swapped');
     expect(edges(log)).toEqual([
       'state2:disconnected',
       'ext2:disconnected',
@@ -324,14 +324,14 @@ describe('defineView HMR — controllers attached outside state()', () => {
     const log: string[] = [];
     defineView(generation(tag, 1, log));
     const el = mount(tag);
-    expect(applyDefineViewHotUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
 
     log.length = 0;
     el.addController(logging('late', log)); // acquired at once: the element is connected
     expect(edges(log)).toEqual(['late:connected']);
 
     log.length = 0;
-    expect(applyDefineViewHotUpdate(tag, generation(tag, 3, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, generation(tag, 3, log)).kind).toBe('swapped');
     expect(edges(log)).toEqual([
       'late:disconnected',
       'state2:disconnected',
@@ -367,7 +367,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
     expect(edges(log)).toEqual(['selfRemoved:disconnected', 'externalRemoved:disconnected']);
 
     log.length = 0;
-    expect(applyDefineViewHotUpdate(tag, makeOpts(2)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, makeOpts(2)).kind).toBe('swapped');
     el.requestUpdate();
     // Neither comes back: no edge, no update, and the rest of the swap is unaffected.
     const removed = log.filter((e) => /^(selfRemoved|externalRemoved):/.test(e));
@@ -394,7 +394,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
 
     // The apply seam recovers a teardown throw to a full reload, but only after every stage ran:
     // every controller released (reverse order, the thrower first) and the disposers run.
-    expect(applyDefineViewHotUpdate(tag, generation(tag, 2, log))).toEqual({
+    expect(applyDefineViewHmrUpdate(tag, generation(tag, 2, log))).toEqual({
       kind: 'reload',
       reason: 'boom in thrower',
     });
@@ -424,7 +424,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
       el.addController(logging('ext', log));
       log.length = 0;
 
-      expect(applyDefineViewHotUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, generation(tag, 2, log)).kind).toBe('swapped');
       el.remove();
       expect(edges(log)).toEqual([
         'ext:disconnected',
@@ -448,7 +448,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
 
       const gen2 = generation(tag, 2, log);
       expect(
-        applyDefineViewHotUpdate(tag, {
+        applyDefineViewHmrUpdate(tag, {
           ...gen2,
           state: (inputs: unknown, host: Host) => {
             const state = gen2.state(inputs, host);
@@ -479,7 +479,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
 
       el.remove();
       expect(edges(log)).toEqual(['ext:disconnected', 'state1:disconnected']);
-      expect(applyDefineViewHotUpdate(tag, generation(tag, 2, log))).toMatchObject({
+      expect(applyDefineViewHmrUpdate(tag, generation(tag, 2, log))).toMatchObject({
         kind: 'swapped',
         instances: 0,
       });
@@ -511,7 +511,7 @@ describe('defineView HMR — controllers attached outside state()', () => {
       expect(mine()).toHaveLength(1);
       const instanceId = mine()[0]!.instanceId;
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts(2)).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts(2)).kind).toBe('swapped');
       // Released and re-acquired across the swap: still listed, under the same instance id.
       expect(mine().map((c) => c.instanceId)).toEqual([instanceId]);
 
@@ -544,7 +544,7 @@ describe('defineView HMR — schedule, properties defaults and devtools.redact (
     document.body.append(el);
 
     const first: Array<() => void> = [];
-    const added = applyDefineViewHotUpdate(
+    const added = applyDefineViewHmrUpdate(
       tag,
       counter(tag, 2, (flush) => first.push(flush))
     );
@@ -558,7 +558,7 @@ describe('defineView HMR — schedule, properties defaults and devtools.redact (
 
     // The commit of that click is still with the first scheduler, which is not waited for.
     const second: Array<() => void> = [];
-    applyDefineViewHotUpdate(
+    applyDefineViewHmrUpdate(
       tag,
       counter(tag, 3, (flush) => second.push(flush))
     );
@@ -566,7 +566,7 @@ describe('defineView HMR — schedule, properties defaults and devtools.redact (
     second.shift()!();
     expect(text(el)).toBe('gen3:1');
 
-    applyDefineViewHotUpdate(tag, counter(tag, 4));
+    applyDefineViewHmrUpdate(tag, counter(tag, 4));
     expect(text(el)).toBe('gen4:1');
     el.querySelector('button')!.click();
     expect(text(el)).toBe('gen4:2');
@@ -588,7 +588,7 @@ describe('defineView HMR — schedule, properties defaults and devtools.redact (
     const live = document.createElement(tag);
     document.body.append(live);
 
-    expect(applyDefineViewHotUpdate(tag, heading('new')).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, heading('new')).kind).toBe('swapped');
     const created = document.createElement(tag);
     document.body.append(created);
     expect(text(created)).toBe('new');
@@ -611,11 +611,11 @@ describe('defineView HMR — schedule, properties defaults and devtools.redact (
       const target = getInspectableComponents().find((c) => c.name === tag)!;
       expect(target.peekInput('token')).toEqual({ kind: 'value', value: 'input' });
 
-      expect(applyDefineViewHotUpdate(tag, view(['secret', 'token'])).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, view(['secret', 'token'])).kind).toBe('swapped');
       expect(target.peekInput('token')).toEqual({ kind: 'redacted' });
       expect(target.peekState('secret')).toEqual({ kind: 'redacted' });
 
-      applyDefineViewHotUpdate(tag, view([]));
+      applyDefineViewHmrUpdate(tag, view([]));
       expect(target.peekState('secret')).toEqual({ kind: 'value', value: 'state' });
     } finally {
       installDefineViewProfiler(false);
@@ -638,7 +638,7 @@ describe('defineView HMR — explicit fallback (AC3/AC8 incompatible, AC6 fallba
     document.body.append(el);
     expect(text(el)).toBe('a');
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       props: { label: 'a', extra: 'x' }, // a new declared input: accessors are construction-fixed
       state: () => ({}),
@@ -660,7 +660,7 @@ describe('defineView HMR — explicit fallback (AC3/AC8 incompatible, AC6 fallba
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       properties: { data: { v: 1 } as { v: number }, more: [] as number[] },
       state: () => ({}),
@@ -680,7 +680,7 @@ describe('defineView HMR — explicit fallback (AC3/AC8 incompatible, AC6 fallba
     document.body.append(el);
 
     // Drop `count`, add `added`; `keep` survives with its value.
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       state: () => ({ keep: signal('a'), added: signal(9) }),
       template: ({ keep, added }) => html`<span class="v">${keep()}:${added()}</span>`,
@@ -693,7 +693,7 @@ describe('defineView HMR — explicit fallback (AC3/AC8 incompatible, AC6 fallba
   });
 
   it('returns unregistered for a tag that was never defined', () => {
-    const result = applyDefineViewHotUpdate('sb-never-defined-tag', {
+    const result = applyDefineViewHmrUpdate('sb-never-defined-tag', {
       state: () => ({}),
       template: () => html`<i>x</i>`,
     });
@@ -713,9 +713,9 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
     document.body.append(el);
     expect(text(el)).toBe('0');
 
-    let result: ReturnType<typeof applyDefineViewHotUpdate> | undefined;
+    let result: ReturnType<typeof applyDefineViewHmrUpdate> | undefined;
     expect(() => {
-      result = applyDefineViewHotUpdate(tag, {
+      result = applyDefineViewHmrUpdate(tag, {
         tag,
         state: () => {
           throw new Error('boom in new state()');
@@ -727,7 +727,7 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
     expect(result?.kind === 'reload' && result.reason).toMatch(/boom/);
   });
 
-  it('falls back to a full reload when the new template throws at render time', () => {
+  it('swaps in a template that throws, which the element contains until the next edit', () => {
     const tag = freshTag();
     defineView({
       tag,
@@ -737,14 +737,22 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
-      tag,
-      state: () => ({ n: signal(0) }),
-      template: () => {
-        throw new Error('boom in new template()');
-      },
+    const state = () => ({ n: signal(0) });
+    const errors = containedErrors(() => {
+      const result = applyDefineViewHmrUpdate(tag, {
+        tag,
+        state,
+        template: () => {
+          throw new Error('boom in new template()');
+        },
+      });
+      expect(result.kind).toBe('swapped');
     });
-    expect(result.kind).toBe('reload');
+    expect(errors).toMatchObject([{ message: 'boom in new template()' }]);
+    expect(el.textContent).toBe('');
+
+    applyDefineViewHmrUpdate(tag, { tag, state, template: () => html`<span class="v">ok</span>` });
+    expect(text(el)).toBe('ok');
   });
 
   describe('one instance’s failed swap does not hold back the others', () => {
@@ -785,7 +793,7 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
       const third = mountClicked(tag);
       throwOnRelease(second, 'boom in the second teardown', () => throwing);
 
-      expect(applyDefineViewHotUpdate(tag, counterOpts(tag, 'v2'))).toEqual({
+      expect(applyDefineViewHmrUpdate(tag, counterOpts(tag, 'v2'))).toEqual({
         kind: 'reload',
         reason: 'boom in the second teardown',
       });
@@ -810,7 +818,7 @@ describe('defineView HMR — runtime-failure recovery (AC6 failure)', () => {
       throwOnRelease(first, 'boom in the first teardown', () => throwing);
       throwOnRelease(third, 'boom in the third teardown', () => throwing);
 
-      const result = applyDefineViewHotUpdate(tag, counterOpts(tag, 'v2'));
+      const result = applyDefineViewHmrUpdate(tag, counterOpts(tag, 'v2'));
       expect(result.kind).toBe('reload');
       expect(result.kind === 'reload' && result.reason).toMatch(
         /boom in the first teardown.*boom in the third teardown/
@@ -833,7 +841,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       events: { ping: eventType(), pong: eventType() }, // a new declared event name
       state: () => ({}),
@@ -854,7 +862,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     });
     document.body.append(document.createElement(tag));
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       events: { ping: eventType() }, // `pong` removed
       state: () => ({}),
@@ -874,7 +882,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     });
     document.body.append(document.createElement(tag));
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       events: { ping: eventType({ cancelable: true }) }, // same name, changed init
       state: () => ({}),
@@ -895,7 +903,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       // Spelled out explicitly, but resolves to the same init as the omitted-fields version above,
       // so it must hot-swap, not reload: the gate must not punish a no-op re-spelling.
@@ -917,7 +925,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     });
     document.body.append(document.createElement(tag));
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       cssStates: { open: false, busy: true }, // a new declared state name
       state: () => ({}),
@@ -937,7 +945,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     });
     document.body.append(document.createElement(tag));
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       cssStates: { open: false }, // `busy` removed
       state: () => ({}),
@@ -958,7 +966,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       cssStates: { open: true }, // same name, flipped initial-presence value
       state: () => ({}),
@@ -980,7 +988,7 @@ describe('defineView HMR — events/cssStates gate', () => {
     const el = document.createElement(tag);
     document.body.append(el);
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       tag,
       events: { ping: eventType({ cancelable: true }) }, // byte-for-byte identical declarations
       cssStates: { open: false },
@@ -1042,7 +1050,7 @@ describe('defineView HMR — instances detached during a swap', () => {
       template: ({ count, label }: { count: Signal<number>; label: Signal<string> }) =>
         html`<button @click=${() => count.set(count() + 1)}>v2:${count()}:${label()}</button>`,
     });
-    const result = applyDefineViewHotUpdate(tag, makeGen2());
+    const result = applyDefineViewHmrUpdate(tag, makeGen2());
     expect(result).toEqual({ kind: 'swapped', instances: 1, resetStateKeys: ['label'] });
     expect(text(live, 'button')).toBe('v2:0:new');
     expect(gen2Derived).toBe(1); // only the live instance: no state() side effects on a detached node
@@ -1055,7 +1063,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     expect(text(live, 'button')).toBe('v2:0:new'); // an independent instance is untouched
 
     // Tracked as live again, exactly once: the next swap refreshes both in place.
-    const next = applyDefineViewHotUpdate(tag, makeGen2());
+    const next = applyDefineViewHmrUpdate(tag, makeGen2());
     expect(next.kind === 'swapped' && next.instances).toBe(2);
     expect(text(detached, 'button')).toBe('v2:2:new');
   });
@@ -1070,7 +1078,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     await Promise.resolve(); // generation 1's disposer runs at the end of this microtask
     expect(log).toEqual(['gen1:state', 'gen1:connected', 'gen1:disconnected', 'gen1:disposed']);
 
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 2, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 2, log)).kind).toBe('swapped');
     document.body.append(el);
     // Nothing of generation 1 fires again, and generation 2 starts cleanly.
     expect(log.slice(4)).toEqual(['gen2:state', 'gen2:connected']);
@@ -1088,7 +1096,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     const el = document.createElement(tag);
     document.body.append(el);
     el.remove();
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 2, log)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 2, log)).kind).toBe('swapped');
     document.body.append(el); // same task as the removal: generation 1's disposer is still pending
     expect(log).toEqual([
       'gen1:state',
@@ -1116,11 +1124,11 @@ describe('defineView HMR — instances detached during a swap', () => {
     el.querySelector('button')!.click(); // count = 1
     el.remove();
 
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
       kind: 'swapped',
       instances: 0,
     });
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 3, log))).toMatchObject({
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 3, log))).toMatchObject({
       kind: 'swapped',
       instances: 0,
     });
@@ -1144,7 +1152,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     document.body.append(live, detached);
     detached.remove();
 
-    const result = applyDefineViewHotUpdate(tag, {
+    const result = applyDefineViewHmrUpdate(tag, {
       ...loggedGeneration(tag, 2, log),
       props: { label: 'a', extra: 'x' }, // a new declared input: not swappable in place
     });
@@ -1156,7 +1164,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     expect(stateRuns(log)).toEqual(['gen1:state', 'gen1:state']); // neither re-derived
 
     // The active generation did not move, so a later compatible swap refreshes both in place.
-    const later = applyDefineViewHotUpdate(tag, {
+    const later = applyDefineViewHmrUpdate(tag, {
       ...loggedGeneration(tag, 3, log),
       props: { label: 'a' },
     });
@@ -1173,13 +1181,13 @@ describe('defineView HMR — instances detached during a swap', () => {
     el.remove();
 
     expect(
-      applyDefineViewHotUpdate(tag, {
+      applyDefineViewHmrUpdate(tag, {
         ...loggedGeneration(tag, 2, log),
         props: { label: 'a' },
       }).kind
     ).toBe('swapped');
     expect(
-      applyDefineViewHotUpdate(tag, {
+      applyDefineViewHmrUpdate(tag, {
         ...loggedGeneration(tag, 3, log),
         props: { label: 'a', extra: 'x' },
       }).kind
@@ -1196,7 +1204,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     defineView(loggedGeneration(tag, 1, log));
     const fresh = document.createElement(tag); // constructed, never connected
 
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
       kind: 'swapped',
       instances: 0,
     });
@@ -1205,7 +1213,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     expect(text(fresh)).toBe('gen2:0');
 
     // Tracked as live from now on: the next swap refreshes it in place.
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 3, log))).toMatchObject({
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 3, log))).toMatchObject({
       kind: 'swapped',
       instances: 1,
     });
@@ -1225,7 +1233,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     expect(stateRuns(log)).toEqual(['gen1:state']);
 
     // A live swap re-derives the instance, so its recorded generation is the new one.
-    expect(applyDefineViewHotUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
+    expect(applyDefineViewHmrUpdate(tag, loggedGeneration(tag, 2, log))).toMatchObject({
       kind: 'swapped',
       instances: 1,
     });
@@ -1245,7 +1253,7 @@ describe('defineView HMR — instances detached during a swap', () => {
     el.querySelector('button')!.click(); // count = 1
 
     const gen2 = loggedGeneration(tag, 2, log);
-    const failed = applyDefineViewHotUpdate(tag, {
+    const failed = applyDefineViewHmrUpdate(tag, {
       ...gen2,
       state: (inputs: unknown, host: Host) => {
         const state = gen2.state(inputs, host);
@@ -1282,7 +1290,7 @@ describe('defineView HMR — instances detached during a swap', () => {
 
     const gen2 = loggedGeneration(tag, 2, log);
     expect(
-      applyDefineViewHotUpdate(tag, {
+      applyDefineViewHmrUpdate(tag, {
         ...gen2,
         state: (inputs: unknown, host: Host) => {
           const state = gen2.state(inputs, host);
@@ -1292,9 +1300,9 @@ describe('defineView HMR — instances detached during a swap', () => {
       })
     ).toMatchObject({ kind: 'swapped', instances: 0 });
 
-    expect(() => surfaceReactionErrors(() => document.body.append(el))).toThrow(
-      'boom in gen-2 state()'
-    );
+    expect(containedErrors(() => document.body.append(el))).toMatchObject([
+      { message: 'boom in gen-2 state()' },
+    ]);
     el.remove();
     failing = false;
     document.body.append(el);
@@ -1318,12 +1326,12 @@ describe('defineView HMR — instances detached during a swap', () => {
 
 describe('defineView HMR — opt-in only (default/production posture preserved)', () => {
   it('after uninstall, a second defineView(tag) throws the duplicate-tag collision default again', () => {
-    uninstallDefineViewHotReload();
+    uninstallDefineViewHmr();
     const tag = freshTag();
     defineView({ tag, state: () => ({}), template: () => html`<i>ok</i>` });
     expect(() => defineView({ tag, state: () => ({}), template: () => html`<i>ok</i>` })).toThrow(
       tag
     );
-    installDefineViewHotReload(); // restore for the afterEach symmetry
+    installDefineViewHmr(); // restore for the afterEach symmetry
   });
 });

@@ -32,7 +32,7 @@ export const section: GallerySection = {
     const whole = signal('');
     return html`<div class="sb-stack">
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Cards with a disabled option</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Cards with a disabled option</h3>
         <sb-radio-group
           aria-label="Sync conflict"
           class=${radioGroupCardClass()}
@@ -48,7 +48,7 @@ export const section: GallerySection = {
         ${readout('Current value', () => conflict())}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Nothing selected</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Nothing selected</h3>
         <sb-radio-group
           aria-label="Delivery"
           class=${radioGroupCardClass()}
@@ -61,7 +61,7 @@ export const section: GallerySection = {
         ${readout('Current value', () => whole() || '(none)')}
       </div>
       <div class="sb-stack">
-        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Disabled group</h3>
         <sb-radio-group
           aria-label="Billing cycle"
           class=${radioGroupCardClass()}

@@ -63,8 +63,8 @@ describe('MountHost flush spans', () => {
     const flush = only(buffer, 'flush');
     const commit = only(buffer, 'commit');
     expect([flush.boundary, commit.boundary]).toEqual(['view', 'view']);
-    expect(flush).toMatchObject({ traceId: frame.traceId, parentId: frame.spanId, ok: true });
-    expect(commit).toMatchObject({ traceId: frame.traceId, parentId: flush.spanId, ok: true });
+    expect(flush).toMatchObject({ traceId: frame.traceId, parentSpanId: frame.spanId, ok: true });
+    expect(commit).toMatchObject({ traceId: frame.traceId, parentSpanId: flush.spanId, ok: true });
     // The flush waited in the scheduler; the commit starts right away inside it.
     expect(flush.queuedMs).toBeGreaterThan(0);
     expect(commit.queuedMs).toBeUndefined();
@@ -139,9 +139,9 @@ describe('defineView commit spans', () => {
     const frame = only(buffer, 'frame');
     const flush = only(buffer, 'flush');
     const commit = only(buffer, 'commit');
-    expect(flush).toMatchObject({ traceId: frame.traceId, parentId: frame.spanId });
+    expect(flush).toMatchObject({ traceId: frame.traceId, parentSpanId: frame.spanId });
     expect(flush.queuedMs).toBeGreaterThan(0);
-    expect(commit).toMatchObject({ traceId: frame.traceId, parentId: flush.spanId });
+    expect(commit).toMatchObject({ traceId: frame.traceId, parentSpanId: flush.spanId });
   });
 
   it('emits nothing for a commit scheduled outside any traced op', () => {

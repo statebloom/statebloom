@@ -1,14 +1,14 @@
 // defineView declarative light-DOM content projection.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { containedErrors } from './contained-errors.test.support.js';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import { html, nothing } from 'lit-html';
 import { defineView, type Renderable } from './define-view.js';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from './define-view-hmr.js';
-import { surfaceReactionErrors } from './reaction-errors.test.support.js';
 import { signal } from './signals.js';
 
 const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-test-view');
@@ -194,7 +194,7 @@ describe('defineView — declarative content projection', () => {
 
   // the HMR case holds with content captured as a node array.
   it('an HMR swap re-renders using the SAME already-captured content, without re-capturing (AC4 — HMR)', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     try {
       const tag = freshTag();
       const makeOpts = (gen: string) => ({
@@ -212,14 +212,14 @@ describe('defineView — declarative content projection', () => {
       mountElement(el, { parent: document.body });
       expect(el.querySelector('.host .c')?.textContent).toBe('hi');
 
-      expect(applyDefineViewHotUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
+      expect(applyDefineViewHmrUpdate(tag, makeOpts('gen2')).kind).toBe('swapped');
       expect(el.querySelector('.host')?.getAttribute('data-gen')).toBe('gen2');
       // Still projected after the swap: `rederive()` reads the same captured field, it does not
       // re-run the connect-time capture block (which would find nothing left in the light DOM to
       // move, since the first render already relocated it into the rendered template).
       expect(el.querySelector('.host .c')?.textContent).toBe('hi');
     } finally {
-      uninstallDefineViewHotReload();
+      uninstallDefineViewHmr();
     }
   });
 
@@ -355,18 +355,17 @@ describe('defineView — declarative content projection', () => {
       const tag = freshTag();
       const { input } = mountFocused(tag);
       const broken = signal(true);
-      expect(() =>
-        surfaceReactionErrors(() =>
-          defineView({
-            tag,
-            state: () => ({}),
-            template: (_s, { content }) => {
-              if (broken()) throw new Error('not yet');
-              return html`<section>${content}</section>`;
-            },
-          })
-        )
-      ).toThrow('not yet');
+      const errors = containedErrors(() =>
+        defineView({
+          tag,
+          state: () => ({}),
+          template: (_s, { content }) => {
+            if (broken()) throw new Error('not yet');
+            return html`<section>${content}</section>`;
+          },
+        })
+      );
+      expect(errors).toMatchObject([{ message: 'not yet' }]);
       expect(document.activeElement).toBe(document.body);
       broken.set(false);
       await Promise.resolve();
@@ -383,19 +382,18 @@ describe('defineView — declarative content projection', () => {
     const button = el.querySelector('button')!;
     button.focus();
     let fail = true;
-    expect(() =>
-      surfaceReactionErrors(() =>
-        defineView({
-          tag,
-          state: (inputs) => {
-            const { content } = inputs;
-            if (fail) throw new Error('storage is blocked');
-            return { content };
-          },
-          template: ({ content }) => html`<section>${content}</section>`,
-        })
-      )
-    ).toThrow('storage is blocked');
+    const errors = containedErrors(() =>
+      defineView({
+        tag,
+        state: (inputs) => {
+          const { content } = inputs;
+          if (fail) throw new Error('storage is blocked');
+          return { content };
+        },
+        template: ({ content }) => html`<section>${content}</section>`,
+      })
+    );
+    expect(errors).toMatchObject([{ message: 'storage is blocked' }]);
     expect([...el.childNodes]).toEqual(nodes);
     expect(document.activeElement).toBe(button);
 

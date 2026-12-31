@@ -24,7 +24,9 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git'])
  * @returns {Readonly<Record<string, string>>}
  */
 export function parseOptions(argv, names) {
-  const options = Object.fromEntries(names.map((name) => [name, { type: 'string' }]));
+  const options = Object.fromEntries(
+    names.map((name) => [name, { type: /** @type {const} */ ('string') }])
+  );
   return parseCliArgs(options, { argv, errorClass: UsageError }).values;
 }
 

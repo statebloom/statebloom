@@ -1,12 +1,11 @@
-// The two scenarios with a local store: `createStore` on the data directory the library chooses, which
-// is in IndexedDB. The sync feed is a stand-in: the page makes the rows a server would send.
+// The two scenarios with a local store, which is in the memory of its worker. The sync feed is a stand-in: the page makes the rows a server would send.
 import { asWorkspaceId } from '@statebloom/core';
 import {
-  createStore,
+  createSyncedStore,
   type ProjectionDelta,
   type RowChange,
   type StoreHandle,
-} from '@statebloom/local-first';
+} from '@statebloom/store';
 import { button } from '@statebloom/ui/button';
 import { html, signal } from '@statebloom/view';
 import { defineTable, type TableColumn } from '@statebloom/view/table';
@@ -39,9 +38,9 @@ interface NoteWindow {
 }
 
 function applied(shown: NoteWindow, delta: ProjectionDelta<Note>): NoteWindow {
-  if (delta.type === 'reset') return { count: delta.result.count, rows: delta.result.rows };
-  if (delta.type === 'window') return { ...shown, rows: delta.rows };
-  if (delta.type === 'count') return { ...shown, count: delta.count };
+  if (delta.kind === 'reset') return { count: delta.result.count, rows: delta.result.rows };
+  if (delta.kind === 'window') return { ...shown, rows: delta.rows };
+  if (delta.kind === 'count') return { ...shown, count: delta.count };
   const rows = [...shown.rows];
   for (const { pos, row } of delta.changes) if (row !== null) rows[pos] = row;
   return { count: delta.count, rows };
@@ -76,7 +75,7 @@ function notesPage(main: HTMLElement, label: string, onClick: () => void) {
     message,
     /** Boots the store, subscribes to the notes and stores the first `count` of them. */
     async open(count: number): Promise<StoreHandle<NoteTable>> {
-      const store = await createStore<NoteTable>({
+      const store = await createSyncedStore<NoteTable>({
         userId: 'user-1',
         worker: new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' }),
         workspaceId: WORKSPACE,
@@ -91,24 +90,14 @@ function notesPage(main: HTMLElement, label: string, onClick: () => void) {
   };
 }
 
-/** Boots a store in an empty profile, stores the first notes and shows them. */
+/** Boots a store, stores the first notes and shows them. */
 export function coldStore(main: HTMLElement): Scenario {
   const open = async (): Promise<void> => {
-    const store = await page.open(DATA.firstNotes);
-    page.message.set(store.created ? 'New store' : 'Existing store');
+    await page.open(DATA.firstNotes);
+    page.message.set('Open');
   };
   const page = notesPage(main, 'Open the store', () => void open().catch(reportError));
   return {
-    async prepare() {
-      const databases = await indexedDB.databases();
-      if (databases.length > 0) throw new Error('the profile is not fresh: it has a database');
-    },
-    async finish() {
-      const databases = await indexedDB.databases();
-      if (!databases.some(({ name }) => name?.startsWith('/pglite/'))) {
-        throw new Error('the store is not in IndexedDB');
-      }
-    },
     state() {
       const count = document.querySelector('#count')?.textContent;
       return `${status()}, ${count}, first ${firstRow() || 'none'}`;
@@ -127,9 +116,10 @@ export function writeDuringSync(main: HTMLElement): Scenario {
       change: { title: `Renamed ${play}` },
       entityId: noteId(play),
       entityTable: 'notes',
+      op: 'update',
       expectedRevision: 1,
       id: crypto.randomUUID(),
-      ts: play,
+      createdAt: play,
     });
     store!.flush();
   };

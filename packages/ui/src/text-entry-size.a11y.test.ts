@@ -5,13 +5,13 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineDatePicker } from './date-picker.js';
 import { defineInput } from './input.js';
-import { defineInputOtp } from './input-otp.js';
+import { defineOtpInput } from './otp-input.js';
 import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
   defineDatePicker();
   defineInput();
-  defineInputOtp();
+  defineOtpInput();
   defineTextarea();
 });
 
@@ -29,9 +29,9 @@ function mount(tag: string, options: object): HTMLElement {
 function expectSixteenBelowMd(el: Element | null): void {
   expect(el).not.toBeNull();
   const classes = (el!.getAttribute('class') ?? '').split(/\s+/);
-  expect(classes).toContain('text-base');
-  expect(classes).toContain('md:text-sm');
-  expect(classes).not.toContain('text-sm');
+  expect(classes).toContain('sb:text-base');
+  expect(classes).toContain('sb:md:text-sm');
+  expect(classes).not.toContain('sb:text-sm');
 }
 
 describe('text-entry classes are 16px below md', () => {
@@ -49,21 +49,23 @@ describe('text-entry classes are 16px below md', () => {
     expectSixteenBelowMd(mount('sb-textarea', { label: 'Notes' }).querySelector('textarea'));
   });
 
-  it('the invisible input of sb-input-otp, at 16px at every width', () => {
+  it('the invisible input of sb-otp-input, at 16px at every width', () => {
     // Its text is transparent (the boxes draw the digits), so there is no `md:text-sm` step down.
     const classes = (
-      mount('sb-input-otp', { label: 'Code' }).querySelector('input')!.getAttribute('class') ?? ''
+      mount('sb-otp-input', { label: 'Code' }).querySelector('input')!.getAttribute('class') ?? ''
     ).split(/\s+/);
-    expect(classes).toContain('text-base');
-    expect(classes).not.toContain('text-sm');
+    expect(classes).toContain('sb:text-base');
+    expect(classes).not.toContain('sb:text-sm');
   });
 
   it('the date picker trigger, the entry input and the range entry inputs', () => {
     expectSixteenBelowMd(
-      mount('sb-date-picker', { label: 'Date' }).querySelector('[data-dp-trigger]')
+      mount('sb-date-picker', { label: 'Date' }).querySelector('[data-date-picker-trigger]')
     );
     expectSixteenBelowMd(
-      mount('sb-date-picker', { label: 'Date', textEntry: true }).querySelector('[data-dp-input]')
+      mount('sb-date-picker', { label: 'Date', textEntry: true }).querySelector(
+        '[data-date-picker-input]'
+      )
     );
     const range = mount('sb-date-picker', {
       label: 'Dates',
@@ -71,7 +73,7 @@ describe('text-entry classes are 16px below md', () => {
       textEntry: true,
       value: null,
     });
-    const inputs = range.querySelectorAll('[data-dp-input]');
+    const inputs = range.querySelectorAll('[data-date-picker-input]');
     expect(inputs).toHaveLength(2);
     for (const input of inputs) expectSixteenBelowMd(input);
   });

@@ -1,4 +1,4 @@
-// scripts/gen-statebloom-intro.mjs under `check-statebloom-generated`: the definition of
+// scripts/gen-intro.mjs under `check-generated`: the definition of
 // StateBloom is the same text in five places, so a copy reworded by hand fails the check, and so
 // does a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the
 // files involved.
@@ -8,9 +8,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFINITION_PAGES, generateIntro, INTRO_ARTIFACTS } from '../gen-statebloom-intro.mjs';
-import { checkGenerated } from '../lib/statebloom-generated.mjs';
-import { COUNTER_SOURCE, DEFINITION, SIZE_BUDGET } from '../../site/scripts/lib/intro.mjs';
+import {
+  DEFINITION_PAGES,
+  generateIntro,
+  INTRO_ARTIFACTS,
+  INTRO_DOCUMENTS,
+} from '../gen-intro.mjs';
+import { checkGenerated } from '../lib/generated.mjs';
+import {
+  COUNTER_SOURCE,
+  DEFINITION,
+  PACKAGE_DESCRIPTIONS,
+  SIZE_BUDGET,
+} from '../../site/scripts/lib/intro.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'statebloom-intro-'));
@@ -41,16 +51,29 @@ describe('the definition guard', () => {
     expect(await check(copyRoot())).toEqual([]);
   });
 
-  it.each(INTRO_ARTIFACTS)('fails when %s words the definition differently', async (rel) => {
+  it.each(INTRO_DOCUMENTS)('fails when %s words the definition differently', async (rel) => {
     const root = copyRoot();
     const file = join(root, rel);
     const text = readFileSync(file, 'utf8');
     expect(text).toContain(DEFINITION);
-    writeFileSync(file, text.replace(DEFINITION, 'StateBloom is a local-first UI toolkit.'));
+    writeFileSync(file, text.replace(DEFINITION, 'StateBloom is a small UI toolkit.'));
     const stale = await check(root);
     expect(stale.map(({ path }) => path)).toEqual([rel]);
     expect(readFileSync(file, 'utf8')).toBe(text);
   });
+
+  it.each(Object.entries(PACKAGE_DESCRIPTIONS))(
+    'fails when %s describes the package differently',
+    async (rel, description) => {
+      const root = copyRoot();
+      const file = join(root, rel);
+      const text = readFileSync(file, 'utf8');
+      writeFileSync(file, text.replace(description, 'A small UI toolkit.'));
+      const stale = await check(root);
+      expect(stale.map(({ path }) => path)).toEqual([rel]);
+      expect(readFileSync(file, 'utf8')).toBe(text);
+    }
+  );
 
   it.each(DEFINITION_PAGES)('fails when %s renders its own wording instead', (rel) => {
     const root = copyRoot();
@@ -58,7 +81,7 @@ describe('the definition guard', () => {
     const text = readFileSync(file, 'utf8');
     // Every use of DEFINITION after the import becomes a sentence of its own.
     const importEnd = text.indexOf("intro.mjs';") + "intro.mjs';".length;
-    const own = "'StateBloom is a local-first UI toolkit.'";
+    const own = "'StateBloom is a small UI toolkit.'";
     writeFileSync(
       file,
       text.slice(0, importEnd) + text.slice(importEnd).replaceAll(/\bDEFINITION\b/g, own)

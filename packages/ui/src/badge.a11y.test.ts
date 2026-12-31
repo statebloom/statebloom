@@ -47,10 +47,10 @@ describe('badge — semantics', () => {
 describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   it('defaults to the neutral tone', () => {
     const cls = badgeClass({});
-    expect(cls).toContain('bg-neutral-soft');
-    expect(cls).toContain('text-neutral-soft-text');
-    expect(cls).toContain('rounded-[var(--sb-radius-sm)]');
-    expect(cls).toContain('text-xs');
+    expect(cls).toContain('sb:bg-neutral-soft');
+    expect(cls).toContain('sb:text-neutral-soft-text');
+    expect(cls).toContain('sb:rounded-[var(--sb-radius-sm)]');
+    expect(cls).toContain('sb:text-xs');
   });
 
   // Neutral's border uses the certified >=3:1 border-control token, not the faint
@@ -58,15 +58,15 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   // background, but neutral has no color to lean on.
   it('gives the neutral tone a border-control edge, not the faint neutral-soft-border', () => {
     const cls = badgeClass({ tone: 'neutral' });
-    expect(cls).toContain('border-border-control');
+    expect(cls).toContain('sb:border-border-control');
     expect(cls).not.toContain('border-neutral-soft-border');
   });
 
   it('maps each tone to its token family', () => {
-    expect(badgeClass({ tone: 'info' })).toContain('bg-info-soft');
-    expect(badgeClass({ tone: 'success' })).toContain('bg-success-soft');
-    expect(badgeClass({ tone: 'warning' })).toContain('bg-warning-soft');
-    expect(badgeClass({ tone: 'destructive' })).toContain('bg-destructive-soft');
+    expect(badgeClass({ tone: 'info' })).toContain('sb:bg-info-soft');
+    expect(badgeClass({ tone: 'success' })).toContain('sb:bg-success-soft');
+    expect(badgeClass({ tone: 'warning' })).toContain('sb:bg-warning-soft');
+    expect(badgeClass({ tone: 'danger' })).toContain('sb:bg-danger-soft');
   });
 
   it('appends escape-hatch class last', () => {
@@ -77,7 +77,7 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
   it('lets a conflicting consumer utility deterministically win the primitive default', () => {
     const cls = badgeClass({ class: 'rounded-none' });
     expect(cls).toContain('rounded-none');
-    expect(cls).not.toContain('rounded-[var(--sb-radius-sm)]');
+    expect(cls).not.toContain('sb:rounded-[var(--sb-radius-sm)]');
   });
 });
 
@@ -85,7 +85,7 @@ describe('badgeClass — tone mapping (bridged @theme utilities only)', () => {
 // so tone still reads once forced-colors mode replaces every `-soft*` color.
 describe('badgeClass — forced-colors tone distinguishability', () => {
   it('gives every tone a forced-colors border-style class, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const forcedColorsSignatures = tones.map((tone) => {
       const cls = badgeClass({ tone });
       const matches = cls.match(/forced-colors:\S+/g) ?? [];
@@ -99,7 +99,7 @@ describe('badgeClass — forced-colors tone distinguishability', () => {
   });
 
   it('never opts out of forced-colors via forced-color-adjust', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
       expect(badgeClass({ tone })).not.toContain('forced-color-adjust');
     }
   });
@@ -107,7 +107,7 @@ describe('badgeClass — forced-colors tone distinguishability', () => {
 
 describe('badgeClass — print tone distinguishability', () => {
   it('gives every tone print: cues, and no two tones share the same combination', () => {
-    const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+    const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
     const signatures = tones.map((tone) => {
       const matches = badgeClass({ tone }).match(/print:\S+/g) ?? [];
       expect(matches.length, `${tone} must carry at least one print: class`).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe('badgeClass — print tone distinguishability', () => {
   });
 
   it('never introduces print-color-adjust or forced-color-adjust', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
       expect(badgeClass({ tone })).not.toMatch(/print-color-adjust|forced-color-adjust/);
     }
   });

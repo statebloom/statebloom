@@ -12,6 +12,7 @@ import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { nameCheck } from '../name-check-gate.js';
 import { noValidateCheck } from '../native-validation-check.js';
+import { listenPress } from '../press-start.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -21,6 +22,14 @@ import {
   type FormSchemaIssue,
   type MessageSource,
 } from '../messages.js';
+import {
+  draftValuesEqual,
+  jsonTypeOf,
+  mergeSerialisedDraft,
+  serializeJson,
+  withoutPlatformContent,
+} from './draft-values.js';
+import { formClasses } from './form-classes.js';
 import { formMessageSource } from './form-text.js';
 
 /** The discriminated result `parseDraft` must return: either the parsed `Value` on success, or every
@@ -52,6 +61,9 @@ interface ShownIssue {
   readonly issue: FormSchemaIssue;
   readonly source: 'commit' | 'parse';
 }
+
+/** What ends a press. One that starts a drag of selected text ends in WebKit with `dragend` alone. */
+const PRESS_END_EVENTS = ['pointerup', 'pointercancel', 'dragend'] as const;
 
 /** A commit that failed without saying why. */
 const SAVE_FAILED: ShownIssue = { issue: { message: '', path: [] }, source: 'commit' };
@@ -89,219 +101,6 @@ const takesDescription = (
   element: HTMLElement
 ): element is HTMLElement & { describedby: string | undefined } => 'describedby' in element;
 
-/**
- * Equality over the values `structuredClone` preserves (the pristine baseline is one), so `isDirty`
- * sees edits inside `Map`/`Set`/`Date` fields and never throws on a bigint. JSON's leniencies apply,
- * so a plain JSON draft compares as it would under `JSON.stringify`: object members that are
- * `undefined` or functions are ignored. Key order is not significant. `Set` members and `Map` keys
- * match by identity first and by content second (the clone holds copies of object members), so the
- * common primitive case stays linear. Two blobs or files are equal when their metadata is: their
- * content cannot be read at once.
- */
-const tagOf = (value: object): string => Object.prototype.toString.call(value);
-const isDate = (value: object): value is Date => tagOf(value) === '[object Date]';
-const isSet = (value: object): value is Set<unknown> => tagOf(value) === '[object Set]';
-const isMap = (value: object): value is Map<unknown, unknown> => tagOf(value) === '[object Map]';
-
-/** What tells an object from another of its kind, for the kinds without members of their own. The clone
- * of an error can lose its name. */
-const FACTS: Readonly<Record<string, readonly string[]>> = {
-  Blob: ['size', 'type'],
-  Error: ['message'],
-  File: ['size', 'type', 'name', 'lastModified'],
-  RegExp: ['source', 'flags'],
-};
-
-/** The bytes or the {@link FACTS} of `value`, or `undefined` for a kind that has members. */
-function platformContent(value: object): Uint8Array | readonly unknown[] | undefined {
-  const view = ArrayBuffer.isView(value);
-  if (view || tagOf(value) === '[object ArrayBuffer]') {
-    const buffer = view ? value.buffer : (value as ArrayBuffer);
-    // One that was transferred is empty, and a view of it throws.
-    if (buffer.byteLength === 0) return [];
-    return view
-      ? new Uint8Array(buffer, value.byteOffset, value.byteLength)
-      : new Uint8Array(buffer);
-  }
-  const kind = tagOf(value).slice('[object '.length, -1);
-  // An application names its own kinds, `constructor` included.
-  if (!Object.hasOwn(FACTS, kind)) return undefined;
-  return FACTS[kind]!.map((name) => (value as Record<string, unknown>)[name]);
-}
-
-function draftValuesEqual(a: unknown, b: unknown): boolean {
-  if (a === b || Object.is(a, b)) {
-    return true;
-  }
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
-    return false;
-  }
-  if (isDate(a) || isDate(b)) {
-    return isDate(a) && isDate(b) && Object.is(a.getTime(), b.getTime());
-  }
-  if (isSet(a) || isSet(b)) {
-    return (
-      isSet(a) &&
-      isSet(b) &&
-      a.size === b.size &&
-      unorderedEqual(
-        [...a].filter((member) => !b.has(member)),
-        [...b].filter((member) => !a.has(member)),
-        draftValuesEqual
-      )
-    );
-  }
-  if (isMap(a) || isMap(b)) {
-    return (
-      isMap(a) &&
-      isMap(b) &&
-      a.size === b.size &&
-      [...a].every(([key, value]) => !b.has(key) || draftValuesEqual(value, b.get(key))) &&
-      unorderedEqual(
-        [...a].filter(([key]) => !b.has(key)),
-        [...b].filter(([key]) => !a.has(key)),
-        ([keyA, valueA], [keyB, valueB]) =>
-          draftValuesEqual(keyA, keyB) && draftValuesEqual(valueA, valueB)
-      )
-    );
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => draftValuesEqual(item, b[index]))
-    );
-  }
-  const contentA = platformContent(a);
-  const contentB = platformContent(b);
-  if (contentA !== undefined || contentB !== undefined) {
-    return (
-      tagOf(a) === tagOf(b) &&
-      contentA!.length === contentB!.length &&
-      contentA!.every((item, index) => item === contentB![index])
-    );
-  }
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keysA = Object.keys(left).filter((key) => isSerialisedMember(left[key]));
-  const keysB = Object.keys(right).filter((key) => isSerialisedMember(right[key]));
-  return (
-    keysA.length === keysB.length &&
-    keysA.every((key) => Object.hasOwn(right, key) && draftValuesEqual(left[key], right[key]))
-  );
-}
-
-/** The JSON type of `value`, told apart as far as a restored member needs it. */
-function jsonTypeOf(value: unknown): string {
-  return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
-}
-
-/** The members of the JSON object `state`, or `null` when it is not one. */
-function parseMembers(state: string): Record<string, unknown> | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(state);
-  } catch {
-    return null;
-  }
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : null;
-}
-
-/** Whether `value` is or holds a file or another object of the platform that JSON writes as `{}`. */
-const holdsPlatformContent = (value: unknown): boolean =>
-  typeof value === 'object' &&
-  value !== null &&
-  (platformContent(value) !== undefined ||
-    Object.values(listed(value) as object).some(holdsPlatformContent));
-
-/** `state` without the members of `draft` that {@link holdsPlatformContent}, where they stand in it as
- * {@link serializeJson} writes them. A serialisation of its own, which may keep a file, stays. */
-function withoutPlatformContent(draft: object, state: string): string {
-  const lost = Object.entries(draft).filter(([, value]) => holdsPlatformContent(value));
-  const members = lost.length === 0 ? null : parseMembers(state);
-  if (members === null) return state;
-  for (const [name, value] of lost) {
-    if (JSON.stringify(members[name]) === serializeJson(value)) delete members[name];
-  }
-  return JSON.stringify(members);
-}
-
-/**
- * `current` with the members of a serialised draft (`state`, as `serializeFormValue`'s default wrote
- * it) that `accepts` laid over it, or `null` when `state` is not a JSON object. A member whose current
- * value is one of the structured-clone values JSON cannot round-trip (`Set`, `Map`, `Date`, bigint, a file)
- * keeps its current value: the serialised form is lossy for them. `__proto__` is never copied:
- * assigning it would replace the draft's prototype.
- */
-function mergeSerialisedDraft<Draft extends object>(
-  current: Draft,
-  state: string,
-  accepts: (name: string, value: unknown) => boolean
-): Draft | null {
-  const parsed = parseMembers(state);
-  if (parsed === null) return null;
-  const merged = { ...current } as Record<string, unknown>;
-  for (const [key, member] of Object.entries(parsed)) {
-    if (key === '__proto__') {
-      continue;
-    }
-    const existing = merged[key];
-    const lossy =
-      typeof existing === 'bigint' ||
-      holdsPlatformContent(existing) ||
-      (typeof existing === 'object' &&
-        existing !== null &&
-        (listed(existing) !== existing || isDate(existing)));
-    if (!lossy && accepts(key, member)) {
-      merged[key] = member;
-    }
-  }
-  return merged as Draft;
-}
-
-/** Whether `JSON.stringify` keeps an object member with this value (it drops these). */
-function isSerialisedMember(value: unknown): boolean {
-  return value !== undefined && typeof value !== 'function' && typeof value !== 'symbol';
-}
-
-/** Whether every item of `left` pairs with a distinct item of `right` under `equal`. */
-function unorderedEqual<T>(
-  left: readonly T[],
-  right: readonly T[],
-  equal: (a: T, b: T) => boolean
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  const unmatched = [...right];
-  return left.every((item) => {
-    const index = unmatched.findIndex((candidate) => equal(item, candidate));
-    if (index === -1) {
-      return false;
-    }
-    unmatched.splice(index, 1);
-    return true;
-  });
-}
-
-/** `value`, with a `Set` or a `Map` as an array of its members or `[key, value]` entries. */
-const listed = (value: unknown): unknown =>
-  typeof value === 'object' && value !== null && (isSet(value) || isMap(value))
-    ? [...value]
-    : value;
-
-/** The default form/commit value serialisation: JSON, with the structured-clone values JSON cannot
- * represent written out instead of throwing (a bigint, as its decimal string) or collapsing to `{}`
- * (a `Set` or a `Map`, see {@link listed}). */
-function serializeJson(value: unknown): string {
-  return JSON.stringify(value, (_key, member: unknown) =>
-    typeof member === 'bigint' ? member.toString() : listed(member)
-  );
-}
-
 /** A native form control, or an element with the same members (`form-control.ts`). Feature-detected
  * because the `[name]` query `applyValidityFromIssues`/`clearValidation` run over a rendered form can
  * match any element. */
@@ -312,63 +111,6 @@ interface NativeValidityTarget {
 function hasNativeValidity(element: HTMLElement): element is HTMLElement & NativeValidityTarget {
   return typeof (element as Partial<NativeValidityTarget>).setCustomValidity === 'function';
 }
-
-/** Shared Tailwind class strings for form controls/buttons/errors, reused across every form primitive
- * in this directory (field.ts, field-array.ts, form-error-summary.ts, and this file) so the visual
- * language stays consistent without each one re-inventing its own token strings. */
-// Sizing policy for SC 1.4.12 Text Spacing (AA); the full rule is the "Text-bearing control sizing
-// (SC 1.4.12)" section of `guides/design_system_authoring.md`: every height but that of `.select` is a minimum. `.button`,
-// `.input` and `.select` are as high as a medium button of `@statebloom/ui`, `--sb-control-md`, and
-// never under `--sb-target-min`.
-export const formClasses = {
-  button:
-    'inline-flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] items-center justify-center rounded-control px-4 py-1 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--sb-surface)] disabled:pointer-events-none disabled:opacity-50',
-  buttonGhost:
-    'border-0 bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
-  buttonOutline:
-    'border border-[color:var(--sb-border-strong)] bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
-  // Forced colors replace the fill with the button face, so a transparent border, which they paint,
-  // is what keeps the button's shape.
-  buttonPrimary:
-    'border border-transparent bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)]',
-  // The text color here must be `--sb-danger-soft-text` (ramp step 11), never `--sb-danger-strong`
-  // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
-  // `--sb-danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--sb-danger-soft`
-  // (step 3), where it measures 4.21:1 in the default theme and also fails Catppuccin Latte. Step 11
-  // on step 3 is asserted >= 4.5:1 in light, dark, high-contrast, dark-high-contrast and the four
-  // Catppuccin flavors by
-  // `packages/ui/src/catppuccin-contrast.node.test.ts` and measures 6.09:1 in the default theme;
-  // `field.ts` and `errorState.ts` use the same pairing. The
-  // border stays `--sb-danger-strong`: a non-text pairing, so it keeps the error's visual prominence
-  // without touching the readability guarantee.
-  error:
-    'rounded-control border border-[color:var(--sb-danger-strong)] bg-[color:var(--sb-danger-soft)] p-3 text-sm text-[color:var(--sb-danger-soft-text)]',
-  help: 'text-xs text-[color:var(--sb-text-muted)]',
-  input:
-    'font-[family-name:inherit] flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
-  invalid: 'border-[color:var(--sb-danger-strong)]',
-  // The same visual treatment as `.invalid` above, but selector-gated rather than JS-toggled:
-  // static in the class string, painted only while the browser's own `:user-invalid` matches
-  // (post-interaction + currently invalid per native Constraint Validation, which
-  // `applyValidityFromIssues`'s `setCustomValidity` mirroring keeps in sync with
-  // `validationIssuesByField`; see that method). Tailwind 4 ships `user-invalid:` built in, so
-  // no `@custom-variant` is needed (unlike `:state()`).
-  userInvalid: 'user-invalid:border-[color:var(--sb-danger-strong)]',
-  // The inline per-field message. Same `--sb-danger-soft-text` (ramp step 11) reasoning as `.error`
-  // above: never `--sb-danger-strong`, a solid-action token with no readability guarantee as text.
-  // Sized like `.help` (its non-error counterpart under a control) rather than like `.error`, which
-  // is a boxed form-level banner.
-  invalidText: 'text-xs font-medium text-[color:var(--sb-danger-soft-text)]',
-  // not-ui-text: utility classes
-  label: 'text-sm font-semibold text-[color:var(--sb-app-fg)]',
-  // An outline rather than `.input`'s ring, in the same width and colour: Safari (macOS WebKit) does
-  // not paint `box-shadow` on a natively drawn `<select>`, so a ring left it with no focus indicator.
-  // `h-*`, because WebKit gives such a `<select>` its own height whatever the minimum is.
-  select:
-    'font-[family-name:inherit] flex h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] focus:outline-focus focus:outline-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
-  textarea:
-    'font-[family-name:inherit] flex min-h-27.5 w-full resize-y rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
-} as const;
 
 /**
  * Form-associated custom-element base with draft→commit semantics: a subclass builds a `Draft` from
@@ -427,6 +169,7 @@ export abstract class FormAssociatedElement<
   // ended yet (`null` when there is none). While it is set, a blur's validation render waits for the
   // press to end; see `onFocusOut`.
   private pressDocument: Document | null = null;
+  private stopPresses: (() => void) | undefined;
   // A blur of a live-validated field whose validation render is waiting for the press to end.
   private blurRefreshPending = false;
   // Properties written on the element before its class was registered (a lazy chunk, a late
@@ -614,10 +357,10 @@ export abstract class FormAssociatedElement<
     this.instanceMessages.connect();
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
     // via `liveValidatedFields()`). `focusout` bubbles (unlike `blur`), so one host listener covers
-    // every control. `pointerdown` and `click` time that blur's render around a mouse press (see
+    // every control. A press and `click` time that blur's render around a mouse press (see
     // `onFocusOut`).
     this.addEventListener('focusout', this.onFocusOut);
-    this.addEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses = listenPress(this, this.onPointerDown);
     this.addEventListener('click', this.flushBlurRefresh);
     this.requestRender();
   }
@@ -625,7 +368,7 @@ export abstract class FormAssociatedElement<
   public disconnectedCallback(): void {
     this.instanceMessages.disconnect();
     this.removeEventListener('focusout', this.onFocusOut);
-    this.removeEventListener('pointerdown', this.onPointerDown);
+    this.stopPresses?.();
     this.removeEventListener('click', this.flushBlurRefresh);
     this.endPress();
     this.flushBlurRefresh();
@@ -820,29 +563,31 @@ export abstract class FormAssociatedElement<
     this.requestRender();
   };
 
-  // A primary-button press inside this element starts; its end is watched on the document, so a
-  // release outside this element ends it too.
-  private readonly onPointerDown = (event: PointerEvent): void => {
+  /** A primary-button press starts: one inside this element, or one a subclass passes on from a button
+   * outside that acts on it. Its end is watched on the document, so a release anywhere ends it, and a
+   * blur during the press shows its error only then, so that the button does not move under the pointer. */
+  protected readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) {
       return;
     }
     this.endPress();
     this.pressDocument = this.ownerDocument;
-    this.pressDocument.addEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument.addEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument.addEventListener(type, this.onPressEnd, true);
+    }
   };
 
-  // The press ended. After `pointercancel` no click follows, so a waiting blur renders now. After
+  // The press ended. After `pointercancel` or `dragend` no click follows, so a waiting blur renders now. After
   // `pointerup` the engine dispatches `mouseup` and `click` in the same task, and that click (when it
   // lands inside this element) renders it; the timer covers a release that produces no click here.
   // An engine may run input before timers, so the timer can fire after the next press has begun: it
   // then leaves the render to that press.
-  private readonly onPressEnd = (event: PointerEvent): void => {
+  private readonly onPressEnd = (event: Event): void => {
     this.endPress();
     if (!this.blurRefreshPending) {
       return;
     }
-    if (event.type === 'pointercancel') {
+    if (event.type !== 'pointerup') {
       this.flushBlurRefresh();
       return;
     }
@@ -854,8 +599,9 @@ export abstract class FormAssociatedElement<
   };
 
   private endPress(): void {
-    this.pressDocument?.removeEventListener('pointerup', this.onPressEnd, true);
-    this.pressDocument?.removeEventListener('pointercancel', this.onPressEnd, true);
+    for (const type of PRESS_END_EVENTS) {
+      this.pressDocument?.removeEventListener(type, this.onPressEnd, true);
+    }
     this.pressDocument = null;
   }
 
@@ -1051,7 +797,7 @@ export abstract class FormAssociatedElement<
     return this.validationIssuesByField.has(field);
   }
 
-  /** Per-field message to render under the control, or as a `field()` primitive's `error` option.
+  /** Per-field message to render under the control, or as a `field()` primitive's `errorMessage` option.
    * `undefined` when that field is valid. Every invalid field is reported (not just the first), and
    * a single one too, although the summary then carries the same text: every error sits next to its
    * field. */

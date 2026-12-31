@@ -101,7 +101,7 @@ async function mounted(fill: (host: HTMLElement) => void, dir = 'ltr'): Promise<
   document.body.append(host);
   fill(host);
   await loaded(host);
-  return host.querySelector<HTMLElement>('sb-card, .rounded-surface')!;
+  return host.querySelector<HTMLElement>(String.raw`sb-card, .sb\:rounded-surface`)!;
 }
 
 const part = (surface: Element, name: string): HTMLElement =>
@@ -234,7 +234,7 @@ describe.runIf(server.browser === 'chromium')('in forced colors', () => {
     expect(footer.borderTopColor).not.toBe(getComputedStyle(surface).backgroundColor);
   });
 
-  it.each(['info', 'warning', 'destructive'] as const)(
+  it.each(['info', 'warning', 'danger'] as const)(
     'underlines the text of a card with the tone %s, and no control in its footer',
     async (tone) => {
       await cdp().send('Emulation.setEmulatedMedia', {

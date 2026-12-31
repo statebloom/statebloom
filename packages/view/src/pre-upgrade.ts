@@ -3,18 +3,22 @@
 // Node can run it to write the sheet for another tag prefix.
 
 /** One rule for an element that is not defined yet. `at` narrows the host, as in `[size='sm']`, and
- * `part` names what the rule styles inside it, as in `> [data-card-body]`. */
+ * `part` names what the rule styles inside it, as in `> [data-card-body]`, or a pseudo-element of the
+ * host, as in `::before`. `below`: only while the nearest container, a host with `container-type`
+ * above the part, is narrower than this length. */
 export type PreUpgradeRule =
   /** Declarations on the host or on a `part` of it: the space the element will take. `coarse`: only
    * with a coarse pointer. */
   | {
       readonly at?: string;
+      readonly below?: string;
       readonly coarse?: true;
       readonly part?: string;
       readonly style: readonly string[];
     }
-  /** A popup the author wrote inside the host, or with `''` the host itself, to keep out of sight. */
-  | { readonly at?: string; readonly hide: string };
+  /** A popup the author wrote inside the host, or with `''` the host itself, to keep out of sight.
+   * `{prefix}` in it stands for the tag prefix. */
+  | { readonly at?: string; readonly below?: string; readonly hide: string };
 
 /**
  * The rules of each element, keyed by its tag name without the prefix. An empty list is a decision to
@@ -35,12 +39,14 @@ export const controlHeight = (size: 'lg' | 'md' | 'sm', steps: number): string =
 /** The elements of `@statebloom/view`. */
 export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   // The accordion, select, radio group and toggle parts are tags the author styles; being defined
-  // adds nothing that changes their size.
-  accordion: [],
+  // adds nothing that changes their size. A panel is closed once the accordion is defined. With no
+  // `value` all of them are, so they are out of sight. CSS cannot compare `value` with an item's, so
+  // with a `value` the author marks the closed panels `hidden`.
+  accordion: [{ at: ':not([value])', hide: '{prefix}-accordion-panel' }],
   'accordion-item': [],
   'accordion-trigger': [],
-  // CSS cannot tell which panel is open, and a closed one holds text a person can read.
-  'accordion-panel': [],
+  // A panel the author marked `hidden` stays out of sight, also under a class that sets `display`.
+  'accordion-panel': [{ at: '[hidden]', hide: '' }],
   combobox: [
     {
       at: ':not(:has(> *))',
@@ -57,7 +63,7 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   menu: [{ hide: '[data-menu-content]' }],
   menubar: [{ hide: '[data-menu-content]' }],
   // It renders its own closed dialog: there is nothing to hide and no space to keep.
-  overlay: [],
+  dialog: [],
   popover: [{ hide: '[data-popover-content]' }],
   select: [],
   // It shows the placeholder the author wrote.
@@ -70,14 +76,25 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   tooltip: [{ hide: '[data-tooltip-content]' }],
   'radio-group': [],
   radio: [],
-  // Its size depends on the panes and on the page.
-  resizable: [],
+  // The row or column of panes and gutter. Across, `resizableClass()` gives it this height when it is
+  // defined, since its panes are of a share of one. A pane's share is `value`, which CSS cannot read.
+  resizable: [
+    { style: ['display: flex', 'align-items: stretch'] },
+    { part: '> [data-resizable-pane]', style: ['flex: 1 1 0'] },
+    {
+      at: "[orientation='horizontal']",
+      style: ['flex-direction: column', 'height: calc(var(--sb-unit) * 64)'],
+    },
+  ],
   // The rows of both lists are data that a script sets.
   table: [],
   'virtual-list': [],
   'toggle-group': [],
   toggle: [],
 };
+
+/** A declaration whose room depends on `box-sizing`. */
+const BOXED = /^(?:border|padding)/;
 
 /**
  * The stylesheet for `elements` under a tag prefix. Space is reserved in the `statebloom.base` layer
@@ -88,23 +105,37 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
   const reserved: string[] = [];
   const coarse: string[] = [];
   const hidden: string[] = [];
+  const narrow = new Map<string, { hidden: string[]; reserved: string[] }>();
+  const narrowBelow = (width: string) => {
+    let rules = narrow.get(width);
+    if (rules === undefined) narrow.set(width, (rules = { reserved: [], hidden: [] }));
+    return rules;
+  };
   const hosts: string[] = [];
   for (const [name, rules] of Object.entries(elements)) {
     const tag = `${prefix}-${name}`;
     for (const rule of rules) {
       const host = `${tag}${rule.at ?? ''}:not(:defined)`;
+      const below = rule.below === undefined ? undefined : narrowBelow(rule.below);
       if ('hide' in rule) {
-        hidden.push(rule.hide === '' ? host : `${host} ${rule.hide}`);
+        const part = rule.hide.replaceAll('{prefix}', prefix);
+        (below?.hidden ?? hidden).push(part === '' ? host : `${host} ${part}`);
       } else {
         if (!hosts.includes(tag)) hosts.push(tag);
-        (rule.coarse ? coarse : reserved).push(
-          [
-            rule.part === undefined
-              ? `    :where(${host}:not([hidden])) {`
-              : `    :where(${host} ${rule.part}:not([hidden])) {`,
-            ...rule.style.map((line) => `      ${line};`),
-            '    }',
-          ].join('\n')
+        const { part } = rule;
+        let selector = `:where(${host}:not([hidden]))`;
+        // A pseudo-element cannot be inside `:where()`.
+        if (part !== undefined) {
+          selector = part.startsWith('::')
+            ? `${selector}${part}`
+            : `:where(${host} ${part}:not([hidden]))`;
+        }
+        // The page sets no `box-sizing`, and the class that will is not there yet.
+        const boxed = rule.style.some((line) => BOXED.test(line))
+          ? [...new Set(['box-sizing: border-box', ...rule.style])]
+          : rule.style;
+        (below?.reserved ?? (rule.coarse ? coarse : reserved)).push(
+          [`    ${selector} {`, ...boxed.map((line) => `      ${line};`), '    }'].join('\n')
         );
       }
     }
@@ -132,14 +163,31 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
       ].join('\n')
     );
   }
-  if (hidden.length > 0) {
+  const hide = (selectors: readonly string[]) =>
+    [
+      `  ${selectors.join(',\n  ')} {`,
+      `    animation: sb-pre-upgrade-hide ${REVEAL_AFTER} step-end;`,
+      '  }',
+    ].join('\n');
+  for (const [width, rules] of narrow) {
+    const inside: string[] = [];
+    if (rules.reserved.length > 0) {
+      inside.push(['  @layer statebloom.base {', rules.reserved.join('\n\n'), '  }'].join('\n'));
+    }
+    if (rules.hidden.length > 0) inside.push(hide(rules.hidden));
+    blocks.push(
+      [
+        `  @container (width < ${width}) {`,
+        inside.join('\n\n').replaceAll(/^(?=.)/gm, '  '),
+        '  }',
+      ].join('\n')
+    );
+  }
+  if (hidden.length > 0 || [...narrow.values()].some((rules) => rules.hidden.length > 0)) {
+    if (hidden.length > 0) blocks.push(hide(hidden));
     // not-ui-text: CSS
     blocks.push(
       [
-        `  ${hidden.join(',\n  ')} {`,
-        `    animation: sb-pre-upgrade-hide ${REVEAL_AFTER} step-end;`,
-        '  }',
-        '',
         '  @keyframes sb-pre-upgrade-hide {',
         '    from,',
         '    to {',
@@ -173,7 +221,7 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
 
 /**
  * `@statebloom/view/pre-upgrade.css` for the elements registered under `prefix`, the value given to
- * `configureTagPrefix`.
+ * `setTagPrefix`.
  */
 export function preUpgradeCss(prefix = 'sb'): string {
   return preUpgradeStylesheet(VIEW_PRE_UPGRADE, prefix);

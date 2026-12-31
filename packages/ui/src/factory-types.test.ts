@@ -7,8 +7,9 @@ import * as forms from './forms/index.js';
 import * as catalog from './index.js';
 import type { ButtonEventHandlers } from './button.js';
 import type { BreadcrumbItemActivateDetail } from './breadcrumb.js';
-import type { ErrorStateActionDetail } from './errorState.js';
+import type { ErrorStateActionActivateDetail } from './error-state.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
+import type { TabsTabChangeDetail } from './tabs.js';
 
 const {
   appShell,
@@ -20,13 +21,14 @@ const {
   callout,
   checkbox,
   checkboxGroup,
+  conflictNotice,
   dataList,
   datePicker,
   emptyState,
   errorState,
   fileInput,
   input,
-  inputOtp,
+  otpInput,
   item,
   numberInput,
   pagination,
@@ -91,12 +93,15 @@ type DeclaredRequired<D> =
         { [K in keyof P]: P[K] extends { readonly defaultProperty: string } ? K : never }[keyof P]
       >
     : never;
-/** A button takes its text as children too; a progress bar has no text to fall back to. */
+/** A button takes its text as children too; a progress bar has no text to fall back to; only the
+ * caller of an empty state knows the heading level, which the element defaults. */
 type Required<F extends Factory> = F extends 'button'
   ? never
   : F extends 'progress'
     ? 'label'
-    : DeclaredRequired<DeclarationOf<F>>;
+    : F extends 'emptyState'
+      ? DeclaredRequired<DeclarationOf<F>> | 'headingLevel'
+      : DeclaredRequired<DeclarationOf<F>>;
 
 /** The factories whose option names are not those of the declaration and the additions. */
 type WrongNames = {
@@ -179,11 +184,12 @@ const callbacks: {
       exactly<CustomEvent<Draft>>()(event);
     },
     onFormCancel: (_detail, event) => exactly<CustomEvent<null>>()(event),
+    onLoadingChange: (detail) => exactly<{ readonly loading: boolean }>()(detail),
   },
   emptyState: {},
   errorState: {
     onActionActivate: (detail, event) => {
-      exactly<ErrorStateActionDetail>()(detail);
+      exactly<ErrorStateActionActivateDetail>()(detail);
       exactly<MouseEvent>()(event);
     },
   },
@@ -208,7 +214,7 @@ const callbacks: {
     },
     onInput: (value) => exactly<string>()(value),
   },
-  inputOtp: {
+  otpInput: {
     onChange: (value) => exactly<string>()(value),
     onInput: (value) => exactly<string>()(value),
   },
@@ -220,6 +226,7 @@ const callbacks: {
     },
   },
   progress: {},
+  conflictNotice: {},
   rejectNotice: {},
   sideNav: {},
   skeleton: {},
@@ -241,11 +248,10 @@ const callbacks: {
   },
   syncStatus: {},
   tabs: {
-    onChange: (value, event) => {
-      exactly<string>()(value);
-      exactly<Event>()(event);
+    onTabChange: (detail, event) => {
+      exactly<TabsTabChangeDetail>()(detail);
+      exactly<CustomEvent<TabsTabChangeDetail>>()(event);
     },
-    onInput: (value) => exactly<string>()(value),
   },
   textarea: {
     onChange: (value) => exactly<string>()(value),
@@ -254,6 +260,11 @@ const callbacks: {
 };
 
 const trail = { items: [] };
+const conflicts = {
+  conflicts: [],
+  keepMine: () => {},
+  store: { clearConflict: () => {} },
+};
 const rejects = {
   reapply: () => {},
   rejects: [],
@@ -358,11 +369,13 @@ const rejected: { [F in Factory]: () => void } = {
   },
   emptyState: () => {
     // @ts-expect-error -- no such option
-    emptyState({ heading: 'None', nope: 1 });
+    emptyState({ heading: 'None', headingLevel: 2, nope: 1 });
     // @ts-expect-error -- not a heading level
     emptyState({ heading: 'None', headingLevel: 1 });
     // @ts-expect-error -- `heading` is required
-    emptyState({});
+    emptyState({ headingLevel: 2 });
+    // @ts-expect-error -- `headingLevel` is required
+    emptyState({ heading: 'None' });
   },
   errorState: () => {
     // @ts-expect-error -- no such option
@@ -390,11 +403,11 @@ const rejected: { [F in Factory]: () => void } = {
     // @ts-expect-error -- not an input type
     input({ type: 'date' });
   },
-  inputOtp: () => {
+  otpInput: () => {
     // @ts-expect-error -- no such option
-    inputOtp({ nope: 1 });
+    otpInput({ nope: 1 });
     // @ts-expect-error -- not a number
-    inputOtp({ length: 'six' });
+    otpInput({ length: 'six' });
   },
   item: () => {
     // @ts-expect-error -- no such option
@@ -420,6 +433,16 @@ const rejected: { [F in Factory]: () => void } = {
     // @ts-expect-error -- `label` is required
     progress({});
   },
+  conflictNotice: () => {
+    // @ts-expect-error -- no such option
+    conflictNotice({ ...conflicts, nope: 1 });
+    // @ts-expect-error -- not a function
+    conflictNotice({ ...conflicts, keepMine: 1 });
+    // @ts-expect-error -- a store has to clear a conflict
+    conflictNotice({ ...conflicts, store: { adoptConflict: () => {} } });
+    // @ts-expect-error -- `store` is required
+    conflictNotice({ conflicts: [], keepMine: conflicts.keepMine });
+  },
   rejectNotice: () => {
     // @ts-expect-error -- no such option
     rejectNotice({ ...rejects, nope: 1 });
@@ -442,10 +465,14 @@ const rejected: { [F in Factory]: () => void } = {
     skeleton({ shape: 'star' });
   },
   slider: () => {
+    slider({ label: 'Volume' });
+    slider({ labelledby: 'heading', value: 40 });
     // @ts-expect-error -- no such option
-    slider({ nope: 1 });
+    slider({ label: 'Volume', nope: 1 });
     // @ts-expect-error -- not a number
-    slider({ min: '0' });
+    slider({ label: 'Volume', min: '0' });
+    // @ts-expect-error -- `label` or `labelledby` names the slider
+    slider({ value: 40 });
   },
   sparkline: () => {
     // @ts-expect-error -- no such option

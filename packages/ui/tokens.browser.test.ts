@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileTailwind } from '../../scripts/statebloom-guards/design-tokens.mjs';
+import { servePolicyPage, type PolicyPage } from '../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './src/timeout-scale.test.support.js';
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -19,12 +20,14 @@ const PROBE_CLASS = ['dark:[--probe', 'dark]'].join(':');
 let browser: Browser | undefined;
 let page: Page;
 let css: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
   css = await compileTailwind(
     [PROBE_CLASS, 'ring-focus', 'outline-focus', 'stroke-icon', 'backdrop:bg-overlay'],
     [read('./tokens.css'), read('./variants.css')]
   );
+  server = await servePolicyPage({});
   browser = await chromium.launch();
   page = await browser.newPage();
 }, scaled(60_000));
@@ -32,18 +35,22 @@ beforeAll(async () => {
 afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
+  await server?.close();
 }, scaled(30_000));
 
 /** Load the page with `<html data-theme>` set to `theme` (none when undefined) and `extraCss`. */
 async function load(theme: string | undefined, extraCss = ''): Promise<void> {
   const attr = theme === undefined ? '' : ` data-theme="${theme}"`;
   const probes = PINNED.map((name) => `<div id="${name}" data-theme="${name}"></div>`).join('');
-  await page.setContent(
-    `<!doctype html><html${attr}><head><style>${css}${extraCss}</style></head>` +
-      `<body><div id="target" class="${PROBE_CLASS}"></div>${probes}` +
-      '<button id="ring" class="ring-focus outline outline-focus"></button>' +
-      '<svg id="icon" class="stroke-icon" stroke-width="2"><path d="M0 0h1"/></svg>' +
-      '<dialog id="dialog" class="backdrop:bg-overlay"></dialog></body></html>'
+  await page.goto(
+    server.add(
+      `<!doctype html><html${attr}><head></head>` +
+        `<body><div id="target" class="${PROBE_CLASS}"></div>${probes}` +
+        '<button id="ring" class="ring-focus outline outline-focus"></button>' +
+        '<svg id="icon" class="stroke-icon" stroke-width="2"><path d="M0 0h1"/></svg>' +
+        '<dialog id="dialog" class="backdrop:bg-overlay"></dialog></body></html>',
+      [css, extraCss]
+    )
   );
 }
 
@@ -150,9 +157,12 @@ describe('density beside the Tailwind theme of a page, in Chromium', () => {
     Promise.all(['--spacing', '--text-sm', '--sb-control-md'].map((name) => prop(selector, name)));
 
   async function loadPage(sheets: readonly string[], density = ''): Promise<void> {
-    await page.setContent(
-      `<!doctype html><html ${density}><head>${sheets.map((sheet) => `<style>${sheet}</style>`).join('')}` +
-        '</head><body><div id="part" data-density="compact"></div></body></html>'
+    await page.goto(
+      server.add(
+        `<!doctype html><html ${density}><head></head>` +
+          '<body><div id="part" data-density="compact"></div></body></html>',
+        sheets
+      )
     );
   }
 
@@ -190,6 +200,37 @@ describe('density beside the Tailwind theme of a page, in Chromium', () => {
     await loadPage([shipped['tokens.css'], ':root { --sb-target-min: 32px; }']);
     await page.$eval('#part', (element) => element.setAttribute('data-theme', 'light'));
     expect(await prop('#part', '--sb-target-min')).toBe('32px');
+  });
+});
+
+describe('a theme token that a page overrides, in Chromium', () => {
+  const TOKEN = '--text-lg--line-height';
+  const override = {
+    layered: `@layer theme { :root { ${TOKEN}: 9; } }`,
+    plain: `:root { ${TOKEN}: 9; }`,
+  };
+  /** What wins on <html> with `first` loaded before `second`. */
+  async function winner(first: string, second: string): Promise<string> {
+    await page.goto(server.add('<!doctype html><html><head></head></html>', [first, second]));
+    return (await prop('html', TOKEN)) === '9' ? 'page' : 'package';
+  }
+
+  it.each(['layered', 'plain'] as const)(
+    'styles.css leaves it to a %s rule of the page, in either load order',
+    async (kind) => {
+      const sheet = read('./styles.css');
+      expect(sheet).toContain(`${TOKEN}:`);
+      expect(await winner(sheet, override[kind])).toBe('page');
+      expect(await winner(override[kind], sheet)).toBe('page');
+    }
+  );
+
+  it('would keep it from the page with a rule outside @layer theme', async () => {
+    const unlayered = `:root, :host { ${TOKEN}: 1; }`;
+    expect(await winner(unlayered, override.layered)).toBe('package');
+    expect(await winner(override.layered, unlayered)).toBe('package');
+    expect(await winner(override.plain, unlayered)).toBe('package');
+    expect(await winner(unlayered, override.plain)).toBe('page');
   });
 });
 

@@ -1,0 +1,526 @@
+{
+  "version": 1.1,
+  "tags": [
+    {
+      "name": "sb-accordion",
+      "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "multiple",
+          "valueSet": "v"
+        },
+        {
+          "name": "collapsible",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-accordion-item",
+      "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "name": "sb-accordion-trigger",
+      "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-accordion-panel",
+      "description": "Default tag registered by `defineAccordion()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": []
+    },
+    {
+      "name": "sb-combobox",
+      "description": "Default tag registered by `defineCombobox()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The visible `<label>` of the field, and its name."
+        },
+        {
+          "name": "hide-label",
+          "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+          "valueSet": "v"
+        },
+        {
+          "name": "labelledby",
+          "description": "Ids of the elements that name the field, in place of `label`."
+        },
+        {
+          "name": "describedby",
+          "description": "Ids of elements that describe the field."
+        },
+        {
+          "name": "name",
+          "description": "The name the form submits the chosen option's `value` under."
+        },
+        {
+          "name": "value",
+          "description": "The `value` of the chosen option, or `''` for none. The attribute sets `defaultValue`, which a form reset restores. Writing the property chooses that option and drops the text being typed."
+        },
+        {
+          "name": "required",
+          "description": "The form needs a choice here. Shows a ` *` after the label.",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "empty-label",
+          "description": "Shown and spoken when nothing matches the query. Default: the `empty` message."
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-command",
+      "description": "Default tag registered by `defineCommand()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "Accessible name of the field and of the results."
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "empty-label",
+          "description": "Shown when the query matches nothing. Default: the `empty` message."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-context-menu",
+      "description": "Default tag registered by `defineContextMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "placement"
+        }
+      ]
+    },
+    {
+      "name": "sb-dialog",
+      "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "open",
+          "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
+          "valueSet": "v"
+        },
+        {
+          "name": "heading",
+          "description": "The visible title, and the dialog's accessible name."
+        },
+        {
+          "name": "description",
+          "description": "A subtitle under the heading, and the dialog's accessible description."
+        },
+        {
+          "name": "placement",
+          "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+          "values": [
+            {
+              "name": "center"
+            },
+            {
+              "name": "inline-start"
+            },
+            {
+              "name": "inline-end"
+            },
+            {
+              "name": "block-end"
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "description": "Width of the surface, or the greatest height of one at `block-end`.",
+          "values": [
+            {
+              "name": "sm"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "lg"
+            },
+            {
+              "name": "xl"
+            }
+          ]
+        },
+        {
+          "name": "alert",
+          "description": "A message that interrupts the user and needs an answer: `role=\"alertdialog\"`. Give it a `description` too, which that role expects.",
+          "valueSet": "v"
+        },
+        {
+          "name": "persistent",
+          "description": "Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user.",
+          "valueSet": "v"
+        },
+        {
+          "name": "root-class",
+          "description": "Classes for the root the element renders."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-menu",
+      "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "placement"
+        }
+      ]
+    },
+    {
+      "name": "sb-menubar",
+      "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": []
+    },
+    {
+      "name": "sb-popover",
+      "description": "Default tag registered by `definePopover()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "placement"
+        }
+      ]
+    },
+    {
+      "name": "sb-select",
+      "description": "Default tag registered by `defineSelect()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value"
+        },
+        {
+          "name": "multiple",
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the value is submitted under. Reflects the `name` attribute."
+        },
+        {
+          "name": "required",
+          "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-select-trigger",
+      "description": "Default tag registered by `defineSelect()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": []
+    },
+    {
+      "name": "sb-select-content",
+      "description": "Default tag registered by `defineSelect()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": []
+    },
+    {
+      "name": "sb-select-item",
+      "description": "Default tag registered by `defineSelect()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-toaster",
+      "description": "Default tag registered by `defineToaster()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "duration"
+        }
+      ]
+    },
+    {
+      "name": "sb-tooltip",
+      "description": "Default tag registered by `defineTooltip()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "placement"
+        }
+      ]
+    },
+    {
+      "name": "sb-radio-group",
+      "description": "Default tag registered by `defineRadioGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+          "valueSet": "v"
+        },
+        {
+          "name": "name",
+          "description": "The name the value is submitted under. Reflects the `name` attribute."
+        },
+        {
+          "name": "required",
+          "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-radio",
+      "description": "Default tag registered by `defineRadioGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-resizable",
+      "description": "Default tag registered by `defineResizable()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "value"
+        },
+        {
+          "name": "min"
+        },
+        {
+          "name": "max"
+        },
+        {
+          "name": "step"
+        },
+        {
+          "name": "orientation"
+        },
+        {
+          "name": "decrease-label"
+        },
+        {
+          "name": "increase-label"
+        },
+        {
+          "name": "aria-label"
+        },
+        {
+          "name": "aria-labelledby"
+        }
+      ]
+    },
+    {
+      "name": "sb-table",
+      "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "caption",
+          "description": "The accessible name of the grid."
+        },
+        {
+          "name": "row-height",
+          "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`."
+        },
+        {
+          "name": "viewport-height",
+          "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+        },
+        {
+          "name": "overscan",
+          "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+        },
+        {
+          "name": "multiselectable",
+          "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-column",
+          "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+          "valueSet": "v"
+        },
+        {
+          "name": "count",
+          "description": "How many rows the whole result has. Default: `start` plus the rows given."
+        },
+        {
+          "name": "start",
+          "description": "The rank of the first of `rows` in the whole result."
+        },
+        {
+          "name": "global-filter",
+          "description": "The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-toggle-group",
+      "description": "Default tag registered by `defineToggleGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "multiple",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "orientation"
+        }
+      ]
+    },
+    {
+      "name": "sb-toggle",
+      "description": "Default tag registered by `defineToggleGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "pressed",
+          "valueSet": "v"
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "sb-virtual-list",
+      "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "label",
+          "description": "The accessible name of the grid."
+        },
+        {
+          "name": "row-height",
+          "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`."
+        },
+        {
+          "name": "viewport-height",
+          "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+        },
+        {
+          "name": "overscan",
+          "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+        },
+        {
+          "name": "multiselectable",
+          "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+          "valueSet": "v"
+        },
+        {
+          "name": "selection-column",
+          "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+          "valueSet": "v"
+        },
+        {
+          "name": "count",
+          "description": "How many rows the whole result has. Default: `start` plus the rows given."
+        },
+        {
+          "name": "start",
+          "description": "The rank of the first of `rows` in the whole result."
+        },
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    }
+  ]
+}

@@ -16,9 +16,9 @@
           },
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -43,11 +43,11 @@
           "members": [
             {
               "kind": "field",
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "'multiple' | 'single'"
+                "text": "boolean"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute."
+              "description": "Whether several items can be open at once, from the `multiple` boolean attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -55,7 +55,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`."
+              "description": "Whether the single open item can be closed to an all-closed state, from the `collapsible` boolean attribute or a write; not reflected. Ignored with `multiple`."
             },
             {
               "kind": "field",
@@ -71,7 +71,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Controlled open value for `type=\"single\"` (empty string ⇒ nothing open). For `type=\"multiple\"` use `values`."
+              "description": "Controlled open value without `multiple` (empty string ⇒ nothing open). With `multiple` use `values`."
             },
             {
               "kind": "field",
@@ -79,23 +79,16 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled open set — the `type=\"multiple\"` analog of `value`."
+              "description": "Controlled open set — the `multiple` analog of `value`."
             }
           ],
           "events": [
             {
-              "name": "input",
+              "name": "open-change",
               "type": {
-                "text": "InputEvent"
+                "text": "CustomEvent<AccordionOpenChangeDetail>"
               },
-              "description": "The value changes."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The value is committed."
+              "description": "bubbles: true, cancelable: false, composed: true"
             }
           ],
           "slots": [],
@@ -133,7 +126,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed."
+              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed. From the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -610,7 +603,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/command-element.ts",
+      "path": "src/overlays/command.ts",
       "declarations": [
         {
           "kind": "class",
@@ -781,6 +774,9 @@
             },
             {
               "name": "--sb-accent-soft-text"
+            },
+            {
+              "name": "--sb-radius-sm"
             }
           ],
           "cssStates": []
@@ -798,7 +794,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/context-menu-element.ts",
+      "path": "src/overlays/context-menu.ts",
       "declarations": [
         {
           "kind": "class",
@@ -846,94 +842,14 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/menu-element.ts",
+      "path": "src/overlays/dialog.ts",
       "declarations": [
         {
           "kind": "class",
           "customElement": true,
-          "name": "MenuElement",
-          "tagName": "sb-menu",
-          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
-          "superclass": {
-            "name": "HTMLElementBase"
-          },
-          "attributes": [
-            {
-              "name": "placement",
-              "type": {
-                "text": "string"
-              }
-            }
-          ],
-          "members": [
-            {
-              "kind": "field",
-              "name": "placement",
-              "type": {
-                "text": "Placement"
-              },
-              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
-            }
-          ],
-          "events": [],
-          "slots": [],
-          "cssParts": [],
-          "cssProperties": [],
-          "cssStates": []
-        }
-      ],
-      "exports": [
-        {
-          "kind": "custom-element-definition",
-          "name": "sb-menu",
-          "declaration": {
-            "name": "MenuElement"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/overlays/menubar-element.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "customElement": true,
-          "name": "MenubarElement",
-          "tagName": "sb-menubar",
-          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it.",
-          "superclass": {
-            "name": "HTMLElementBase"
-          },
-          "attributes": [],
-          "members": [],
-          "events": [],
-          "slots": [],
-          "cssParts": [],
-          "cssProperties": [],
-          "cssStates": []
-        }
-      ],
-      "exports": [
-        {
-          "kind": "custom-element-definition",
-          "name": "sb-menubar",
-          "declaration": {
-            "name": "MenubarElement"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/overlays/overlay-element.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "customElement": true,
-          "name": "OverlayElement",
-          "tagName": "sb-overlay",
-          "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
+          "name": "DialogElement",
+          "tagName": "sb-dialog",
+          "description": "Default tag registered by `defineDialog()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
             "name": "DeclaredElement"
           },
@@ -943,7 +859,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
               "default": "false",
               "fieldName": "open"
             },
@@ -968,7 +884,7 @@
               "type": {
                 "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
               },
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
               "default": "'center'",
               "fieldName": "placement"
             },
@@ -1030,7 +946,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `overlay-close`.",
+              "description": "Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it; clearing it from code closes the dialog at once, without `dialog-close`.",
               "default": "false",
               "reflects": true
             },
@@ -1056,7 +972,7 @@
               "type": {
                 "text": "'center' | 'inline-start' | 'inline-end' | 'block-end'"
               },
-              "description": "Where the surface is. The three edges make a drawer; `drawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
+              "description": "Where the surface is. The three edges make a drawer; `openDrawer()` in `@statebloom/ui` slides it in. `inline-start` and `inline-end` follow the writing direction, and `block-end` is the bottom edge.",
               "default": "'center'"
             },
             {
@@ -1130,7 +1046,7 @@
               "kind": "field",
               "name": "messages",
               "type": {
-                "text": "Partial<OverlayMessages> | undefined"
+                "text": "Partial<DialogMessages> | undefined"
               },
               "description": "Overrides the built-in text for this element."
             },
@@ -1162,7 +1078,7 @@
           ],
           "events": [
             {
-              "name": "overlay-close",
+              "name": "dialog-close",
               "type": {
                 "text": "CustomEvent"
               },
@@ -1182,7 +1098,7 @@
               "name": "--sb-surface"
             },
             {
-              "name": "--sb-overlay-padding"
+              "name": "--sb-dialog-padding"
             },
             {
               "name": "--spacing"
@@ -1206,16 +1122,96 @@
       "exports": [
         {
           "kind": "custom-element-definition",
-          "name": "sb-overlay",
+          "name": "sb-dialog",
           "declaration": {
-            "name": "OverlayElement"
+            "name": "DialogElement"
           }
         }
       ]
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/popover-element.ts",
+      "path": "src/overlays/menu.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MenuElement",
+          "tagName": "sb-menu",
+          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "HTMLElementBase"
+          },
+          "attributes": [
+            {
+              "name": "placement",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "Placement"
+              },
+              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-menu",
+          "declaration": {
+            "name": "MenuElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/overlays/menubar.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MenubarElement",
+          "tagName": "sb-menubar",
+          "description": "Default tag registered by `defineMenubar()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "HTMLElementBase"
+          },
+          "attributes": [],
+          "members": [],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-menubar",
+          "declaration": {
+            "name": "MenubarElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/overlays/popover.ts",
       "declarations": [
         {
           "kind": "class",
@@ -1228,7 +1224,7 @@
           },
           "attributes": [
             {
-              "name": "align",
+              "name": "placement",
               "type": {
                 "text": "string"
               }
@@ -1237,11 +1233,11 @@
           "members": [
             {
               "kind": "field",
-              "name": "align",
+              "name": "placement",
               "type": {
-                "text": "'center' | 'end' | 'start'"
+                "text": "'bottom' | 'bottom-end' | 'bottom-start'"
               },
-              "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected."
+              "description": "Where, relative to the trigger, the content is put. `bottom` for no value or an invalid one. A write moves open content. Not reflected."
             }
           ],
           "events": [],
@@ -1284,7 +1280,7 @@
             {
               "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -1381,6 +1377,14 @@
               },
               "description": "Whether the element takes part in validation: `false` while it is disabled.",
               "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",
@@ -1530,7 +1534,8 @@
               "name": "value",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The value the select submits for this option, from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -1588,7 +1593,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/toaster-element.ts",
+      "path": "src/overlays/toaster.ts",
       "declarations": [
         {
           "kind": "class",
@@ -1648,7 +1653,7 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/overlays/tooltip-element.ts",
+      "path": "src/overlays/tooltip.ts",
       "declarations": [
         {
           "kind": "class",
@@ -1811,6 +1816,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
@@ -1885,7 +1898,8 @@
               "name": "value",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The value the group selects this radio by, from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2059,23 +2073,16 @@
               "type": {
                 "text": "number"
               },
-              "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and emits `change` when the clamped value actually moves. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`)."
+              "description": "The primary pane's size, as a percentage of the host's content box along the split axis. Setting it clamps into `[min, max]` and fires no event: `size-change` reports the user's moves only. Not reflected to the `value` attribute: the attribute is the initial/controlled input, the property is the live state (as `ToggleGroupElement.value`)."
             }
           ],
           "events": [
             {
-              "name": "input",
+              "name": "size-change",
               "type": {
-                "text": "InputEvent"
+                "text": "CustomEvent<ResizableSizeChangeDetail>"
               },
-              "description": "The value changes."
-            },
-            {
-              "name": "change",
-              "type": {
-                "text": "Event"
-              },
-              "description": "The value is committed."
+              "description": "bubbles: true, cancelable: false, composed: true"
             }
           ],
           "slots": [],
@@ -2492,9 +2499,9 @@
           },
           "attributes": [
             {
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "string"
+                "text": "boolean"
               }
             },
             {
@@ -2523,15 +2530,15 @@
               "type": {
                 "text": "'horizontal' | 'vertical'"
               },
-              "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`."
+              "description": "`\"horizontal\"` (default) or `\"vertical\"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`."
             },
             {
               "kind": "field",
-              "name": "type",
+              "name": "multiple",
               "type": {
-                "text": "'multiple' | 'single'"
+                "text": "boolean"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute."
+              "description": "Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2547,7 +2554,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Controlled pressed value for `type=\"single\"` (empty string ⇒ nothing pressed). For `type=\"multiple\"` use `values`. As the initial state, a `type=\"multiple\"` group also reads a comma-separated `value` attribute: `<sb-toggle-group type=\"multiple\" value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. A `type=\"single\"` group takes the whole attribute as one value."
+              "description": "Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value=\"bold,italic\">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `\" bold , ,italic\"` presses the same two values. Any other group takes the whole attribute as one value."
             },
             {
               "kind": "field",
@@ -2555,7 +2562,7 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled pressed set: the `type=\"multiple\"` analog of `value`."
+              "description": "Controlled pressed set: the `multiple` analog of `value`."
             }
           ],
           "events": [
@@ -2615,7 +2622,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this toggle registers under when grouped (ignored when standalone)."
+              "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected."
             },
             {
               "kind": "field",
@@ -2849,7 +2856,7 @@
               "kind": "field",
               "name": "columns",
               "type": {
-                "text": "ReadonlyArray<Column<never>> | undefined"
+                "text": "ReadonlyArray<VirtualListColumn<never>> | undefined"
               },
               "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
             },

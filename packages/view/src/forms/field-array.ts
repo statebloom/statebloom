@@ -42,7 +42,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { cx } from '../cx.js';
 import { type FieldArrayMessages, messageSource, type MessageSource } from '../messages.js';
 import { keyedRepeat, type KeyedRepeatKeyFn } from '../template-directives.js';
-import { formClasses } from './form-associated-element.js';
+import { formClasses } from './form-classes.js';
 
 /** Options accepted by {@link fieldArray}. */
 export interface FieldArrayOptions<T> {
@@ -172,10 +172,10 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
   // the row's own content and could shift layout; a ring paints outside the box without reflow.
   const row = (item: T, index: number): TemplateResult => html`
     <div
-      class="flex items-center gap-3 rounded-control has-[:user-invalid]:ring-1 has-[:user-invalid]:ring-[color:var(--sb-danger-strong)]"
+      class="sb:flex sb:items-center sb:gap-3 sb:rounded-control sb:has-[:user-invalid]:ring-1 sb:has-[:user-invalid]:ring-[color:var(--sb-danger-strong)]"
       data-field-array-row
     >
-      <div class="flex-1" data-field-array-content>${renderItem(item, index)}</div>
+      <div class="sb:flex-1" data-field-array-content>${renderItem(item, index)}</div>
       <button
         aria-label=${resolveRemoveLabel(index)}
         class=${cx(formClasses.button, formClasses.buttonGhost)}
@@ -196,8 +196,8 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
   `;
 
   return html`
-    <fieldset class=${cx('mx-0 space-y-3 border-0 p-0', extra)}>
-      <legend class=${`${formClasses.label} p-0`}>${legend}</legend>
+    <fieldset class=${cx('sb:mx-0 sb:space-y-3 sb:border-0 sb:p-0', extra)}>
+      <legend class=${`${formClasses.label} sb:p-0`}>${legend}</legend>
       ${key === undefined ? items.map(row) : keyedRepeat(items, key, row)}
       <button
         class=${cx(formClasses.button, formClasses.buttonOutline)}

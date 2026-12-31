@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // scripts/statebloom-guards/size-budget.mjs — hold each budgeted package entry point to its gzip
 // budget. A package's budgets are in its `size-budget.json` (`packages/view/size-budget.json`,
-// `packages/ui/size-budget.json`, `packages/local-first/size-budget.json`,
+// `packages/ui/size-budget.json`, `packages/store/size-budget.json`,
 // `packages/router/size-budget.json`):
 // `{ "entries": { "<key>": <gzip bytes>, … } }`. A key is an exports subpath (`"./view"`), which
-// budgets the whole entry point, or a subpath and one of its exports (`".#createStore"`).
+// budgets the whole entry point, or a subpath and one of its exports (`".#createSyncedStore"`).
 //
 // Usage: node scripts/statebloom-guards/size-budget.mjs [--root <dir>]   (pnpm run check:size-budget)
 // Exit: 0 every entry within its budget; 1 an entry over budget, or so far under it that the budget
 //       no longer binds; 2 the check could not run (a missing built entry, a malformed budget file,
 //       a subpath the package does not export, an export the entry point does not have).
 // Needs the budgeted packages built
-// (`pnpm --filter @statebloom/ui... --filter @statebloom/local-first... --filter @statebloom/router...
+// (`pnpm --filter @statebloom/ui... --filter @statebloom/store... --filter @statebloom/router...
 // build`): it measures their `dist/` files.
 //
 // What is measured, defined here once (the view README and DESIGN.md say the same): the file the
@@ -39,7 +39,7 @@ import { parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 const BUDGET_FILES = [
   'packages/view/size-budget.json',
   'packages/ui/size-budget.json',
-  'packages/local-first/size-budget.json',
+  'packages/store/size-budget.json',
   'packages/router/size-budget.json',
 ];
 /** The budget may exceed the measured size by at most this fraction of the size. */

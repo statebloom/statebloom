@@ -12,7 +12,8 @@
 // expression that must hold in the page, so a key that never arrived is told from a silent one).
 // A list that starts with a name takes a role or state only from what is said besides that name.
 // `unsaid` names what one reader does not say of a plain ARIA control either, as a comparison step
-// showed: `{ <reader>: { tokens, note } }`. The note goes into the record.
+// showed: `{ <reader>: { tokens, note } }`, with a `browser` where it is so with that one alone. The note
+// goes into the record.
 import { say } from './vocabulary.mjs';
 
 /** The checks a section can have, each one entry per screen reader and browser in its record. */
@@ -61,7 +62,7 @@ const reread = [
   ['press', 'Shift+Tab'],
   ['press', 'Tab'],
 ];
-const unsaidBy = (reader, tokens, note) => ({ [reader]: { note, tokens } });
+const unsaidBy = (reader, tokens, note, browser) => ({ [reader]: { browser, note, tokens } });
 const CELL_SELECTED = unsaidBy(
   'voiceover',
   [say.selected, say.selectedOption],
@@ -104,6 +105,35 @@ const DISABLED_COMBOBOX = unsaidBy(
   ['Office city', say.combobox, say.disabled],
   'The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.'
 );
+/** Safari leaves links out of the Tab order by default, and Option+Tab (`Alt+Tab` here) reaches them. */
+const tabIntoPanel = () =>
+  Object.entries({ nvda: 'Tab', voiceover: 'Alt+Tab' }).map(([only, key]) =>
+    overlay('Tab goes into the panel', [press(key)], {
+      dom: activeIs('Overview'),
+      hear: ['Overview', say.link],
+      only,
+    })
+  );
+
+/** NVDA reads the focused field's text, which has no group separators; VoiceOver its `aria-valuetext`. */
+const BUDGET = { nvda: /\b1234 50\b/, voiceover: /\b1 234 50\b/ };
+
+/** #506, where the owner accepted the gap. */
+const STALE_EXPANDED = unsaidBy(
+  'nvda',
+  [say.collapsed],
+  'After Escape NVDA with Firefox says "expanded" for the button and does not always correct it: in 22 of 40 tries it never said "collapsed" (2 of 20 in https://github.com/statebloom/statebloom/actions/runs/52471760973 and 20 of 20 in https://github.com/statebloom/statebloom/actions/runs/52476284221). For a plain HTML popup it never did in 40 of 40. This is an approved gap: https://github.com/statebloom/statebloom/issues/506.',
+  'Firefox'
+);
+const GROUP_OPENS = unsaidBy(
+  'voiceover',
+  [say.expanded],
+  'VoiceOver does not say that Enter opened a group, and does not for a plain <details> either; it says so on coming back to the group.'
+);
+
+/** The focus is on the summary of an open `<details>`. */
+const GROUP_OPEN = `document.activeElement.matches('details[open] > summary')`;
+
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -428,6 +458,39 @@ export const SCENARIOS = {
       page: '/fixture.html?case=context-menu',
     }),
   ],
+  'conflict-notice': [
+    reading('each value is read with whose it is', [read()], {
+      lines: [
+        ['Order steel', 'was changed on the server'],
+        ['Yours', 'Order the steel'],
+        ['On the server', 'Order steel and bolts'],
+        ['Yours', 'March 2, 2026'],
+      ],
+    }),
+    operation('Tab reads each button with the change it belongs to', [tour()], {
+      stops: [
+        ['Keep mine', say.button, 'Order steel'],
+        ['Use theirs', say.button, 'Order steel'],
+      ],
+    }),
+    announcement(
+      'a new conflict is announced',
+      [focus('button|Add a conflict'), press('Enter', LIVE)],
+      { hear: ['conflicts with a newer version'] }
+    ),
+    operation(
+      'settling a conflict moves focus to a neighbour',
+      [focus('button|Use theirs'), press('Enter')],
+      {
+        dom: `document.activeElement !== document.body`,
+      }
+    ),
+    operation(
+      'settling the one in the element keeps focus on the page',
+      [focus('sb-conflict-notice button|Use theirs'), press('Enter')],
+      { dom: `document.activeElement !== document.body` }
+    ),
+  ],
   'data-list': [
     reading('each term is read with its values', [read()], {
       lines: [
@@ -437,7 +500,7 @@ export const SCENARIOS = {
     }),
   ],
   'date-picker': [
-    operation('the trigger reads its label', [focus('[data-dp-trigger]|Start date')], {
+    operation('the trigger reads its label', [focus('[data-date-picker-trigger]|Start date')], {
       hear: ['Start date', say.button],
     }),
     overlay('Enter opens a named dialog on a day', [press('Enter')], {
@@ -466,7 +529,7 @@ export const SCENARIOS = {
     announcement(
       'choosing a range announces it',
       [
-        focus('[data-dp-trigger]|Report period'),
+        focus('[data-date-picker-trigger]|Report period'),
         press('Enter'),
         press('Enter'),
         press('ArrowRight'),
@@ -492,7 +555,7 @@ export const SCENARIOS = {
     overlay(
       'a day outside the allowed dates reads as unavailable',
       [
-        focus('[data-dp-trigger]|Delivery date'),
+        focus('[data-date-picker-trigger]|Delivery date'),
         press('Enter'),
         press('PageDown'),
         press('ArrowDown'),
@@ -667,6 +730,7 @@ export const SCENARIOS = {
         ['Remove Report.pdf', say.button],
         ['Photo', say.invalid, 'photo.png', 'too large'],
         ['Contract', say.invalid, say.required, 'Add the signed contract'],
+        ['Receipt', 'A PDF of up to 1 MB'],
         ['Logo', 'A PNG of up to 1 MB'],
       ],
     }),
@@ -682,6 +746,11 @@ export const SCENARIOS = {
       [focus('button|Remove Report.pdf'), press('Enter')],
       { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
     ),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation('for comparison, plain file inputs with each kind of label', [tour()], {
+      comparison: true,
+      page: '/fixture.html?case=reference-files',
+    }),
   ],
   'app-shell': [
     reading('the landmarks, the links and the current page are read', [read()], {
@@ -708,14 +777,17 @@ export const SCENARIOS = {
         hear: [say.expanded],
       }
     ),
-    overlay('Tab goes into the panel', [press('Tab')], {
-      dom: activeIs('Overview'),
-      hear: ['Overview', say.link],
-    }),
+    ...tabIntoPanel(),
     overlay('Escape closes it and goes back to the button', [escape()], {
       dom: activeIs('Menu'),
-      hear: ['Menu', say.button],
+      hear: ['Menu', say.button, say.collapsed],
     }),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    overlay(
+      'for comparison, a plain popover that Escape closes',
+      [focus('button|Reference popover'), press('Enter'), press('Tab'), escape()],
+      { comparison: true, page: '/fixture.html?case=reference-popover' }
+    ),
   ],
   'side-nav': [
     reading('the list is read with its links, its groups and the current page', [read()], {
@@ -735,9 +807,21 @@ export const SCENARIOS = {
         ['Profile', say.link, say.currentPage],
       ],
     }),
-    operation('Enter opens a group', [focus('summary|Settings'), press('Enter')], {
+    // Long enough after Enter to catch a late phrase.
+    operation('Enter opens a group', [focus('summary|Settings'), press('Enter', LIVE)], {
+      dom: GROUP_OPEN,
       hear: [say.expanded],
+      unsaid: GROUP_OPENS,
     }),
+    operation('coming back to the open group says that it is expanded', reread, {
+      dom: GROUP_OPEN,
+      hear: ['Settings', say.expanded],
+    }),
+    operation(
+      'for comparison, a plain details',
+      [focus('summary|Reference group'), press('Enter', LIVE), ...reread],
+      { comparison: true, page: '/fixture.html?case=reference-details' }
+    ),
   ],
   callout: [
     reading('the tone, the title and the text are read', [read()], {
@@ -771,14 +855,16 @@ export const SCENARIOS = {
     operation('Tab reads each field by name, with its value, and no step button', [tour()], {
       stops: [
         ['Seats', say.spinbutton, '4', 'From 1 to 12'],
-        ['Budget', say.spinbutton, '1,234.50'],
+        ['Budget', say.spinbutton, BUDGET],
         ['Weight', say.spinbutton],
         ['Quantity', say.spinbutton, say.invalid, say.required, 'Enter how many you need'],
       ],
+      never: [say.percentage],
     }),
     operation('Arrow Up says the new number', [focus('input|Seats'), press('ArrowUp')], {
       dom: `document.activeElement.value === '5'`,
       hear: ['5'],
+      never: [say.percentage],
     }),
     announcement(
       'a text that is no number is announced when the field is left',
@@ -786,7 +872,7 @@ export const SCENARIOS = {
       { hear: ['Enter a number'] }
     ),
   ],
-  'input-otp': [
+  'otp-input': [
     operation('Tab reads each code field by its label', [tour()], {
       stops: [
         ['Verification code', say.edit, 'Enter the six digits'],
@@ -1005,6 +1091,11 @@ export const SCENARIOS = {
       [focus('sb-pagination button|Page 7'), press('Enter'), ...reread],
       { dom: stateIs('aria-current', 'page'), hear: [say.currentPage] }
     ),
+    announcement(
+      'the page chosen is announced',
+      [focus('sb-pagination button|Next page'), press('Enter', LIVE)],
+      { fresh: true, hear: ['Page 7 of 12'] }
+    ),
     // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
     operation(
       'for comparison, plain aria-current',
@@ -1023,6 +1114,7 @@ export const SCENARIOS = {
     overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Share'),
       hear: ['Share', say.button, say.collapsed],
+      unsaid: STALE_EXPANDED,
     }),
     overlay(
       'a popover with only text says that it opened',

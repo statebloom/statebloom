@@ -17,6 +17,19 @@ import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 
 const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'form');
 const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'hydration');
+const typesImport = `import type {} from '@statebloom/ui/jsx/solid';
+import type {} from '@statebloom/view/jsx/solid';`;
+const prefixSample = `import type { SolidUiElements } from '@statebloom/ui/jsx/solid';
+
+type Prefixed<Elements, P extends string> = {
+  [Tag in keyof Elements as Tag extends \`sb-\${infer Name}\` ? \`\${P}-\${Name}\` : never]: Elements[Tag];
+};
+
+declare module 'solid-js' {
+  namespace JSX {
+    interface IntrinsicElements extends Prefixed<SolidUiElements, 'acme'> {}
+  }
+}`;
 ---
 <DocsLayout
   title="Coming from Solid"
@@ -131,7 +144,7 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
           ordinary <code>createMemo</code>, with no dedicated loading/error shape at all
           (<code>isPending</code> answers "is a new value on the way," separately). StateBloom has
           no promise-transparent memo, so <code>createAsyncResource</code>'s explicit
-          <code>{'{'} data, loading, error {'}'}</code> signals plus an explicit <code>run()</code>
+          <code>{'{'} status, data, loading, error {'}'}</code> signals plus an explicit <code>run()</code>
           call remain the nearest available primitive either way; it just maps less exactly onto
           Solid 2.0's shape than it did onto 1.x's. StateBloom has no Suspense boundary in either
           case, so the pending state is a plain signal a template branches on.</td>
@@ -175,7 +188,27 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
 
   <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
 
-  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>. TypeScript needs the tags declared in Solid’s <code>JSX</code> namespace, as <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> does.</p>
+  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>.</p>
+
+  <h3 id="jsx-types">Types for the tags</h3>
+
+  <p>
+    Import the JSX types of each package you use, for their types only. They add nothing to the
+    bundle. A wrong option name or type on a tag then fails in <code>tsc</code>, and so does a name
+    Solid would not deliver, such as a bare <code>defaultValue</code>. TypeScript accepts any
+    attribute with a hyphen in JSX, so a misspelled <code>page-cuont</code> passes.
+  </p>
+
+  <CodeBlock lang="ts" code={typesImport} />
+
+  <p>
+    The types cover the default <code>sb-</code> tags. If you register the elements under a prefix
+    of your own (<code>setTagPrefix('acme')</code>), add the tags under that name with this
+    helper. <code>SolidViewElements</code> from <code>@statebloom/view/jsx/solid</code> works the
+    same way.
+  </p>
+
+  <CodeBlock lang="ts" code={prefixSample} />
 
   <CodeBlock lang="tsx" code={formSample} />
 
@@ -232,8 +265,9 @@ const hydrationSample = exampleFromText(sampleSource, 'examples/framework-intero
       <strong><code>&lt;Loading&gt;</code></strong> <em>(Solid 2.0; the migration guide's own
       instruction is "Replace <code>Suspense</code> with <code>Loading</code>")</em>
       <strong>/ <code>&lt;ErrorBoundary&gt;</code>.</strong> Solid's resource system integrates with
-      subtree-level suspense (now <code>Loading</code>) and error boundaries; StateBloom has neither: pending/error state is an explicit signal, and a thrown error surfaces at the point it
-      happened rather than being caught by an ancestor.
+      subtree-level suspense (now <code>Loading</code>) and error boundaries; StateBloom has neither:
+      pending/error state is an explicit signal, and an element contains the error of its own template and
+      shows its <a href="/defining-components/#errors"><code>fallback</code></a>. No ancestor catches it.
     </li>
   </ul>
 

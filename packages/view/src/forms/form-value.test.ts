@@ -7,9 +7,9 @@ import { live } from 'lit-html/directives/live.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
-  applyDefineViewHotUpdate,
-  installDefineViewHotReload,
-  uninstallDefineViewHotReload,
+  applyDefineViewHmrUpdate,
+  installDefineViewHmr,
+  uninstallDefineViewHmr,
 } from '../define-view-hmr.js';
 import { defineView, eventType, type ElementOf } from '../define-view.js';
 import { capture } from '../diagnostics.js';
@@ -18,7 +18,7 @@ import { formValue, type FormField } from './index.js';
 
 afterEach(() => {
   cleanup();
-  uninstallDefineViewHotReload();
+  uninstallDefineViewHmr();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -301,7 +301,7 @@ describe('development', () => {
   });
 
   it('keeps the value over a hot update, and reloads when the option comes or goes', () => {
-    installDefineViewHotReload();
+    installDefineViewHmr();
     const tag = freshTag('hot-field');
     const options = (limit: number) => ({
       tag,
@@ -317,9 +317,9 @@ describe('development', () => {
     });
     const { el } = inForm(new (defineView(options(5)))());
     el.value = 'abc';
-    expect(applyDefineViewHotUpdate(tag, options(2)).kind).toBe('swapped');
+    expect(applyDefineViewHmrUpdate(tag, options(2)).kind).toBe('swapped');
     expect([el.value, inputOf(el).value, el.validity.tooLong]).toEqual(['abc', 'abc', true]);
-    expect(applyDefineViewHotUpdate(tag, { ...view, tag }).kind).toBe('reload');
+    expect(applyDefineViewHmrUpdate(tag, { ...view, tag }).kind).toBe('reload');
   });
 });
 

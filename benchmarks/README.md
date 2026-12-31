@@ -3,8 +3,12 @@
 This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
-that measure real components from an input to the painted result (see "Interactions"). No measured run
-of either kind has been made yet, so there are no results here.
+that measure real components from an input to the painted result (see "Interactions"), and one that
+measures what a list costs per element (see "Element cost"). The only measured run so far is that of the
+element cost (see "First measured run"); there is none of the other benchmarks yet.
+
+How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
+[the agent eval](agents/README.md).
 
 ## What runs
 
@@ -80,13 +84,13 @@ metric and names each operation past the limit.
 Playwright's Chromium. A page in `interactions/src/` shows one scenario at a time, and
 `interactions/driver.mjs` makes the input with the browser's own keyboard, mouse and wheel events.
 
-| Scenario            | What is done                                                                                                                                                                   | What the page has to show at the end                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `filter-grid`       | One more character is typed in a field that filters a grid of 10,000 rows in memory, with `applyTableQuery`.                                                                   | The new text, the number of rows it matches and the first of them.     |
-| `open-dialog`       | A button is clicked that opens a `dialog()` with three fields and two actions.                                                                                                 | The open dialog with its heading and fields, and the focus inside.     |
-| `scroll-rows`       | 30 wheel events scroll a grid of 100,000 rows and 20 columns by 600 rows.                                                                                                      | Row 600 is the first in view.                                          |
-| `write-during-sync` | A button is clicked that renames a note, while a `createStore` store with 1,000 notes takes in 20,000 others.                                                                  | The new title, while the sync is still running.                        |
-| `cold-store`        | A button is clicked that opens the default store of `createStore` in a browser profile without any data: engine, schema, a first snapshot of 100 notes and the query for them. | A store that was created now, 100 notes, and the first of them on top. |
+| Scenario            | What is done                                                                                                                                                                         | What the page has to show at the end                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `filter-grid`       | One more character is typed in a field that filters a grid of 10,000 rows in memory, with `applyTableQuery`.                                                                         | The new text, the number of rows it matches and the first of them.     |
+| `open-dialog`       | A button is clicked that opens an `openDialog()` with three fields and two actions.                                                                                                  | The open dialog with its heading and fields, and the focus inside.     |
+| `scroll-rows`       | 30 wheel events scroll a grid of 100,000 rows and 20 columns by 600 rows.                                                                                                            | Row 600 is the first in view.                                          |
+| `write-during-sync` | A button is clicked that renames a note, while a `createSyncedStore` store with 1,000 notes takes in 20,000 others.                                                                  | The new title, while the sync is still running.                        |
+| `cold-store`        | A button is clicked that opens the default store of `createSyncedStore` in a browser profile without any data: engine, schema, a first snapshot of 100 notes and the query for them. | A store that was created now, 100 notes, and the first of them on top. |
 
 Every play checks its end state twice. Before the input the page must not show it, so that the check
 cannot hold for a scenario that did nothing. After the input it must.
@@ -111,7 +115,7 @@ What they do not measure:
   dialog's, is not included, and neither is the time the screen needs to show the frame.
 - `frame` is about the main thread, which renders the rows. The browser can go on scrolling without it.
 - The sync has no server and no network. The page makes the rows before the click, and the store worker
-  accepts every write at once. `write-during-sync` uses `createStore`, which shows a write when the
+  accepts every write at once. `write-during-sync` uses `createSyncedStore`, which shows a write when the
   worker has stored it, and not `createOptimisticStore`, which shows it before.
 - `cold-store` starts at the click. The page is already loaded, and the worker and the engine's files come
   from this machine.
@@ -127,21 +131,107 @@ same preflight as `pnpm bench` and before a browser starts. It continues after a
 and for each value the CPU rate, the median and the spread.
 
 `pnpm bench:interactions --smoke` plays every scenario once, after one warm-up. It prints whether each
-end state held, and neither prints nor writes a time. CI runs it.
+end state held, and neither prints nor writes a time. Then it proves that it can fail: it plays each scenario
+again on a page with a planted mistake (`interactions/planted.mjs`), such as a filter that filters nothing, and
+requires each to fail with the wrong end state. CI runs it.
 
 **Budgets come before results.** There is no budget yet. Issue #663 has the owner agree on one for each
 scenario before the first measured run is read, so that no budget is fitted to its result. Until then
 nothing here says how fast StateBloom is.
 
+## Element cost
+
+`pnpm bench:element-cost` measures what a list costs per element in Playwright's Chromium, at 100,
+1,000 and 10,000 items. The same texts, one `<span>` per item, are rendered in five ways:
+
+| Variant        | An item is                                               |
+| -------------- | -------------------------------------------------------- |
+| `define-view`  | a `defineView` element, in light DOM                     |
+| `html-element` | a hand-written `HTMLElement`, in light DOM               |
+| `keyed-repeat` | a template function in one `defineView`, `keyedRepeat`   |
+| `lit`          | a `LitElement`, with its default shadow root (Lit 3.2.0) |
+| `react`        | a `memo` component with a `key` (React 19.2.0)           |
+
+Lit and React have the versions of the table above. Lit's `lit-element` and `lit-html` are the ones
+the workspace installs, which `@statebloom/view` renders with too. The three element variants are
+created, given their text and changed through the DOM, one element at a time. The template function and
+React own their list, so a change of one item goes through the list.
+
+```
+pnpm bench:element-cost --smoke     # a list of 100; checks, no number
+pnpm bench:element-cost --measure   # the measured run; ask the owner first
+```
+
+`--smoke` checks the text of every item after mount, update and removal for each variant, and prints
+and writes no number. Then it plays each variant again on a page with a planted mistake
+(`element-cost/planted.mjs`) and requires each to fail. CI runs it.
+
+A measured run has 10 rounds, with the preflight, the order, `--headless`, `--restart` and the
+continuation of the interactions. Each round measures every variant at every count in a browser of its
+own, and writes `benchmarks/results/element-cost-<time>-<sha>.json` with the samples, the settings, the
+environment, per variant, metric and count the median and the spread, and the verdict, which the run
+also prints.
+
+| Metric   | What it is                                                                                |
+| -------- | ----------------------------------------------------------------------------------------- |
+| `mount`  | µs per element to create and connect the list, until it is rendered and laid out          |
+| `update` | µs to change the text of one item, until the page is laid out                             |
+| `remove` | µs per element to remove every item                                                       |
+| `memory` | bytes per element of heap that the mounted list keeps, above what the page held before it |
+
+`memory` is the difference of two readings of Chrome's `Runtime.getHeapUsage` after a garbage
+collection: the JavaScript heap, the heap of the DOM objects and the backing stores. Before the first
+reading the page has mounted and removed a list of the same size twice, and it holds the items' texts
+already. It is idle for 100 ms before each collection and reading. The first pair of readings is thrown
+away, and the second is the value.
+
+What it does not measure:
+
+- Painting, compositing and the style and layout memory of the renderer are in no value.
+- `memory` is not the memory of the process. It is one value per browser, and at 100 elements a
+  difference of a few kilobytes of heap moves it by tens of bytes per element.
+- `update` includes the layout of the whole list, which is the same work in every variant and grows
+  with the number of items.
+- One engine, at the full speed of the machine. Nothing here is known of Firefox or Safari.
+- One `<span>` of text and no attributes, listeners, slots or styles of an element's own. A larger
+  element spreads the fixed cost of an element over more work.
+
+A run passes when at 1,000 and at 10,000 elements the median of `define-view` is at most 1.5 times the
+median of `lit`, for each of `mount`, `remove` and `memory`. `update` and the count of 100 are reported
+and not judged. The rule was fixed before the first measured run (`PASS_RULE` in
+`element-cost/config.mjs`).
+
+### First measured run
+
+2026-12-31, StateBloom 0.1.0 at `c90b52f`, Chromium 159.0.8154.6 (not headless), Apple M4 Max
+(Mac16,9, 16 cores, 64 GiB), macOS 27.3.1. Samples, settings, environment and verdict:
+[`results/element-cost-2026-12-31T1818-c90b52f.json`](results/element-cost-2026-12-31T1818-c90b52f.json).
+
+Medians per element (`update`: per changed item), at 1,000 / 10,000 items:
+
+| Variant        | `mount` µs   | `update` µs | `remove` µs | `memory` bytes |
+| -------------- | ------------ | ----------- | ----------- | -------------- |
+| `define-view`  | 5.17 / 5.99  | 98 / 988    | 1.04 / 1.17 | 3,705 / 5,139  |
+| `html-element` | 3.60 / 5.50  | 105 / 1,200 | 0.23 / 0.27 | 1,722 / 3,756  |
+| `keyed-repeat` | 3.06 / 4.45  | 144 / 1,850 | 0.39 / 0.51 | 1,807 / 3,256  |
+| `lit`          | 5.36 / 7.18  | 96 / 936    | 0.51 / 0.50 | 2,743 / 4,158  |
+| `react`        | 3.25 / 11.96 | 171 / 1,833 | 0.34 / 0.35 | 1,624 / 2,795  |
+
+The run **fails** the rule below on `remove`: `define-view` takes 2.04 and 2.34 times as long as `lit`
+(#1091). `mount` (0.97 and 0.83 times) and `memory` (1.35 and 1.24 times) pass. The target beyond the
+rule is to be at or below Lit: memory is #1092, and `update` at 10,000 items is #1093.
+
 ## Gates
 
-**Counts, on every pull request.** `pnpm check:benchmark-counts` runs the nine operations in
+**Counts, on every pull request.** `pnpm check:bench-counts` runs the nine operations in
 Playwright's Chromium and counts, for each, the DOM calls and document changes, the signal
 recomputations, effect runs and flushes, and the template evaluations. They must equal
 `baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
 Node versions bundle different zlib builds and every byte of a runtime change would otherwise need a
-new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
-that is matched by position in place of `keyedRepeat`.
+new baseline. Each run repeats the counts three times and proves that it can fail, by planting four
+regressions and requiring the counts to show each: a list that is matched by position in place of
+`keyedRepeat`, a row pool that is rebuilt on every scroll, a field that renders twice and a dialog that
+renders its page.
 
 The same command counts a second page (`gate/components-page.ts`) with published components: a table
 of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, the same
@@ -165,11 +255,11 @@ pnpm bench:baseline interactions --from benchmarks/results/interactions-<file>.j
 ```
 
 It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm
-check:benchmark-baselines` fails when a baseline does not match its last record, or when a record that
+check:bench-baselines` fails when a baseline does not match its last record, or when a record that
 `main` already has was edited or removed.
 
 **Published numbers.** A page states a benchmark number only inside a generated region, which
-`scripts/statebloom-guards/benchmark-published.mjs --write` fills from the timing baseline; its header
+`scripts/statebloom-guards/bench-published.mjs --write` fills from the timing baseline; its header
 lists the region names. Each such page also carries the `benchmark.stamp` region with the date,
-the StateBloom version, the Chrome version and the machine. `pnpm check:benchmark-published` fails when a
+the StateBloom version, the Chrome version and the machine. `pnpm check:bench-published` fails when a
 region differs from the baseline, so a new baseline cannot leave an old number behind.

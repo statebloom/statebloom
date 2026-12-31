@@ -2,9 +2,9 @@
 // `ReadonlySignal`/`Signal`/`Computed`-shaped array source into a live, identity-keyed collection
 // where a value change on one key notifies only that key's subscribers, and an insert, removal or
 // reorder notifies only the collection. Built entirely on the public `./signals.js` surface, so it
-// lives in its own sibling module, like `from-object.ts` and `reducer-signal.ts`.
+// lives in its own sibling module, like `from-object.ts`.
 //
-// Do not merge it with `fromObject` (a fixed key set with nothing to dispose) or `vlist-identity.ts`
+// Do not merge it with `fromObject` (a fixed key set with nothing to dispose) or `virtual-list-identity.ts`
 // (rank<->id remapping that holds no signals). `virtual-list.ts` does not use it.
 //
 // TWO NOTIFICATION CHANNELS. One internal signal holds the key array and is written only when the
@@ -17,8 +17,9 @@
 // re-runs, yet `onCleanup()` calls and effects created in `mapper` attach to it, and
 // `ownerDispose()` on removal tears them down. `unowned()` keeps the source-watching effect from
 // owning the key's scope. The bare-signal form creates no owner effect. `dispose()` on the map is
-// explicit; a map created inside a running effect stops syncing when that effect re-runs, unless it
-// was created under `unowned()`.
+// explicit; a map created inside a running effect stops syncing when that effect re-runs, and one created
+// in the `state()` of an element when the element is removed, unless it was created under `unowned()`.
+// Neither releases the scopes of the keys, so call `dispose()` too (`host.addDisposer`) when there is a mapper.
 //
 // Rules:
 //   - `source` is typed `() => readonly T[]`, the narrowest shape its one tracked read needs.
@@ -34,8 +35,7 @@
 //     was. A cleanup that throws strands no other key and is rethrown once the sync or the dispose is
 //     complete (`releaseAll`).
 //
-// No product call site, by intent (the README's "Core by design: `reducerSignal` and `keyedMap`");
-// the gallery's `mountKeyedMap()` makes the channel split observable.
+// No product call site, by intent (the README's "Why `keyedMap` is here").
 //
 // Design decisions and rejected alternatives: packages/view/DESIGN.md, `keyed-map.ts`.
 

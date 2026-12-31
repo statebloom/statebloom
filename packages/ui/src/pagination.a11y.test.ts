@@ -281,14 +281,14 @@ describe('pagination — compact current-page context at narrow container widths
   });
 
   it('the responsive swap is expressed with a container query, not a viewport media query class', () => {
-    // Design policy (guides/design_system_authoring.md §2.4): primitives respond to their
+    // Design policy (guides/design-system-authoring.md §2.4): primitives respond to their
     // own container, not the viewport, so they behave correctly wherever they're placed.
     const el = mount(pagination({ page: 3, pageCount: 10 }));
-    expect(el.className).toContain('@container');
+    expect(el.className).toContain('sb:@container');
     const range = el.querySelector('[data-pagination-range]');
     const compact = el.querySelector('[data-pagination-compact]');
     // `@sb-sm:` is a container variant (the `--container-sb-sm` token), not a viewport breakpoint.
-    expect(range?.className ?? '').toMatch(/(?:^|\s)@sb-sm:list-item(?:\s|$)/);
-    expect(compact?.className ?? '').toMatch(/(?:^|\s)@sb-sm:hidden(?:\s|$)/);
+    expect(range?.className ?? '').toMatch(/(?:^|\s)(?:sb:)?@sb-sm:list-item(?:\s|$)/);
+    expect(compact?.className ?? '').toMatch(/(?:^|\s)(?:sb:)?@sb-sm:hidden(?:\s|$)/);
   });
 });

@@ -63,15 +63,13 @@ describe('registerIcons + icon — directional entries', () => {
     // labelled/sized/escape-hatch configurations, so every bound attribute is covered.
     expect(markup(mount(icon('TestDirectionalBare')))).toBe(
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" class="size-4 stroke-icon" ' +
+        'stroke-linecap="round" stroke-linejoin="round" class="sb:size-4 sb:stroke-icon" ' +
         'aria-hidden="true">\n' +
         '    <path d="m9 18 6-6-6-6"></path>\n  </svg>'
     );
-    expect(
-      markup(mount(icon('TestDirectionalBare', { ariaLabel: 'L', class: 'x', size: 'lg' })))
-    ).toBe(
+    expect(markup(mount(icon('TestDirectionalBare', { label: 'L', class: 'x', size: 'lg' })))).toBe(
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-        'stroke-linecap="round" stroke-linejoin="round" class="size-6 stroke-icon x" role="img" ' +
+        'stroke-linecap="round" stroke-linejoin="round" class="sb:size-6 sb:stroke-icon x" role="img" ' +
         'aria-label="L">\n    <path d="m9 18 6-6-6-6"></path>\n  </svg>'
     );
   });
@@ -99,11 +97,11 @@ describe('registerIcons + icon — directional entries', () => {
     expect(group?.namespaceURI).toBe('http://www.w3.org/2000/svg');
     // Keyed on `dir` ancestors with the LTR island excluded (see icon.ts's module header).
     expect(group?.getAttribute('class')).toBe(
-      'origin-center [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100'
+      'sb:origin-center sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100'
     );
     expect(group?.firstElementChild?.getAttribute('d')).toBe('m12 19-7-7 7-7');
     // The rest of the wrapper matches a bare-fragment entry: same sizing, viewBox, stroke and a11y.
-    expect(el.getAttribute('class')).toBe('size-6 stroke-icon');
+    expect(el.getAttribute('class')).toBe('sb:size-6 sb:stroke-icon');
     expect(el.getAttribute('viewBox')).toBe('0 0 24 24');
     expect(el.getAttribute('aria-hidden')).toBe('true');
   });
@@ -152,17 +150,17 @@ describe('icon — wrapper mechanism (sizing, viewBox, stroke, a11y)', () => {
     expect(el.hasAttribute('aria-label')).toBe(false);
   });
 
-  it('exposes an accessible name when ariaLabel is given (role=img, not hidden)', () => {
+  it('exposes an accessible name when label is given (role=img, not hidden)', () => {
     registerIcons({ TestMechanismLabelled: svg`<path d="M0 0" />` });
-    const el = mount(icon('TestMechanismLabelled', { ariaLabel: 'Widget' }));
+    const el = mount(icon('TestMechanismLabelled', { label: 'Widget' }));
     expect(el.getAttribute('role')).toBe('img');
     expect(el.getAttribute('aria-label')).toBe('Widget');
     expect(el.hasAttribute('aria-hidden')).toBe(false);
   });
 
-  it('treats an empty ariaLabel as decorative (no bogus empty name)', () => {
+  it('treats an empty label as decorative (no bogus empty name)', () => {
     registerIcons({ TestMechanismEmptyLabel: svg`<path d="M0 0" />` });
-    const el = mount(icon('TestMechanismEmptyLabel', { ariaLabel: '' }));
+    const el = mount(icon('TestMechanismEmptyLabel', { label: '' }));
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.hasAttribute('role')).toBe(false);
   });
@@ -170,15 +168,15 @@ describe('icon — wrapper mechanism (sizing, viewBox, stroke, a11y)', () => {
 
 describe('iconClass — spacing-derived sizing and the stroke token', () => {
   it('defaults to sm (size-4)', () => {
-    expect(iconClass()).toBe('size-4 stroke-icon');
+    expect(iconClass()).toBe('sb:size-4 sb:stroke-icon');
   });
 
   it('maps each size step to a size-* utility', () => {
     const cases: ReadonlyArray<[IconSize, string]> = [
-      ['xs', 'size-3 stroke-icon'],
-      ['sm', 'size-4 stroke-icon'],
-      ['md', 'size-5 stroke-icon'],
-      ['lg', 'size-6 stroke-icon'],
+      ['xs', 'sb:size-3 sb:stroke-icon'],
+      ['sm', 'sb:size-4 sb:stroke-icon'],
+      ['md', 'sb:size-5 sb:stroke-icon'],
+      ['lg', 'sb:size-6 sb:stroke-icon'],
     ];
     for (const [size, expected] of cases) {
       expect(iconClass({ size })).toBe(expected);
@@ -187,7 +185,7 @@ describe('iconClass — spacing-derived sizing and the stroke token', () => {
 
   it('appends the escape-hatch class after the size and stroke utilities', () => {
     expect(iconClass({ size: 'lg', class: 'text-accent-strong' })).toBe(
-      'size-6 stroke-icon text-accent-strong'
+      'sb:size-6 sb:stroke-icon text-accent-strong'
     );
   });
 });
