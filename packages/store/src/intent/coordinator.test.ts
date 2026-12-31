@@ -2443,33 +2443,40 @@ describe('an emit whose persistence fails', () => {
     expect(ops).toEqual(['submit:i1']); //
   });
 
-  it('a later replacement of a write whose own insert fails is kept, behind the write the failed one replaced', async () => {
-    const table = failingTable('i2');
-    const c = createWritePathCoordinator<Task, string>({
-      entities: { tasks: 'id' },
-      workspaceId: TEST_WS,
-      persistence: table.persistence,
-      submit: portReturning({ kind: 'reject' }),
-      initial: base(),
-    });
-    await c.emit(spec('i1', A, { status: 'blocked' }, 1));
-    const failed = c.emit(spec('i2', A, { status: 'in_progress' }, 1));
-    const last = c.emit(spec('i3', A, { status: 'done' }, 1)); // replaces i2, not stored yet
-    await expect(failed).rejects.toThrow(/out of memory/);
-    await last;
+  it.each([
+    { failing: ['i2'], left: ['i1:superseded', 'i3:queued'], name: 'is stored', sent: ['i3'] },
+    { failing: ['i2', 'i3'], left: ['i1:queued'], name: 'fails too', sent: ['i1'] },
+  ])(
+    'a write that two emits replaced comes back only when both fail: the second $name',
+    async ({ failing, left, sent }) => {
+      const table = failingTable(...failing);
+      const ops: string[] = [];
+      const c = createWritePathCoordinator<Task, string>({
+        entities: { tasks: 'id' },
+        workspaceId: TEST_WS,
+        persistence: table.persistence,
+        submit: recordingPort(ops, () => ({
+          kind: 'ack',
+          serverRevision: 2,
+          rebaseSiblings: true,
+        })),
+        initial: base(),
+      });
+      await c.emit(spec('i1', A, { status: 'blocked' }, 1));
+      const failed = c.emit(spec('i2', A, { status: 'in_progress' }, 1));
+      const last = c.emit(spec('i3', A, { status: 'done' }, 1)); // replaces i2, not stored yet
+      const outcomes = await Promise.allSettled([failed, last]);
+      expect(outcomes.map((it) => it.status === 'rejected')).toEqual([
+        true,
+        failing.includes('i3'),
+      ]);
 
-    expect(table.rows).toEqual(
-      new Map([
-        ['i1', 'queued'],
-        ['i3', 'queued'],
-      ])
-    );
-    expect(c.snapshot().intents.map((it) => `${it.id}:${it.status}`)).toEqual([
-      'i1:queued',
-      'i3:queued',
-    ]);
-    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'done' } });
-  });
+      expect(c.snapshot().intents.map((it) => `${it.id}:${it.status}`)).toEqual(left);
+      expect([...table.rows].map(([id, status]) => `${id}:${status}`)).toEqual(left);
+      await c.flush();
+      expect(ops).toEqual(sent.map((id) => `submit:${id}`));
+    }
+  );
 
   it('a flush under way while a replacement fails sends the restored write once, and the rows agree', async () => {
     const B = asEntityId('B');

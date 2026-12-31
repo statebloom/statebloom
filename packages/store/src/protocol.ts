@@ -190,7 +190,7 @@ export type StoreEvent = Message &
     // schema (a `ClientSchemaError`, `client-schema-error.ts`), and `'request'` when the
     // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`). It is
     // `'projection'` when an open subscription could not be read again after a change: `context.projection`
-    // names the projection, `requestId` the `subscribe`, and the page keeps the window it has.
+    // names the projection, and the page keeps the window it has. It answers no request, so it names none.
     | {
         context?: Record<string, unknown>;
         kind: 'error';

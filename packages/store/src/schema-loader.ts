@@ -136,19 +136,23 @@ export function buildTableBlocks(guardedSql: string): Map<string, string> {
   return blocks;
 }
 
+/** `sql` without its comments, and each `CREATE TABLE` in it up to its name, also a second one in a block. */
+function readStatements(sql: string) {
+  const statements = sql.split('\n').map(withoutComment).join('\n');
+  return { statements, tables: [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))] };
+}
+
 /** The names of the tables `schema` defines. */
 export function definedTables(schema: ClientSchema): string[] {
-  return [...buildTableBlocks(guardDdl(schema.sql)).keys()];
+  return [...new Set(readStatements(schema.sql).tables.flatMap((it) => storedName(it) ?? []))];
 }
 
 /**
  * Throws `ClientSchemaError` for a schema that declares a table of the library, has a name twice or names an
- * entity table it does not define. Every `CREATE TABLE` counts, also a second one in a block, which
- * `definedTables` does not see.
+ * entity table it does not define.
  */
 function checkSchema(schema: ClientSchema): void {
-  const statements = schema.sql.split('\n').map(withoutComment).join('\n');
-  const matches = [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))];
+  const { statements, tables: matches } = readStatements(schema.sql);
   // A match followed by a dot named the schema, not the table.
   const qualified = matches.find((match) =>
     /^\s*\./.test(match.input.slice(match.index + match[0].length))
@@ -322,7 +326,12 @@ export async function createDeferredIndexes(
  * holds already and that lacks a column of the schema.
  */
 export async function applySchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
-  const deferred = await engine.transaction(async (tx) => {
+  await loadSchema(engine, schema);
+}
+
+/** {@link applySchema}, giving the tables the database has then. */
+export async function loadSchema(engine: PgliteEngine, schema: ClientSchema): Promise<Tables> {
+  const { deferred, tables: loaded } = await engine.transaction(async (tx) => {
     const before = await readTables(tx);
     const indexes = await applyBootSchema(tx, schema);
     const tables = await readTables(tx);
@@ -330,7 +339,8 @@ export async function applySchema(engine: PgliteEngine, schema: ClientSchema): P
       await checkRestored(tx, schema, tables);
     }
     checkEntityColumns(schema, tables);
-    return indexes;
+    return { deferred: indexes, tables };
   });
   await createDeferredIndexes(engine, deferred);
+  return loaded;
 }

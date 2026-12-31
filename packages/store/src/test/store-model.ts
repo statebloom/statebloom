@@ -377,7 +377,11 @@ class Run {
     this.defect = defect;
     const createCore = createStoreCore<Fields, Table>({
       openEngine: () => Promise.resolve(this.faulty()),
-      projections: [...TABLES.map((table) => this.projection(table)), this.capture()],
+      projections: [
+        ...TABLES.map((table) => this.projection(table)),
+        this.capture(),
+        this.writeList(),
+      ],
       retryAttemptCap: 2,
       schema: schemaOf(ids),
       scheduleRetry: (run) => this.due.push(run),
@@ -457,11 +461,28 @@ class Run {
       kind: 'coordinator',
       name: 'coordinator',
       project: (coordinator) => {
+        this.activity += 1;
         this.coordinator = coordinator;
         return { count: 0, rows: [], start: 0 };
       },
       rowEq: () => true,
       tables: [],
+    };
+  }
+
+  /** The writes in the log with their status, as a page that lists the unsent ones shows them. */
+  private writeList(): CoordinatorProjectionDefinition<WritePathCoordinator<Fields, Table>, Shown> {
+    return {
+      kind: 'coordinator',
+      name: 'writes',
+      project: (coordinator) => {
+        this.activity += 1;
+        const { intents } = coordinator.snapshot();
+        const rows = intents.map(({ id, status }) => ({ id, note: null, title: status }));
+        return { count: rows.length, rows, start: 0 };
+      },
+      rowEq: (a, b) => a.id === b.id && a.title === b.title,
+      tables: TABLES,
     };
   }
 
@@ -861,6 +882,8 @@ class Run {
     expectedRevision: number
   ): Promise<boolean> {
     const id = asIntentId(`w${(this.nextId += 1)}`);
+    // Every other integer id is spelled in a way that the id column reads and does not print.
+    const isRespelled = this.ids === 'integer' && this.nextId % 2 === 0;
     const written: Written = { change, entity, id, isSent: false, isStored: false, op };
     this.writes.set(id, written);
     written.isStored = await this.ask({
@@ -868,7 +891,7 @@ class Run {
       spec: {
         auditLabel: `row.${op}`,
         change: { ...change },
-        entityId: this.entityId(entity),
+        entityId: `${isRespelled ? '0' : ''}${this.entityId(entity)}`,
         entityTable: entity.table,
         expectedRevision,
         id,
@@ -1167,6 +1190,11 @@ class Run {
     );
     const { pending } = this.coordinator.syncState();
     differ('the pending writes the page was told of', String(this.pendingAtPage), String(pending));
+    differ(
+      'the list of writes a projection shows and the log',
+      sorted((this.windows.get('writes') ?? []).map((it) => `${it.id} ${it.title}`)),
+      sorted(log.intents.map((it) => `${it.id} ${it.status}`))
+    );
     const lineOf = ({ id, note, title }: Shown): string => JSON.stringify([id, title, note]);
     for (const table of TABLES) {
       const projected: Shown[] = [];
@@ -1195,7 +1223,7 @@ class Run {
   private async boot(): Promise<void> {
     const workspaceId = asWorkspaceId(WORKSPACE);
     await this.ask({ kind: 'boot', userId: 'user-a', workspaceId });
-    for (const projection of ['coordinator', ...TABLES]) {
+    for (const projection of ['coordinator', 'writes', ...TABLES]) {
       await this.ask({ kind: 'subscribe', params: {}, projection, subscriptionId: projection });
     }
     await this.ask({ kind: 'subscribeSyncState', subscriptionId: 'state' });

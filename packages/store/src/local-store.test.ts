@@ -13,7 +13,7 @@
 // It stays `@statebloom/view`-free on purpose (a trivial structural signal fake stands in for the
 // runtime's `signal`), matching the store's own signal-library-agnostic design.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createLocalStore,
@@ -673,6 +673,21 @@ describe('the live log lets go of settled intents', () => {
     store.update(DOC, { title: 'first' });
     expect(seen.at(-1)).toBe(store.log);
     expect(seen.at(-1)?.intents).toHaveLength(2);
+  });
+
+  it('a listener that throws is reported, and costs neither the write nor the next listener', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mistake = new Error('a mistake in the application');
+    const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
+    store.subscribe(() => {
+      throw mistake;
+    });
+    const seen: IntentLog<Doc>[] = [];
+    store.subscribe((log) => seen.push(log));
+    const id = store.update(DOC, { title: 'first' });
+    expect(seen.map((log) => log.intents.map((it) => it.id))).toEqual([[id]]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith('[store] a listener failed:', mistake);
+    logged.mockRestore();
   });
 
   it('without reentrancy each listener is called once per write', () => {

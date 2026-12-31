@@ -238,6 +238,20 @@ describe('the ids of a write', () => {
     expect(stored.rows).toEqual([{ entity_id: t.synced }, { entity_id: t.stored }]);
   });
 
+  it('integer: names the same row in memory as in the query, however the number is spelled', async () => {
+    const { coordinator, engine } = await store('integer');
+    await engine.exec("INSERT INTO items (id, title) VALUES (8, 'synced');");
+    await coordinator.applySync('items', asEntityId('8'), { title: 'synced' }, 1);
+    await coordinator.emit(write(1, '08', 1));
+    expect(await shown(engine)).toEqual([{ id: 8, title: 'edit 1' }]);
+    for (const id of ['8', '08', '+8']) {
+      expect(coordinator.project('items', asEntityId(id))?.value.title, id).toBe('edit 1');
+    }
+    await expect(coordinator.emit(write(2, '08', 0))).rejects.toThrow(
+      'a create of a row that exists'
+    );
+  });
+
   it.each([
     ['uuid', 'not-a-uuid'],
     ['integer', '1.5'],

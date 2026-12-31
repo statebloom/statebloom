@@ -2,6 +2,7 @@
 // JSON, so it must read back from JSON as the value the log holds.
 
 import type { EntityId } from '@statebloom/core';
+import { isPlainObject } from '../plain-object.js';
 
 /** Thrown inside {@link copy}; {@link jsonChange} names the field. */
 const UNSTORABLE = Symbol('unstorable');
@@ -28,14 +29,12 @@ function copy(value: unknown, ancestors: Set<object>): unknown {
 }
 
 /**
- * A plain object, of this realm or another, has no prototype above `Object.prototype`; a `Map`, a
- * `Date` or a class instance does. JSON drops symbol keys, which matters only for an enumerable
+ * A plain object whose keys JSON writes. It drops symbol keys, which matters only for an enumerable
  * one: a store proxy (Solid's, for one) keeps non-enumerable ones on the objects it wraps.
  */
 function isRecord(value: object): boolean {
-  const prototype = Object.getPrototypeOf(value) as object | null;
   return (
-    (prototype === null || Object.getPrototypeOf(prototype) === null) &&
+    isPlainObject(value) &&
     !Object.getOwnPropertySymbols(value).some((key) =>
       Object.prototype.propertyIsEnumerable.call(value, key)
     )

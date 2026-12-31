@@ -185,4 +185,17 @@ describe('the log over several entities', () => {
     expect(() => store.update(asEntityId('doc-2'), { title: 'b' }, { id })).toThrow(/already/);
     expect(titles(store)).toEqual(['doc-1:a']);
   });
+
+  it('refuses the id of a write that has settled, whose step the history keeps', () => {
+    const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
+    const doc = asEntityId('doc-1');
+    const id = asIntentId('same');
+    store.update(doc, { title: 'a' }, { id });
+    store.applyServerResult(id, { kind: 'ack', serverRevision: 1, rebaseSiblings: true });
+    expect(store.log.intents).toEqual([]);
+
+    expect(() => store.update(doc, { title: 'b' }, { id })).toThrow(/already/);
+    expect(store.projectionAt(doc, 1)?.value.title).toBe('a');
+    expect(store.stepCount()).toBe(1);
+  });
 });

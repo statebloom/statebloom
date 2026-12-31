@@ -103,6 +103,20 @@ describe('asking before the page unloads', () => {
     expect(asks()).toBe(true);
   });
 
+  it('no longer asks when a listener of the application hears that nothing is pending', async () => {
+    const opened = await boot();
+    const asked: boolean[] = [];
+    opened.subscribeSyncState(({ pending }) => {
+      if (pending === 0) asked.push(asks()); // it leaves the page now
+    });
+    void write(opened);
+    answer({ kind: 'emitted', intentId: 'w-1' });
+    tellPending(1);
+    expect(asks()).toBe(true);
+    tellPending(0);
+    expect(asked).toEqual([false]);
+  });
+
   it('asks the worker for the sync state once, however many writes there are', async () => {
     const opened = await boot();
     for (const id of ['w-1', 'w-2', 'w-3']) void write(opened, id);

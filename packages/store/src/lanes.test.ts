@@ -114,6 +114,22 @@ describe('the lanes', () => {
     ]);
   });
 
+  it('let a user step in that arrives while several sync steps wait', async () => {
+    const lanes = createLanes();
+    const ran: string[] = [];
+    const named = (name: string, lane: Lane): Step => ({
+      lane,
+      async run() {
+        ran.push(name); // as a batch over an engine in memory, it never leaves the microtask queue
+        await turns(3);
+      },
+    });
+    setImmediate(() => lanes.add(named('write', 'user')));
+    for (let n = 1; n <= 20; n += 1) lanes.add(named(`batch ${n}`, 'sync'));
+    await expect.poll(() => ran.length).toBe(21);
+    expect(ran.at(-1)).toBe('batch 20');
+  });
+
   it(`run one chunk after ${USER_REQUESTS_PER_CHUNK} user steps, however many wait`, async () => {
     const users = USER_REQUESTS_PER_CHUNK * 10;
     const log = await trace([

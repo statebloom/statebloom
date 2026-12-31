@@ -457,7 +457,9 @@ describe('bootCoordinator', () => {
   /** An engine that stores nothing, and tells the boot that it has the table of `SCHEMA`. */
   function hollowEngine(): PgliteEngine {
     const query = async <Row>(sql: string) => ({
-      rows: (sql.includes('FROM pg_class') ? [{ columns: ['id'], name: 'tasks' }] : []) as Row[],
+      rows: (sql.includes('FROM pg_class')
+        ? [{ columns: ['id'], integers: [], name: 'tasks' }]
+        : []) as Row[],
     });
     return {
       close: async () => {},

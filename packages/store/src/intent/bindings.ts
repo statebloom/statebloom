@@ -32,7 +32,7 @@ import {
 import { arrivalOf } from '../sync/batch-arrival.js';
 import { createLog, type SeedRows, type ServerResult, type SyncBaseEntry } from './machine.js';
 import {
-  createWritePathCoordinator,
+  buildCoordinator,
   DEFAULT_RETRY_AFTER_MS,
   findInternals,
   type CoordinatorOptions,
@@ -41,8 +41,8 @@ import {
   type WritePathCoordinator,
 } from './coordinator.js';
 import { ClientSchemaError } from '../client-schema-error.js';
-import { applySchema, type ClientSchema } from '../schema-loader.js';
-import { idKey } from '../id-key.js';
+import { entityIdColumn, loadSchema, type ClientSchema } from '../schema-loader.js';
+import { idKey, integerId } from '../id-key.js';
 import { createPgliteIntentPersistence } from './store.js';
 import { INTENTS_TABLE } from './table.js';
 
@@ -710,13 +710,16 @@ export interface BootCoordinatorOptions<
  * `ClientSchemaError` when `engine` holds writes already, in `statebloom_intents`: the overlay would show them, and
  * the coordinator would never send them. They are neither loaded nor deleted.
  *
+ * An id of a table whose id column is an integer is the number it spells, for `emit` and for `project`: the
+ * column prints a row written to `08` as `8`.
+ *
  * `Table` is the tables the coordinator's `emit` takes: the names in the schema's `entities`, unless given.
  */
 export async function bootCoordinator<V extends object, Table extends string = never>(
   options: BootCoordinatorOptions<V, Table>
 ): Promise<WritePathCoordinator<V, Table>> {
   const { base, engine, schema, ...rest } = options;
-  await applySchema(engine, schema);
+  const loaded = await loadSchema(engine, schema);
   const { rows } = await engine.query(`SELECT id FROM ${INTENTS_TABLE} LIMIT 1`);
   if (rows.length > 0) {
     throw new ClientSchemaError(
@@ -725,10 +728,19 @@ export async function bootCoordinator<V extends object, Table extends string = n
     );
   }
   const { entities } = schema;
-  return createWritePathCoordinator<V, Table>({
-    ...rest,
-    entities,
-    initial: createLog<V>(base),
-    persistence: createPgliteIntentPersistence<V>(engine, options.workspaceId, entities),
-  });
+  const numbered = new Set(
+    Object.keys(entities).filter((table) => {
+      const idColumn = entityIdColumn(entities, table);
+      return idColumn !== undefined && loaded.get(table)?.integers.includes(idColumn) === true;
+    })
+  );
+  return buildCoordinator<V, Table>(
+    {
+      ...rest,
+      entities,
+      initial: createLog<V>(base),
+      persistence: createPgliteIntentPersistence<V>(engine, options.workspaceId, entities),
+    },
+    (table, id) => (numbered.has(table) ? (integerId(id) as EntityId) : id)
+  );
 }

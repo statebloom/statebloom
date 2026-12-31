@@ -83,6 +83,23 @@ describe.each([
     await t.store.dispose();
   });
 
+  it('emit rejects a class instance at any depth, which would arrive as a plain object', async () => {
+    const t = await boot(traced);
+    const price = new (class Money {
+      readonly cents = 150;
+    })();
+    const error: unknown = await t.store
+      .emit({ ...spec, change: { items: [{ price }] } })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      cause: expect.any(TypeError),
+      failure: 'not-stored',
+      intentId: 'i1',
+    });
+    expect(t.posted.filter((req) => req.kind === 'emit')).toEqual([]);
+    await t.store.dispose();
+  });
+
   it('inspect rejects, and the calls around it get their own snapshots', async () => {
     const t = await boot(traced);
     const first = t.store.inspect();

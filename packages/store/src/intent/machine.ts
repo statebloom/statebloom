@@ -321,10 +321,7 @@ export function appendIntent<V extends object>(
       `intent for ${spec.entityId} is a create of a row that exists: make it an update`
     );
   }
-  const supersededIds = new Set(supersededBy(log, key, spec.op, spec.change));
-  const intents = log.intents.map((it) =>
-    supersededIds.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
-  );
+  const { intents } = supersede(log, new Set(supersededBy(log, key, spec.op, spec.change)));
   const expectedRevision = rebaseOnOwnConfirmed(log, key, spec.expectedRevision);
   const newestAt = log.intents.reduce(
     (max, it) => Math.max(max, it.createdAt),
@@ -342,6 +339,21 @@ export function appendIntent<V extends object>(
     createdAt: Math.max(spec.createdAt, newestAt + 1),
   });
   return { ...log, intents: [...intents, created] };
+}
+
+/**
+ * Mark the writes `ids`, which {@link supersededBy} selected, as replaced by a later one. Internal to the
+ * kernel, for `appendIntent` and the coordinator.
+ */
+export function supersede<V extends object>(
+  log: IntentLog<V>,
+  ids: ReadonlySet<IntentId>
+): IntentLog<V> {
+  if (ids.size === 0) return log;
+  const intents = log.intents.map((it) =>
+    ids.has(it.id) ? Object.freeze({ ...it, status: 'superseded' as const }) : it
+  );
+  return { ...log, intents };
 }
 
 /**

@@ -11,6 +11,7 @@ import {
 import { createLog, type ServerResult } from './machine.js';
 
 interface Task {
+  note?: string;
   title: string;
 }
 
@@ -328,6 +329,23 @@ describe('an attempt whose flush ends after a later attempt', () => {
   });
 });
 
+describe('a write that two overlapping flushes come to', () => {
+  it('is sent once by the flush that settles the write before it, also when that attempt fails', async () => {
+    const first = Promise.withResolvers<Answer>();
+    const { c, edit, sentNow } = setup(['a'], (id) => {
+      if (id === 'a') return first.promise;
+      throw new TypeError('Failed to fetch');
+    });
+    await edit('a');
+    await c.emit({ ...editOf('a note'), change: { note: 'x' }, entityId: asEntityId('a') });
+    const flushing = c.flush();
+    await c.flush(); // holds the note behind the write on the wire, which releases it to the first flush
+    first.resolve(ACK);
+    await flushing;
+    expect(sentNow()).toEqual(['a', 'a note']);
+  });
+});
+
 describe('a write that is listed as retrying', () => {
   const reset = (): never => {
     throw new TypeError('Failed to fetch');
@@ -457,6 +475,38 @@ describe('a submit that never settles', () => {
     expect(signals.map((it) => it?.aborted)).toEqual([true, false, false]);
   });
 
+  it('is sent again after the deadline when the application flushed meanwhile, on reconnect', async () => {
+    const { c, edit, sent } = setup(
+      ['a'],
+      (_id, attempt) => (attempt === 1 ? Promise.withResolvers<Answer>().promise : ACK),
+      { submitTimeoutMs: 5000 }
+    );
+    await edit('a');
+    const flushing = c.flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    await c.flush(); // finds nothing to send: the write is on the wire
+    await vi.advanceTimersByTimeAsync(4000);
+    await flushing;
+    expect(sent).toEqual([
+      { at: 0, id: 'a' },
+      { at: 5000, id: 'a' },
+    ]);
+    expect(statuses(c)).toEqual(['confirmed']);
+  });
+
+  it('is sent once more for such a flush, and not without end', async () => {
+    const { c, edit, sent } = setup(['a'], () => Promise.withResolvers<Answer>().promise, {
+      submitTimeoutMs: 5000,
+    });
+    await edit('a');
+    void c.flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    await c.flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent.map((it) => it.at)).toEqual([0, 5000]);
+    expect(statuses(c)).toEqual(['queued']);
+  });
+
   it('changes nothing with an answer after the deadline, and the replay settles the write once', async () => {
     const late = Promise.withResolvers<Answer>();
     const replay = Promise.withResolvers<Answer>();
@@ -546,6 +596,36 @@ describe('a rate limit', () => {
 
     expect(statuses(c)).toEqual(ids.map(() => 'confirmed'));
     expect(c.listRejects()).toEqual([]);
+  });
+
+  it('holds back a write whose turn had come in another flush when the answer arrived', async () => {
+    const claimed = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<Answer>();
+    const { c, edit, sentNow } = setup(
+      ['a', 'b'],
+      (id, attempt) => (id === 'a' && attempt === 1 ? answer.promise : ACK),
+      {
+        persistence: {
+          async write([change]) {
+            const isClaim = change?.op === 'update' && change.set.status === 'pending';
+            if (isClaim && change.ids.includes(asIntentId('b'))) await claimed.promise;
+          },
+        },
+      }
+    );
+    await edit('a', 'b');
+    const flushes = [c.flush(), c.flush()]; // the first sends a, and the second takes b
+    await vi.advanceTimersByTimeAsync(0);
+    answer.resolve(limited);
+    await flushes[0];
+    claimed.resolve();
+    await flushes[1];
+    expect(sentNow()).toEqual(['a']);
+    expect(statuses(c)).toEqual(['queued', 'queued']);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sentNow()).toEqual(['a', 'b']);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
   });
 
   it('holds back the writes whose own delay ends sooner', async () => {
