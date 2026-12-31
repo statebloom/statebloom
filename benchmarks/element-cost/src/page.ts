@@ -6,9 +6,9 @@ import { variants, type Item } from './variants.js';
 const container = document.querySelector('main') as HTMLElement;
 container.className = 'items';
 const name = new URLSearchParams(location.search).get('variant') as string;
-const create = variants[name];
-if (!create) throw new Error(`no variant ${name}`);
-const variant = create(container);
+// An own property only: `?variant=constructor` would otherwise call an inherited method.
+if (!Object.hasOwn(variants, name)) throw new Error(`no variant ${name}`);
+const variant = (variants[name] as (typeof variants)[string])(container);
 
 const itemsOf = (count: number): Item[] =>
   Array.from({ length: count }, (_, id) => ({ id, label: `Item ${id}` }));
