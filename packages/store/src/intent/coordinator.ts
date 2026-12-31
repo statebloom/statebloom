@@ -706,8 +706,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
     let above = parent === key ? undefined : parent;
     while (above !== undefined && above !== key && !seen.has(above)) {
       seen.add(above);
-      const log = state.of(above);
-      const insert = log.intents.find((it) => isUnackedInsert(log, it));
+      const insert = state.of(above).intents.find(isUnackedInsert);
       above = insert && parentOf(insert);
     }
     return above === key;
@@ -1019,7 +1018,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
       const key = entityKey(answering);
       const before = state.of(key);
       // Only the refusal of an insert reaches the writes of other entities.
-      const isInsert = answer.kind !== 'ack' && isUnackedInsert(before, answering);
+      const isInsert = answer.kind !== 'ack' && isUnackedInsert(answering);
       const namesRevoked =
         answer.kind === 'conflict' &&
         revokedSinceSent
@@ -1178,7 +1177,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
     for (const prior of own.intents) {
       if (prior.id === it.id) return false;
       if (prior.status !== 'queued') continue;
-      if (prior.op === 'create' || awaitsAnswer(prior) || !isUnackedInsert(own, it)) return true;
+      if (prior.op === 'create' || awaitsAnswer(prior) || !isUnackedInsert(it)) return true;
     }
     return false;
   }
@@ -1208,8 +1207,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
     }
     const parentKey = parentOf(it);
     if (parentKey === undefined || parentKey === key) return undefined;
-    const parent = state.of(parentKey);
-    return parent.intents.some((write) => isUnackedInsert(parent, write)) ? parentKey : undefined;
+    return state.of(parentKey).intents.some(isUnackedInsert) ? parentKey : undefined;
   }
 
   // The last failed attempt at each write whose flush has not ended.
@@ -1399,8 +1397,8 @@ export function buildCoordinator<V extends object, Table extends string = never>
       await commit(
         'claim',
         () => {
-          // A step ahead of this one may have refused the write with its parent, revoked it, or left it
-          // waiting for a parent whose row has gone.
+          // A step ahead of this one may have refused the write with its parent or revoked it, and since
+          // the flush took it a create it has to wait for may have been made.
           if (state.get(it.id)?.status !== 'queued' || heldBehind(it) !== undefined) {
             unclaim();
             return undefined;

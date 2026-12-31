@@ -201,4 +201,100 @@ export const CORPUS: ReadonlyArray<Sequence & { readonly issue: number }> = [
     ids: 'integer',
     issue: 1069,
   },
+  // Another client made a task with the id of the page's unsent create, and its comment arrived first. The
+  // revocation took the create for the task's, and left the comment.
+  {
+    actions: [
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'create',
+        pick: 0,
+        table: 'tasks',
+      },
+      {
+        foreign: 'claim',
+        isRepeated: false,
+        isSplit: false,
+        kind: 'sync',
+        pick: 1,
+        table: 'comments',
+        what: 'changes',
+      },
+      { kind: 'revoke', scope: 2 },
+    ],
+    ids: 'integer',
+    issue: 1114,
+  },
+  // Another client made a task with the id of the page's unsent create, and its row arrived. The server refused
+  // the create, and the page's edit of it overwrote that row.
+  {
+    actions: [
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'create',
+        pick: 0,
+        table: 'tasks',
+      },
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'update',
+        pick: -1,
+        table: 'tasks',
+      },
+      {
+        foreign: 'claim',
+        isRepeated: false,
+        isSplit: false,
+        kind: 'sync',
+        pick: -1,
+        table: 'tasks',
+        what: 'changes',
+      },
+    ],
+    ids: 'integer',
+    issue: 1115,
+  },
+  // The same with a delete, which took that row away.
+  {
+    actions: [
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'create',
+        pick: 0,
+        table: 'tasks',
+      },
+      {
+        field: 'title',
+        isSent: false,
+        isStale: false,
+        kind: 'write',
+        op: 'delete',
+        pick: -1,
+        table: 'tasks',
+      },
+      {
+        foreign: 'claim',
+        isRepeated: false,
+        isSplit: false,
+        kind: 'sync',
+        pick: -1,
+        table: 'tasks',
+        what: 'changes',
+      },
+    ],
+    ids: 'integer',
+    issue: 1115,
+  },
 ];

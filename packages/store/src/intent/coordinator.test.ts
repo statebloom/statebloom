@@ -1873,7 +1873,7 @@ describe('a sync that lands while the refusal of a create is being stored', () =
   it.each([
     { name: 'delivers its row', before: [], during: [{ revision: 1, value: { status: 'x' } }] },
     { name: 'deletes its row', before: [{ revision: 1, value: { status: 'x' } }], during: [] },
-  ])('$name: memory refuses exactly the writes the store did', async ({ before, during }) => {
+  ])('$name: memory and the store refuse the edit with it', async ({ before, during }) => {
     const { ops, persistence } = fakePersistence();
     const row = (rows: ReadonlyArray<{ revision: number; value: Task }>) =>
       rows.length === 0
@@ -1907,9 +1907,8 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     await flushed;
     await synced;
 
-    const refusedInStore = ops.some((op) => op.endsWith(':refuses edit'));
-    expect(refusedInStore).toBe(before.length === 0);
-    expect(statusOf(c, asIntentId('edit'))).toBe(refusedInStore ? 'rejected' : 'queued');
+    expect(ops.filter((op) => op.endsWith(':refuses edit'))).toHaveLength(1);
+    expect(statusOf(c, asIntentId('edit'))).toBe('rejected');
   });
 });
 

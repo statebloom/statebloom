@@ -90,12 +90,11 @@ const statuses = (c: WritePathCoordinator<Row>) =>
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-// Whether the parent is there is read when a flush takes the write, and again when the claim has its turn
-// behind the steps ahead of it.
-describe('a write whose parent goes while its claim waits', () => {
+// The row in the feed does not say that the server accepted the create: another client may have made it.
+describe('a write whose parent has a row while its create has no answer', () => {
   /**
    * The answer to the create of task 1 was lost, and the feed has its row. One flush repeats the create.
-   * Another one takes the comment on the task while the feed's delete of the row is being stored.
+   * Another one reaches the comment on the task while the feed's delete of the row is being stored.
    */
   async function claimDuringDelete(onDelete: (answerTask: (answer: Answer) => void) => void) {
     const repeated = Promise.withResolvers<Answer>();
@@ -293,6 +292,38 @@ describe('a parent the server refuses', () => {
       'tasks 1',
       ...under,
     ]);
+  });
+
+  // Another client made a task with the same id, and the feed has its row at the revision the edits expect.
+  it('takes them down too when the row of another client has its id, and sends none to that row', async () => {
+    const { c, sent } = setup((id) => (id === 'tasks 1' ? REFUSED : CREATED));
+    await c.emit(create('tasks', '1'));
+    await c.emit(edit('task edit', 'tasks', '1', { title: 'mine' }));
+    await c.applySync('tasks', asEntityId('1'), { title: 'theirs' }, 1);
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    await c.emit({ ...edit('task delete', 'tasks', '1', {}), op: 'delete' });
+    await c.flush();
+    await c.flush();
+
+    expect(sent).toEqual(['tasks 1']);
+    expect(c.listRejects().map((it) => [it.intentId, it.reason])).toEqual([
+      ['tasks 1', 'refused'],
+      ['task edit', 'refused'],
+      ['comments 1', 'refused'],
+      ['task delete', 'refused'],
+    ]);
+    expect(c.project('tasks', asEntityId('1'))?.value).toEqual({ title: 'theirs' });
+  });
+
+  it('takes down an edit made on the create it replaced', async () => {
+    const { c, sent } = setup(() => REFUSED);
+    await c.emit(create('tasks', '1'));
+    await c.emit(edit('task edit', 'tasks', '1', { parent_id: 'old' }));
+    await c.emit({ ...create('tasks', '1'), id: asIntentId('again') });
+    await c.applySync('tasks', asEntityId('1'), { title: 'theirs' }, 1);
+    await c.flush();
+    expect(sent).toEqual(['again']);
+    expect(statuses(c)).toEqual({ again: 'rejected', 'task edit': 'rejected' });
   });
 
   it('frees what waited behind a write it takes down, in the same flush', async () => {

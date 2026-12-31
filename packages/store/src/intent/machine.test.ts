@@ -1591,10 +1591,21 @@ describe('writes behind an unacknowledged insert', () => {
     expect(findIntent(log, U1)?.expectedRevision).toBe(3);
   });
 
-  it('does not hold writes to an entity whose base has synced', () => {
+  it('holds them and keeps the insert when a row has synced, which another client may have made', () => {
     let log = update(insert(createLog<Task>()), U1, 'in_progress', 2);
-    log = syncBase(log, 'tasks', A, { status: 'todo' }, 1);
-    expect(awaitsInsert(log, U1)).toBe(false);
+    log = syncBase(log, 'tasks', A, { status: 'theirs' }, 1);
+    expect(awaitsInsert(log, U1)).toBe(true);
+    // It writes every key the insert does.
+    log = update(log, U2, 'done', 3);
+    expect(statusOf(log, INSERT)).toBe('queued');
+
+    log = applyServerResult(submit(log, INSERT), INSERT, { kind: 'reject' });
+    expect(log.rejects.map((r) => r.intentId)).toEqual([INSERT, U2]);
+    expect(project(log, 'tasks', A)).toEqual({
+      optimistic: false,
+      revision: 1,
+      value: { status: 'theirs' },
+    });
   });
 
   it('a rejected insert rejects the updates held behind it, each recorded as a reject', () => {

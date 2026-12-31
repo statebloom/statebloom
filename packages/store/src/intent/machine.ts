@@ -181,21 +181,13 @@ const BASELESS_REVISION = 0;
 const FIRST_STORED_REVISION = 1;
 
 /**
- * An insert the server has not acknowledged yet: a `create` that is still queued or in flight, for an
- * entity with no synced base.
- * Until it confirms, the entity does not exist on the server, so a later write to it has nothing
- * to land on: it must neither replace the insert nor be sent ahead of it (see `supersededBy`,
- * `awaitsInsert`).
+ * An insert the server has not acknowledged yet: a `create` that is still queued or in flight.
+ * Until it confirms, a later write to the entity has no row of this client to land on: it must neither
+ * replace the insert nor be sent ahead of it (see `supersededBy`, `awaitsInsert`). A synced row changes
+ * nothing: it may be one that another client made with the same id, and only the server's answer tells.
  */
-export function isUnackedInsert<V extends object>(
-  log: IntentLog<V>,
-  it: Intent<Partial<V>>
-): boolean {
-  return (
-    it.op === 'create' &&
-    (it.status === 'queued' || it.status === 'pending') &&
-    !log.base.has(entityKey(it))
-  );
+export function isUnackedInsert(it: Intent<unknown>): boolean {
+  return it.op === 'create' && (it.status === 'queued' || it.status === 'pending');
 }
 
 /**
@@ -241,7 +233,7 @@ export function supersededBy<V extends object>(
         entityKey(it) === key &&
         it.status === 'queued' &&
         !sentIntents.has(it) &&
-        (replacesInsert || !isUnackedInsert(log, it)) &&
+        (replacesInsert || !isUnackedInsert(it)) &&
         overwrites(it)
     )
     .map((it) => it.id);
@@ -263,7 +255,7 @@ export function awaitsInsert<V extends object>(log: IntentLog<V>, intentId: Inte
   // One the submit port was handed goes first, as it did then: the later insert waits for its answer.
   const isFirst = target.op === 'create' || sentIntents.has(target);
   return (isFirst ? log.intents.slice(0, index) : log.intents).some(
-    (it) => entityKey(it) === key && isUnackedInsert(log, it)
+    (it) => entityKey(it) === key && isUnackedInsert(it)
   );
 }
 
@@ -413,17 +405,29 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
   });
 }
 
-/** The writes to `intent`'s entity made after it, in log order. */
-function writesAfter<V extends object>(
+/**
+ * Whether `it`, the write at `index` to the entity of the insert at `inserted`, needs the row of that insert:
+ * one made after it, and an edit made on an insert it has replaced (see `supersededBy`), which expects the
+ * revision `project` reports for an insert. An edit at a later revision was made on a row the server had.
+ */
+function isOnInsert(it: Intent<unknown>, index: number, inserted: number): boolean {
+  return index > inserted || (it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION);
+}
+
+/** The writes to `insert`'s entity that need its row, in log order. */
+function writesOn<V extends object>(
   log: IntentLog<V>,
-  intent: Intent<Partial<V>>
+  insert: Intent<Partial<V>>
 ): ReadonlyArray<Intent<Partial<V>>> {
-  const key = entityKey(intent);
-  return log.intents.slice(log.intents.indexOf(intent) + 1).filter((it) => entityKey(it) === key);
+  const key = entityKey(insert);
+  const inserted = log.intents.indexOf(insert);
+  return log.intents.filter(
+    (it, index) => it !== insert && entityKey(it) === key && isOnInsert(it, index, inserted)
+  );
 }
 
 /**
- * The writes that need the row `insert` creates, in log order: those made to its entity after it, those
+ * The writes that need the row `insert` creates, in log order: those to its entity (`isOnInsert`), those
  * that name it as their parent (`parentOf` gives the `rowKey` of a write's parent), and, where one of
  * these is itself a queued insert, those that need its row in turn. If the server refuses `insert`, an
  * insert it has not acknowledged, that row never exists, so none of them may be sent. For the
@@ -434,7 +438,7 @@ export function insertDependents<V extends object>(
   insert: Intent<Partial<V>>,
   parentOf: (it: Intent<Partial<V>>) => string | undefined
 ): ReadonlyArray<Intent<Partial<V>>> {
-  // Each missing row with the place of its insert: a write to it from before the insert is no dependent.
+  // Each missing row with the place of its insert.
   const missing = new Map([[entityKey(insert), log.intents.indexOf(insert)]]);
   const dependents = new Set<Intent<Partial<V>>>();
   let known: number;
@@ -446,13 +450,13 @@ export function insertDependents<V extends object>(
       const parent = parentOf(it);
       const inserted = missing.get(key);
       if (
-        (inserted === undefined || index < inserted) &&
+        (inserted === undefined || !isOnInsert(it, index, inserted)) &&
         (parent === undefined || parent === key || !missing.has(parent))
       ) {
         continue;
       }
       dependents.add(it);
-      if (inserted === undefined && it.status === 'queued' && isUnackedInsert(log, it)) {
+      if (inserted === undefined && it.status === 'queued' && isUnackedInsert(it)) {
         missing.set(key, index);
       }
     }
@@ -487,12 +491,12 @@ export function abandonIntent<V extends object>(
  * rejection.
  *
  * An insert the server refuses (reject or conflict) takes the writes queued behind it down with
- * it: the entity was never created, so each of them would only PATCH a missing row. Each ends
+ * it: the entity was never created, so each of them would only PATCH a missing row, or one that another
+ * client made with the same id. Each ends
  * `rejected` with its own IntentReject, so the revert is shown, never silent. `dependentsOf` gives the
  * writes that need the row of a refused intent, of which the queued ones go. A caller passes it when
- * other entities have some (`insertDependents`), or when it has already stored the verdict, since the
- * entity's row may have synced or gone since. Without it they are read from the log: the later writes
- * to the entity of an unacknowledged insert.
+ * other entities have some (`insertDependents`), or when it has already stored the verdict. Without it they
+ * are read from the log: the writes to the entity of an unacknowledged insert that were made on it.
  *
  * `isWaiting` says which writes an ack may rebase (see `rebaseOnAck`): the queued ones, and for the
  * coordinator also those it may have to queue again.
@@ -508,7 +512,7 @@ export function applyServerResult<V extends object>(
     log: IntentLog<V>,
     refused: Intent<Partial<V>>
   ) => ReadonlyArray<Intent<Partial<V>>> = (all, refused) =>
-    isUnackedInsert(all, refused) ? writesAfter(all, refused) : [],
+    isUnackedInsert(refused) ? writesOn(all, refused) : [],
   isWaiting: (it: Intent<Partial<V>>) => boolean = (it) => it.status === 'queued'
 ): IntentLog<V> {
   const target = log.intents.find((it) => it.id === intentId);

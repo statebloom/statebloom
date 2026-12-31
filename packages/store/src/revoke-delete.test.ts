@@ -548,6 +548,13 @@ describe('revokeProject and rows on a task with no synced row', () => {
     change: object,
     revision = 0
   ): Promise<void> => storeWrites(engine, [{ change, entity, revision, table }]);
+  const logTask = (
+    engine: PgliteEngine,
+    entity: string,
+    project: ProjectId,
+    status = 'confirmed'
+  ): Promise<void> =>
+    storeWrites(engine, [{ change: { project_id: project }, entity, status, table: 'tasks' }]);
 
   /** Synced comments on two unsynced tasks and an unknown one, and edges between them and T2A. */
   async function seedDependents(): Promise<PgliteEngine> {
@@ -562,7 +569,7 @@ describe('revokeProject and rows on a task with no synced row', () => {
          ($1, $2, $3), ($1, $2, $4)`,
       [WS, T2A, NEW_REVOKEED, NEW_KEPT]
     );
-    await logWrite(engine, 'tasks', NEW_KEPT, { project_id: PROJECT_KEPT });
+    await logTask(engine, NEW_KEPT, PROJECT_KEPT);
     return engine;
   }
 
@@ -570,9 +577,9 @@ describe('revokeProject and rows on a task with no synced row', () => {
   const EDGES_OF_T2A = `SELECT blocked_task_id::text AS id FROM task_dependencies
     WHERE blocker_task_id = '${T2A}' ORDER BY blocked_task_id`;
 
-  it('deletes the synced rows on a task that is only a logged create', async () => {
+  it('deletes the synced rows on a task that is only a create the server accepted', async () => {
     const engine = await seedDependents();
-    await logWrite(engine, 'tasks', NEW_REVOKEED, { project_id: PROJECT_REVOKEED });
+    await logTask(engine, NEW_REVOKEED, PROJECT_REVOKEED);
     await logWrite(engine, 'comments', ON_REVOKEED, { body: 'secret edit' }, 1);
 
     const revoked = await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
@@ -586,6 +593,15 @@ describe('revokeProject and rows on a task with no synced row', () => {
     expect(await idsLeft(engine, 'SELECT entity_id::text AS id FROM statebloom_intents')).toEqual([
       NEW_KEPT,
     ]);
+    await engine.close();
+  });
+
+  it('deletes a link to a task that a create without an answer puts in the project, until a snapshot', async () => {
+    const engine = await seedDependents();
+    await logTask(engine, NEW_REVOKEED, PROJECT_REVOKEED, 'pending');
+    const revoked = await revokeProject(engine, PROJECT_REVOKEED, SCOPED_TABLES);
+    expect(await idsLeft(engine, EDGES_OF_T2A)).toEqual([T2B, NEW_KEPT]);
+    expect([...revoked.incomplete].sort()).toEqual(['comments', 'task_dependencies']);
     await engine.close();
   });
 
@@ -808,7 +824,12 @@ describe('revokeProject with ids that are unique only per table', () => {
       DELETE FROM tasks WHERE id = 5;
     `);
     await storeWrites(engine, [
-      { table: 'tasks', entity: 5, change: { label: 'task 5', project_id: 8 } },
+      {
+        table: 'tasks',
+        entity: 5,
+        change: { label: 'task 5', project_id: 8 },
+        status: 'confirmed',
+      },
       { table: 'comments', entity: 12, change: { label: 'comment on task 5', task_id: 5 } },
       { table: 'comments', entity: 21, change: { label: 'edit of comment 21' }, revision: 1 },
     ]);
@@ -958,7 +979,12 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
       await engine.exec('INSERT INTO comments VALUES (31, 20);');
       await storeWrites(engine, [
         // `task_id` refers to a task for a comment. Here it is a parent task, of project 7.
-        { table: 'tasks', entity: 20, change: { label: 'task', project_id: 8, task_id: 70 } },
+        {
+          table: 'tasks',
+          entity: 20,
+          change: { label: 'task', project_id: 8, task_id: 70 },
+          status: 'confirmed',
+        },
         { table: 'comments', entity: 30, change: { label: 'comment', project_id: 7, task_id: 20 } },
         { table: 'tasks', entity: 21, change: { label: 'inbox', project_id: null, task_id: 70 } },
         ...conflicts,
@@ -997,29 +1023,33 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
     await engine.close();
   });
 
-  it.each([
-    ['the revoked project', 7],
-    ['another project', 8],
-  ])(
-    'takes a refused create in %s for no proof of the project of a synced comment on its id',
-    async (_, project) => {
+  it.each(
+    ['queued', 'pending', 'rejected'].flatMap((status) =>
+      [7, 8].flatMap((project) =>
+        ['no conflict', 'conflicts'].map((others) => [status, project, others] as const)
+      )
+    )
+  )(
+    'takes a %s create in project %i for no proof of the project of a synced comment on its id, with %s in the log',
+    async (status, project, others) => {
       const engine = await seedIntegerIds();
       await engine.exec('INSERT INTO comments VALUES (9, 40);');
-      await storeWrites(engine, [
+      const conflicts: StoredWrite[] = [
+        UNRELATED_CONFLICT,
         {
-          change: { label: 'refused', project_id: project },
-          entity: 40,
-          status: 'rejected',
-          table: 'tasks',
-        },
-        // The user's own comment on the task they tried to make is of the project they meant.
-        {
-          change: { label: 'refused comment', task_id: 40 },
-          entity: 41,
-          status: 'rejected',
+          change: { label: 'gone: the row of the server is on it' },
+          entity: 42,
+          revision: 1,
+          snapshot: { value: { id: 42, task_id: 40 } },
           table: 'comments',
         },
-        UNRELATED_CONFLICT,
+      ];
+      await storeWrites(engine, [
+        { change: { label: 'task', project_id: project }, entity: 40, status, table: 'tasks' },
+        // The user's own comment on the task they made is of the project they meant.
+        { change: { label: 'comment', task_id: 40 }, entity: 41, status, table: 'comments' },
+        { change: { label: 'gone: edit' }, entity: 9, revision: 1, table: 'comments' },
+        ...(others === 'conflicts' ? conflicts : []),
       ]);
 
       const revoked = await revokeProject(engine, asProjectId('7'), tables);
@@ -1027,9 +1057,10 @@ CREATE TABLE comments (id integer PRIMARY KEY, task_id integer NOT NULL);
       expect(await idsLeft(engine, commentIds)).toEqual(['6']);
       // It may be another project's, so the table needs a snapshot.
       expect(revoked.incomplete).toEqual(['comments']);
-      expect(await logged(engine)).toEqual(
-        project === 7 ? ['conflict'] : ['refused', 'refused comment', 'conflict']
-      );
+      expect(await logged(engine)).toEqual([
+        ...(project === 7 ? [] : ['task', 'comment']),
+        ...(others === 'conflicts' ? ['conflict'] : []),
+      ]);
       await engine.close();
     }
   );
