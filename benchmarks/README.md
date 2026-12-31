@@ -4,8 +4,8 @@ This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
 that measure real components from an input to the painted result (see "Interactions"), and one that
-measures what a list costs per element (see "Element cost"). No measured run of any kind has been made
-yet, so there are no results here.
+measures what a list costs per element (see "Element cost"). The only measured run so far is that of the
+element cost (see "First measured run"); there is none of the other benchmarks yet.
 
 How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
 [the agent eval](agents/README.md).

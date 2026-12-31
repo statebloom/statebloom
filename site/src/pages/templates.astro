@@ -101,6 +101,27 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     <code>keyedRepeat</code>.
   </p>
 
+  <h3 id="element-per-item">An element for each item, or a template function</h3>
+
+  <p>
+    Write a row as a template function inside <code>keyedRepeat</code> unless the row needs what
+    only an element has: its own state, lifecycle, events or a tag that others use. In a
+    measured list of 1,000 and 10,000 rows of one <code>&lt;span&gt;</code> each, a
+    <code>defineView</code> element per row, compared with a template function, took 1.3 to 1.7
+    times as long to mount, 2.3 to 2.7 times as long to remove and kept 1.6 to 2.0 times the
+    memory, about 2 KB more for each row.
+  </p>
+
+  <p>
+    An element per row is the faster choice for changing one row: it took 0.5 to 0.7 times as
+    long, because the element changes its own content and the list is not matched again. Both
+    results come from
+    <a href="https://github.com/statebloom/statebloom/blob/main/benchmarks/README.md#element-cost"
+      >one run in Chromium on an Apple M4 Max</a
+    >, with StateBloom 0.1.0. A row with more in it spreads the fixed cost of an element over more
+    work.
+  </p>
+
   <h2 id="classes">Classes with <code>cx</code></h2>
 
   <p>
