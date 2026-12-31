@@ -65,7 +65,8 @@ const PLACEMENTS = ['bottom', 'bottom-end', 'bottom-start'] as const;
  * (`tabindex="0"`, unless it has a `tabindex` of its own), so the keyboard can scroll it.
  *
  * {@link show} and {@link close} do the same from code. Focus returns to this element's
- * `[data-popover-trigger]`, never to whatever control called them.
+ * `[data-popover-trigger]`, never to whatever control called them. After Escape in the content the
+ * trigger says collapsed at once; the focus returns and the content closes two frames later.
  *
  * Consumers render the children declaratively; this element wires the behavior on connect.
  *
