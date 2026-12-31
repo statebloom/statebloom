@@ -5,7 +5,8 @@ This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
 that measure real components from an input to the painted result (see "Interactions"), and one that
 measures what a list costs per element (see "Element cost"). The only measured run so far is that of the
-element cost (see "First measured run"); there is none of the other benchmarks yet.
+element cost (see "First measured run"); a run of the comparison with the other libraries is
+committed but not adopted (see "A run that is not adopted").
 
 How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
 [the agent eval](agents/README.md).
@@ -62,6 +63,14 @@ model, macOS, Chrome, library versions, commit, date, preflight readings) go to
 `benchmarks/results/<time>-<sha>.json`. The `.summary.json` beside it is computed from that file:
 per library and benchmark the median, quartiles, interquartile range, minimum, maximum and the
 deviation between rounds, then the verdict.
+
+### A run that is not adopted
+
+2026-12-31 at `c90b52f`: [the samples](results/2026-12-31T2032-c90b52f.json) and
+[their summary](results/2026-12-31T2032-c90b52f.summary.json). It is not a baseline and no number of it
+is published. Within one browser, an operation often takes about three times as long in a later sample
+as in an earlier one. All six libraries show this, but not at the same sample, so a median can compare
+the slow samples of one library with the fast samples of another. The cause is not known.
 
 ## What is compared
 

@@ -1,0 +1,10042 @@
+{
+  "schema": 1,
+  "suite": "timing",
+  "kind": "measured",
+  "seed": 3446480391,
+  "startedAt": "2026-12-31T18:46:50.119Z",
+  "preflight": [
+    {
+      "round": 1,
+      "at": "2026-12-31T18:47:01.817Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.54638671875,
+      "load5": 2.35888671875,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 2,
+      "at": "2026-12-31T18:57:36.292Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.04931640625,
+      "load5": 2.61328125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 3,
+      "at": "2026-12-31T19:07:49.697Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.82861328125,
+      "load5": 2.02490234375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 4,
+      "at": "2026-12-31T19:18:20.641Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 1.572265625,
+      "load5": 1.8642578125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 5,
+      "at": "2026-12-31T19:28:40.919Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.11572265625,
+      "load5": 2.4287109375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 6,
+      "at": "2026-12-31T19:39:18.329Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.08056640625,
+      "load5": 2.05078125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 7,
+      "at": "2026-12-31T19:49:49.705Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 1.52587890625,
+      "load5": 1.91064453125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 8,
+      "at": "2026-12-31T20:00:32.649Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 1.73388671875,
+      "load5": 2.61474609375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 9,
+      "at": "2026-12-31T20:11:16.923Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 1.203125,
+      "load5": 2.19384765625,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 10,
+      "at": "2026-12-31T20:21:49.106Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.61083984375,
+      "load5": 2.69189453125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    }
+  ],
+  "finishedAt": "2026-12-31T20:32:15.902Z",
+  "git": {
+    "sha": "c90b52f676dbbb6fcca5ed362aae2913f7a931cb"
+  },
+  "upstream": {
+    "url": "https://github.com/krausest/js-framework-benchmark",
+    "tag": "chrome158",
+    "commit": "e18468299ade0fee7724ca2bc807faf7a191084e"
+  },
+  "settings": {
+    "rounds": 10,
+    "cpuIterations": 3,
+    "pageLoads": 3
+  },
+  "libraries": {
+    "statebloom": {
+      "directory": "keyed/statebloom",
+      "version": "0.1.0"
+    },
+    "lit": {
+      "directory": "keyed/lit",
+      "version": "3.2.0"
+    },
+    "solid": {
+      "directory": "keyed/solid",
+      "version": "1.9.3"
+    },
+    "preact": {
+      "directory": "keyed/preact-hooks",
+      "version": "11.0.0"
+    },
+    "vue": {
+      "directory": "keyed/vue",
+      "version": "3.5.39"
+    },
+    "react": {
+      "directory": "keyed/react-hooks",
+      "version": "19.2.0"
+    }
+  },
+  "environment": {
+    "hardware": "Mac16,9",
+    "cpu": "Apple M4 Max",
+    "cores": 16,
+    "memoryGiB": 64,
+    "os": "macOS 27.3.1",
+    "osBuild": "26C91",
+    "node": "v26.15.1",
+    "chrome": "158.0.8127.107",
+    "headless": false
+  },
+  "samples": [
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.622,
+        28.527,
+        87.93
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.176,
+        26.899,
+        77.89
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        23.139,
+        22.447,
+        72.672
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.623,
+        27.859,
+        120.423
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.815,
+        23.971,
+        74.358
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.559,
+        24.504,
+        76.24
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        226.363,
+        665.624,
+        693.479
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        211.129,
+        636.768,
+        642.313
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        245.806,
+        671.879,
+        686.948
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        394.11,
+        777.064,
+        791.374
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        226.065,
+        685.874,
+        674.055
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        242.108,
+        719.573,
+        739.171
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.641908645629883
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.761554718017578
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.905116081237793
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.4154052734375
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.110272407531738
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3033876419067383
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.055,
+        14.789,
+        39.14
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.848,
+        13.232,
+        36.968
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.673,
+        14.816,
+        37.365
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.749,
+        11.552,
+        33.373
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.344,
+        10.194,
+        31.851
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.895,
+        11.959,
+        33.627
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.495,
+        37.592,
+        39.006
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.251,
+        34.953,
+        38.871
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.206,
+        35.88,
+        38.159
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.315,
+        59.98,
+        77.048
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.937,
+        61.533,
+        52.896
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.293,
+        37.309,
+        37.918
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5970630645751953
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6468420028686523
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7252378463745117
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.192422866821289
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8664846420288086
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7770719528198242
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        21.75,
+        20.256,
+        30.199
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.475,
+        12.198,
+        20.078
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.059,
+        11.669,
+        18.248
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.298,
+        13.819,
+        24.391
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.237,
+        14.225,
+        27.606
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        17.729,
+        33.064,
+        29.991
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.4
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        106.5
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        244.8
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.9
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.8
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.2
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        20.092,
+        61.091,
+        43.195
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        88.05,
+        405.608,
+        344.914
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        22.058,
+        22.259,
+        27.366
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.934,
+        12.768,
+        17.563
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.632,
+        16.563,
+        35.659
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        15.236,
+        15.126,
+        23.232
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        252.8
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.5
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        112.3
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        79
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.7
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.7
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        10.224,
+        9.624,
+        14.153,
+        11.37,
+        13.676
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        3.397,
+        3.548,
+        7.392,
+        4.249,
+        8.953
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        5.708,
+        9.019,
+        19.467,
+        7.709,
+        12.097
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.835,
+        9.398,
+        6.599,
+        6.041,
+        6.35
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.257,
+        3.614,
+        5.435,
+        7.944,
+        9.112
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.671,
+        14.824,
+        16.419,
+        16.084,
+        16.78
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.976,
+        24.269,
+        72.016
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.372,
+        76.409,
+        76.984
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.051,
+        88.813,
+        78.62
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.449,
+        95.603,
+        81.3
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.785,
+        22.728,
+        68.136
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.818,
+        26.431,
+        72.755
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.9
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.6
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        111.5
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        245.7
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        95.3
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        79.6
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.581,
+        75.082,
+        68.348
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.862,
+        71.826,
+        65.832
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.631,
+        73.79,
+        64.005
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.73,
+        79.637,
+        71.184
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        24.015,
+        22.405,
+        69.371
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        23.048,
+        22.656,
+        66.102
+      ]
+    },
+    {
+      "round": 1,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9440860748291016
+      ]
+    },
+    {
+      "round": 1,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2125377655029297
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2175865173339844
+      ]
+    },
+    {
+      "round": 1,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8859939575195312
+      ]
+    },
+    {
+      "round": 1,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.6731853485107422
+      ]
+    },
+    {
+      "round": 1,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7784204483032227
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.863,
+        24.104,
+        66.665
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.745,
+        22.937,
+        65.804
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.608,
+        68.368,
+        69.842
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.774,
+        22.912,
+        68.313
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.545,
+        75.525,
+        66.438
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        21.162,
+        21.01,
+        64.327
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.762,
+        12.819,
+        45.651
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.756,
+        14.718,
+        37.382
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.189,
+        11.579,
+        33.407
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.221,
+        10.553,
+        32.352
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.073,
+        12.635,
+        33.905
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.672,
+        14.802,
+        36.502
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        326.438,
+        783.738,
+        792.122
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        210.548,
+        646.715,
+        648.347
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        244.919,
+        681.353,
+        729.591
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        226.773,
+        647.11,
+        653.341
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        226.147,
+        659.795,
+        669.014
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        244.333,
+        667.693,
+        710.111
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        126.3
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        99.9
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.6
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        246.9
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.4
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.7
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.673,
+        6.083,
+        6.825,
+        6.807,
+        6.117
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        8.436,
+        7.744,
+        9.618,
+        10.664,
+        8.899
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.94,
+        8.484,
+        17.647,
+        14.823,
+        13.477
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        6.124,
+        5.604,
+        10.113,
+        16.497,
+        12.887
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        12.727,
+        14.94,
+        16.247,
+        17.331,
+        16.832
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        5.337,
+        3.442,
+        4.224,
+        4.082,
+        4.272
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        14.203,
+        13.86,
+        16.975
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.569,
+        49.744,
+        41.401
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        23.676,
+        22.246,
+        27.106
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        87.637,
+        423.981,
+        355.214
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.053,
+        17.324,
+        36.882
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.769,
+        14.32,
+        17.583
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.287,
+        80.14,
+        84.883
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.947,
+        24.035,
+        70.827
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.603,
+        76.178,
+        78.304
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.828,
+        83.535,
+        70.691
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.582,
+        73.614,
+        76.116
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.073,
+        76.479,
+        78.757
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        22.822,
+        50.294,
+        52.004
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.91,
+        11.017,
+        38.016
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.617,
+        43.16,
+        38.039
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.699,
+        35.932,
+        38.848
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.808,
+        42.17,
+        34.468
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.687,
+        60.616,
+        73.589
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.193410873413086
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.862177848815918
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5958194732666016
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8723783493041992
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7253904342651367
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6517667770385742
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7526397705078125
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9852924346923828
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8855094909667969
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2118358612060547
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2162742614746094
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7476434707641602
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.425261497497559
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.912938117980957
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.112638473510742
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.6430320739746094
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.306751251220703
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7601566314697266
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        23.478,
+        22.375,
+        71.863
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.158,
+        27.34,
+        75.886
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.636,
+        27.796,
+        81.753
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.877,
+        24.008,
+        75.906
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.34,
+        27.697,
+        118.453
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        23.637,
+        24.958,
+        74.426
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.7
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.5
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        256.4
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.8
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        123.7
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        255.8
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.9
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.1
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.4
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        123.5
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.2
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 2,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        20.145,
+        19.851,
+        30.981
+      ]
+    },
+    {
+      "round": 2,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        29.265,
+        25.266,
+        20.853
+      ]
+    },
+    {
+      "round": 2,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.476,
+        11.179,
+        18.848
+      ]
+    },
+    {
+      "round": 2,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.785,
+        14.148,
+        23.669
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.791,
+        32.643,
+        30.126
+      ]
+    },
+    {
+      "round": 2,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.353,
+        10.987,
+        20.36
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.417,
+        11.257,
+        19.155
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        15.144,
+        14.926,
+        24.509
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        19.326,
+        21.34,
+        39.25
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.15,
+        15.086,
+        27.692
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.302,
+        11.441,
+        26.901
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.752,
+        12.985,
+        21.988
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.4
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.9
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        260.3
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        85.7
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        120.4
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        105.9
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.389,
+        3.065,
+        4.403,
+        4.611,
+        8.002
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        3.402,
+        3.927,
+        4.277,
+        4.836,
+        11.792
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.78,
+        8.453,
+        12.461,
+        10.906,
+        14.293
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.754,
+        14.393,
+        14.939,
+        16.306,
+        15.609
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        9.41,
+        5.182,
+        6.48,
+        5.577,
+        6.697
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        5.403,
+        6.158,
+        12.143,
+        10.417,
+        17.337
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.8
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        105.7
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        240.8
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        89
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.7
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        109.4
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.368,
+        49.328,
+        41.699
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        15.452,
+        17.049,
+        36.327
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        86.267,
+        413.638,
+        337.296
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        14.665,
+        15.097,
+        16.629
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        11.498,
+        13.341,
+        16.865
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        21.508,
+        21.824,
+        26.201
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.477,
+        12.804,
+        35.115
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.091,
+        14.277,
+        35.304
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.619,
+        11.223,
+        32.739
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.272,
+        10.118,
+        32.471
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.409,
+        11.892,
+        33.124
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.282,
+        15.24,
+        51.463
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.591,
+        67.811,
+        70.084
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.045,
+        81.69,
+        80.758
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.782,
+        72.825,
+        75.489
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.774,
+        89.126,
+        78.511
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.066,
+        71.74,
+        74.914
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        23.399,
+        23.147,
+        67.811
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        257.2
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        84.9
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        120.9
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.4
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.2
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.4
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        225.743,
+        672.871,
+        679.837
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        208.594,
+        648.081,
+        622.6
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        327.488,
+        777.72,
+        785.452
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        251.564,
+        700.073,
+        726.958
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        230.582,
+        674.904,
+        677.166
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        242.839,
+        665.06,
+        679.675
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9767093658447266
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7707986831665039
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8850479125976562
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.6742992401123047
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2138328552246094
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2153701782226562
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.855,
+        24.016,
+        73.558
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.875,
+        27.939,
+        76.958
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.142,
+        24.497,
+        74.834
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.412,
+        27.461,
+        124.289
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.26,
+        22.356,
+        72.093
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.738,
+        27.85,
+        80.053
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.384,
+        36.575,
+        38.584
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.434,
+        49.938,
+        50.635
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.343,
+        44.695,
+        36.257
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.912,
+        71.591,
+        74.003
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        13.223,
+        36.535,
+        38.062
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.769,
+        42.054,
+        34.161
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.876,
+        21.136,
+        63.454
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.304,
+        77.014,
+        68.023
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.84,
+        22.846,
+        66.331
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.822,
+        65.705,
+        66.473
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        22.852,
+        74.382,
+        66.093
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.693,
+        23.646,
+        64.569
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8672580718994141
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6460580825805664
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.1845293045043945
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5962810516357422
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7268209457397461
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8795099258422852
+      ]
+    },
+    {
+      "round": 3,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.9043540954589844
+      ]
+    },
+    {
+      "round": 3,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.6397790908813477
+      ]
+    },
+    {
+      "round": 3,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.423641204833984
+      ]
+    },
+    {
+      "round": 3,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.304348945617676
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.122184753417969
+      ]
+    },
+    {
+      "round": 3,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7529802322387695
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.8
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.3
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.5
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        103.4
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        255.3
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        120.1
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.976308822631836
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.6743488311767578
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8860549926757812
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.217071533203125
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2152938842773438
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7509317398071289
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.362,
+        12.746,
+        36.439
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.589,
+        12.181,
+        32.813
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.965,
+        15.532,
+        47.372
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.536,
+        11.289,
+        41.943
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.932,
+        14.309,
+        35.246
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.288,
+        10.377,
+        31.935
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.023,
+        11.126,
+        23.453
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        19.02,
+        19.289,
+        30.667
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.254,
+        13.084,
+        24.649
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.816,
+        11.792,
+        20.814
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.524,
+        12.376,
+        21.054
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.904,
+        14.292,
+        27.442
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.1
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        241.4
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        88.7
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.8
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.8
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.5
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.596,
+        74.886,
+        71.143
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.928,
+        25.286,
+        66.027
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        23.098,
+        23.196,
+        65.248
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.813,
+        20.73,
+        63.126
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.81,
+        22.747,
+        66.224
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.644,
+        22.246,
+        67.493
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.904,
+        26.788,
+        75.406
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.898,
+        22.231,
+        74.711
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.304,
+        23.857,
+        74.582
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.593,
+        24.185,
+        73.174
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.361,
+        26.999,
+        120.653
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.277,
+        27.963,
+        81.481
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        240.5
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        118.6
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        88.7
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        83.4
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        85.2
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.9
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.423,
+        48.621,
+        42.055
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.846,
+        13.085,
+        21.011
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.69,
+        12.435,
+        16.408
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.124,
+        16.771,
+        35.547
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        22.628,
+        22.297,
+        27.595
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        86.364,
+        397.012,
+        339.323
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        22,
+        51.484,
+        50.181
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.787,
+        42.548,
+        35.289
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.485,
+        58.573,
+        63.154
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.789,
+        42.153,
+        39.794
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.253,
+        37.06,
+        38.761
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        12.399,
+        37.432,
+        38.327
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        5.366,
+        3.397,
+        7.948,
+        6.725,
+        4.681
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.721,
+        5.413,
+        7.711,
+        7.166,
+        8.751
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.32,
+        6.95,
+        10.282,
+        12.504,
+        12.487
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        5.687,
+        6.406,
+        14.748,
+        8.96,
+        9.265
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        10.221,
+        5.777,
+        8.277,
+        11.805,
+        3.784
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.452,
+        15.02,
+        18.946,
+        16.926,
+        17.03
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8727293014526367
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6439895629882812
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5954685211181641
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8663234710693359
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7235479354858398
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.1891040802001953
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        207.418,
+        648.488,
+        625.185
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        240.263,
+        671.831,
+        683.251
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        239.334,
+        709.035,
+        738.956
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        388.245,
+        754.977,
+        781.615
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        223.442,
+        663.54,
+        668.011
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        225.533,
+        650.923,
+        652.049
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.443,
+        82.459,
+        80.651
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.426,
+        69.119,
+        70.956
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.166,
+        72.757,
+        77.667
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.868,
+        76.38,
+        79.226
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.932,
+        79.158,
+        68.677
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.957,
+        74.433,
+        77.63
+      ]
+    },
+    {
+      "round": 4,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.908320426940918
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.108860015869141
+      ]
+    },
+    {
+      "round": 4,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.301753044128418
+      ]
+    },
+    {
+      "round": 4,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.642085075378418
+      ]
+    },
+    {
+      "round": 4,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.380645751953125
+      ]
+    },
+    {
+      "round": 4,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7603092193603516
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.642939567565918
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.9029359817504883
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3013925552368164
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7632217407226562
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.380613327026367
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.112067222595215
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.89,
+        24.332,
+        67.114
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.868,
+        20.664,
+        63.69
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.671,
+        23.956,
+        68.797
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.7,
+        22.129,
+        66.875
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.572,
+        23.161,
+        67.958
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.776,
+        73.879,
+        66.534
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        84
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        103
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        98.6
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        84.9
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        250.5
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.4
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        223.482,
+        659.423,
+        650.684
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        248.292,
+        678.561,
+        714.589
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        223.413,
+        725.321,
+        665.348
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        321.897,
+        783.649,
+        783.714
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        208.634,
+        629.582,
+        625.161
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        239.667,
+        676.435,
+        681.212
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.2
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        114.3
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        83.6
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.4
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.6
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        252.4
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.163,
+        42.323,
+        36.52
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.822,
+        59.133,
+        76.201
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.69,
+        49.38,
+        49.805
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.789,
+        44.462,
+        37.56
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.685,
+        42.724,
+        35.004
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.208,
+        35.861,
+        37.618
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.373,
+        16.879,
+        35.41
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.207,
+        12.199,
+        21.099
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.253,
+        49.457,
+        40.127
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        23.122,
+        21.187,
+        27.124
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        86.304,
+        396.347,
+        342.133
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.169,
+        14.546,
+        17.629
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.283,
+        32.372,
+        29.22
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        20.467,
+        18.861,
+        29.698
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.666,
+        13.281,
+        23.642
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.047,
+        10.759,
+        19.782
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        24.208,
+        11.277,
+        17.789
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.867,
+        12.171,
+        22.068
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.139,
+        12.271,
+        51.738
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.848,
+        11.71,
+        32.942
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        9.989,
+        10.253,
+        31.741
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.027,
+        12.711,
+        36.677
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.546,
+        14.627,
+        45.496
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.592,
+        11.119,
+        33.568
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1935768127441406
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2191238403320312
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8858222961425781
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7721633911132812
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9430484771728516
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7741098403930664
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.507,
+        15.022,
+        16.857,
+        16.532,
+        14.632
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        5.812,
+        8.304,
+        9.934,
+        23.432,
+        8.794
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.519,
+        6.512,
+        15.828,
+        12.789,
+        16.035
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.912,
+        5.543,
+        6.722,
+        8.009,
+        6.563
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        7.682,
+        4.917,
+        4.52,
+        3.989,
+        4.181
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.657,
+        3.611,
+        4.526,
+        9.555,
+        3.757
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7221174240112305
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7822351455688477
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6509695053100586
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5953350067138672
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.1870641708374023
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8663234710693359
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.703,
+        23.893,
+        72.493
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        23.129,
+        22.425,
+        72.325
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.108,
+        26.54,
+        76.143
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.838,
+        26.946,
+        115.784
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.433,
+        24.177,
+        74.812
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.386,
+        27.725,
+        83.167
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.5
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.7
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        82.9
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        252.6
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        117.5
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.6
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 5,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.79,
+        66.822,
+        69.071
+      ]
+    },
+    {
+      "round": 5,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.154,
+        75.756,
+        85.957
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.993,
+        79.303,
+        85.031
+      ]
+    },
+    {
+      "round": 5,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.369,
+        24.131,
+        69.25
+      ]
+    },
+    {
+      "round": 5,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.399,
+        26.214,
+        75.142
+      ]
+    },
+    {
+      "round": 5,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.591,
+        28.382,
+        74.722
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.949,
+        24.862,
+        68.702
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.89,
+        23.028,
+        67.69
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        23.103,
+        73.641,
+        65.987
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.941,
+        74.548,
+        68.529
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.933,
+        20.909,
+        63.959
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.274,
+        77,
+        69.197
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.735,
+        10.76,
+        24.422
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.302,
+        12.098,
+        20.598
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        20.839,
+        21.587,
+        30.801
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.96,
+        14.26,
+        24.255
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.921,
+        17.095,
+        29.437
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.776,
+        12.057,
+        21.133
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        79.2
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.2
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.3
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.7
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        119.7
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        252
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        23.094,
+        22.326,
+        25.975
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.9,
+        47.719,
+        43.805
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.218,
+        26.908,
+        18.15
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.804,
+        13.127,
+        17.429
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        89.099,
+        409.831,
+        348.719
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.976,
+        17.476,
+        37.344
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.405,
+        91.052,
+        76.802
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.357,
+        26.174,
+        74.207
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.659,
+        85.171,
+        70.314
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.219,
+        77.092,
+        78.49
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.38,
+        80.856,
+        81.851
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.791,
+        83.409,
+        67.229
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        16.948,
+        60.924,
+        70.235
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.116,
+        42.964,
+        36.3
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        12.292,
+        37.031,
+        39.05
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        22.398,
+        61.48,
+        51.217
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.134,
+        11.645,
+        40.847
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.816,
+        36.169,
+        39.229
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.742,
+        27.652,
+        84.294
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.293,
+        24.65,
+        80.831
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.035,
+        23.839,
+        74.795
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.575,
+        27.394,
+        77.429
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.454,
+        22.599,
+        71.93
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.285,
+        27.622,
+        117.489
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        3.957,
+        5.924,
+        4.621,
+        11.31,
+        11.223
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.369,
+        16.633,
+        16.69,
+        15.501,
+        16.676
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.856,
+        6.866,
+        16.18,
+        11.441,
+        14.208
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.597,
+        6.932,
+        5.211,
+        4.084,
+        3.921
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        6.123,
+        5.739,
+        6.405,
+        6.919,
+        7.264
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        6.288,
+        8.531,
+        21.521,
+        15.021,
+        16.528
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8663578033447266
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8723669052124023
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5962142944335938
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.183455467224121
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6520290374755859
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7253751754760742
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.3
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.2
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        249.5
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.3
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        79.8
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        119.6
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        84.4
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.3
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        84.2
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        116.7
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        95.7
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        247.6
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        226.5,
+        672.993,
+        661.946
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        245.695,
+        683.129,
+        668.697
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        326.774,
+        787.296,
+        804.433
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        211.012,
+        642.024,
+        624.59
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        228.136,
+        680.551,
+        681.851
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        242.751,
+        682.612,
+        721.371
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7741518020629883
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2137908935546875
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8851699829101562
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7707424163818359
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9777135848999023
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2092266082763672
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.611,
+        11.384,
+        33.894
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.501,
+        14.355,
+        46.323
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.626,
+        11.855,
+        31.774
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.661,
+        13.046,
+        37.585
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.51,
+        15.246,
+        37.536
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.775,
+        12.52,
+        32.757
+      ]
+    },
+    {
+      "round": 6,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.672732353210449
+      ]
+    },
+    {
+      "round": 6,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.8921661376953125
+      ]
+    },
+    {
+      "round": 6,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.762563705444336
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.122406959533691
+      ]
+    },
+    {
+      "round": 6,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.400886535644531
+      ]
+    },
+    {
+      "round": 6,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3067407608032227
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        84
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        90
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.1
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        258.3
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.8
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        81.9
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9765806198120117
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.773777961730957
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2138328552246094
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7576522827148438
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8853950500488281
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2180976867675781
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.142,
+        27.186,
+        15.99
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        21.586,
+        21.743,
+        26.327
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.531,
+        16.136,
+        36.6
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.882,
+        13.097,
+        19.07
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        98.214,
+        399.994,
+        334.619
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.346,
+        48.124,
+        42.463
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        88.8
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.3
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        78.9
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        108.7
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        245.9
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        95.5
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.6674137115478516
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.763063430786133
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3063879013061523
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.114107131958008
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.904226303100586
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.377436637878418
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        239.993,
+        665.951,
+        668.599
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        208.701,
+        653.863,
+        651.976
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        239.439,
+        700.264,
+        710.69
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        224.963,
+        654.828,
+        639.997
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        225.291,
+        660.718,
+        666.684
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        332.855,
+        765.283,
+        797.442
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.719,
+        12.3,
+        35.829
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.044,
+        10.294,
+        30.506
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.27,
+        14.852,
+        36.871
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.745,
+        12.255,
+        40.61
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.338,
+        11.46,
+        33.49
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.873,
+        16.122,
+        35.065
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        21.022,
+        19.352,
+        30.201
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        27.879,
+        11.84,
+        20.955
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.315,
+        13.664,
+        25.342
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.277,
+        12.083,
+        19.143
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.026,
+        11.879,
+        18.073
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.731,
+        30.885,
+        29.864
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        7.277,
+        6.443,
+        16.973,
+        11.563,
+        21.656
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        10.23,
+        4.74,
+        5.964,
+        8.745,
+        6.456
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        4.71,
+        3.825,
+        3.969,
+        7.518,
+        5.211
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.723,
+        14.361,
+        15.609,
+        16.863,
+        14.844
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        5.444,
+        3.916,
+        5.882,
+        9.141,
+        10.249
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.094,
+        8.566,
+        10.2,
+        11.153,
+        13.553
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.617,
+        36.568,
+        38.87
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.715,
+        35.369,
+        35.963
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.186,
+        36.382,
+        38.628
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.978,
+        37.742,
+        36.859
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        17.877,
+        69.251,
+        60.063
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.869,
+        48.953,
+        51.105
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.922,
+        76.951,
+        77.291
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.861,
+        71.504,
+        74.866
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.776,
+        84.041,
+        67.804
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.281,
+        67.304,
+        71.1
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.52,
+        72.513,
+        75.965
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.202,
+        79.423,
+        79.974
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        23.009,
+        71.997,
+        64.337
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.923,
+        24.554,
+        66.257
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.583,
+        75.843,
+        71.399
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        24.205,
+        22.15,
+        67.556
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.85,
+        75.876,
+        66.9
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.841,
+        74.057,
+        63.72
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.6
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.8
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        243.4
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.2
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.2
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.7
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.706,
+        23.965,
+        73.525
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.661,
+        28.205,
+        82.267
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.233,
+        24.551,
+        75.528
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        23.176,
+        22.283,
+        71.011
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.392,
+        27.398,
+        121.126
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.509,
+        27.3,
+        75.368
+      ]
+    },
+    {
+      "round": 7,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6030654907226562
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8625392913818359
+      ]
+    },
+    {
+      "round": 7,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6520290374755859
+      ]
+    },
+    {
+      "round": 7,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8685903549194336
+      ]
+    },
+    {
+      "round": 7,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6944341659545898
+      ]
+    },
+    {
+      "round": 7,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.18682861328125
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        29.23,
+        13.008,
+        21.661
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        22.16,
+        21.152,
+        26.552
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.64,
+        48.374,
+        40.193
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        85.622,
+        403.261,
+        338.73
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.469,
+        12.456,
+        21.996
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.082,
+        16.498,
+        37.134
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        25.179,
+        73.392,
+        73.191
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        24.027,
+        76.863,
+        71.607
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.708,
+        20.847,
+        63.703
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.565,
+        72.165,
+        65.885
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.666,
+        22.57,
+        66.052
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.975,
+        77.858,
+        70.975
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.4
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        96.6
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.4
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.7
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.5
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        260.4
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.4
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        80.5
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        95.4
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        243.5
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        128.7
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.9
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.392,
+        10.596,
+        31.435
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.384,
+        12.196,
+        36.557
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.768,
+        11.333,
+        32.933
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.493,
+        12.106,
+        40.989
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.514,
+        14.156,
+        44.864
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.238,
+        14.193,
+        43.846
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        95.9
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        125.2
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.1
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.8
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        79.2
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        246.1
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        5.761,
+        3.849,
+        4.592,
+        4.713,
+        11.159
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.257,
+        3.5,
+        4.717,
+        8.363,
+        4.206
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.954,
+        8.966,
+        8.848,
+        6.478,
+        5.501
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.223,
+        15.177,
+        15.169,
+        14.564,
+        17.197
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        6.176,
+        5.553,
+        22.709,
+        12.846,
+        9.559
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.422,
+        10.772,
+        11.617,
+        10.768,
+        14.615
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.468,
+        22.423,
+        71.32
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.39,
+        27.225,
+        118.367
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.467,
+        23.974,
+        72.903
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.193,
+        27.579,
+        81.211
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.576,
+        24.087,
+        76.216
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.257,
+        27.465,
+        76.158
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        21.056,
+        19.531,
+        31.828
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.125,
+        10.441,
+        18.42
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.514,
+        12.012,
+        21.381
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.456,
+        15.106,
+        27.418
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.262,
+        12.394,
+        21.066
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.874,
+        13.241,
+        31.538
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8764619827270508
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7332735061645508
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.1943540573120117
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.5961265563964844
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8663654327392578
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6486787796020508
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        226.139,
+        659.975,
+        647.32
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        223.181,
+        675.888,
+        682.609
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        244.874,
+        676.597,
+        688.71
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        240.066,
+        696.255,
+        716.781
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        385.123,
+        773.015,
+        772.193
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        207.635,
+        628.702,
+        618.644
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.869,
+        75.983,
+        76.557
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.353,
+        90.629,
+        76.256
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.291,
+        26.151,
+        72.332
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.505,
+        81.726,
+        83.152
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        22.838,
+        22.996,
+        68.302
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.748,
+        85.786,
+        70.825
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.217041015625
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7520303726196289
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2123546600341797
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8857994079589844
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9771404266357422
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7576789855957031
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.7,
+        79.032,
+        65.799
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.255,
+        45.618,
+        37.223
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.616,
+        34.722,
+        36.302
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.769,
+        50.762,
+        50.855
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.875,
+        36.912,
+        38.136
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.384,
+        42.457,
+        35.009
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.120874404907227
+      ]
+    },
+    {
+      "round": 8,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7628650665283203
+      ]
+    },
+    {
+      "round": 8,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.9050722122192383
+      ]
+    },
+    {
+      "round": 8,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.2997570037841797
+      ]
+    },
+    {
+      "round": 8,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.425182342529297
+      ]
+    },
+    {
+      "round": 8,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.681293487548828
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        129.7
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.2
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.7
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.4
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.1
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        244.5
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6466073989868164
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8664655685424805
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7251043319702148
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.603424072265625
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.186539649963379
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8451471328735352
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        25.136,
+        75.04,
+        66.628
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.757,
+        66.457,
+        68.344
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        22.973,
+        65.867,
+        65.499
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.573,
+        23.56,
+        69.09
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.938,
+        74.084,
+        63.977
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        22.838,
+        22.712,
+        66.712
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        127.8
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.2
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        259.6
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        78.6
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.4
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        77
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        6.017,
+        5.223,
+        6.792,
+        6.177,
+        6.691
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        6.512,
+        7.765,
+        11.909,
+        11.398,
+        12.659
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        3.868,
+        3.407,
+        4.082,
+        4.642,
+        4.487
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        3.027,
+        3.904,
+        8.078,
+        5.987,
+        9.628
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.649,
+        14.923,
+        15.702,
+        16.953,
+        16.43
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.081,
+        11.004,
+        10.182,
+        12.761,
+        11.911
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.7614898681640625
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.341503143310547
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.111912727355957
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.6740493774414062
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3067073822021484
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.904996871948242
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        84.998,
+        405.902,
+        341.167
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.372,
+        15.963,
+        35.547
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.723,
+        12.707,
+        17.085
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.082,
+        12.981,
+        16.437
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        22.669,
+        21.234,
+        26.029
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.12,
+        49.89,
+        39.741
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.717,
+        35.776,
+        36.769
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.482,
+        50.411,
+        51.445
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        10.813,
+        44.672,
+        37.948
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.537,
+        42.825,
+        35.766
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.368,
+        44.499,
+        38.328
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.025,
+        58.469,
+        72.768
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.116,
+        23.704,
+        74.883
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.527,
+        27.251,
+        76.492
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.248,
+        27.829,
+        81.179
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.902,
+        22.245,
+        71.568
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.459,
+        24.221,
+        75.674
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.615,
+        29.361,
+        119.985
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.706,
+        12.219,
+        32.495
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        15.05,
+        14.243,
+        36.466
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.004,
+        14.731,
+        37.063
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.645,
+        10.462,
+        33.564
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.543,
+        11.064,
+        32.577
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.717,
+        13.192,
+        36.749
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7954521179199219
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8855094909667969
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.212789535522461
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7736902236938477
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2062549591064453
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9773588180541992
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.2
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.2
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        242.4
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.5
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        124.3
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        92.9
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        326.816,
+        784.444,
+        776.048
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        231.531,
+        656.765,
+        660.659
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        246.606,
+        676.541,
+        702.563
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        210.479,
+        649.298,
+        644.631
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        226.184,
+        671.273,
+        696.423
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        243.195,
+        704.862,
+        718.891
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.006,
+        24.204,
+        69.418
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.775,
+        76.933,
+        79.854
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.222,
+        80.061,
+        80.957
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.981,
+        88.561,
+        76.988
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        23.182,
+        23.124,
+        67.818
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.282,
+        88.34,
+        80.457
+      ]
+    },
+    {
+      "round": 9,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.729,
+        14.106,
+        24.072
+      ]
+    },
+    {
+      "round": 9,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.121,
+        12.892,
+        20.399
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.455,
+        14.907,
+        31.863
+      ]
+    },
+    {
+      "round": 9,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.004,
+        11.649,
+        18.946
+      ]
+    },
+    {
+      "round": 9,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        12.732,
+        25.009,
+        22.354
+      ]
+    },
+    {
+      "round": 9,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        21.333,
+        20.21,
+        31.375
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "02_replace1k",
+      "values": [
+        24.579,
+        24.138,
+        73.95
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "02_replace1k",
+      "values": [
+        22.742,
+        22.426,
+        72.511
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.634,
+        26.902,
+        77.049
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "02_replace1k",
+      "values": [
+        25.385,
+        24.283,
+        76.035
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.186,
+        28.104,
+        118.085
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.862,
+        27.841,
+        84.121
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "21_ready-memory",
+      "values": [
+        1.1866016387939453
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7301034927368164
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6030654907226562
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.6456842422485352
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8695249557495117
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8637752532958984
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "07_create10k",
+      "values": [
+        224.36,
+        659.589,
+        637.301
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "07_create10k",
+      "values": [
+        224.093,
+        656.164,
+        646.339
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "07_create10k",
+      "values": [
+        240.779,
+        662.824,
+        679.526
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "07_create10k",
+      "values": [
+        325.541,
+        786.408,
+        799.954
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        239.534,
+        704.98,
+        719.138
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "07_create10k",
+      "values": [
+        208.05,
+        631.362,
+        628.75
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.556,
+        12.79,
+        35.433
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.571,
+        12.201,
+        33.721
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.633,
+        11.847,
+        31.776
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        14.775,
+        14.459,
+        38.221
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        11.193,
+        13.397,
+        48.962
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        10.766,
+        10.207,
+        30.031
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        107
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        121.3
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.2
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        259.3
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        89.2
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.8
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "04_select1k",
+      "values": [
+        5.337,
+        6.421,
+        5.525,
+        6.724,
+        6.643
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.619,
+        7.204,
+        12.208,
+        12.66,
+        12.263
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "04_select1k",
+      "values": [
+        13.349,
+        14.498,
+        16.246,
+        17.194,
+        14.796
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "04_select1k",
+      "values": [
+        6.545,
+        6.954,
+        5.445,
+        9.669,
+        7.038
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "04_select1k",
+      "values": [
+        9.949,
+        2.907,
+        4.771,
+        9.874,
+        4.18
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "04_select1k",
+      "values": [
+        6.255,
+        8.112,
+        17.824,
+        7.564,
+        20.977
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        84
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        120.5
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        107
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        89.5
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        255.7
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.6
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        24.872,
+        67.668,
+        72.385
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        26.188,
+        88.772,
+        71.172
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.625,
+        79.626,
+        80.482
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.082,
+        72.318,
+        75.533
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        23.059,
+        78.299,
+        72.506
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        25.736,
+        75.84,
+        77.442
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.656,
+        11.86,
+        19.792
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.696,
+        32.805,
+        30.501
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        10.24,
+        12.318,
+        26.515
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        11.928,
+        12.68,
+        29.874
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        20.034,
+        19.642,
+        40.2
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.562,
+        14.244,
+        24.853
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "05_swap1k",
+      "values": [
+        86.329,
+        400.286,
+        337.003
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.927,
+        48.966,
+        40.736
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "05_swap1k",
+      "values": [
+        13.086,
+        13.317,
+        16.742
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "05_swap1k",
+      "values": [
+        12.227,
+        13.739,
+        20.918
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "05_swap1k",
+      "values": [
+        16.658,
+        16.409,
+        35.003
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "05_swap1k",
+      "values": [
+        23.137,
+        20.542,
+        26.483
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.411,
+        43.528,
+        37.102
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        9.138,
+        34.133,
+        35.627
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.382,
+        61.315,
+        50.717
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        12.593,
+        37.819,
+        36.389
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        15.979,
+        74.639,
+        75.324
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        11.32,
+        35.941,
+        37.154
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "01_run1k",
+      "values": [
+        23.777,
+        74.223,
+        66.75
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "01_run1k",
+      "values": [
+        23.092,
+        76.097,
+        66.59
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "01_run1k",
+      "values": [
+        23.074,
+        73.273,
+        65.806
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.716,
+        76.846,
+        68.556
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "01_run1k",
+      "values": [
+        24.792,
+        76.972,
+        70.253
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "01_run1k",
+      "values": [
+        20.605,
+        21.001,
+        63.065
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.759786605834961
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.111095428466797
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.3147220611572266
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.384430885314941
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "22_run-memory",
+      "values": [
+        3.9091100692749023
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "22_run-memory",
+      "values": [
+        2.6804676055908203
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.6
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "42_size-compressed",
+      "values": [
+        4655
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        106.9
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        15222
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "43_first-paint",
+      "values": [
+        257
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "42_size-compressed",
+      "values": [
+        52721
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "43_first-paint",
+      "values": [
+        82.5
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "42_size-compressed",
+      "values": [
+        6064
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "43_first-paint",
+      "values": [
+        123.3
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "42_size-compressed",
+      "values": [
+        23899
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.9
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "42_size-compressed",
+      "values": [
+        7527
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2190818786621094
+      ]
+    },
+    {
+      "round": 10,
+      "library": "lit",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.8853645324707031
+      ]
+    },
+    {
+      "round": 10,
+      "library": "preact",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7699966430664062
+      ]
+    },
+    {
+      "round": 10,
+      "library": "vue",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.215616226196289
+      ]
+    },
+    {
+      "round": 10,
+      "library": "solid",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        0.7487630844116211
+      ]
+    },
+    {
+      "round": 10,
+      "library": "react",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.9788637161254883
+      ]
+    }
+  ]
+}
