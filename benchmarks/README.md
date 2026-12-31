@@ -60,7 +60,8 @@ them.
 A run has 10 rounds. Each round measures every library in every benchmark, in an order shuffled for
 that round, and every unit starts its own browser. The raw samples and the environment (hardware
 model, macOS, Chrome, library versions, commit, date, preflight readings) go to
-`benchmarks/results/<time>-<sha>.json`. The `.summary.json` beside it is computed from that file:
+`benchmarks/results/<time>-<sha>.json`. A CPU sample also keeps upstream's `script` and `paint` (style,
+layout and paint) parts of each duration, to show where the time went. The `.summary.json` beside it is computed from that file:
 per library and benchmark the median, quartiles, interquartile range, minimum, maximum and the
 deviation between rounds, then the verdict.
 

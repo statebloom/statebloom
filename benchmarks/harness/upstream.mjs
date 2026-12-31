@@ -257,7 +257,9 @@ export async function additionalRuns() {
 
 /**
  * Measures one unit with upstream's own measuring process, the one its command line forks, and
- * returns `{ benchmark, values }` samples. Durations and memory are upstream's numbers. The
+ * returns `{ benchmark, values }` samples. Durations and memory are upstream's numbers. A CPU
+ * operation's sample also holds, value for value, upstream's `script` (running JavaScript) and
+ * `paint` (style, layout and paint) parts of each duration, which nothing judges. The
  * transferred bytes are read from its server, which counts them while the page loads, because the
  * process rounds them to 0.1 kB.
  */
@@ -303,7 +305,15 @@ export async function measure({ unit, server, chrome, headless, logFile }) {
     throw new Error(`${reply.error ?? 'no result'}; see ${logFile}`);
   }
   if (OPERATIONS.includes(unit.benchmark)) {
-    return [{ benchmark: unit.benchmark, values: reply.result.map(({ total }) => total) }];
+    const part = (name) => reply.result.map((result) => result[name]);
+    return [
+      {
+        benchmark: unit.benchmark,
+        values: part('total'),
+        script: part('script'),
+        paint: part('paint'),
+      },
+    ];
   }
   if (unit.benchmark !== PAGE_LOAD) return [{ benchmark: unit.benchmark, values: reply.result }];
   const paint = reply.result.find((entry) => entry.benchmark.id === STARTUP);
