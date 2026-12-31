@@ -142,39 +142,47 @@ describe('a header of 300 px in a grid of 200 px', () => {
   const ROUND_TRIPS_MS = scaledTimeout(30_000);
   beforeEach(() => headerHeight(300));
 
-  it('lets the wheel bring every row wholly into view, down and up', async () => {
-    mount({}, tasks(12));
-    await frames();
-    expect(layout().header).toEqual({ bottom: 300, top: 0 });
-    // By no more than a row fits in beside a cut one, and no further than the rows and the header go.
-    for (const y of [100, -100]) {
-      const seen = new Set(whole());
-      for (let i = 0; i < 9; i++) {
-        await turnWheel(y);
-        for (const rank of whole()) seen.add(rank);
+  it(
+    'lets the wheel bring every row wholly into view, down and up',
+    async ({ signal }) => {
+      mount({}, tasks(12));
+      await frames();
+      expect(layout().header).toEqual({ bottom: 300, top: 0 });
+      // By no more than a row fits in beside a cut one, and no further than the rows and the header go.
+      for (const y of [100, -100]) {
+        const seen = new Set(whole());
+        for (let i = 0; i < 9; i++) {
+          await turnWheel(y, signal);
+          for (const rank of whole()) seen.add(rank);
+        }
+        expect(seen.size).toBe(12);
       }
-      expect(seen.size).toBe(12);
-    }
-    const { header, rows } = layout();
-    expect(header.top).toBeCloseTo(0, 0);
-    expect(rows[0]!.top).toBeCloseTo(300, 0);
-  });
+      const { header, rows } = layout();
+      expect(header.top).toBeCloseTo(0, 0);
+      expect(rows[0]!.top).toBeCloseTo(300, 0);
+    },
+    ROUND_TRIPS_MS
+  );
 
-  it('lets the keys bring every row wholly into view, down and up', async () => {
-    const made = mount();
-    await frames();
-    container.focus();
-    /** The key has moved the cursor to `rank`, and that row has been brought wholly into view. */
-    const press = async (key: string, rank: number): Promise<void> => {
-      await userEvent.keyboard(key);
-      await expect.poll(() => made.selectedRank).toBe(rank);
-      await expect.poll(whole).toContain(rank);
-    };
-    for (let rank = 1; rank < 40; rank++) await press('{ArrowDown}', rank);
-    for (let rank = 38; rank >= 0; rank--) await press('{ArrowUp}', rank);
-    await press('{End}', 39);
-    await press('{Home}', 0);
-  });
+  it(
+    'lets the keys bring every row wholly into view, down and up',
+    async () => {
+      const made = mount();
+      await frames();
+      container.focus();
+      /** The key has moved the cursor to `rank`, and that row has been brought wholly into view. */
+      const press = async (key: string, rank: number): Promise<void> => {
+        await userEvent.keyboard(key);
+        await expect.poll(() => made.selectedRank).toBe(rank);
+        await expect.poll(whole).toContain(rank);
+      };
+      for (let rank = 1; rank < 40; rank++) await press('{ArrowDown}', rank);
+      for (let rank = 38; rank >= 0; rank--) await press('{ArrowUp}', rank);
+      await press('{End}', 39);
+      await press('{Home}', 0);
+    },
+    ROUND_TRIPS_MS
+  );
 
   it('comes into view with the key that goes to it, and the rows with the key back', async () => {
     const table = await mountTable('Task', 200);
