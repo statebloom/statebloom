@@ -62,13 +62,14 @@ describe('Escape with more than one layer open', () => {
     await focused('leaf');
 
     await userEvent.keyboard('{Escape}');
+    await focused('inner');
     expect(isOpen('inner')).toBe(false);
+    expect(isShown('leaf')).toBe(false);
     expect(isOpen('outer')).toBe(true);
-    expect(document.activeElement).toBe(byId('inner'));
 
     await userEvent.keyboard('{Escape}');
+    await focused('outer');
     expect(isOpen('outer')).toBe(false);
-    expect(document.activeElement).toBe(byId('outer'));
   });
 
   it('closes a hovered tooltip before the popover it is in', async () => {

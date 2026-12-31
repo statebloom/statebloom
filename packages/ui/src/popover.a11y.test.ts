@@ -133,7 +133,7 @@ describe('popover styling: behaviour is the element’s', () => {
     done.dispatchEvent(
       new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })
     );
-    expect(content.hidden).toBe(true);
+    await expect.poll(() => content.hidden).toBe(true);
     expect(document.activeElement).toBe(trigger);
   });
 

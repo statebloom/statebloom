@@ -134,9 +134,75 @@ describe('PopoverElement a11y', () => {
 
       const event = escape();
 
-      expect(content.hidden).toBe(true);
-      expect(document.activeElement).toBe(trigger);
       expect(event.defaultPrevented).toBe(true);
+      await expect.poll(() => content.hidden).toBe(true);
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+
+  // NVDA with Firefox says "expanded" for a trigger that takes the focus any earlier (#1043).
+  describe('Escape in the content', () => {
+    async function openOnField() {
+      const { content, trigger } = mount();
+      const field = document.createElement('input');
+      content.append(field);
+      await press(trigger);
+      expect(document.activeElement).toBe(field);
+      return { content, el: trigger.closest('sb-popover')!, field, trigger };
+    }
+    /** One frame more than the close takes. */
+    const frames = async (): Promise<void> => {
+      for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+    };
+
+    it('says collapsed a frame before the trigger takes the focus, and closes after that', async () => {
+      const { content, trigger } = await openOnField();
+      const steps: string[] = [];
+      // While the content shows, a browser takes the state from it if the trigger has `popovertarget`.
+      const note = (step: string): void => {
+        const collapsed =
+          trigger.ariaExpanded === 'false' && !trigger.hasAttribute('popovertarget');
+        steps.push(`${step}, collapsed: ${collapsed}, open: ${content.matches(':popover-open')}`);
+      };
+      window.addEventListener('keydown', () => requestAnimationFrame(() => note('frame')), {
+        once: true,
+      });
+      trigger.addEventListener('focus', () => note('focus'));
+      const done = toggled(content);
+      await userEvent.keyboard('{Escape}');
+      await done;
+      expect(steps).toEqual([
+        'frame, collapsed: true, open: true',
+        'focus, collapsed: true, open: true',
+      ]);
+      expect(content.hidden).toBe(true);
+      await expect.poll(() => trigger.getAttribute('popovertarget')).toBe(content.id);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await press(trigger);
+      expect(content.hidden).toBe(false);
+    });
+
+    it('leaves the focus where it went before the content closed', async () => {
+      const { content, trigger } = await openOnField();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      outside.focus();
+      expect(content.hidden).toBe(true);
+      await frames();
+      expect(document.activeElement).toBe(outside);
+      await expect.poll(() => trigger.getAttribute('popovertarget')).toBe(content.id);
+    });
+
+    it('stays open when show() is called before the content closed', async () => {
+      const { content, el, field, trigger } = await openOnField();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      el.show();
+      await frames();
+      expect(content.matches(':popover-open')).toBe(true);
+      expect(document.activeElement).toBe(field);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(trigger.getAttribute('popovertarget')).toBe(content.id);
     });
   });
 
