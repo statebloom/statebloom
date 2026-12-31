@@ -51,7 +51,13 @@ export const section: GallerySection = {
     const result = signal('Not submitted yet.');
     const form = declarativeForm({
       fields: [
-        { kind: 'input', label: 'Full name', name: 'name', autocomplete: 'name' },
+        {
+          kind: 'input',
+          label: 'Full name',
+          name: 'name',
+          autocomplete: 'name',
+          required: true,
+        },
         {
           kind: 'input',
           label: 'Email',
@@ -59,11 +65,13 @@ export const section: GallerySection = {
           autocomplete: 'email',
           type: 'email',
           placeholder: 'ada@example.com',
+          required: true,
         },
         {
           kind: 'select',
           label: 'Topic',
           name: 'topic',
+          required: true,
           options: [
             { label: 'Choose a topic', value: '' },
             { label: 'Support', value: 'support' },
@@ -71,7 +79,14 @@ export const section: GallerySection = {
             { label: 'Feedback', value: 'feedback' },
           ],
         },
-        { kind: 'textarea', label: 'Message', name: 'message', rows: 4 },
+        {
+          kind: 'textarea',
+          label: 'Message',
+          name: 'message',
+          required: true,
+          hint: 'At least 10 characters.',
+          rows: 4,
+        },
       ],
       hideCancel: true,
       initialValues: { email: '', message: '', name: '', topic: '' },
