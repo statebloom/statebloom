@@ -378,13 +378,6 @@ class Run {
    * page's own writes depends on what has arrived. The server's rows are held to their project.
    */
   private readonly claimed = new Set<string>();
-  /**
-   * Comments of another client that a revocation judged by a create of the page that was not refused yet, on
-   * the id of their task, whose row had not arrived. The store takes such a create for the task's (the
-   * README's "A synced row whose pivot has no row here"), so it may keep a comment of the project. The model
-   * does not hold it to these comments.
-   */
-  private readonly misjudged = new Set<string>();
   /** Counts the changes at the server. */
   private clock = 0;
   /** The rows the server has deleted, as they were. */
@@ -673,8 +666,7 @@ class Run {
     const ids = new Set((rows as (Shown | null)[]).map((row) => row?.id));
     for (const { n, project, table } of this.entities.values()) {
       if (table !== subscriptionId || !this.revoked.has(project)) continue;
-      if (this.claimed.has(keyOf({ n, table })) || this.misjudged.has(keyOf({ n, table })))
-        continue;
+      if (this.claimed.has(keyOf({ n, table }))) continue;
       if (!ids.has(String(this.idOf(table, n)))) continue;
       this.found = ['revoked means gone', `the page got the row of ${keyOf({ n, table })}`];
     }
@@ -804,10 +796,7 @@ class Run {
     const isUnseen =
       row.stamp > written.seen ||
       theirs.some((it) => it > written.madeOn && it <= expectedRevision);
-    // An edit of the page's own create, whose id another client took meanwhile, is sent to that client's row at
-    // the revision the create would have had. The model does not hold the store to that one.
-    const isOfOwnCreate = this.claimed.has(keyOf(row)) && written.seen === 0;
-    if (isUnseen && !isOfOwnCreate) {
+    if (isUnseen) {
       const found = `${id} overwrote a change of another client that the page had not seen`;
       this.found ??= ['no silent overwrite', found];
     }
@@ -979,30 +968,13 @@ class Run {
     this.coverage.actions.claim += 1;
   }
 
-  /** The comments that `misjudged` is about, as the log is now. */
-  private judgedByCreate(): string[] {
-    const { intents } = this.coordinator.snapshot();
-    const made = new Set(
-      intents
-        .filter((it) => it.op === 'create' && it.status !== 'rejected')
-        .map((it) => keyOf(this.writeOf(it.id).entity))
-    );
-    return [...this.entities.values()]
-      .filter(({ task }) => {
-        const key = task === undefined ? '' : keyOf({ n: task, table: 'tasks' });
-        return this.claimed.has(key) && this.orphans.has(key) && made.has(key);
-      })
-      .map(keyOf);
-  }
-
   /** Whether nothing of a write may be left: a revocation that has resolved was to take it. */
   private isGone({ entity, op }: Written): boolean {
     const isRevoked = this.claimed.has(keyOf(entity))
       ? this.homes.every((it) => this.revoked.has(it))
       : this.revoked.has(entity.project);
     // A create says itself which project it is of.
-    const isKept = this.misjudged.has(keyOf(entity)) || (op !== 'create' && this.isOrphan(entity));
-    return isRevoked && !isKept;
+    return isRevoked && (op === 'create' || !this.isOrphan(entity));
   }
 
   /** Whether the server's row of the entity names a task that a revocation of `projects` may take. */
@@ -1315,7 +1287,6 @@ class Run {
     }
     for (const it of projects) this.revoking.add(it);
     this.chore(async () => {
-      const misjudged = this.judgedByCreate();
       const isDone = await this.ask(
         scope === 'workspace'
           ? { kind: 'revokeWorkspace', scope: { workspaceId: asWorkspaceId(WORKSPACE) } }
@@ -1329,9 +1300,6 @@ class Run {
         return;
       }
       this.refusedRevocations.delete(scope);
-      if (scope !== 'workspace') {
-        for (const key of [...misjudged, ...this.judgedByCreate()]) this.misjudged.add(key);
-      }
       for (const it of projects) this.revoked.add(it);
       const taken = new Set<Home>(projects);
       for (const it of this.writes.values()) {
@@ -1486,7 +1454,6 @@ class Run {
     }
     for (const entity of this.entities.values()) {
       if (!this.revoked.has(entity.project) || this.isOrphan(entity)) continue;
-      if (this.misjudged.has(keyOf(entity))) continue;
       const id = String(this.idOf(entity.table, entity.n));
       const { rows } = await this.engine.query(`SELECT id FROM ${entity.table} WHERE id = $1`, [
         this.idOf(entity.table, entity.n),

@@ -17,10 +17,11 @@ import { quoteIdent } from './store-tables.js';
 /**
  * The creates in the log, of each entity one alone: the newest that the server took or can still take, or
  * else the newest. The user can make a row again in another project, after the create before it was refused or
- * while it was unsent. One that `isRefused` made no row, so it does not say which project a row of the server
- * with its id is in.
+ * while it was unsent. Only one that `isAccepted` says which project a row of the server with its id is in:
+ * until then the row may be one that another client made.
  */
 export const NEWEST_CREATES = `(SELECT DISTINCT ON (entity_table, entity_id) entity_table, entity_id, change,
+  status = 'confirmed' AS "isAccepted",
   status NOT IN ('queued', 'pending', 'confirmed') AS "isRefused"
   FROM statebloom_intents WHERE op = 'create'
   ORDER BY entity_table, entity_id, "isRefused", created_at DESC) AS created`;
@@ -308,7 +309,7 @@ export interface RevokedConflicts {
  *   another string that is not a number under any other column too.
  * - It is known to be in another project when its entity belongs to one, or when it is a link and that is
  *   known of its two ends. The entity's row decides. What has no synced row is resolved through the server's rows
- *   in the conflicts, then the creates in `statebloom_intents` that were not refused: the first that says
+ *   in the conflicts, then the creates in `statebloom_intents` that the server accepted: the first that says
  *   decides. A row says so by the columns its own table declares. Only a server's row that says nothing in
  *   those is read by the columns other tables declare.
  * - It is known to be in no project when what decides has NULL for its project or its pivot, or names a pivot
@@ -340,11 +341,18 @@ export async function revokedConflicts(
     return { elsewhere: new Map(), entities: [], intents: [], unsynced: new Map() };
   }
   const creates = (
-    await tx.query<{ change: JsonRecord; id: string; isRefused: boolean; table: string }>(
-      `SELECT entity_table AS table, entity_id AS id, change, "isRefused" FROM ${NEWEST_CREATES}`
+    await tx.query<{
+      change: JsonRecord;
+      id: string;
+      isAccepted: boolean;
+      isRefused: boolean;
+      table: string;
+    }>(
+      `SELECT entity_table AS table, entity_id AS id, change, "isAccepted", "isRefused" FROM ${NEWEST_CREATES}`
     )
-  ).rows.map(({ change, id, isRefused, table }) => ({
+  ).rows.map(({ change, id, isAccepted, isRefused, table }) => ({
     entity: { id: idKey(id), table },
+    isAccepted,
     isRefused,
     record: change,
   }));
@@ -372,11 +380,14 @@ export async function revokedConflicts(
   const danglingOwners: OwnersBy = new Map();
   const conflictOwners: OwnersBy = new Map();
   const createOwners: OwnersBy = new Map();
+  const unansweredOwners: OwnersBy = new Map();
   const refusedOwners: OwnersBy = new Map();
   /** What says which project a row is in, the strongest first. */
   const proof = [synced, danglingOwners, conflictOwners, createOwners];
-  /** With what the user meant by a create that was refused, which proves nothing of a row with its id. */
-  const claims = [...proof, refusedOwners];
+  /** With what the user means by a create without an answer: it counts for the user's own writes alone. */
+  const meant = [...proof, unansweredOwners];
+  /** With what the user meant by a create that was refused. */
+  const claims = [...meant, refusedOwners];
   type Known = ReadonlySet<string> | undefined;
   /** The projects of the row `id` of `table`, by the first of `by` that has it; undefined when none has. */
   const decide = (by: ReadonlyArray<OwnersBy>, table: string, id: string): Known =>
@@ -414,11 +425,11 @@ export async function revokedConflicts(
 
   const evidence = [
     ...conflicts.map((write) => ({ by: proof, isServers: true, owners: conflictOwners, write })),
-    ...creates.map((write) =>
-      write.isRefused
-        ? { by: claims, isServers: false, owners: refusedOwners, write }
-        : { by: proof, isServers: false, owners: createOwners, write }
-    ),
+    ...creates.map((write) => {
+      if (write.isRefused) return { by: claims, isServers: false, owners: refusedOwners, write };
+      if (write.isAccepted) return { by: proof, isServers: false, owners: createOwners, write };
+      return { by: meant, isServers: false, owners: unansweredOwners, write };
+    }),
   ];
   // Project columns first: a pivot row carries one, so the pivot keys then resolve in one pass.
   const dependents = evidence.filter(({ owners, write }) => {
@@ -483,7 +494,7 @@ export async function revokedConflicts(
   const isUnsyncedHere = ({ id, table }: { id: string; table: string }): boolean =>
     Object.hasOwn(scopedTables, table) &&
     synced.get(table)?.has(idKey(id)) !== true &&
-    isOf(proof, table, idKey(id));
+    isOf(meant, table, idKey(id));
   const elsewhere = new Map<string, string[]>();
   const unsynced = new Map<string, string[]>();
   for (const table of tables) {

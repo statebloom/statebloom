@@ -929,7 +929,9 @@ name of a table or an index twice (`schema-loader.test.ts`).
   A write whose `change` holds `task_id` then waits while the create of that task has no answer, so a
   comment made offline is not refused because its task had to be sent twice. When the server refuses
   the create, the comment is refused with it, in the same atomic write, and has its own entry on
-  `listRejects`. The same goes for the rows under that comment, if their table names it as parent.
+  `listRejects`. So is every unsent edit of the task. This holds although the feed has a row with the id of the
+  task: another client may have made it, and none of these writes is sent to that row.
+  The same goes for the rows under that comment, if their table names it as parent.
   When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
   each other. The parent table must be in `entities` too, and may be the same table
@@ -1344,20 +1346,21 @@ reject (`revoke-delete.test.ts`, "revokeProject and the intent log").
   declare is read as theirs. In a column the map does not declare at all, a UUID or another string counts when it is
   an id of the project, and a number never does. A UUID matches in every spelling; any other id matches exactly.
 - **A synced row whose pivot has no row here**, such as a comment that arrived before its task, goes when
-  a create of the pivot in the log puts it in the project (`revoke-delete.test.ts`, "revokeProject and rows on a
-  task with no synced row"). A create the server refused is no such proof: a synced row that names its id is
-  one of unknown project.
-- **A row of unknown project.** A comment whose task has neither a row nor a create here, refused ones apart,
+  a create of the pivot that the server accepted puts it in the project (`revoke-delete.test.ts`, "revokeProject
+  and rows on a task with no synced row"). A create that was refused or has no answer yet is no such proof, since
+  another client may have made the server's row of that id: a synced row that names it is one of unknown project.
+- **A row of unknown project.** A comment whose task has neither a row nor an accepted create here
   may be the project's, so it goes, whichever project it is of. So does every write to it, sent or not, refused ones
-  included, and every write to a comment that has neither a row nor a create itself. The same goes for each
+  included, and every write to a comment that has neither a row nor a create itself. The user's own create of a
+  comment follows the project that their create of its task names, answered or not. The same goes for each
   `kind: 'via-pivot'` table. A conflict whose row names another project keeps the entity. A comment that names
-  no task stays. So does the user's own create of a comment on a task whose create was refused, unless that was in
-  the project. The feed brings back the rows of other projects: see "Start the feed again" below. It
+  no task stays. The feed brings back the rows of other projects: see "Start the feed again" below. It
   cannot bring back a write the server never accepted, so an unsent or refused write to such a comment of
   another project is lost.
 - **What it cannot see.** An edit of a `kind: 'direct'` entity, a task for example, with no row and no
   create left in the log, names no project and stays. So does a row of a `kind: 'pivot-endpoints'` table whose
-  two ends are not known to be in the project, with the writes to it. A create emitted while the
+  two ends are not known to be in the project, with the writes to it. When only a create without an accepted
+  answer puts an end in the project, the row goes and its table needs a snapshot. A create emitted while the
   revocation runs stays too: the next flush sends it and the server refuses it.
 - **`idColumn`.** Each entry names the column of its rows' entities, or `null` for a table whose rows are
   not entities the intent log writes to (a link table with no single id column).
