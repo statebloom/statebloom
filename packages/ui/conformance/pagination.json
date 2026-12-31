@@ -785,11 +785,11 @@
         "name": "Chromium",
         "version": "159.0.8154.6"
       },
-      "os": "macOS 27.3",
-      "date": "2026-12-29",
+      "os": "macOS 27.3.1",
+      "date": "2026-12-30",
       "result": "pass",
       "notes": "Enter on \"Next page\" of the element wrote \"Page 7 of 12\" to the polite live region, and the focus stayed on the button.",
-      "sourceHash": "sha256-cece09d956e4008dee0f8546f3d0602bea4769b169ee3adb9ec60e8233f3b5e6"
+      "sourceHash": "sha256-98d067f854365649f6572180e219422f53540d6e41b1baa43e9efe53f4b00a33"
     }
   ]
 }

@@ -137,6 +137,19 @@ describe('<sb-pagination>', () => {
     expect(await spoken()).toBe('');
   });
 
+  it('speaks the page shown when the host has fewer pages after the event', async () => {
+    const element = mounted();
+    element.addEventListener('page-change', () => Object.assign(element, { pageCount: 2 }));
+    press(element, 'Next page');
+    expect(await spoken()).toBe('Page 2 of 2');
+  });
+
+  it('says nothing for the current page of a page number past the end', async () => {
+    const element = mounted({ page: 12 });
+    press(element, 'Page 10');
+    expect(await spoken()).toBe('');
+  });
+
   it('says nothing when the host goes back in the event', async () => {
     const element = mounted();
     element.addEventListener('page-change', () => Object.assign(element, { page: 3 }));
