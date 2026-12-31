@@ -8,8 +8,8 @@
 //   --measure   the measured run. Refuses to start in CI and on a machine that is not quiet
 //               (harness/preflight.mjs), before anything is built and before a browser starts, and
 //               checks again before every round. Interrupted or refused, the same command continues
-//               where it stopped. Writes benchmarks/results/element-cost-<time>-<sha>.json. It judges
-//               nothing (config.mjs).
+//               where it stopped. Writes benchmarks/results/element-cost-<time>-<sha>.json with the
+//               verdict of the pass rule (config.mjs), and prints it. A failed rule exits 0 too.
 //   --smoke     every variant once with a small list, headless and without the preflight. Prints for
 //               each whether its end states held, and neither prints nor writes a number. Then plays
 //               them again with a mistake in each (planted.mjs), and requires every one to fail for it.
@@ -30,9 +30,9 @@ import { admit, measureUnits, refuse, resultsName } from '../harness/measured-ru
 import { describeEnvironment, gitSha } from '../harness/preflight.mjs';
 import { openRun, writeJson } from '../harness/run-store.mjs';
 import { shuffledRounds } from '../harness/schedule.mjs';
-import { statistics } from '../harness/summary.mjs';
+import { describeElementCostVerdict, elementCostVerdict, statistics } from '../harness/summary.mjs';
 import { EndStateError } from '../interactions/driver.mjs';
-import { MEASURED, METRICS, SMOKE, VARIANTS } from './config.mjs';
+import { MEASURED, METRICS, PASS_RULE, SMOKE, VARIANTS } from './config.mjs';
 import { measureVariant, servePage } from './driver.mjs';
 import { PLANTED, plantMistakes } from './planted.mjs';
 
@@ -192,11 +192,13 @@ async function measure({ headless, restart }) {
       ),
     ])
   );
+  const verdict = elementCostVerdict(summary);
   mkdirSync(RESULTS_DIR, { recursive: true });
   const file = join(RESULTS_DIR, `element-cost-${resultsName(results)}.json`);
-  writeJson(file, { ...results, statistics: summary });
+  writeJson(file, { ...results, statistics: summary, rule: PASS_RULE, verdict });
   rmSync(runDir, { recursive: true });
   say(`wrote ${relative(REPO_ROOT, file)}`);
+  for (const line of describeElementCostVerdict(verdict)) say(line);
   return 0;
 }
 
