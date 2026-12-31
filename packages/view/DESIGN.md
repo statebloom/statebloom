@@ -792,7 +792,7 @@ auto-batching, so `keyedRepeat` wraps it; the mechanism is described at its defi
 
 It does not wrap lit-html's directive itself but the subclass in `repeat.ts`, which the toast stack
 uses too. lit-html puts two comment markers around a row, and since 3.3.1 removes only the first
-with the row ([lit#5298](https://github.com/lit/lit/issues/5298)), so a list would keep one comment
+with the row (a defect of lit-html, #1117), so a list would keep one comment
 per row it ever removed, and each removal would get slower with them. The second marker has to go
 while lit-html is still removing rows; deleting it after the update left clearing 1,000 rows about
 half again as slow. So the subclass gives each row's first marker a `remove` of its own, which takes

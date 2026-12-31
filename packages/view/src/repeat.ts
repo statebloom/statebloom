@@ -4,9 +4,9 @@
 //
 // lit-html puts two comment markers around each row. Since 3.3.1, `removePart`
 // (`directive-helpers.js`) clears what is between them and removes the first; nothing removes the
-// second (https://github.com/lit/lit/issues/5298). A list that lives long would grow by one comment
-// per removed row, and each removal gets slower with the comments left before it: clearing 1,000
-// rows took over ten times as long. Deleting them after the update is too late for that, so this
+// second, a defect of lit-html. A list that lives long would grow by one comment per removed row,
+// and each removal gets slower with the comments left before it: clearing 1,000 rows took over ten
+// times as long. Deleting them after the update is too late for that, so this
 // subclass gives each row's first marker a `remove` that takes the previous row's second marker with
 // it, while lit-html is still removing rows. It uses only lit-html's documented API
 // (`getDirectiveClass`, `getCommittedValue`, `ChildPart.startNode`/`endNode`), and is harmless where
