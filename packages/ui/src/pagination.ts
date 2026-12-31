@@ -161,6 +161,10 @@ export interface PaginationPageChangeDetail {
   readonly page: number;
 }
 
+/** The page shown as current: `page` held inside `[1, pageCount]`, 1 without pages. */
+const shownPage = (page: number, pageCount: number): number =>
+  Math.min(Math.max(page, 1), Math.max(pageCount, 1));
+
 /** What `<sb-pagination>` takes: its attributes, its properties, its event and the shared options of
  * `pagination()`. */
 export const paginationDeclaration = /* @__PURE__ */ declareElement({
@@ -285,7 +289,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
   const nextLabel = own?.nextPage ?? wordsOf(own?.next) ?? text.nextPage;
   const prevText = own?.previous ?? own?.previousPage ?? text.previous;
   const nextText = own?.next ?? own?.nextPage ?? text.next;
-  const clampedPage = Math.min(Math.max(page, 1), Math.max(pageCount, 1));
+  const clampedPage = shownPage(page, pageCount);
   const isFirst = clampedPage <= 1;
   const isLast = clampedPage >= pageCount;
   const choose = (next: number, event: MouseEvent): void => {
@@ -386,13 +390,16 @@ export class PaginationElement extends /* @__PURE__ */ declaredElement(paginatio
   }
 
   readonly #choose = (detail: PaginationPageChangeDetail): void => {
-    const before = this.page;
+    const before = shownPage(this.page!, this.pageCount!);
     this.page = detail.page;
     this.emit('page-change', detail);
-    // A host can go back, or to another page, in the event: what the element then shows is said.
-    if (this.silent || this.page === before) return;
+    // A host can go back, to another page or to fewer pages in the event: what the element then
+    // shows is said.
+    const count = this.pageCount!;
+    const now = shownPage(this.page!, count);
+    if (this.silent || now === before || count < 1) return;
     const label = this.compactPageLabel ?? paginationText.read(this.messages).compactPage;
-    announce(label(this.page!, this.pageCount!));
+    announce(label(now, count));
   };
 }
 
