@@ -345,6 +345,42 @@ describe('keyedRepeat removes every node of a row', () => {
     expect(log.slice(1).toSorted()).toEqual(['+a', '+c', '-a', '-c']);
   });
 
+  it('leaves at most one marker behind while it is still removing rows', () => {
+    const lengths: number[] = [];
+    const watched: { container?: HTMLElement } = {};
+    class Probe extends AsyncDirective {
+      render(id: string): string {
+        return id;
+      }
+      // lit-html calls this for a row just before it removes that row.
+      override disconnected(): void {
+        // `list` removes a row of its own before the container is watched.
+        if (watched.container) lengths.push(watched.container.childNodes.length);
+      }
+    }
+    const probe = directive(Probe);
+    const drawn = list((id) => html`<li>${probe(id)}</li>`);
+    const empty = drawn.container.childNodes.length;
+    drawn.draw('abcdef');
+    watched.container = drawn.container;
+    const full = drawn.container.childNodes.length;
+    const perRow = (full - empty) / 6;
+    drawn.draw('');
+    expect(lengths).toHaveLength(6);
+    lengths.forEach((length, removed) => {
+      expect(length - (full - removed * perRow)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('removes a row that renders nothing', () => {
+    const { draw, rows } = list(() => html``);
+    draw('abc');
+    draw('b');
+    expect(rows()).toBe(1);
+    draw('');
+    expect(rows()).toBe(0);
+  });
+
   it('is unchanged by a row callback that throws, and removes rows on the next render', () => {
     let failing = false;
     const { draw, rows, text } = list((id) => {
