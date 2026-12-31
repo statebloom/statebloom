@@ -76,25 +76,18 @@ const UNTIMED = {
   text: 'the transcript does not say how long each phrase was spoken, so one that was cut off cannot be told from one that was heard',
 };
 
-/** What the reader of the transcript leaves out in the step (`unsaid`), with every browser or with this one. */
-const gapOf = ({ unsaid }, { environment, reader }) => {
-  const gap = unsaid?.[reader];
-  return gap?.browser === undefined || gap.browser === environment?.browser.name ? gap : undefined;
-};
-
 /**
  * The problems of one step: what it expected to hear and did not. `cut` marks the ones where the
  * reader did begin the words.
  */
-function judge(expected, observed, transcript) {
-  const { reader } = transcript;
+function judge(expected, observed, reader) {
   if (observed.error !== undefined) return [{ kind: 'undriven', text: observed.error }];
   const problems = [];
   const last = observed.actions.at(-1);
   const action = expected.at === undefined ? last : observed.actions[expected.at];
   const heard = spoken(timed(action.heard ?? []));
   const required = expected.hear || expected.once ? [...heard] : [];
-  const unsaid = gapOf(expected, transcript)?.tokens ?? [];
+  const unsaid = expected.unsaid?.[reader]?.tokens ?? [];
   const missing = (text, tokens, parts = ['all', 'heard']) =>
     tokens.filter(
       (token) => !unsaid.includes(token) && !parts.every((part) => says(text, part, token, reader))
@@ -231,7 +224,7 @@ export function evaluateSection(transcript) {
     const cut = [];
     const problems = expected.flatMap((step) => {
       const attempts = steps.filter(({ title }) => title === step.title);
-      const judged = attempts.map((observed) => judge(step, observed, transcript));
+      const judged = attempts.map((observed) => judge(step, observed, reader));
       // A page that hung on any attempt is no pass, whatever another attempt heard: the component
       // itself may be what froze it.
       const hung = attempts.find((observed) => observed.hung);
@@ -275,7 +268,7 @@ export function evaluateSection(transcript) {
         ? [`Spoken, with the text read from the caption panel: ${[...captions].join(', ')}.`]
         : []),
       ...(TIMES[reader] ? [TIMES[reader]] : []),
-      ...expected.flatMap((step) => gapOf(step, transcript)?.note ?? []),
+      ...expected.flatMap(({ unsaid }) => (unsaid?.[reader] ? [unsaid[reader].note] : [])),
       ...(keys.length > 0 ? [`Keys: ${keys.join(', ')}.`] : []),
     ].join(' ');
     const result =
