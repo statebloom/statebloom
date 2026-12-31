@@ -96,6 +96,7 @@ const foreign: fc.Arbitrary<Foreign> = fc.constantFrom(
 
 const action: fc.Arbitrary<Action> = fc.oneof(
   { arbitrary: write(fc.boolean()), weight: 8 },
+  { arbitrary: write(fc.boolean()).map((it) => ({ ...it, isLate: true })), weight: 1 },
   {
     arbitrary: fc.record({
       kind: kind('answer'),
@@ -148,10 +149,29 @@ const statement = (pattern: string): number => {
 /** The statements of a sync step that delete, of its rows and of the log. */
 const DELETES_TASK = statement('^DELETE FROM "tasks" WHERE "id"');
 const COLLECTS = statement('^DELETE FROM statebloom_intents WHERE id');
+const DROPS = statement(String.raw`^WITH change0 AS \(UPDATE .* DELETE FROM statebloom_intents`);
 const project = fc.constantFrom(1 as const, 2 as const);
 const other = (it: 1 | 2): 1 | 2 => (it === 1 ? 2 : 1);
 
-/** What was behind the defects of #1102 to #1109. */
+/** The create of a task that gets no answer until the store stops sending it, while other writes do. */
+const unansweredCreate = (task: Extract<Action, { kind: 'write' }>): Action[] => {
+  const other: Action = {
+    field: 'title',
+    isSent: true,
+    isStale: false,
+    kind: 'write',
+    op: 'update',
+    pick: 0,
+    table: 'comments',
+  };
+  const judge: Action = { kind: 'answer', verdict: 'judge' };
+  const busy: Action = { kind: 'answer', verdict: 'busy' };
+  // One flush sends both, and the second attempt comes once the other write has its answer.
+  const first: Action[] = [{ ...task, isSent: false }, other, busy, judge];
+  return [...first, other, judge, { isUp: true, kind: 'connection' }, busy];
+};
+
+/** What was behind the defects of #1102 to #1109, #1121 and #1122. */
 const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   // Another client deletes the row of a confirmed write and makes it again, and changes it once more before
   // the next write of the page.
@@ -176,7 +196,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
           verdict,
         ];
       }),
-    weight: 6,
+    weight: 10,
   },
   // A port that resolves without a verdict.
   {
@@ -203,7 +223,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         ...(n !== 1 ? [{ during: COLLECTS, kind: 'revoke' as const, scope }] : []),
         { ...batch, isSplit: false, pick: -1, table: 'tasks', what: 'changes' },
       ]),
-    weight: 7,
+    weight: 10,
   },
   // Two flushes: one repeats the create of a task whose id another client took, and one has reached the
   // comment on it. The server refuses the create while the feed's delete of the other task is stored.
@@ -236,7 +256,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
           { ...feed, foreign: 'delete' },
         ];
       }),
-    weight: 5,
+    weight: 8,
   },
   // Another client takes the id of a refused create, for a task of another project, and its comment arrives.
   {
@@ -275,6 +295,67 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
       ]),
     weight: 2,
   },
+  // The user drops a create without an answer, whose id another client may have taken. An edit of it or a
+  // comment on it waits, or arrives just after.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constant('create' as const)),
+        write(fc.boolean(), fc.constantFrom('update', 'update', 'delete', 'create')),
+        fc.nat({ max: 3 }).map((n) => n === 3),
+        fc.constantFrom('claim', 'claim', 'none'),
+        table,
+        fc.nat({ max: 2 }).map((n) => n === 2)
+      )
+      .map(([task, it, isLate, foreign, of, isFaulty]): Action[] => [
+        ...unansweredCreate({ ...task, table: 'tasks' }),
+        {
+          foreign,
+          isRepeated: false,
+          isSplit: false,
+          kind: 'sync',
+          pick: 0,
+          table: of,
+          what: 'changes',
+        },
+        {
+          ...it,
+          isLate,
+          isStale: false,
+          pick: -1,
+          table: it.op === 'create' ? 'comments' : 'tasks',
+        },
+        ...(isFaulty ? [{ after: 0, at: DROPS, isLasting: false, kind: 'fault' as const }] : []),
+        { choice: 'drop', kind: 'settle', pick: 0 },
+        ...(isFaulty ? [{ choice: 'drop' as const, kind: 'settle' as const, pick: 0 }] : []),
+      ]),
+    weight: 6,
+  },
+  // The server refuses a create whose id another client took, and the page has not heard of it when it edits
+  // the row or comments on it.
+  {
+    arbitrary: fc
+      .tuple(
+        write(sent, fc.constant('create' as const)),
+        write(fc.boolean(), fc.constantFrom('update', 'update', 'delete', 'create')),
+        sync(fc.constant('claim')),
+        fc.constantFrom('comments', 'comments', 'tasks'),
+        answer('judge', 'refuse')
+      )
+      .map(([task, it, batch, of, verdict]): Action[] => [
+        { ...task, table: 'tasks' },
+        { ...batch, isSplit: false, table: of, what: 'changes' },
+        {
+          ...it,
+          isLate: true,
+          isStale: false,
+          pick: -1,
+          table: it.op === 'create' ? 'comments' : 'tasks',
+        },
+        verdict,
+      ]),
+    weight: 4,
+  },
   // An answer, a write or a revocation in the middle of a step.
   {
     arbitrary: fc
@@ -292,7 +373,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
 const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   { arbitrary: action.map((it) => [it]), weight: 12 },
   // A fault that waits for one statement.
-  { arbitrary: faultAt(() => true).map((it) => [it]), weight: 9 },
+  { arbitrary: faultAt(() => true).map((it) => [it]), weight: 14 },
   // A project's revocation that fails half-way, with a conflict or a create to attribute.
   {
     arbitrary: fc
@@ -317,7 +398,7 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         { kind: 'revoke', scope },
         { kind: 'revoke', scope: scope === 1 ? 2 : 1 },
       ]),
-    weight: 8,
+    weight: 10,
   },
   // The same for the workspace.
   {
@@ -378,19 +459,22 @@ const phrase: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   {
     arbitrary: fc
       .tuple(
-        faultAt((it) => /^\^(?:WITH|UPDATE|INSERT INTO statebloom_intents)/.test(it)),
+        faultAt(
+          (it) =>
+            !it.includes('DELETE') && /^\^(?:WITH|UPDATE|INSERT INTO statebloom_intents)/.test(it)
+        ),
         write(fc.boolean(), update),
         fc.constantFrom('both', 'note', 'title'),
         answer('judge', 'judge', 'blank')
       )
       .map(([fault, it, field, verdict]): Action[] => [fault, it, { ...it, field }, verdict]),
-    weight: 6,
+    weight: 8,
   },
   // A comment on a task the server refuses.
   {
     arbitrary: fc
       .tuple(
-        faultAt((it) => /^\^(?:WITH|UPDATE)/.test(it)),
+        faultAt((it) => !it.includes('DELETE') && /^\^(?:WITH|UPDATE)/.test(it)),
         write(sent, fc.constant('create' as const)),
         write(sent, fc.constant('create' as const)),
         answer('judge', 'refuse', 'refuse')
