@@ -12,9 +12,12 @@ set -euo pipefail
 saved=$1
 shift
 
+# Without package sources, apt has no place to download from. With them, it downloads the packages again
+# although it is given the files, since the mirror offers the same versions.
 install_saved() {
   compgen -G "$saved/*.deb" > /dev/null &&
-    sudo apt-get install -y --no-install-recommends "$saved"/*.deb
+    sudo apt-get install -y --no-install-recommends \
+      -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/dev/null "$saved"/*.deb
 }
 
 # Playwright knows the list of packages and has no option to print it, so apt is told to stop
@@ -24,7 +27,7 @@ download() {
   sudo apt-get clean
   echo 'APT::Get::Download-Only "true";' | sudo tee "$download_only" > /dev/null
   for limit in 90 180 480; do
-    if sudo timeout --kill-after=10 "$limit" \
+    if sudo bash "$(dirname "$0")/run-limited.sh" "$limit" \
       "$(command -v node)" node_modules/@playwright/test/cli.js install-deps "$@"; then
       sudo rm "$download_only"
       mkdir -p "$saved"

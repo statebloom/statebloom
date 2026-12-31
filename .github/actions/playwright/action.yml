@@ -3,9 +3,9 @@
 #
 # `playwright install --with-deps` downloads the packages from Ubuntu's mirror in every job, and that mirror
 # has sent 200 kB/s for up to half an hour, until the job's time was up. So the packages are kept in the
-# Actions cache, per version of the runner image, since that decides which are missing. The browsers are
-# not: Playwright's CDN takes seconds, as long as the cache would
-# (https://playwright.dev/docs/ci#caching-browsers).
+# Actions cache, per version of the runner image, since that decides which are missing, and are installed
+# from there without the network. The browsers are not kept: Playwright's CDN takes seconds, as long as
+# the cache would (https://playwright.dev/docs/ci#caching-browsers).
 #
 # It reads the version of Playwright from node_modules, so ./.github/actions/setup runs first.
 name: Install the Playwright browsers
