@@ -513,4 +513,29 @@ describe('TraceBuffer', () => {
     expect(all).toHaveLength(2); // capacity enforced, oldest dropped
     expect(buf.slowest(1)[0]?.durationMs).toBe(9);
   });
+
+  it.each([Number.NaN, -1, 2.5])('refuses a capacity of %d', (capacity) => {
+    expect(() => createTraceBuffer(capacity)).toThrow(RangeError);
+    expect(() => createTraceBuffer(capacity)).toThrow(`capacity cannot be ${capacity}`);
+  });
+
+  it.each([
+    { capacity: 0, kept: 0 },
+    { capacity: Number.POSITIVE_INFINITY, kept: 600 },
+  ])('of capacity $capacity keeps $kept of 600 events', ({ capacity, kept }) => {
+    const buf = createTraceBuffer(capacity);
+    for (let i = 0; i < 600; i += 1) {
+      buf.sink({
+        t: i,
+        boundary: 'b',
+        op: 'query',
+        params: redact({}),
+        durationMs: 1,
+        ok: true,
+        traceId: 't',
+        spanId: `s${i}`,
+      });
+    }
+    expect(buf.all()).toHaveLength(kept);
+  });
 });

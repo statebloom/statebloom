@@ -24,8 +24,13 @@ export interface TraceBuffer {
 }
 
 /** Construct a {@link TraceBuffer} holding at most `capacity` events; the oldest is dropped once
- * capacity is reached, so a long-running session never leaks memory through tracing. */
+ * capacity is reached, so a long-running session never leaks memory through tracing. `capacity` is a
+ * whole number from 0, or `Infinity` to drop none; any other throws a `RangeError`. */
 export function createTraceBuffer(capacity = 500): TraceBuffer {
+  // The remainder of `Infinity` is `NaN`.
+  if (!(capacity >= 0) || capacity % 1) {
+    throw new RangeError(`[observe] the capacity cannot be ${capacity}`);
+  }
   let buf: TraceEvent[] = [];
   return {
     sink: (event) => {

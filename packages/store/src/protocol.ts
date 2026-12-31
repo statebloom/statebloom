@@ -73,8 +73,16 @@ export type StoreRequest = Message &
   // changes, so this is the store's identity, not a query parameter. The write-path coordinator
   // stamps it on every persisted intent and matches it on revocation.
   // `userId`: the user the store belongs to. A `setAuth` of another one is refused.
+  // `optimistic`: the projections whose rows a page made with `createOptimisticStore` changes itself, each
+  // with the table whose writes it applies. The core refuses the boot when its own differ: the page would
+  // go on applying a write that no `delta` names.
   (
-    | { kind: 'boot'; userId: WireId; workspaceId: WorkspaceId }
+    | {
+        kind: 'boot';
+        optimistic?: ReadonlyArray<{ readonly name: string; readonly table: string }>;
+        userId: WireId;
+        workspaceId: WorkspaceId;
+      }
     | {
         kind: 'subscribe';
         params: unknown;
@@ -267,7 +275,8 @@ export interface StoreCore {
    *
    * After an `emit`, each open subscription whose query reads the write gets a `delta` that names it in
    * `writes`, once the query has run, without rows when the window is the same. A page made with
-   * `createOptimisticStore` applies the write to its rows until then.
+   * `createOptimisticStore` applies the write to its rows until then. Its `boot` lists those projections in
+   * `optimistic`: reject it with a `ClientSchemaError` when one is unknown, or not re-run for the table given.
    *
    * It may reject, for example when the coordinator's `emit` rejects because the write could not be
    * persisted, or a revocation failed. It then sends no answer. `runStoreCore` goes on with the next

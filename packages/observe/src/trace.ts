@@ -127,7 +127,8 @@ function defaultNewId(): string {
   return `${realmPrefix}${idCounter.toString(36)}`;
 }
 
-const CONTEXT_PART = /^[A-Za-z0-9_]+$/;
+// A word, or a UUID: hyphens anywhere else are refused.
+const CONTEXT_PART = /^(\w+|[\da-f]{8}(-[\da-f]{4}){4}[\da-f]{8})$/i;
 
 /** Serialize a {@link TraceContext} for a worker message or intent record. */
 export function encodeTraceContext(ctx: TraceContext): string {
@@ -135,12 +136,12 @@ export function encodeTraceContext(ctx: TraceContext): string {
 }
 
 /** Parse {@link encodeTraceContext} output; `undefined` for anything malformed, so untrusted
- * input can never inject arbitrary text into trace events. */
+ * input can never inject arbitrary text into trace events. Each id must be letters, digits and `_`,
+ * or a UUID. */
 export function decodeTraceContext(encoded: string): TraceContext | undefined {
-  const [traceId, spanId, ...rest] = encoded.split('/');
-  if (rest.length > 0 || traceId === undefined || spanId === undefined) return undefined;
-  if (!CONTEXT_PART.test(traceId) || !CONTEXT_PART.test(spanId)) return undefined;
-  return { traceId, spanId };
+  const [traceId = '', spanId = '', ...rest] = encoded.split('/');
+  const isContext = rest.length === 0 && CONTEXT_PART.test(traceId) && CONTEXT_PART.test(spanId);
+  return isContext ? { traceId, spanId } : undefined;
 }
 
 /** Tuning knobs for {@link instrument} (and, via {@link SpanOptions}, {@link startSpan} and
@@ -152,7 +153,9 @@ export interface InstrumentOptions {
   /** Force tracing on/off. Default: on where `process.env.NODE_ENV` can be read and is not
    * `'production'`, off otherwise. `true` records every span regardless of `sampleRate`. */
   enabled?: boolean;
-  /** Span/trace id source (injectable for tests). Default: per-realm prefix + counter. */
+  /** Span/trace id source (injectable for tests). Default: per-realm prefix + counter. An id of
+   * letters, digits and `_`, or a UUID, crosses a worker boundary; {@link decodeTraceContext} refuses
+   * any other. */
   newId?: () => string;
   /** Wall clock for `t` (injectable for tests). Default Date.now. */
   now?: () => number;

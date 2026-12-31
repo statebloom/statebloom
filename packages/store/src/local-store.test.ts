@@ -456,6 +456,18 @@ describe('queued intents and edits of a local create', () => {
     ).toThrow(/revision 0.*means no row yet/);
   });
 
+  it('a base with one UUID in two spellings is refused', () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const value = { title: 'Draft', status: 'todo' };
+    const seeded = (...ids: string[]) =>
+      createLocalStore<Doc>({
+        signalFactory: plainSignalFactory,
+        base: Object.fromEntries(ids.map((it, n) => [it, { revision: 9 - n, value }])),
+      });
+    expect(() => seeded(id, id.toUpperCase())).toThrow(/two spellings/);
+    expect(seeded(id, 'doc-1', 'DOC-1').log.base.size).toBe(3);
+  });
+
   it('a create at revision 0 with no base still works, an edit at 0 of an existing base throws', () => {
     const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     store.update(DOC, { title: 'Draft', status: 'todo' });

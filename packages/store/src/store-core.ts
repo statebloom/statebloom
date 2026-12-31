@@ -23,7 +23,9 @@ import type { ProjectionResult } from '@statebloom/boundaries';
 import { answering, requestFailedEvent } from './answer.js';
 import { refusalOf, type StoreIdentity } from './auth-refusal.js';
 import { createBootTimer } from './boot.js';
+import { readTables } from './catalog.js';
 import {
+  checkDatabase,
   checkProjectionTables,
   compileTables,
   type CoreTables,
@@ -35,6 +37,7 @@ import { openEngine, type PgliteEngine } from './engine.js';
 import { buildInspectionSnapshot, createIdTags } from './inspect.js';
 import { bootCoordinator, createSyncBackSinks } from './intent/bindings.js';
 import {
+  attemptLimits,
   internalsOf,
   type Committed,
   type CoordinatorOptions,
@@ -82,7 +85,9 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
 > {
   /**
    * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, or to keep
-   * the engine for a query of the application's own.
+   * the engine for a query of the application's own. The boot fails with `ClientSchemaError`, and changes no
+   * row, when the engine holds a write in `statebloom_intents`, a table that lacks a column of the schema, or a table
+   * that `tables` does not list.
    */
   openEngine?: () => Promise<PgliteEngine>;
   /**
@@ -179,10 +184,13 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
  * in `tables`; a projection that declares none is re-run after every change. `flush` does not hold up the
  * requests behind it, and neither does a large `sync`: its rows are
  * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
+ *
+ * Throws a `RangeError` for a `retryAttemptCap` or `submitTimeoutMs` it cannot use.
  */
 export function createStoreCore<V extends object, Table extends string>(
   options: StoreCoreOptions<V, Table>
 ): (emit: (event: StoreEvent) => void) => StoreCore {
+  attemptLimits(options); // here, since the coordinator is not made before the boot
   const tracing = traceSetup(options.trace);
   if (tracing === null) return (emit) => buildCore(options, tracing, emit, (req) => req);
   return withTracing((emit, begin) => buildCore(options, tracing, emit, begin), tracing.settings);
@@ -301,7 +309,7 @@ function buildCore<V extends object, Table extends string>(
     hasBooted = true;
     const { projections, schema } = options;
     const tables = compileTables(schema, options.tables);
-    checkProjectionTables(schema, projections);
+    checkProjectionTables(schema, projections, req.optimistic);
     const registry = createProjectionRegistry();
     for (const projection of projections) registry.register(projection);
 
@@ -322,6 +330,7 @@ function buildCore<V extends object, Table extends string>(
         ...(options.submitTimeoutMs !== undefined && { submitTimeoutMs: options.submitTimeoutMs }),
         ...(tracing && { trace: tracing.settings }),
       });
+      checkDatabase(await readTables(engine), tables.sink);
       timer.mark('schema-loaded');
       const store: Opened<V, Table> = {
         coordinator,

@@ -153,9 +153,14 @@ describe('trace context through traced()', () => {
   });
 
   it('round-trips and rejects malformed encoded contexts', () => {
-    const ctx = { traceId: 'abc1', spanId: 'def2' };
-    expect(decodeTraceContext(encodeTraceContext(ctx))).toEqual(ctx);
-    for (const bad of ['', 'a', 'a/b/c', 'a b/c', 'a/<script>', '/x'])
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    for (const ctx of [
+      { traceId: 'abc1', spanId: 'def_2' },
+      { traceId: uuid, spanId: uuid.toUpperCase() },
+    ])
+      expect(decodeTraceContext(encodeTraceContext(ctx))).toEqual(ctx);
+    const texts = ['', 'a', 'a/b/c', 'a b/c', 'a/<script>', '/x', 'call-me-at/noon', 'a/b\n'];
+    for (const bad of [...texts, `a/${uuid}-x`, `a/x${uuid}`, `${uuid}\n/a`])
       expect(decodeTraceContext(bad)).toBeUndefined();
   });
 });

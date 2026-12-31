@@ -90,8 +90,9 @@ re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing
 [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts): HTTPS, or
 `http://localhost`. On any other host pass an id of your own as `meta.id`.
 
-Other options: `base` seeds authoritative rows, `historyLimit` caps the time-travel history
-(`stepCount()`, `logAt()`, `projectionAt()`), and `entityTable` is the table the store's intents
+Other options: `base` seeds authoritative rows (one UUID in two spellings is one row, so a `base` with
+both throws), `historyLimit` caps the time-travel history
+(`stepCount()`, `logAt()`, `projectionAt()`) at a whole number of steps, and `entityTable` is the table the store's intents
 name (default `'local'`). Set it to a table of your schema when the intents move on to the synced
 store, which refuses any other.
 
@@ -112,8 +113,11 @@ search the history for the step to drop.
 sync send and ack, store query, projection frame delivery (queue time is the wait for the frame), and
 the other requests it posts. Each span's context rides on the request as its optional `trace` field
 (`encodeTraceContext`); the page's spans land in `trace.buffer` (a fresh buffer by default), and
-`inspect()` merges them into the snapshot's `traces`. Omit `trace`, or pass `enabled: false`, and each
+`inspect()` merges them into the snapshot's `traces`, each span once, also when the page and a core in the
+same realm share one buffer. Omit `trace`, or pass `enabled: false`, and each
 call site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
+A `newId` of your own returns letters, digits and `_`, or a UUID: a worker's spans do not join the trace
+of any other id.
 
 A worker joins the trace with `createStoreCore`'s `trace` option, whose spans the snapshot of
 `inspect()` holds beside the page's. That snapshot shows entity ids, audit labels, intent ids and
@@ -136,8 +140,8 @@ time it changes: `worker/queued` counts the requests given to `handle` and not y
 `intent/queued` the intents in `queued` status, an offline backlog included.
 
 While the store traces, its handle carries the settings its spans use as `store.trace` (absent
-otherwise), so code beside the store records into the same buffer. `traceNetwork(store.trace)` is
-how a sync adapter records the inbound network: `request('snapshot')` per fetch, the stream's
+otherwise, so with `trace: {}` in production too), and code beside the store records into the same buffer.
+`traceNetwork(store.trace)` is how a sync adapter records the inbound network: `request('snapshot')` per fetch, the stream's
 connected time from `connected`, `alive` (a heartbeat), `dropped` and `stopped`, and each connect or
 reconnect, its wait to connect as `queuedMs`, from `connecting` and `refused`. Every span is
 `sync/<op>`, and a failure is an error of kind `sync` with a fixed message (`stream dropped`,
@@ -349,6 +353,11 @@ as the error's `cause`. A `createSyncedStore` that rejects, for that, for an `er
 `bootTimeoutMs` (60 s by default), terminates its worker. To try again, call it with a new worker
 (`client.boot-failure.test.ts`).
 
+It also rejects, with a `RangeError`, for a number it cannot use. `bootTimeoutMs` and `watchdog.intervalMs`
+are above 0 and at most 2,147,483,647 ms (about 24.8 days), the longest a timer can wait. So `Infinity` is
+refused: for no limit in practice, give that number. `watchdog.missThreshold` is a whole number from 1, or
+`Infinity` to never report a worker that stopped answering.
+
 ### The table map
 
 `tables` has an entry for every table of the schema. What the sync feed writes, what the coordinator
@@ -368,14 +377,26 @@ A comment that belongs to the project of its task is
 `project: { column: 'task_id', through: 'tasks' }`, where `tasks` has `{ column: 'project_id' }`.
 `workspace` and `project` have no default: a table left out of a revocation would keep rows the user may
 no longer read. A map that leaves out a table, or contradicts the schema or an overlay, fails the boot
-with `ClientSchemaError`.
+with `ClientSchemaError`. Once the tables are created, the core compares them with the map. The boot also
+fails for:
+
+- a table in the database that the map does not list, an `UNLOGGED` one included;
+- a column that the map or an overlay names and the table does not have. An overlay without
+  `deletedColumn` names `deleted_at`;
+- an id column that is neither the primary key nor `UNIQUE` by itself;
+- a column without a default that the entry does not name, since a sync would drop the server's value.
+  `deleted_at` alone may be left out, for a feed that sends a `delete` when a row is deleted;
+- `workspace: null` on a table whose overlay has the scope column `workspace_id`, since a revocation would
+  leave its rows;
+- a foreign key.
 
 ### When a query runs again
 
 The core runs the query of an open subscription again after a write, an answer of the server, a delayed
 retry, a synced batch or a revocation, whether or not a page asked for it. A projection that lists its
 `tables` is run only when one of them changed. List the base table of each overlay it reads, and `statebloom_intents`
-only if the query reads that table itself. A projection without `tables` is run after every change. A name the
+only if the query reads that table itself. A projection without `tables` is run after every change. One with
+`tables: []` says that its rows depend on no table, so no change runs it again. A name the
 schema does not define fails the boot.
 
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
@@ -390,7 +411,8 @@ the next animation frame, once, with the latest window asked for (`client.source
 is posted once per frame"), and one that waits in the worker is replaced by a later one. So a scroll
 leaves no queue of windows nobody will see. A projection of `kind`
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the writes to one row that
-wait for an answer, which are in no table of yours. The conflicts are in the sync state already: see
+wait for an answer, which are in no table of yours. `setWindow` does nothing on it: the list is in memory
+already, so the page gets all of it. The conflicts are in the sync state already: see
 "Showing it to the user".
 
 ### Show a write in the same frame
@@ -442,8 +464,10 @@ const store = await createOptimisticStore<keyof typeof schema.entities>({
 ```
 
 Spread the same object into the worker's `ProjectionDefinition`, `{ ...noteRows, tables, query, rowEq }`.
-The boot then fails with `ClientSchemaError` when `table` is missing from the schema's `entities` or from the
-projection's `tables`.
+The boot fails with `ClientSchemaError` when `table` is missing from the schema's `entities` or from the
+projection's `tables`. It also fails when the page's object does not match the worker's: the worker has no
+projection of that `name`, has it without `optimistic`, or has it for another `table`. A name that the page
+lists twice is refused too. A write the server refused could otherwise stay on the page.
 
 - **`table` and `key`** say which writes a row takes: those with this `entityTable`, whose `entityId` is
   the key of the row. A write to another table with an equal id leaves it alone. Two spellings of one UUID
@@ -484,15 +508,21 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `setAuth` for another user or workspace than the store's is refused (see "Users and sign-out").
 - `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
-  your own beside the core.
+  your own beside the core. The boot fails with `ClientSchemaError` when the dump holds a write in
+  `statebloom_intents`: nothing could settle it, so it is neither loaded nor deleted. Make the dump while that
+  table is empty: every write is answered and its row synced, and no conflict or refusal waits. The boot also fails when a table of the dump lacks a column
+  of your schema, or when the dump has a table that `tables` does not list.
 - `onSubmitError`, `retryAttemptCap`, `scheduleRetry` and `submitTimeoutMs` are passed to
-  `bootCoordinator`.
+  `bootCoordinator`. `createStoreCore` throws a `RangeError` for a `submitTimeoutMs` that is not above 0 and
+  at most 2,147,483,647 ms, and for a `retryAttemptCap` that is neither a whole number from 1 nor
+  `Infinity`, which never gives a write up.
 
 ### Submit ports by table
 
 An application with several APIs gives each table its port with `createDispatchingIntentSubmitPort`:
 `createDispatchingIntentSubmitPort(tasks, { comments })` sends the writes to `comments` through one port and
-all others through the first.
+all others through the first. The port does not know the tables of your schema, so with a misspelt name in the
+second argument the writes to that table go through the first port as well.
 
 ### What a sync holds up
 
@@ -614,7 +644,9 @@ A core that cannot do two things at once can queue its requests itself, in the o
 
 A page made with `createOptimisticStore` goes on applying a write until a `delta` names it in `writes`. Send
 one to each open subscription whose query reads the write, after the query has run, and without a `delta`
-field when the window is the same. `expectStoreCore` checks that the write it makes is named.
+field when the window is the same. `expectStoreCore` checks that the write it makes is named. The `boot` of
+such a page lists its projections in `optimistic`, each with its `name` and `table`. Reject the boot with a
+`ClientSchemaError` when a projection of yours does not match.
 
 A core of your own also compares the `userId` and `workspaceId` of `setAuth` with those its `boot` named.
 When one differs it keeps the credentials it had and reports the error (see "Users and sign-out").
@@ -837,7 +869,9 @@ export type AppTable = keyof typeof schema.entities;
 The library creates its own tables in the same database: `statebloom_intents`, the log of the writes made in
 this tab, and, while a large snapshot is applied, `statebloom_staged_rows`. Do not declare them. A schema
 that does is refused with `ClientSchemaError` (`failure` `'client-schema'`), whose message says what
-to remove, and so is a name in `entities` that the `sql` does not define (`intent/table.test.ts`).
+to remove. So is one whose `entities` name a table or a column that the `sql` does not define, the parent's
+column included (`intent/table.test.ts`, `intent/coordinator.parent.test.ts`), and one whose `sql` uses the
+name of a table or an index twice (`schema-loader.test.ts`).
 
 - **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
   SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
@@ -879,6 +913,7 @@ to remove, and so is a name in `entities` that the `sql` does not define (`inten
   comment made offline is not refused because its task had to be sent twice. When the server refuses
   the create, the comment is refused with it, in the same atomic write, and has its own entry on
   `listRejects`. The same goes for the rows under that comment, if their table names it as parent.
+  When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
   each other. The parent table must be in `entities` too, and may be the same table
   (`intent/coordinator.parent.test.ts`).
@@ -896,6 +931,7 @@ again after a failed attempt keeps the status `pending` there: it was sent.
 
 Declare no foreign keys between your tables. The feed delivers each table by itself, a snapshot empties one
 before it fills it again, and a revocation deletes table by table, all of which a foreign key can refuse.
+`createStoreCore` fails the boot for one.
 
 ## Sync and conflict policy
 
@@ -940,7 +976,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   other entities' writes (`intent/bindings.test.ts`, "408/429 and every 5xx -> retry";
   `intent/coordinator.test.ts`, "requeues on a retry verdict (load shed), preserving the optimistic
   overlay, and auto-replays after the scheduled delay" and "waits out a retry verdict before sending
-  it again, even when another flush runs first").
+  it again, even when another flush runs first"). A delay (`retryAfterMs`) that is below 1 ms, above
+  2,147,483,647 ms or not a number is replaced by the default one of 2 s, so a bad `Retry-After` neither
+  floods the server nor stops the queue (`intent/coordinator.retry.test.ts`, suite "a delay no timer can
+  wait out").
 - A 429 limits every write, so it also ends the flush. Nothing is sent until its delay is over, and a
   `flush` the application calls sooner sends nothing either; then the coordinator goes on with the
   queue in order. A submit port of your own asks for this with `rateLimited: true` on its `retry`
@@ -1196,8 +1235,9 @@ user may read. For an application without deletes, `deletes: false` moves their 
   cannot write an intent's status) to `onFlushError`; the writes stay queued
   (`intent/coordinator.test.ts`, suite "flush failures reach the application").
 - If `submit` throws, the intent returns to `queued`, the error goes to `onSubmitError`, and the
-  flush goes on with other entities' writes; later writes to the same entity wait behind it. The
-  next `flush` replays it (`intent/coordinator.test.ts`, "requeues a pending intent when the
+  flush goes on with other entities' writes; later writes to the same entity wait behind it. An error
+  that `onSubmitError` itself throws is logged with `console.error` and stops nothing. The
+  next `flush` replays the write (`intent/coordinator.test.ts`, "requeues a pending intent when the
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
   and holds the later write to its own entity"). The coordinator runs that flush itself, 2 s later,
   when the server accepted or refused another write in the same flush. When every submit throws, the

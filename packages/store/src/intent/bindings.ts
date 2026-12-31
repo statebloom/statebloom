@@ -40,9 +40,11 @@ import {
   type SyncedBatch,
   type WritePathCoordinator,
 } from './coordinator.js';
+import { ClientSchemaError } from '../client-schema-error.js';
 import { applySchema, type ClientSchema } from '../schema-loader.js';
 import { idKey } from '../id-key.js';
 import { createPgliteIntentPersistence } from './store.js';
+import { INTENTS_TABLE } from './table.js';
 
 /** A transport-agnostic HTTP response the submit port maps to a ServerResult. */
 export interface MutationResponse {
@@ -50,7 +52,8 @@ export interface MutationResponse {
   /**
    * The response's `Retry-After` header, pre-parsed to milliseconds by the transport adapter
    * and kept out of `toServerResult`'s pure table so it stays Headers-API-agnostic.
-   * `undefined` when the header was absent; `toServerResult` then retries after its default delay.
+   * `undefined` when the header was absent; the write is then sent again after the default delay of 2 s,
+   * as it is for a delay below 1, above 2^31 - 1 or `NaN`.
    */
   retryAfterMs?: number;
   status: number;
@@ -305,7 +308,9 @@ function reportAdapter(
 /**
  * Route each intent to a submit port by the table it writes to (`entityTable`). A single coordinator
  * owns one intent log for every optimistic entity, so the only entity-specific seam at submit time is
- * which API the intent speaks to: `byTable[table]` when present, else `fallback`.
+ * which API the intent speaks to: `byTable[table]` when present, else `fallback`. The port does not know
+ * the tables of the schema, so it cannot tell a misspelt name in `byTable` from a table left to `fallback`,
+ * and the writes to the table that was meant go to `fallback`.
  */
 export function createDispatchingIntentSubmitPort<V extends object>(
   fallback: IntentSubmitPort<V>,
@@ -701,7 +706,9 @@ export interface BootCoordinatorOptions<
 }
 
 /**
- * Load `schema` into `engine` and build the write-path coordinator over it, with an empty log.
+ * Load `schema` into `engine` and build the write-path coordinator over it, with an empty log. Throws
+ * `ClientSchemaError` when `engine` holds writes already, in `statebloom_intents`: the overlay would show them, and
+ * the coordinator would never send them. They are neither loaded nor deleted.
  *
  * `Table` is the tables the coordinator's `emit` takes: the names in the schema's `entities`, unless given.
  */
@@ -710,6 +717,13 @@ export async function bootCoordinator<V extends object, Table extends string = n
 ): Promise<WritePathCoordinator<V, Table>> {
   const { base, engine, schema, ...rest } = options;
   await applySchema(engine, schema);
+  const { rows } = await engine.query(`SELECT id FROM ${INTENTS_TABLE} LIMIT 1`);
+  if (rows.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the database was opened with writes in ${INTENTS_TABLE}, which no store can settle: open ` +
+        'a dump in which that table is empty, or an empty database'
+    );
+  }
   const { entities } = schema;
   return createWritePathCoordinator<V, Table>({
     ...rest,

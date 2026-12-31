@@ -61,6 +61,7 @@ import {
   type SyncBaseEntry,
 } from './intent/machine.js';
 import { isSemanticAuditLabel } from './intent/coordinator.js';
+import { checkCount } from './number-checks.js';
 import { logAtStep } from './time-travel.js';
 
 /**
@@ -84,8 +85,8 @@ export interface LocalStoreUpdateMeta {
   /** Semantic (dotted) audit label for this write, e.g. `todo.title.update`. Defaults to `local.update`
    *  (a valid semantic label), so the same intent also passes the synced coordinator's `emit` guard. */
   readonly auditLabel?: string;
-  /** Explicit timestamp (drives last-writer-wins ordering). Defaults to an auto-assigned monotonic tick
-   *  strictly greater than every prior intent's `createdAt`, so a later `update` always wins. */
+  /** Explicit timestamp. One that is not above that of the store's last write is raised above it, so a
+   *  later `update` always wins. Defaults to the next tick after the last write. */
   readonly createdAt?: number;
   /** The base revision this edit was computed against (causal base, invariant I3). Defaults to the
    *  current projection's revision, i.e. "edit the value as it reads right now"; for an entity with no
@@ -98,7 +99,8 @@ export interface LocalStoreUpdateMeta {
 }
 
 export interface LocalStoreOptions<V extends object> {
-  /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. */
+  /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. One
+   *  UUID in two spellings is one row, so a `base` that has both throws. */
   readonly base?: Readonly<Record<string, BaseRow<V>>>;
   /** The `entityTable` of the intents `update` makes. Defaults to `'local'`. Name the table of the
    *  synced store's schema here when the log's intents move on to `createWritePathCoordinator`, which
@@ -109,7 +111,8 @@ export interface LocalStoreOptions<V extends object> {
    *  write has settled, its effect folded into the history's base. While the oldest is still queued
    *  or pending, a later step that no longer shows (superseded, rejected) goes instead; with none,
    *  as for an edit queued behind a create, the history stays over the limit until one settles.
-   *  Default: every step is kept. */
+   *  A whole number from 0, or `Infinity`, the default, which keeps every step; `createLocalStore`
+   *  throws a `RangeError` for any other. */
   readonly historyLimit?: number;
   /** The reactive-cell factory for the store's signals. Pass `@statebloom/view`'s `signal` so a
    *  `computed`, `effect` or `defineView` template that reads `project()` re-runs on the next write
@@ -254,9 +257,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // The type requires it; this names the fix for a caller without TypeScript (a no-build page).
   if (typeof options?.signalFactory !== 'function') {
     throw new TypeError(
-      "createLocalStore: pass `signalFactory`: `signal` from '@statebloom/view' for a store that " +
-        "templates and computeds re-read, or `plainSignalFactory` from '@statebloom/store' " +
-        'for a store you read through subscribe().'
+      "createLocalStore: pass `signalFactory`: `signal` from '@statebloom/view', or " +
+        '`plainSignalFactory` for a store you read through subscribe().'
     );
   }
   const ownTable = options.entityTable ?? 'local';
@@ -294,25 +296,13 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
   // One entity's log, over its own row only: the machine copies the base it changes.
   function entityLog(key: string): IntentLog<V> {
-    const held = logs.get(key);
-    if (held !== undefined) return held;
     const row = rows.get(key);
-    return {
-      base: new Map(row === undefined ? [] : [[key, row]]),
-      intents: [],
-      conflicts: [],
-      rejects: [],
-    };
+    return logs.get(key) ?? { ...initial, base: new Map(row && [[key, row]]) };
   }
 
   // The same for `project`, which only looks its row up and so takes the rows of all entities.
   function view(key: string): IntentLog<V> {
-    return {
-      base: rows,
-      intents: logs.get(key)?.intents ?? [],
-      conflicts: [],
-      rejects: [],
-    };
+    return { ...(logs.get(key) ?? initial), base: rows };
   }
 
   // Of an entity with a conflict, the revision at which a delete was acknowledged since: its row is gone, and
@@ -329,7 +319,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // the base as it stood before the oldest kept step. Each transition is recorded before it is
   // compacted, so a write keeps its last status here after it leaves the live log. `replaced` marks a
   // confirmed step whose change a server row adopted since took the place of: it no longer shows.
-  const historyLimit = options.historyLimit ?? Number.POSITIVE_INFINITY;
+  const { historyLimit = Number.POSITIVE_INFINITY } = options;
+  checkCount('historyLimit', historyLimit, 0);
   const historyBase = new Map(initial.base);
   const steps = new Map<IntentId, Step<V>>();
 
@@ -440,13 +431,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // reactive caller tracks it: every step lands with a commit.
   function history(): IntentLog<V> {
     changes();
-    const { conflicts, rejects } = wholeLog();
-    // A copy: the caller keeps the log, and the history's base goes on changing.
     return {
+      ...wholeLog(),
+      // A copy: the caller keeps the log, and the history's base goes on changing.
       base: new Map(historyBase),
       intents: [...steps.values()].map(overHistoryBase),
-      conflicts,
-      rejects,
     };
   }
 
@@ -563,7 +552,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
 
     update(entityId, change, meta = {}) {
       const id = meta.id ?? asIntentId(crypto.randomUUID());
-      const createdAt = meta.createdAt ?? clock + 1;
+      const createdAt = meta.createdAt ?? 0; // `emit` raises it above every earlier one
       // Unpinned: the current projection's revision. For an entity whose only row is a local create
       // that is the first stored revision, 1 (`project`), so the edit is not itself taken for a
       // create; a wholly unknown entity's first write is the create (0).

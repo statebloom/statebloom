@@ -261,6 +261,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     </li>
     <li>
       Keep the declaration in a module that imports types only, and spread it into the worker's projection.
+      A mismatch fails the boot.
       A page that uses <code>createSyncedStore</code> loads none of this. The package README has the details, in
       "Show a write in the same frame".
     </li>

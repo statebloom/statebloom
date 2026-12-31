@@ -454,14 +454,21 @@ describe('createSyncBackSinks', () => {
 // The host (a consumer's store worker) runs the load-shed re-flush through its own request
 // queue, so it needs the coordinator `bootCoordinator` builds to use its scheduler.
 describe('bootCoordinator', () => {
-  it('hands scheduleRetry to the coordinator it boots', async () => {
-    const empty = async () => ({ rows: [] });
-    const engine: PgliteEngine = {
+  /** An engine that stores nothing, and tells the boot that it has the table of `SCHEMA`. */
+  function hollowEngine(): PgliteEngine {
+    const query = async <Row>(sql: string) => ({
+      rows: (sql.includes('FROM pg_class') ? [{ columns: ['id'], name: 'tasks' }] : []) as Row[],
+    });
+    return {
       close: async () => {},
       exec: async () => {},
-      query: empty,
-      transaction: (fn) => fn({ exec: async () => {}, query: empty }),
+      query,
+      transaction: (fn) => fn({ exec: async () => {}, query }),
     };
+  }
+
+  it('hands scheduleRetry to the coordinator it boots', async () => {
+    const engine = hollowEngine();
     const scheduleRetry = vi.fn();
     const coordinator = await bootCoordinator<Task, string>({
       schema: SCHEMA,
@@ -487,13 +494,7 @@ describe('bootCoordinator', () => {
   it('gives up a request at submitTimeoutMs and cancels it through the signal of send', async () => {
     vi.useFakeTimers();
     try {
-      const empty = async () => ({ rows: [] });
-      const engine: PgliteEngine = {
-        close: async () => {},
-        exec: async () => {},
-        query: empty,
-        transaction: (fn) => fn({ exec: async () => {}, query: empty }),
-      };
+      const engine = hollowEngine();
       const workspaceId = asWorkspaceId('22222222-2222-4222-8222-222222222222');
       let signal: AbortSignal | undefined;
       const port = createHttpIntentSubmitPort<Task>({
@@ -539,13 +540,7 @@ describe('bootCoordinator', () => {
   });
 
   it('hands onSubmitError and retryAttemptCap to the coordinator it boots', async () => {
-    const empty = async () => ({ rows: [] });
-    const engine: PgliteEngine = {
-      close: async () => {},
-      exec: async () => {},
-      query: empty,
-      transaction: (fn) => fn({ exec: async () => {}, query: empty }),
-    };
+    const engine = hollowEngine();
     const poison = asIntentId('aaaaaaaa-1111-4111-8111-111111111111');
     const unsendable = new TypeError('Do not know how to serialize a BigInt');
     const reported: unknown[] = [];

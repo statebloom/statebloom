@@ -1,6 +1,7 @@
 // What `createStoreCore` derives from its one map of tables: the columns the sync sink writes, the
 // tables whose batches the coordinator adopts, and what a revocation deletes. Each names a table's id
 // and revision columns, so they are read from one place, and a contradiction is an error of the boot.
+import type { TableFacts } from './catalog.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import type {
   RevokeProjectScopedTables,
@@ -10,6 +11,7 @@ import type {
 } from './revoke-delete.js';
 import type { EntityOverlayDefinition } from './projection/entity-overlay.js';
 import type { RegisteredProjection } from './projection/registry.js';
+import type { StoreRequest } from './protocol.js';
 import { definedTables, entityIdColumn, type ClientSchema } from './schema-loader.js';
 import { LIBRARY_TABLES } from './store-tables.js';
 import type { BaseTableSinkEntry } from './sync/base-table-sink.js';
@@ -33,7 +35,9 @@ export type ProjectRule =
 export interface StoreTable {
   /**
    * The columns the sync feed delivers. The id, the revision and every column the rest of the entry
-   * names are added, so they need not be listed. A listed column a row lacks is written as NULL.
+   * names are added, so they need not be listed. A listed column a row lacks is written as NULL. A column of
+   * the table that is neither listed nor added needs a default, since no row would have a value for it. Only
+   * `deleted_at` may stay empty.
    */
   readonly columns: ReadonlyArray<string>;
   /**
@@ -52,7 +56,8 @@ export interface StoreTable {
   readonly revisionColumn?: string;
   /**
    * The column with the workspace id, or null for a table that is not scoped to the workspace: a
-   * workspace the user lost access to then leaves the table's rows in place.
+   * workspace the user lost access to then leaves the table's rows in place. Null is refused when the
+   * overlay has the scope column `workspace_id`.
    */
   readonly workspace: string | null;
 }
@@ -180,6 +185,12 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
         `[store] the overlay of the table ${table} names another one, ${overlay.baseTable}`
       );
     }
+    if (workspace === null && overlay?.scopeColumns.some((it) => it.name === 'workspace_id')) {
+      throw new ClientSchemaError(
+        `[store] the table ${table} has workspace: null, but its overlay has the scope column ` +
+          "workspace_id: name that column as the table's workspace, or a revocation leaves its rows"
+      );
+    }
     const id = idColumn(table);
     const revision = agreed(
       table,
@@ -206,13 +217,65 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
 }
 
 /**
+ * Throws `ClientSchemaError` for a table of the database that `sink` does not list, since a revocation would
+ * leave its rows, and for one that a sync cannot write as `sink` says. `found` is the database's tables.
+ */
+export function checkDatabase(
+  found: ReadonlyMap<string, TableFacts>,
+  sink: CoreTables['sink']
+): void {
+  const listed = new Set([...LIBRARY_TABLES, ...sink.map((it) => it.table)]);
+  const unlisted = [...found.keys()].filter((table) => !listed.has(table));
+  if (unlisted.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the store core's tables do not list ${unlisted.join(', ')}: the database has them, and ` +
+        'a revocation would leave their rows'
+    );
+  }
+  for (const { columns, idColumn = 'id', revisionColumn = 'revision', table } of sink) {
+    const facts = found.get(table);
+    const written = [idColumn, revisionColumn, ...columns];
+    const missing = written.filter((column) => !facts?.columns.includes(column));
+    if (facts === undefined || missing.length > 0) {
+      throw new ClientSchemaError(
+        `[store] the table ${table} does not have ${missing.join(', ')}, which its entry, its overlay or ` +
+          'the schema names. Without a name for them, the revision column is revision and the ' +
+          "overlay's deletedColumn is deleted_at"
+      );
+    }
+    if (!facts.keys.includes(idColumn)) {
+      throw new ClientSchemaError(
+        `[store] the id column ${idColumn} of ${table} is not unique: make it the PRIMARY KEY, or add ` +
+          'UNIQUE, so that a sync can replace a row'
+      );
+    }
+    if (facts.hasForeignKey) {
+      throw new ClientSchemaError(
+        `[store] the table ${table} has a foreign key, which a sync or a revocation can violate: ` +
+          'remove it'
+      );
+    }
+    // An empty `deleted_at` is right for a feed that sends a `delete` in its place.
+    const dropped = facts.plain.filter((it) => it !== 'deleted_at' && !written.includes(it));
+    if (dropped.length > 0) {
+      throw new ClientSchemaError(
+        `[store] the entry of ${table} does not list ${dropped.join(', ')}, so a sync would drop the ` +
+          "server's value: list the column, give it a default, or remove it from the table"
+      );
+    }
+  }
+}
+
+/**
  * Throws `ClientSchemaError` when a projection declares a table the store does not have, since it would
  * never be re-run for the table it meant, or has an `optimistic` table whose writes it is not re-run for,
- * since the page would go on applying them.
+ * since the page would go on applying them. So it does when `declared`, what the page is optimistic about,
+ * is not what the projections say.
  */
 export function checkProjectionTables(
   schema: ClientSchema,
-  projections: ReadonlyArray<RegisteredProjection<never, unknown>>
+  projections: ReadonlyArray<RegisteredProjection<never, unknown>>,
+  declared: Extract<StoreRequest, { kind: 'boot' }>['optimistic'] = []
 ): void {
   const known = new Set([...definedTables(schema), ...LIBRARY_TABLES]);
   for (const projection of projections) {
@@ -233,5 +296,20 @@ export function checkProjectionTables(
         `[store] the projection ${name} reads ${unknown.join(', ')}, which the schema does not define`
       );
     }
+  }
+  for (const { name, table } of declared) {
+    const projection = projections.find((it) => it.name === name);
+    const own = projection?.kind === 'coordinator' ? undefined : projection?.optimistic?.table;
+    if (own === table) continue;
+    const found =
+      projection === undefined
+        ? 'has no projection of that name'
+        : own === undefined
+          ? 'has that projection without `optimistic`'
+          : `has it for the table ${own}`;
+    throw new ClientSchemaError(
+      `[store] the page is optimistic about the projection ${name} and the table ${table}, but the ` +
+        `store core ${found}: give both the same object`
+    );
   }
 }

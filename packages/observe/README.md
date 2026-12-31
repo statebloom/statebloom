@@ -68,6 +68,7 @@ missing map does not change the public API.
   only the part before it. A span whose parent is missing counts as a root.
 - **`TraceContext`, `encodeTraceContext`, `decodeTraceContext`** — the trace id and span id of one span, handed to the
   traced function so work it starts can name it as parent; the encode/decode pair carries it across a worker boundary.
+  An id is letters, digits and `_`, or a UUID; `decodeTraceContext` returns `undefined` for a context with any other.
 - **Sampling.** `instrument`/`traced`/`startSpan` record every span when `enabled` (the default
   outside production). Otherwise they record a trace when `sampleTrace(traceId, sampleRate)` holds:
   a pure function of the trace id, so every span of a trace, in every realm configured with the

@@ -46,6 +46,7 @@ import {
   type SyncBaseEntry,
   type SyncBaseRow,
 } from './machine.js';
+import { checkCount, checkTimer, MAX_TIMER_MS } from '../number-checks.js';
 import type { EntityTables } from '../schema-loader.js';
 import { nextMoment } from '../sync/batch-arrival.js';
 import { jsonChange } from './json-change.js';
@@ -121,7 +122,8 @@ export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
 
 /**
  * How long a failed attempt waits when the server named no delay: a retryable response without a parsed
- * `Retry-After`, and a submit that threw while the server decided other writes.
+ * `Retry-After`, or with one that no timer can wait out, and a submit that threw while the server decided
+ * other writes.
  */
 export const DEFAULT_RETRY_AFTER_MS = 2000;
 
@@ -194,9 +196,11 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   /**
    * Command to intent: validate the entity's table and the audit label, append (queued), and
    * persist. A table that {@link CoordinatorOptions.entities} does not name rejects before anything
-   * changes. The append is immediate; overlapping emits persist one at a time, in call order, each
-   * writing exactly the intent it appended. The writes it supersedes are given up in the same
-   * atomic write that stores it (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
+   * changes, and so does a create that would wait for itself: its parent's own create waits for it,
+   * directly or through others, so none of them could ever be sent. The append is immediate;
+   * overlapping emits persist one at a time, in call order, each writing exactly the intent it
+   * appended. The writes it supersedes are given up in the same atomic write that stores it
+   * (`IntentPersistence.write`). If persisting fails, the returned promise rejects and the
    * append is undone: the intent leaves the log (never sent) and the writes it superseded are
    * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
    * id is already in the log is ignored, and so is one that was accepted or replaced and has left it; while the first emit of that id is still persisting, a
@@ -296,7 +300,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * other entities. The coordinator cannot tell offline from a port that throws for one intent on
    * every attempt; such an intent reaches the retry cap once the server answers other writes and is
    * surfaced on `listRejects`, and this hook carries each error. Called once the intent is queued
-   * again in memory; absent: the error is dropped.
+   * again in memory; absent: the error is dropped. What it throws is logged with `console.error`, and
+   * the flush goes on.
    */
   onSubmitError?: (intentId: IntentId, error: unknown) => void;
   persistence: IntentPersistence<V>;
@@ -307,7 +312,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * flush. One answered `retry` without `rateLimited` also counts when the server decided any write since
    * the attempt before. When it decided none, the device is offline or the server is down, which says
    * nothing about the write: it is sent again when the connection or the server returns. So while no other
-   * write is decided, a write is retried without end. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
+   * write is decided, a write is retried without end. A whole number from 1, or `Infinity` to never give
+   * a write up; any other throws a `RangeError`. Default {@link DEFAULT_RETRY_ATTEMPT_CAP}.
    */
   retryAttemptCap?: number;
   /**
@@ -321,7 +327,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    * How long a submit may take, in ms. After that it counts as one that threw: the coordinator aborts
    * the signal it gave the port, reports a `TimeoutError` to `onSubmitError`, queues the write again and
    * goes on with the next one. An answer that still arrives is ignored; the replay of the write by its
-   * id brings it again. Default {@link DEFAULT_SUBMIT_TIMEOUT_MS}.
+   * id brings it again. Above 0 and at most 2^31 - 1, the longest a timer can wait; any other throws a
+   * `RangeError`. Default {@link DEFAULT_SUBMIT_TIMEOUT_MS}.
    */
   submitTimeoutMs?: number;
   /**
@@ -447,13 +454,21 @@ interface CoordinatorInternals<V> {
   readonly workspaceId: WorkspaceId;
 }
 const internals = new WeakMap<object, CoordinatorInternals<never>>();
+/** The numbers of `options`, or their defaults. Throws for one the coordinator cannot use. */
+export function attemptLimits({
+  retryAttemptCap = DEFAULT_RETRY_ATTEMPT_CAP,
+  submitTimeoutMs = DEFAULT_SUBMIT_TIMEOUT_MS,
+}: Pick<CoordinatorOptions<never>, 'retryAttemptCap' | 'submitTimeoutMs'>) {
+  checkCount('retryAttemptCap', retryAttemptCap, 1);
+  checkTimer('submitTimeoutMs', submitTimeoutMs);
+  return { retryAttemptCap, submitTimeoutMs };
+}
 
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
 ): WritePathCoordinator<V, Table> {
   const { entities, persistence, submit: submitPort, workspaceId } = options;
-  const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
-  const submitTimeoutMs = options.submitTimeoutMs ?? DEFAULT_SUBMIT_TIMEOUT_MS;
+  const { retryAttemptCap, submitTimeoutMs } = attemptLimits(options);
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
   // `state.log` is the log. A step that touches one entity uses `get`, `of` and `update`, whose work
@@ -633,7 +648,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // The `rowKey` of the row a write names as its parent, by the column the schema's `entities` declare
   // for its table. Read from the change, so a stored write needs nothing more to be held again.
-  function parentOf(it: Intent<Partial<V>>): string | undefined {
+  function parentOf(it: Pick<Intent<Partial<V>>, 'change' | 'entityTable'>): string | undefined {
     const { entityTable } = it;
     if (!Object.hasOwn(entities, entityTable)) return undefined; // a write of `initial`, unchecked
     const entity: EntityTables[string] = entities[entityTable as Table];
@@ -641,6 +656,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     const { column, table } = entity.parent;
     const id = (it.change as Record<string, unknown>)[column];
     return typeof id === 'string' || typeof id === 'number' ? rowKey(table, String(id)) : undefined;
+  }
+
+  // Whether the unacknowledged creates of `parent` and of the rows above it lead back to the row `key`,
+  // whose create would then wait for itself (`heldBehind`). A row that names itself waits for nothing.
+  function isAncestor(key: string, parent: string | undefined): boolean {
+    const seen = new Set<string>();
+    let above = parent === key ? undefined : parent;
+    while (above !== undefined && above !== key && !seen.has(above)) {
+      seen.add(above);
+      const log = state.of(above);
+      const insert = log.intents.find((it) => isUnackedInsert(log, it));
+      above = insert && parentOf(insert);
+    }
+    return above === key;
   }
 
   // Writes a flush has taken and not yet stored as `pending`. They read `queued` until then, and no
@@ -1319,7 +1348,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // Reported, not swallowed: the coordinator cannot tell offline from a port that
         // throws for this intent every time, so it hands the adopter the error to tell apart.
         failed(round, { it, rateLimited: false, retryAfterMs: undefined });
-        options.onSubmitError?.(it.id, error);
+        try {
+          options.onSubmitError?.(it.id, error);
+        } catch (failure) {
+          console.error('[store] onSubmitError failed:', failure);
+        }
         continue;
       }
       // The verdict arrived for a workspace that was revoked while it was on the wire. Applying it
@@ -1476,6 +1509,14 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // its insert so the stored log matches the in-memory transition. `supersededBy` is the same
       // predicate `appendIntent` applies below, so the two cannot drift.
       const key = rowKey(spec.entityTable, spec.entityId);
+      if (
+        spec.op === 'create' &&
+        isAncestor(key, parentOf({ change, entityTable: spec.entityTable }))
+      ) {
+        throw new Error(
+          `the create of ${spec.entityId} names a parent whose own create waits for it: neither could be sent`
+        );
+      }
       const superseded = supersededBy(state.of(key), key, spec.op, change);
       // `appendIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
       const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);
@@ -1650,11 +1691,12 @@ export function internalsOf<V extends object>(
 }
 
 /**
- * A server's delay as the coordinator waits it out. At least 1 ms, also for a `Retry-After` in the past
- * or one the adapter could not read (`NaN`): a write is due only after the flush that schedules it.
+ * A server's delay as the coordinator waits it out. One that no timer can wait is the default instead: below
+ * 1 ms, for a `Retry-After` in the past, it would send without a pause; and one above
+ * {@link MAX_TIMER_MS}, or that the adapter could not read (`NaN`), says nothing of when to send again.
  */
 function timerDelay(retryAfterMs: number): number {
-  return retryAfterMs > 1 ? retryAfterMs : 1;
+  return retryAfterMs >= 1 && retryAfterMs <= MAX_TIMER_MS ? retryAfterMs : DEFAULT_RETRY_AFTER_MS;
 }
 
 /** What one flush learned from the server. */

@@ -29,8 +29,8 @@ export interface ProjectionDefinition<Params, Row> {
   /**
    * What the page does with its own writes until this worker answers, when the definition spreads the
    * `OptimisticProjection` the page gives `createOptimisticStore`. The worker does not call it.
-   * `createStoreCore` checks at boot that its table takes writes and is one of `tables`: the page would
-   * otherwise never learn that the rows contain a write.
+   * `createStoreCore` checks at boot that its table takes writes and is one of `tables`, and that the page
+   * declares no other: the page would otherwise never learn that the rows contain a write.
    */
   readonly optimistic?: OptimisticRows<Row>;
   /**
@@ -49,7 +49,7 @@ export interface ProjectionDefinition<Params, Row> {
    * The store tables `query` reads, the base table of each overlay among them, and `statebloom_intents` only when
    * it reads that table itself. A store core then re-runs a subscription only after a change to one of
    * them. Absent means undeclared: the subscription is re-run after every change, so it is never left
-   * stale.
+   * stale. An empty list says that the rows depend on no table, so no change re-runs the subscription.
    */
   readonly tables?: ReadonlyArray<string>;
 }
@@ -67,13 +67,16 @@ export interface CoordinatorProjectionDefinition<State, Row> {
   readonly kind: 'coordinator';
   /** Stable concept name, e.g. 'conflicts', 'queued-writes'. Unique within a registry. */
   readonly name: string;
-  /** Pure map from the in-memory state handle to a projection window. */
+  /**
+   * Pure map from the in-memory state handle to all its rows. It is given no window, since the list is in
+   * memory already, so `setWindow` does nothing on such a projection.
+   */
   project(state: State): ProjectionResult<Row>;
   /** Row identity for incremental delta diffing. */
   rowEq(a: Row, b: Row): boolean;
   /**
    * The store tables whose rows or writes change `State`, as on `ProjectionDefinition`. Absent:
-   * every change re-runs the subscription.
+   * every change re-runs the subscription. Empty: none does.
    */
   readonly tables?: ReadonlyArray<string>;
 }
