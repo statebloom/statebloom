@@ -14,6 +14,7 @@ export interface InspectionStore {
 
 export interface InspectionStoreOptions {
   cancel?: (handle: number) => void;
+  /** The time between polls, 500 ms if left out: above 0 and at most 2^31-1. */
   intervalMs?: number;
   schedule?: (poll: () => void) => number;
 }
@@ -23,6 +24,10 @@ export function createInspectionStore(
   options: InspectionStoreOptions = {}
 ): InspectionStore {
   const intervalMs = options.intervalMs ?? 500;
+  // A timer runs a time it cannot hold without a pause.
+  if (!(intervalMs > 0 && intervalMs <= 2 ** 31 - 1)) {
+    throw new RangeError(`[devtools] intervalMs cannot be ${intervalMs}`);
+  }
   const schedule =
     options.schedule ?? ((poll) => setInterval(poll, intervalMs) as unknown as number);
   const cancel = options.cancel ?? ((handle) => clearInterval(handle));
