@@ -17,7 +17,7 @@ import type { ViewDefinition, ViewInputDefinition } from './define-view-definiti
 import { UNDECLARED_EVENT } from './diagnostic-registry.js';
 import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
-import { nothing } from 'lit-html';
+import { nothing, type RenderOptions } from 'lit-html';
 import { instrumentationHook } from './define-view-hooks.js';
 import { viewHmr } from './define-view-hot-steps.js';
 import { applyAttributeChange, installInputAccessors } from './define-view-inputs.js';
@@ -882,6 +882,9 @@ function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
   }
 }
 
+/** One object for all elements. Without it lit-html makes one for each and keeps it. */
+const RENDER_OPTIONS: RenderOptions = Object.freeze({});
+
 /** Render `template` into the element, or into its shadow root (`shadow.ts`). */
 function commitTemplate(
   el: HTMLElement,
@@ -889,8 +892,8 @@ function commitTemplate(
   runCommit: RunCommit | undefined
 ): void {
   const root = el.shadowRoot ?? el;
-  if (runCommit === undefined) render(template, root);
-  else runCommit(() => render(template, root));
+  if (runCommit === undefined) render(template, root, RENDER_OPTIONS);
+  else runCommit(() => render(template, root, RENDER_OPTIONS));
 }
 
 /**
