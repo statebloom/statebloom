@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 12,
+  "previous": "4cf5897c44c884a62ba846f4c87495638cf37694d4aac17a8102afe9462f1df3",
+  "sha256": "80fe6665bf2f740469942ab8b3d5eca140792753186d51c2180388694f8edefb",
+  "date": "2027-01-01",
+  "version": "0.1.0",
+  "reason": "A production bundle leaves out the reactive part of the message catalog and two error texts it cannot show (#664)"
+}
