@@ -424,7 +424,8 @@ give that `seed` and `path` to the options of the `fc.assert` of the random sequ
   signal recomputations and template evaluations of each benchmark operation and compares them with
   `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
   intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
-  it writes; a baseline changed any other way fails `pnpm check`.
+  it writes; a baseline changed any other way fails `pnpm check`. The workflow "Counts baseline" can run
+  that command on a GitHub runner instead ([benchmarks/README.md](benchmarks/README.md), "Gates").
 - CI also runs `pnpm bench:interactions --smoke`, which plays five interactions with real components
   and checks what the page shows at the end of each. A change of the text or markup it reads updates
   `benchmarks/interactions/`.
@@ -481,8 +482,7 @@ the template files and the lockfile with the version bumps.
 The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
 commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark
 past its tolerance blocks the release until it is fixed, or accepted with
-`pnpm bench:baseline timing --from <results file> --reason "<why>"`. Until a first measured run is
-adopted that way, `bench:gate` exits 2 and says so, and the release goes on without it.
+`pnpm bench:baseline timing --from <results file> --reason "<why>"`.
 
 ### Screen reader pass before a release
 
