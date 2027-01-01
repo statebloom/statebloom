@@ -33,6 +33,7 @@ import {
   UPSTREAM,
   WORK_DIR,
 } from './harness/config.mjs';
+import { accessibilityActive } from './harness/accessibility.mjs';
 import { admit, measureUnits, refuse, resultsName } from './harness/measured-run.mjs';
 import { describeEnvironment, gitSha } from './harness/preflight.mjs';
 import { openRun, writeJson } from './harness/run-store.mjs';
@@ -121,6 +122,7 @@ async function main(argv) {
       units,
       measured,
       say,
+      accessibility: headless ? undefined : () => accessibilityActive({ executablePath: chrome }),
       nameOf: ({ benchmark, library }) => `${benchmark} ${library}`,
       measure: (unit) => measure({ unit, server, chrome, headless, logFile }),
     });

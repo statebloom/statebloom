@@ -178,6 +178,7 @@ describe('preflight', () => {
     [{ lowPowerMode: true }, 'Low Power Mode'],
     [{ throttled: true }, 'thermal'],
     [{ uncommitted: true }, 'uncommitted'],
+    [{ accessibility: true }, 'accessibility'],
     [{ ci: true }, 'CI'],
     [{ platform: 'linux' }, 'macOS'],
   ])('refuses %o', (change, reason) => {

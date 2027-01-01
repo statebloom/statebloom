@@ -46,6 +46,8 @@ pnpm bench
 It first downloads and builds what it needs, and checks every implementation with upstream's own
 keyed, markup and Content-Security-Policy checks. It refuses to start when the load average is high,
 another browser runs, the machine is on battery or in Low Power Mode, macOS reports a thermal limit,
+Chrome turns accessibility on (an app with macOS's Accessibility permission can make it; check with
+`node benchmarks/harness/accessibility.mjs`),
 or the working tree has uncommitted changes. Browser, power and thermal state are checked again
 before every round. After a refusal or an interruption, the same command continues where it stopped;
 `--restart` discards the unfinished run. Chrome opens windows during the run: keep the pointer out of
