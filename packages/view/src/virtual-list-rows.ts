@@ -26,7 +26,7 @@ import {
 } from './virtual-list-identity.js';
 import { computeRenderRange, offsetAt, type VisibleRange } from './virtual-list-layout.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
-import { CELL_STYLE, layoutGridRow } from './virtual-list-scaffold.js';
+import { CELL_STYLE, layoutGridRow, PRESSABLE_CLASS } from './virtual-list-scaffold.js';
 import { columnOf } from './virtual-list-shown.js';
 import {
   cellDomId,
@@ -224,6 +224,7 @@ function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
   const { options } = s;
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
+  host.className = PRESSABLE_CLASS;
   host.style.position = 'absolute';
   host.style.insetInlineStart = '0';
   host.style.width = '100%';

@@ -201,7 +201,7 @@ const rangeBase =
 // instead of relying on stylesheet order. Nothing else sets `translate-x` on these three boxes,
 // unlike `switch.ts`'s thumb, which does not use this idiom because its
 // `group-data-[state=checked]:translate-x-*` would be a rival.
-const thumbBase = `sb:absolute sb:h-6 sb:min-w-[24px] sb:w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:cursor-grab sb:rounded-full sb:border sb:border-border-control sb:bg-surface sb:shadow sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[dragging]:cursor-grabbing sb:forced-colors:data-[dragging]:outline sb:forced-colors:data-[dragging]:outline-2 sb:forced-colors:data-[dragging]:[outline-color:Highlight]`;
+const thumbBase = `sb:absolute sb:h-6 sb:min-w-[24px] sb:w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:cursor-grab sb:rounded-full sb:border sb:border-border-control sb:data-[dragging]:border-[color:var(--sb-accent-strong)] sb:bg-surface sb:shadow sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[dragging]:cursor-grabbing sb:forced-colors:data-[dragging]:outline sb:forced-colors:data-[dragging]:outline-2 sb:forced-colors:data-[dragging]:[outline-color:Highlight]`;
 // `-translate-y-1/2` stays physical and unpaired: the BLOCK axis is not mirrored by `direction`.
 const markBase =
   'sb:absolute sb:top-1/2 sb:h-1.5 sb:w-1.5 sb:-translate-x-1/2 sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 sb:-translate-y-1/2 sb:rounded-full sb:border sb:border-border-control sb:bg-surface';

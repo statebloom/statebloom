@@ -72,7 +72,7 @@ export function segmentedControlClass(options: SegmentedControlClassOptions = {}
  */
 export function segmentedItemClass(options: SegmentedItemClassOptions = {}): string {
   return cn(
-    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:state-disabled:cursor-not-allowed sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
+    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:active:translate-y-px sb:state-disabled:cursor-not-allowed sb:state-disabled:active:translate-y-0 sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     options.class
   );
 }
