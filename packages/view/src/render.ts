@@ -93,78 +93,30 @@ function isTemplateResultLike(value: unknown): value is TemplateResultLike {
 
 type EventHandlerFn = (this: unknown, event: Event) => unknown;
 
-interface EventListenerObjectLike {
-  handleEvent(event: Event): void;
+/** What lit-html is given at an `@event` in place of the function `fn`. */
+interface BatchedHandler {
+  readonly fn: EventHandlerFn;
+  handleEvent(this: BatchedHandler, event: Event): void;
+  readonly host: unknown;
+}
+
+function handleEvent(this: BatchedHandler, event: Event): void {
+  // Same `this` semantics as lit-html's own `EventPart.handleEvent` for a plain-function
+  // listener (`this.options?.host ?? this.element`): prefer the render's `host` option; fall
+  // back to `event.currentTarget`, which, for the duration of this synchronous dispatch, is
+  // the same DOM node lit-html would have used as `this.element` (the node the listener is
+  // attached to), since event dispatch has not yet advanced past it.
+  batch(() => this.fn.call(this.host ?? event.currentTarget, event));
 }
 
 /**
- * Per-host, per-original-function memoization: the same handler reference across re-renders
- * produces the same wrapper object, instead of a fresh `{ handleEvent }` allocation every render.
- * lit-html's own `EventPart._$setValue` (~L1319-1356) only removes and re-adds the DOM listener when
- * a `nothing` transition occurs or when `capture`/`once`/`passive` differ between the old and new
- * committed value; both are `undefined` on a plain function and on the wrapper alike, so this
- * memoization is not what prevents `addEventListener`/`removeEventListener` churn. It keeps the
- * wrapper's identity as stable as the handler's, and avoids an allocation per render for every
- * handler that never changes.
- *
- * Keyed by host first, then by function, both `WeakMap`s. Host-first matters for inline handlers: a
- * list that renders `@click=${() => pick(item)}` per row passes a fresh arrow every render, and a
- * function-first cache allocated a new `WeakMap` plus an entry object for each one. Here a fresh
- * arrow costs one wrapper and one `set` on the host's existing inner map, and an entry whose
- * function is collected goes with it.
- *
- *   - `hostWrappers` is a `WeakMap` over the render `host` option, which is often a pooled or
- *     transient element (a list-row template, a repeatedly-opened overlay/form, a virtual-list cell),
- *     and so is not a singleton that outlives the app. A plain `Map` would retain every host that ever
- *     rendered a handler, plus the wrapper's own closure over that host, for as long as the handler
- *     function lives, i.e. forever for a stable module-level/prototype handler. In a long-session
- *     long-lived app, creating and destroying such an element type N times would leak N detached
- *     hosts. A `WeakMap` lets a host (and its cached wrappers) be collected as soon as nothing else
- *     references it, independent of any handler's lifetime.
- *   - `noHostWrappers` serves a render with no `host`: there is no per-instance key to tell renders
- *     apart, so there is one wrapper per function, held only as long as the function is.
+ * A new object on each render, and no cache: lit-html keeps its DOM listener when one object replaces
+ * another (`EventPart._$setValue` only compares `capture`, `once` and `passive`, which neither has). A
+ * `WeakMap` from each function to its object took about two fifths of the script time of selecting one of
+ * 1,000 rows, since each row passes new arrows on every render (#1143).
  */
-const hostWrappers = new WeakMap<object, WeakMap<EventHandlerFn, EventListenerObjectLike>>();
-const noHostWrappers = new WeakMap<EventHandlerFn, EventListenerObjectLike>();
-
-/**
- * `RenderOptions.host` is `object | undefined`: absent, or a valid `WeakMap` key. The `function`
- * arm is defensive: functions are valid `WeakMap` keys too, and nothing here rules out a caller
- * passing one as `host`, even though lit-html's own type never does.
- */
-function isWeakMapKeyableHost(host: unknown): host is object {
-  return (typeof host === 'object' && host !== null) || typeof host === 'function';
-}
-
-function createBatchedWrapper(fn: EventHandlerFn, host: unknown): EventListenerObjectLike {
-  return {
-    handleEvent(event: Event): void {
-      // Same `this` semantics as lit-html's own `EventPart.handleEvent` for a plain-function
-      // listener (`this.options?.host ?? this.element`): prefer the render's `host` option; fall
-      // back to `event.currentTarget`, which, for the duration of this synchronous dispatch, is
-      // the same DOM node lit-html would have used as `this.element` (the node the listener is
-      // attached to), since event dispatch has not yet advanced past it.
-      batch(() => fn.call(host ?? event.currentTarget, event));
-    },
-  };
-}
-
-function getBatchedHandler(fn: EventHandlerFn, host: unknown): EventListenerObjectLike {
-  let byFn = noHostWrappers;
-  if (isWeakMapKeyableHost(host)) {
-    let hostMap = hostWrappers.get(host);
-    if (!hostMap) {
-      hostMap = new WeakMap();
-      hostWrappers.set(host, hostMap);
-    }
-    byFn = hostMap;
-  }
-  let wrapped = byFn.get(fn);
-  if (!wrapped) {
-    wrapped = createBatchedWrapper(fn, host);
-    byFn.set(fn, wrapped);
-  }
-  return wrapped;
+function batched(fn: EventHandlerFn, host: unknown): BatchedHandler {
+  return { fn, host, handleEvent };
 }
 
 /**
@@ -312,7 +264,7 @@ function isUnsettled(slot: BoundSink, value: unknown): boolean {
 }
 
 function settleHandler(value: unknown, host: unknown): unknown {
-  if (typeof value === 'function') return getBatchedHandler(value as EventHandlerFn, host);
+  if (typeof value === 'function') return batched(value as EventHandlerFn, host);
   return isDirectiveResultLike(value) ? follow(value, EVENT, 0) : value;
 }
 

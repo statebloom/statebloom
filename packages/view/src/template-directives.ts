@@ -73,8 +73,7 @@ export type KeyedRepeatItemTemplate<T> = (item: T, index: number) => TemplateRes
  * other handler in this package.
  *
  * `host` threads through to `processValue` the same way `render()`'s own `options.host` does (for
- * the batched wrapper's `this`-binding and per-host memoization, `render.ts`'s `HostWrappers`). It
- * is optional: `defineView`'s `commitRender` calls `render(template, this)` with no `options`. Pass
+ * the `this` of the batched handlers). It is optional: `defineView`'s `commitRender` calls `render(template, this)` with no `options`. Pass
  * it only when the outer `render(...)` call this `keyedRepeat` is nested inside also passes one, to
  * keep `this`-binding consistent between handlers inside and outside the repeated list.
  */
