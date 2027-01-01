@@ -61,13 +61,18 @@ bindings whose value changed. In the benchmark with 1,000 rows, selecting a row 
 1,000 row templates and writes two attributes (`benchmarks/baselines/counts.json`).
 
 So the dependency graph is fine-grained and the DOM update is per element. An author makes updates smaller by
-making elements smaller, or with the virtual list. A directive that binds one signal to one place in the DOM
-is proposed in #702. It waits for a measurement that shows what the difference costs.
+making elements smaller, or with the virtual list.
+
+**No directive binds one signal to one place in the DOM** (owner, 2027-01-01, #702). A `watch()` directive
+was built and measured after the walk over templates was made cheaper (#1143), which alone cut selecting a
+row by 44%. With a signal per row, `watch()` cut selecting a row by a further 94%, but made creating 10,000
+rows 9% and clearing them 29% slower, used 50% more memory and added 4% to the bundle. A permanent public
+name is not worth that until an application shows the need.
 
 **How often `template()` runs is not promised** (owner, 2026-12-29, #1021). `template()` has no side effects:
 it reads and returns markup, and writes no signal, changes no DOM, starts no request and counts nothing. Code
 must not depend on how often it runs, so that a later version may update single bindings, by a compiler or a
-directive (#702), without breaking an application. Work that follows a change goes in an `effect()` or an
+directive, without breaking an application. Work that follows a change goes in an `effect()` or an
 event handler.
 
 A development diagnostic could detect a part of this. A signal write during `template()` is visible to the
