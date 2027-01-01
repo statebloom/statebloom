@@ -53,9 +53,6 @@ class Repeat extends LitRepeat {
     part: ChildPart,
     args: [Iterable<T>, KeyFn<T> | ItemTemplate<T>, ItemTemplate<T>]
   ) {
-    const [items] = args;
-    // lit-html clears an emptied list as a whole, markers included.
-    if (Array.isArray(items) && items.length === 0) return [];
     // The rows of the last render, which are the ones this update can remove. lit-html creates a
     // new row after `update` returns, so each is seen here before its first chance to go.
     const rows = getCommittedValue(part);
