@@ -119,9 +119,9 @@ describe('sb-toaster duration', () => {
     el.duration = 1000;
     expect(el.hasAttribute('duration')).toBe(false);
     vi.advanceTimersByTime(999);
-    expect(el.textContent).toContain('Saved');
+    expect(el.querySelector('[data-toast-id]')?.textContent).toContain('Saved');
     vi.advanceTimersByTime(1);
-    expect(el.textContent).not.toContain('Saved');
+    expect(el.querySelector('[data-toast-id]')).toBeNull();
     el.duration = -1;
     expect(el.duration).toBe(5000);
     el.setAttribute('duration', 'off');

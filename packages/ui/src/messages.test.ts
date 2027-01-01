@@ -450,7 +450,9 @@ describe('the functions that render or open something', () => {
       await taskEnd();
       expect(close()).toBe('Dialog schließen');
       messageLocale.set(undefined);
+      const overlay = document.querySelector('sb-dialog')!;
       handle.dispose();
+      await expect.poll(() => overlay.isConnected).toBe(false);
     }
   });
 });

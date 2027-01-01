@@ -109,16 +109,23 @@ describe('ToasterElement — persistent head does not starve later toasts', () =
   });
 });
 
-it('leaves no node behind for the toasts it has shown', () => {
+it('leaves no node behind for the toasts it has shown', async () => {
   const el = mount();
   const stack = () => el.querySelector('[role="region"]')!.childNodes.length;
   toast.success('first');
   vi.advanceTimersByTime(5000);
+  // A toast that has faded out takes its element with it.
+  const fadedOut = async (): Promise<void> => {
+    const fades = el.querySelector('[role="region"]')!.getAnimations({ subtree: true });
+    await Promise.all(fades.map(({ finished }) => finished));
+  };
+  await fadedOut();
   const empty = stack();
   for (const message of ['second', 'third', 'fourth']) {
     toast.success(message);
     vi.advanceTimersByTime(5000);
   }
   expect(texts(el)).toEqual([]);
+  await fadedOut();
   expect(stack()).toBe(empty);
 });

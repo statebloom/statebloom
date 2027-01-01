@@ -48,7 +48,8 @@ describe('a toast over a dialog that opened on a filled field', () => {
     await expect.poll(() => document.activeElement).toBe(field);
     if (when === 'after') toast.error('Could not save');
 
-    expect(topmostAt(dismissButton())).toBe(dismissButton());
+    // It is still on its way in.
+    await expect.poll(() => topmostAt(dismissButton())).toBe(dismissButton());
     expect(document.activeElement).toBe(field);
     await userEvent.click(dismissButton());
     expect(dismissButton()).toBeNull();

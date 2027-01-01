@@ -87,6 +87,24 @@ function container(): HTMLElement {
   return element;
 }
 
+/** The disposed overlays that are still fading out. */
+const leaving = new Set<DialogElement>();
+
+/** Take `element` out of the document once the exit its dialog plays has ended; at once when it plays none. */
+function removeAfterExit(element: DialogElement): void {
+  // No `getAnimations` in jsdom.
+  const exit = element.querySelector('dialog')?.getAnimations?.() ?? [];
+  if (exit.length === 0) {
+    element.remove();
+    return;
+  }
+  leaving.add(element);
+  void Promise.allSettled(exit.map(({ finished }) => finished)).then(() => {
+    leaving.delete(element);
+    element.remove();
+  });
+}
+
 /**
  * Open an overlay with the content of `options`. `configure` writes what only one kind of overlay has, now
  * and at each update.
@@ -141,13 +159,17 @@ export function openOverlay<O extends DialogOptions>(
   // It opens as it enters the document.
   element.open = true;
   document.body.append(element);
+  // The new content may have the ids of the old: the same dialog, opened again at once.
+  for (const old of leaving) old.remove();
+  leaving.clear();
 
   const handle = {
     dispose: (): void => {
       if (destroyed) return;
       destroyed = true;
-      // An overlay that leaves the document closes and restores focus.
-      element.remove();
+      // Closes and restores focus, in this call.
+      element.open = false;
+      removeAfterExit(element);
       // The containers are roots of their own: nothing else tells the directives in them.
       for (const part of parts) part.setConnected(false);
     },

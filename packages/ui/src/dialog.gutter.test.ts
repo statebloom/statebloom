@@ -35,7 +35,10 @@ const surface = (size: DialogSize): DOMRect => {
     size,
     onClose() {},
   });
-  return document.querySelector('dialog')!.getBoundingClientRect();
+  const dialog = document.querySelector('dialog')!;
+  // It grows into its place.
+  for (const animation of dialog.getAnimations()) animation.finish();
+  return dialog.getBoundingClientRect();
 };
 
 describe.each(sizes)('centred dialog, size %s', (size, cap) => {

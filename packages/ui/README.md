@@ -2446,6 +2446,17 @@ action stays, with the focus if it has it. So give an `id` to an action whose la
 `dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-dialog>`
 you open yourself.
 
+## `openDialog`, `openAlertDialog` and `openDrawer`: how they come and go
+
+A dialog grows a little from its centre as it fades in (200ms) and leaves the same way (120ms). A drawer slides
+in from its edge and back. With `prefers-reduced-motion: reduce` neither moves, and both fade.
+
+A dialog has closed before it fades out: `dispose()` restores focus before it returns, and the page takes input
+at once. Its element stays in the document, `inert`, until the fade ends. A test that looks for the element
+right after `dispose()` waits for it to go, or looks for `dialog[open]`. A test that measures a dialog or its
+contrast first waits for the animations of the `<dialog>`. `dispose()` of a drawer removes the element at
+once.
+
 ## `openDialog`, `openAlertDialog` and `openDrawer`: where focus goes
 
 When one of these opens, focus goes to the first of these that can take it:
@@ -2482,7 +2493,7 @@ start of the value. To choose the caret or a selection, set it before you open t
 a command palette (`sb-command`), or any field whose `aria-controls` names a list that shows a selected row,
 also gets the focus two frames later, so that NVDA reads the dialog first.
 
-When it closes, or `dispose()` removes it, focus returns to the element that had it before the
+When it closes, or `dispose()` closes it, focus returns to the element that had it before the
 dialog opened. If that element has left the document (a "Delete" confirmation opened from the row it
 deletes) or cannot take focus, focus goes to the element `fallbackFocus()` returns. It is called at
 that moment, so it can return an element created by the change. Without it, or when it returns

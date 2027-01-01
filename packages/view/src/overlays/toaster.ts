@@ -54,6 +54,13 @@
 //   - Removed together with its hosting dialog, it goes back home; removed by the app, it stays
 //     removed. Moved by the app while hosted, its new place becomes its home.
 //
+// Motion (`overlay-motion.ts`, ADR-0049). A toast fades in from the edge the stack is at and leaves the
+// same way, and the toasts that stay slide to their new place:
+//   - A dismissed toast leaves the queue, the stack's layout and the keyboard order at once. Its element
+//     then fades out in the place it had, `inert` and without the attributes that name a toast, so the
+//     toast behind it takes input and nothing waits for it. It keeps `data-toast-type`, which styles it.
+//   - A stack that moves to the other edge, off a focused control, jumps: it would slide over the page.
+//
 // The aria-labels come from the message catalog (`messages.ts`); registration is the caller-invoked
 // {@link defineToaster} helper, not a module-load side-effect.
 import { html, nothing } from 'lit-html';
@@ -77,6 +84,7 @@ import {
 } from '../messages.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { focusTransiently } from '../transient-focus.js';
+import { canAnimate, playEnter, playExit, playReflow } from './overlay-motion.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
 
@@ -94,6 +102,18 @@ const TOUCH_GRACE_MS = 3000;
 
 /** How many ids of repeated toasts a toaster keeps for `toast.retract`; the oldest is dropped first. */
 const MAX_REPEAT_IDS = 1000;
+
+/** Where a toast comes from and goes to: the edge of the viewport the stack is at, a gutter away. */
+const originAt = (bottom: boolean): string => `translateY(${bottom ? '' : '-'}1rem)`;
+
+/** A toast on screen, in viewport coordinates. */
+interface PlacedToast {
+  readonly element: HTMLElement;
+  /** The top it shows at, which is not that of its place while it moves. */
+  readonly shownTop: number;
+  /** The top of the place it has in the stack. */
+  readonly top: number;
+}
 
 /** The length that the ranges `a1`–`a2` and `b1`–`b2` share. */
 const overlap = (a1: number, a2: number, b1: number, b2: number): number =>
@@ -797,10 +817,70 @@ export class ToasterElement extends HTMLElementBase {
   }
 
   private readonly requestRender = (): void => {
+    const before = this.placedToasts();
+    const wasAtBottom = this.atBottom;
     render(this.template(), this);
     this.setListening(this.isConnected && this.visibleToasts().length > 0);
     if (this.listening) this.keepFocusVisible();
+    this.animateFrom(before, wasAtBottom);
   };
+
+  /** The toasts in the stack by id, those on their way out left out. */
+  private placedToasts(): ReadonlyMap<string, PlacedToast> {
+    const placed = new Map<string, PlacedToast>();
+    const stack = this.stack();
+    if (stack === null) return placed;
+    const origin = stack.getBoundingClientRect().top - stack.scrollTop;
+    for (const element of stack.querySelectorAll<HTMLElement>('[data-toast-id]')) {
+      placed.set(element.dataset['toastId']!, {
+        element,
+        top: origin + element.offsetTop,
+        shownTop: element.getBoundingClientRect().top,
+      });
+    }
+    return placed;
+  }
+
+  /** Plays what a render changed: the toasts that came, left and moved since `before`. */
+  private animateFrom(before: ReadonlyMap<string, PlacedToast>, wasAtBottom: boolean): void {
+    const stack = this.stack();
+    if (stack === null || !this.isConnected || !canAnimate(stack)) return;
+    const after = this.placedToasts();
+    for (const [id, { element, top }] of after) {
+      const previous = before.get(id);
+      if (previous === undefined) {
+        playEnter(element, originAt(this.atBottom));
+      } else if (this.atBottom === wasAtBottom && Math.abs(previous.top - top) >= 1) {
+        playReflow(element, previous.shownTop - top);
+      }
+    }
+    for (const [id, { element, top }] of before) {
+      if (!after.has(id)) this.playToastExit(stack, element, top, wasAtBottom);
+    }
+  }
+
+  /** Puts the removed `toast` back where it was, out of the flow, until it has faded out. */
+  private playToastExit(
+    stack: HTMLElement,
+    toast: HTMLElement,
+    top: number,
+    bottom: boolean
+  ): void {
+    toast.inert = true;
+    for (const name of ['aria-live', 'data-testid', 'data-toast-id', 'role']) {
+      toast.removeAttribute(name);
+    }
+    const origin = stack.getBoundingClientRect().top - stack.scrollTop;
+    toast.style.setProperty('position', 'absolute');
+    toast.style.setProperty('inset-inline', '0');
+    toast.style.setProperty('top', `${top - origin}px`);
+    // Under the toast that takes its place: two texts over each other cannot be read.
+    toast.style.setProperty('z-index', '-1');
+    // Before the nodes lit-html renders there.
+    stack.prepend(toast);
+    const remove = (): void => toast.remove();
+    playExit(toast, originAt(bottom)).finished.then(remove, remove);
+  }
 
   private template() {
     // WCAG 2.2 SC 2.4.11 Focus Not Obscured: the stack anchors to the inline end with its width

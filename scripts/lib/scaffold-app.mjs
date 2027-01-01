@@ -66,6 +66,16 @@ function overflowing() {
   return found;
 }
 
+/** Runs in the page: resolves when nothing that ends is still on its way, such as a dialog that fades in or
+ * the color of a button that has just upgraded. */
+const settled = () =>
+  Promise.allSettled(
+    globalThis.document
+      .getAnimations()
+      .filter(({ effect }) => Number.isFinite(effect?.getComputedTiming().endTime))
+      .map(({ finished }) => finished)
+  ).then(() => undefined);
+
 /** One page of the application in one browser, and the problems found on it. */
 class AppPage {
   constructor(page, url) {
@@ -94,6 +104,7 @@ class AppPage {
   }
 
   async scan(where) {
+    await this.page.evaluate(settled);
     const { violations } = await new AxeBuilder({ page: this.page }).analyze();
     for (const { id, nodes } of violations) {
       this.problems.push(`axe ${id} in ${where}: ${nodes.map(({ target }) => target).join(', ')}`);
@@ -108,6 +119,7 @@ class AppPage {
   async openDialog() {
     await this.grid.getByRole('gridcell').first().click();
     await this.dialog.waitFor();
+    await this.page.evaluate(settled);
     // The dialog moves focus to its first field just after it shows.
     await this.dialog.locator('input[id]:focus').waitFor();
     return this.dialog.getByLabel('Title');
@@ -261,10 +273,6 @@ function paintedColor(element, property) {
   return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
 }
 
-/** Runs in the page: resolves when no color is still on its way, as in a button that has just upgraded. */
-const settled = () =>
-  Promise.all(globalThis.document.getAnimations().map((animation) => animation.finished));
-
 /** Within one step per channel: the theme writes OKLCH rounded to four places. */
 const isColor = (painted, hex) =>
   painted.every(
@@ -338,7 +346,6 @@ async function checkBrand(browser, name, url, theme, { accent, font, radius }) {
     await app.page.keyboard.press('Escape');
     await app.dialog.waitFor({ state: 'detached' });
     await app.follow('Summary', 'Summary');
-    await app.page.evaluate(settled);
     await app.scan('the summary');
     await app.done(`${name}, brand, ${theme}`);
   });

@@ -447,14 +447,14 @@
           "create": 0,
           "insert": 0,
           "remove": 0,
-          "attribute": 1,
+          "attribute": 2,
           "text": 0,
           "listener": 0
         },
         "changes": {
           "added": 0,
           "removed": 0,
-          "attributes": 3,
+          "attributes": 5,
           "text": 0
         }
       },
