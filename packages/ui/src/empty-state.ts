@@ -7,6 +7,7 @@
 // `announce` speaks the text through the shared `announce()` regions. It is off by default: an empty
 // state that is part of the page as it loads is read in place.
 import {
+  type Additions,
   declaredElement,
   declareElement,
   type ElementContent,
@@ -67,6 +68,12 @@ export const emptyStateDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['heading'],
   rootClass: true,
+  control: {
+    authored: '[data-empty-state-heading]',
+    markup: '<h3 data-empty-state-heading>…</h3>',
+    native: ['heading', 'description'],
+    rendered: '[data-empty-state-action] > *',
+  },
 });
 
 /** Options for `emptyState()`. */
@@ -106,6 +113,18 @@ export function emptyStateClass(options: Pick<EmptyStateOptions, 'class' | 'size
   const { size = 'lg', class: extra } = options;
   return cn(emptyStateBase, emptyStateSizes[size], extra);
 }
+
+// The written form: the tag is the box, and these style the author's children in it.
+const writtenBase =
+  'sb:[&:not([hidden])]:flex sb:[&>[data-empty-state-icon]]:mb-4 sb:[&>[data-empty-state-icon]]:opacity-40 sb:[&>[data-empty-state-description]]:m-0 sb:[&>[data-empty-state-description]]:text-sm sb:[&>[data-empty-state-description]]:text-text-muted sb:[&>[data-empty-state-description]]:max-w-[60ch] sb:[&>[data-empty-state-description]]:text-start sb:[&>[data-empty-state-action]]:mt-4';
+
+const writtenTitles: Record<EmptyStateSize, string> = {
+  lg: 'sb:[&>[data-empty-state-heading]]:mt-0 sb:[&>[data-empty-state-heading]]:mb-2 sb:[&>[data-empty-state-heading]]:text-lg sb:[&>[data-empty-state-heading]]:font-semibold sb:[&>[data-empty-state-heading]]:text-app-fg',
+  sm: 'sb:[&>[data-empty-state-heading]]:m-0 sb:[&>[data-empty-state-heading]]:text-sm sb:[&>[data-empty-state-heading]]:font-normal sb:[&>[data-empty-state-heading]]:text-text-muted',
+};
+
+const WRITTEN_PARTS =
+  ':scope > [data-empty-state-heading], :scope > [data-empty-state-description]';
 
 /** The title and the description: the icon and the action sit in a `<div>` of their own. */
 const ANNOUNCED_PARTS = ':scope > :not(div)';
@@ -187,6 +206,24 @@ export class EmptyStateElement extends /* @__PURE__ */ declaredElement(emptyStat
     super.attributeChangedCallback(name, old, value);
     // One that is shown again is announced again.
     if (name === 'hidden') this.requestUpdate();
+  }
+
+  protected override decorateTag(): Additions {
+    if (this.control === null) return {};
+    return {
+      attributes: { 'data-testid': this.testId },
+      class: cn(
+        emptyStateBase,
+        emptyStateSizes[this.size],
+        writtenBase,
+        writtenTitles[this.size],
+        this.rootClass
+      ),
+    };
+  }
+
+  protected override updated(): void {
+    if (this.control !== null && this.announce) announcesContent(WRITTEN_PARTS)(this);
   }
 
   protected override template(): TemplateResult {

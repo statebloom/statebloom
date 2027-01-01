@@ -913,7 +913,14 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--spacing"
+            },
+            {
+              "name": "--sb-control-sm"
+            }
+          ],
           "cssStates": []
         }
       ],

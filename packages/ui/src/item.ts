@@ -20,6 +20,7 @@
 //   - No arbitrary `data-*` passthrough: only `class` and `testId`. A caller needing more wraps
 //     `item()` in a plain div.
 import {
+  type Additions,
   declaredElement,
   declareElement,
   type ElementContent,
@@ -54,6 +55,12 @@ export const itemDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['heading'],
   rootClass: true,
+  control: {
+    authored: '[data-item-heading]',
+    markup: '<p data-item-heading>…</p>',
+    native: ['heading', 'description'],
+    rendered: '[data-item-actions] > *',
+  },
 });
 
 /** Options for `item()`. */
@@ -128,8 +135,21 @@ export function item(options: ItemOptions): TemplateResult {
   </div>`;
 }
 
+// The written form: the tag is a grid of the media, the text and the actions, with no box around a
+// column. On a narrow screen the actions take a row of their own under the text.
+const writtenBase =
+  'sb:[&:not([hidden])]:grid sb:grid-cols-[auto_minmax(0,1fr)_auto] sb:items-start sb:[&>*]:col-start-2 sb:[&>[data-item-media]]:me-4 sb:[&>[data-item-actions]]:md:ms-4 sb:[&>[data-item-media]]:col-start-1 sb:[&>[data-item-media]]:row-span-2 sb:[&>[data-item-media]]:row-start-1 sb:[&>[data-item-media]]:p-2 sb:[&>[data-item-media]]:bg-surface-muted sb:[&>[data-item-media]]:rounded-surface sb:[&>[data-item-heading]]:m-0 sb:[&>[data-item-heading]]:font-semibold sb:[&>[data-item-heading]]:text-app-fg sb:[&>[data-item-heading]]:break-words sb:[&>[data-item-description]]:m-0 sb:[&>[data-item-description]]:text-sm sb:[&>[data-item-description]]:text-text-muted sb:[&>[data-item-actions]]:flex sb:[&>[data-item-actions]]:items-center sb:[&>[data-item-actions]]:gap-6 sb:md:[&>[data-item-actions]]:col-start-3 sb:md:[&>[data-item-actions]]:row-span-2 sb:md:[&>[data-item-actions]]:row-start-1 sb:md:[&>[data-item-actions]]:self-center';
+
 /** `<sb-item>`: {@link item} as an element. */
 export class ItemElement extends /* @__PURE__ */ declaredElement(itemDeclaration) {
+  protected override decorateTag(): Additions {
+    if (this.control === null) return {};
+    return {
+      attributes: { 'data-testid': this.testId },
+      class: cn(writtenBase, this.rootClass),
+    };
+  }
+
   protected override template(): TemplateResult {
     return item({
       actions: this.actions,

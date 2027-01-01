@@ -43,6 +43,13 @@ export const ROWS = [
   authored('sb-button', { roles: [['button', 'Publish']] }),
   row('sb-card', { text: 'Plan details' }),
   row('sb-callout', { roles: [['button', 'Dismiss']], text: 'Invite someone.' }),
+  authored('sb-callout', {
+    roles: [
+      ['button', 'Dismiss'],
+      ['heading', 'Offline'],
+    ],
+    text: 'Invite someone.',
+  }),
   row('sb-checkbox', { roles: [['checkbox', 'Accept terms']], entries: { terms: ['on'] } }),
   authored('sb-checkbox', { roles: [['checkbox', 'Newsletter']], entries: { news: ['weekly'] } }),
   row('sb-checkbox-group', {
@@ -85,10 +92,12 @@ export const ROWS = [
     entries: { displayName: ['Ada'] },
   }),
   row('sb-empty-state', { roles: [['heading', 'No members']], text: 'Invite someone.' }),
+  authored('sb-empty-state', { roles: [['heading', 'No members']], text: 'Invite someone.' }),
   row('sb-error-state', {
     roles: [['alert'], ['button', 'Retry']],
     text: 'Could not load.',
   }),
+  authored('sb-error-state', { roles: [['alert'], ['link', 'Retry']], text: 'Could not load.' }),
   // Files cannot come from markup, so there is no entry. An authored input submits an empty file.
   row('sb-file-input', { roles: [['button', 'Attachments']] }),
   authored('sb-file-input', {
@@ -104,6 +113,7 @@ export const ROWS = [
   }),
   row('sb-otp-input', { roles: [['textbox', 'Code']], entries: { code: ['123456'] } }),
   row('sb-item', { text: 'Quarterly report' }),
+  authored('sb-item', { text: 'Quarterly report' }),
   row('sb-menu', {
     roles: [
       ['button', 'Actions'],

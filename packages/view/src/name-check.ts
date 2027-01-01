@@ -112,8 +112,12 @@ function inspect(host: HTMLElement, spec: NameCheckSpec): void {
   else if (targets.length > 0) done.add(host);
 }
 
+/** What an author can write as a control. */
+const NAMEABLE = 'input, select, textarea, button, a, [role], [tabindex]';
+
 function targetsOf(host: HTMLElement, spec: NameCheckSpec): readonly HTMLElement[] {
-  if (spec.control) return [spec.control];
+  // A written heading or text is content, and needs no name of its own.
+  if (spec.control) return spec.control.matches(NAMEABLE) ? [spec.control] : [];
   if (isField(host, spec)) {
     // Nothing rendered, nothing to name.
     const field = host.querySelector<HTMLElement>(spec.targets ?? '*');

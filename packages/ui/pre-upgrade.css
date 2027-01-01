@@ -232,7 +232,7 @@
       min-height: calc(max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) + var(--sb-unit) * 6 + 2px);
     }
 
-    :where(sb-callout:not(:defined):not([hidden]))::before {
+    :where(sb-callout[heading]:not(:defined):not([hidden]))::before {
       content: attr(heading);
       display: block;
       font-weight: 600;
@@ -242,6 +242,24 @@
       content: attr(description);
       display: block;
       margin-top: var(--sb-unit);
+    }
+
+    :where(sb-callout:not(:defined) > [data-callout-heading]:not([hidden])) {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      font-weight: 600;
+    }
+
+    :where(sb-callout:not(:defined) > [data-callout-description]:not([hidden])) {
+      margin: var(--sb-unit) 0 0;
+    }
+
+    :where(sb-callout:not(:defined) > [data-callout-action]:not([hidden])) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: calc(var(--sb-unit) * 2);
+      margin-top: calc(var(--sb-unit) * 3);
     }
 
     :where(sb-checkbox:not(:defined):not([hidden])) {
@@ -314,7 +332,7 @@
       padding: calc(var(--sb-unit) * 6);
     }
 
-    :where(sb-empty-state:not(:defined):not([hidden]))::before {
+    :where(sb-empty-state[heading]:not(:defined):not([hidden]))::before {
       content: attr(heading);
       display: block;
       font-size: 1.125rem;
@@ -323,7 +341,7 @@
       margin-bottom: calc(var(--sb-unit) * 2);
     }
 
-    :where(sb-empty-state[size='sm']:not(:defined):not([hidden]))::before {
+    :where(sb-empty-state[size='sm'][heading]:not(:defined):not([hidden]))::before {
       font-size: 0.875rem;
       line-height: 1.25rem;
       margin-bottom: 0;
@@ -337,6 +355,41 @@
       max-width: 60ch;
       margin-inline: auto;
       text-align: start;
+    }
+
+    :where(sb-empty-state:has(> [data-empty-state-heading]):not(:defined):not([hidden])) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    :where(sb-empty-state:not(:defined) > [data-empty-state-heading]:not([hidden])) {
+      margin: 0 0 calc(var(--sb-unit) * 2);
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      font-weight: 600;
+    }
+
+    :where(sb-empty-state[size='sm']:not(:defined) > [data-empty-state-heading]:not([hidden])) {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    :where(sb-empty-state:not(:defined) > [data-empty-state-description]:not([hidden])) {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      max-width: 60ch;
+      text-align: start;
+    }
+
+    :where(sb-empty-state:not(:defined) > [data-empty-state-icon]:not([hidden])) {
+      margin-bottom: calc(var(--sb-unit) * 4);
+    }
+
+    :where(sb-empty-state:not(:defined) > [data-empty-state-action]:not([hidden])) {
+      margin-top: calc(var(--sb-unit) * 4);
     }
 
     :where(sb-error-state:not(:defined):not([hidden])) {
@@ -354,9 +407,21 @@
       padding: calc(var(--sb-unit) * 3);
     }
 
-    :where(sb-error-state:not(:defined):not([hidden]))::before {
+    :where(sb-error-state[message]:not(:defined):not([hidden]))::before {
       content: attr(message);
       display: block;
+    }
+
+    :where(sb-error-state:not(:defined) > [data-error-state-message]:not([hidden])) {
+      margin: 0;
+    }
+
+    :where(sb-error-state:not(:defined) > [data-error-state-actions]:not([hidden])) {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: calc(var(--sb-unit) * 2);
+      margin-top: calc(var(--sb-unit) * 3);
     }
 
     :where(sb-error-state:is([action-label], [secondary-action-label]):not(:defined):not([hidden]))::after {
@@ -474,7 +539,7 @@
       display: block;
     }
 
-    :where(sb-item:not(:defined):not([hidden]))::before {
+    :where(sb-item[heading]:not(:defined):not([hidden]))::before {
       content: attr(heading);
       display: block;
       font-weight: 600;
@@ -483,6 +548,17 @@
     :where(sb-item[description]:not(:defined):not([hidden]))::after {
       content: attr(description);
       display: block;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    :where(sb-item:not(:defined) > [data-item-heading]:not([hidden])) {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    :where(sb-item:not(:defined) > [data-item-description]:not([hidden])) {
+      margin: 0;
       font-size: 0.875rem;
       line-height: 1.25rem;
     }

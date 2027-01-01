@@ -166,6 +166,15 @@ const AUTHORED: Record<string, string> = {
   'error banner': `<sb-error-state layout="banner" message="The project list could not be loaded."
     action-label="Retry" secondary-action-label="Go back"></sb-error-state>`,
   item: '<sb-item heading="Maya Okafor" description="Research"></sb-item>',
+  'written callout': `<sb-callout tone="info" dismissible><h3 data-callout-heading>You are offline</h3>
+    <p data-callout-description>Your changes are kept on this device.</p>
+    <div data-callout-action><a href="#retry">Retry</a></div></sb-callout>`,
+  'written empty state': `<sb-empty-state><h3 data-empty-state-heading>No projects yet</h3>
+    <p data-empty-state-description>Projects group the tasks of one piece of work.</p>
+    <div data-empty-state-action><a href="#new">New project</a></div></sb-empty-state>`,
+  'written error state': `<sb-error-state><p data-error-state-message>The list could not be loaded.</p>
+    <div data-error-state-actions><a href="#retry">Retry</a></div></sb-error-state>`,
+  'written item': `<sb-item><p data-item-heading>Maya Okafor</p><p data-item-description>Research</p></sb-item>`,
   pagination: '<sb-pagination page="3" page-count="20" label="Results"></sb-pagination>',
   skeleton: '<sb-skeleton root-class="w-1/2"></sb-skeleton>',
   'sync status': '<sb-sync-status></sb-sync-status><sb-sync-status pending="2"></sb-sync-status>',
