@@ -957,7 +957,7 @@ export class ToasterElement extends HTMLElementBase {
           ${
             toast.action
               ? html`<button
-                  class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:items-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[inherit] sb:text-sm sb:font-medium sb:underline sb:underline-offset-2 sb:hover:no-underline"
+                  class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:items-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[inherit] sb:text-sm sb:font-medium sb:underline sb:underline-offset-2 sb:hover:no-underline sb:active:translate-y-px sb:active:no-underline"
                   type="button"
                   @click=${() => this.runAction(toast)}
                 >
@@ -967,7 +967,7 @@ export class ToasterElement extends HTMLElementBase {
           }
           <button
             aria-label=${this.instanceMessages.text.dismiss}
-            class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:min-w-[var(--sb-target-min,24px)] sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-1 sb:font-[inherit] sb:text-sm sb:text-current"
+            class="sb:inline-flex sb:min-h-[var(--sb-target-min,24px)] sb:min-w-[var(--sb-target-min,24px)] sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-1 sb:font-[inherit] sb:text-sm sb:text-current sb:active:translate-y-px"
             type="button"
             @click=${() => this.dismiss(toast.id)}
           >

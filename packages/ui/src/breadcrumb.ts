@@ -112,7 +112,7 @@ const crumbItemClass = 'sb:flex sb:items-center sb:gap-1';
 // Rounded so the focus ring below does not render as a square around inline text; matches
 // `button.ts`'s own `focus-visible:ring-*` recipe verbatim so the ring reads identically everywhere
 // in the system.
-const crumbLinkClass = `sb:inline-flex ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:items-center sb:rounded-control sb:text-text-muted sb:transition-colors sb:hover:text-app-fg sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface`;
+const crumbLinkClass = `sb:inline-flex ${TARGET_SIZE_FIXED_BLOCK_CLASS} sb:items-center sb:rounded-control sb:text-text-muted sb:transition-colors sb:hover:text-app-fg sb:active:text-app-fg sb:active:underline sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface`;
 const crumbCurrentClass = 'sb:font-medium sb:text-app-fg';
 // The link's resting colour, without its hover and focus styles.
 const crumbRefusedClass = 'sb:text-text-muted';

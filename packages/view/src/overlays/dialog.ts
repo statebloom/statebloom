@@ -953,7 +953,7 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
           </div>
           <button
             aria-label=${this.text.close}
-            class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)]"
+            class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)] sb:active:translate-y-px sb:active:bg-[color:var(--sb-surface-muted)] sb:active:text-[color:var(--sb-app-fg)]"
             data-dialog-close
             type="button"
             @click=${this.#handleClose}

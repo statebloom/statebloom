@@ -1968,6 +1968,12 @@
     --tw-translate-y: 1px;
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
+  :where(.sb\:active\:bg-\[color\:var\(--sb-accent-strong-hover\)\]):active {
+    background-color: var(--sb-accent-strong-hover);
+  }
+  :where(.sb\:active\:bg-\[color\:var\(--sb-surface-muted\)\]):active {
+    background-color: var(--sb-surface-muted);
+  }
   :where(.sb\:active\:bg-accent-soft):active {
     background-color: var(--sb-accent-soft);
   }
@@ -2007,13 +2013,36 @@
   :where(.sb\:active\:bg-warning-strong-hover):active {
     background-color: var(--sb-warning-strong-hover);
   }
+  :where(.sb\:active\:text-\[color\:var\(--sb-app-fg\)\]):active {
+    color: var(--sb-app-fg);
+  }
   :where(.sb\:active\:text-accent-soft-text):active {
     color: var(--sb-accent-soft-text);
+  }
+  :where(.sb\:active\:text-app-fg):active {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:active\:no-underline):active {
+    text-decoration-line: none;
+  }
+  :where(.sb\:active\:underline):active {
+    text-decoration-line: underline;
   }
   @media (hover: hover) {
     :where(.sb\:hover\:enabled\:file\:bg-surface-muted):hover:enabled::file-selector-button {
       background-color: var(--sb-surface-muted);
     }
+  }
+  :where(.sb\:enabled\:active\:translate-y-px):enabled:active {
+    --tw-translate-y: 1px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:enabled\:active\:file\:translate-y-px):enabled:active::file-selector-button {
+    --tw-translate-y: 1px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:enabled\:active\:file\:bg-surface-muted):enabled:active::file-selector-button {
+    background-color: var(--sb-surface-muted);
   }
   :where(.sb\:disabled\:pointer-events-none):disabled {
     pointer-events: none;
@@ -2157,6 +2186,9 @@
   :where(.sb\:data-\[disabled\]\:active\:bg-surface)[data-disabled]:active {
     background-color: var(--sb-surface);
   }
+  :where(.sb\:data-\[disabled\]\:active\:bg-transparent)[data-disabled]:active {
+    background-color: transparent;
+  }
   :where(.sb\:data-\[disabled\]\:active\:text-text-muted)[data-disabled]:active {
     color: var(--sb-text-muted);
   }
@@ -2165,6 +2197,9 @@
   }
   :where(.sb\:data-\[dragging\]\:rounded-control)[data-dragging] {
     border-radius: var(--sb-radius-md);
+  }
+  :where(.sb\:data-\[dragging\]\:border-\[color\:var\(--sb-accent-strong\)\])[data-dragging] {
+    border-color: var(--sb-accent-strong);
   }
   :where(.sb\:data-\[dragging\]\:bg-accent-soft)[data-dragging] {
     background-color: var(--sb-accent-soft);
@@ -2754,6 +2789,20 @@
     :where(.sb\:forced-colors\:focus\:\[outline-color\:Highlight\]):focus {
       outline-color: Highlight;
     }
+    :where(.sb\:forced-colors\:active\:outline-2):active {
+      outline-style: var(--tw-outline-style);
+      outline-width: 2px;
+    }
+    :where(.sb\:forced-colors\:active\:-outline-offset-2):active {
+      outline-offset: calc(2px * -1);
+    }
+    :where(.sb\:forced-colors\:active\:\[outline-color\:Highlight\]):active {
+      outline-color: Highlight;
+    }
+    :where(.sb\:forced-colors\:active\:outline-solid):active {
+      --tw-outline-style: solid;
+      outline-style: solid;
+    }
     :where(.sb\:forced-colors\:disabled\:before\:\[border-color\:GrayText\]):disabled::before {
       content: var(--tw-content);
       border-color: GrayText;
@@ -3044,6 +3093,10 @@
       background-color: transparent;
     }
   }
+  :where(.sb\:state-disabled\:active\:translate-y-0):state(disabled):active {
+    --tw-translate-y: 0px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
   :where(.sb\:state-disabled\:active\:bg-transparent):state(disabled):active {
     background-color: transparent;
   }
@@ -3075,6 +3128,13 @@
     :where(.sb\:any-pointer-coarse\:\[\&_\:is\(a\,summary\)\]\:py-3) :is(a, summary) {
       padding-block: calc(var(--spacing) * 3);
     }
+  }
+  :where(.sb\:\[\&_\:is\(a\,summary\)\:active\]\:translate-y-px) :is(a, summary):active {
+    --tw-translate-y: 1px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:\[\&_\:is\(a\,summary\)\:active\]\:bg-surface-muted) :is(a, summary):active {
+    background-color: var(--sb-surface-muted);
   }
   :where(.sb\:\[\&_\:is\(a\,summary\)\:focus-visible\]\:ring-focus) :is(a, summary):focus-visible {
     --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
@@ -3168,6 +3228,41 @@
   }
   :where(.sb\:\[\&_ul\]\:p-0) ul {
     padding: 0px;
+  }
+  :where(
+      .sb\:\[\&\:active\:not\(\:has\(\:is\(a\,button\,input\,select\,textarea\,label\,summary\,\[role\]\,\[tabindex\]\)\:not\(\[role\=gridcell\]\)\:active\)\)\]\:bg-\[color\:var\(--sb-surface-muted\)\]
+    ):active:not(
+      :has(
+        :is(a, button, input, select, textarea, label, summary, [role], [tabindex]):not(
+            [role='gridcell']
+          ):active
+      )
+    ) {
+    background-color: var(--sb-surface-muted);
+  }
+  @media (forced-colors: active) {
+    :where(
+        .sb\:forced-colors\:\[\&\:active\:not\(\:has\(\:is\(a\,button\,input\,select\,textarea\,label\,summary\,\[role\]\,\[tabindex\]\)\:not\(\[role\=gridcell\]\)\:active\)\)\]\:\[outline\:2px_solid_Highlight\]
+      ):active:not(
+        :has(
+          :is(a, button, input, select, textarea, label, summary, [role], [tabindex]):not(
+              [role='gridcell']
+            ):active
+        )
+      ) {
+      outline: 2px solid Highlight;
+    }
+    :where(
+        .sb\:forced-colors\:\[\&\:active\:not\(\:has\(\:is\(a\,button\,input\,select\,textarea\,label\,summary\,\[role\]\,\[tabindex\]\)\:not\(\[role\=gridcell\]\)\:active\)\)\]\:\[outline-offset\:-2px\]
+      ):active:not(
+        :has(
+          :is(a, button, input, select, textarea, label, summary, [role], [tabindex]):not(
+              [role='gridcell']
+            ):active
+        )
+      ) {
+      outline-offset: -2px;
+    }
   }
   @media print {
     :where(.sb\:print\:\[\&\:has\(\>\[data-card-footer\]\)\]\:no-underline):has(
