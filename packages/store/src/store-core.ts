@@ -470,13 +470,16 @@ function buildCore<V extends object, Table extends string>(
       }
       case 'emit': {
         const store = openStore();
-        const { entityId, entityTable, id, ...write } = req.spec;
+        const { conflictIntentId, entityId, entityTable, id, ...write } = req.spec;
         await store.coordinator.emit({
           // JSON and the coordinator check both: a table the schema does not name is refused.
           ...(write as typeof write & { change: Partial<V> }),
           entityId: asEntityId(entityId),
           entityTable: entityTable as Table,
           id: asIntentId(id),
+          ...(conflictIntentId === undefined
+            ? {}
+            : { conflictIntentId: asIntentId(conflictIntentId) }),
           ...(req.trace === undefined ? {} : { trace: req.trace }),
         });
         // Known already, as for a write the application emits again: no step stored it, but

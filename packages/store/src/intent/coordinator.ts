@@ -33,19 +33,23 @@ import {
   project,
   rebasedIds,
   refuse,
+  rejectOf,
   release,
   requeue,
   rollbackEmit,
+  rowInstead,
   submit,
   supersede,
   supersededBy,
   syncOutcome,
   writeOutcome,
+  type BaseRow,
   type IntentConflict,
   type IntentLog,
   type IntentReject,
   type NewIntent,
   type ProjectedEntity,
+  type RefusedWrites,
   type ServerResult,
   type SyncBaseEntry,
   type SyncBaseRow,
@@ -92,6 +96,8 @@ export interface IntentRetrying<V> {
  * Why a write is on {@link WritePathCoordinator.listRejects}:
  * - `'refused'`: the server refused it, or it needs a row whose create was refused or dropped, and was not
  *   sent. Its intent is `rejected` and its overlay already reverted; `acknowledgeReject` clears the notice.
+ *   An edit or a delete that was not sent is on {@link WritePathCoordinator.listConflicts} instead when the
+ *   server has a row with its id.
  * - `'unanswered'`: the server never accepted or refused it, and the coordinator stopped sending it
  *   after the retry cap. Its intent is still `queued`, its overlay still shows, and later writes to
  *   its entity wait behind it, until the user chooses `retryUnanswered` or `discardUnanswered`.
@@ -109,7 +115,7 @@ export interface SurfacedReject<V> extends IntentReject<V> {
  * status.
  */
 export interface SyncState<V> {
-  /** {@link WritePathCoordinator.listConflicts}: the writes that lost against a newer row of the server. */
+  /** {@link WritePathCoordinator.listConflicts}: the writes that need a choice between them and a row of the server. */
   readonly conflicts: ReadonlyArray<IntentConflict<V>>;
   /** The writes the server has not confirmed yet: `queued` or `pending` intents, unanswered ones included. */
   readonly pending: number;
@@ -197,8 +203,9 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * `statebloom_intents` table, so its optimistic overlay reverts to base, as for an acknowledged
    * reject, and the writes to its entity held behind it go to the next flush. Those that need the row of
    * a dropped create do not: the server may never have made it, and a row with its id may be another
-   * client's. They are refused in the same atomic write, each listed on `listRejects`: the edits made at
-   * revision 1, and the writes that name the row as their parent. Until the row is
+   * client's. They are refused in the same atomic write: the edits made at revision 1, each listed on
+   * `listConflicts` when a row with the id is there and else on `listRejects`, and the writes that name the
+   * row as their parent, on `listRejects`. Until the row is
    * deleted the write stays listed and unsent, and `retryUnanswered` leaves it alone. If the delete
    * fails this rejects with the write still listed, and can be called again. A no-op for any other
    * id. Nothing else discards an unanswered write.
@@ -218,11 +225,12 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * accepted or replaced and has left it; while the first emit of that id is still persisting, a second one
    * settles as the first does, so a resolved `emit` always means the write is stored.
    *
-   * A write that needs a row whose create was refused or dropped is stored as refused, listed on
-   * `listRejects` and never sent: the page that made it may not have heard yet. That is an edit at
-   * revision 1, or a write that names the row as its parent. It ends once the notice of the create is
-   * dismissed and a row with the id has arrived, or the row is created again. An overwrite that repeats
-   * the change of a create answered with a conflict is sent.
+   * A write that needs a row whose create was refused or dropped is stored as refused and never sent: the
+   * page that made it may not have heard yet. An edit or a delete at revision 1 is listed on `listConflicts`
+   * with the server's row when one with the id is there, and else on `listRejects`. A write that names the row
+   * as its parent is on `listRejects`: its own row is not what is in conflict. It ends once the notice of the
+   * create is dismissed and a row with the id has arrived, or the row is created again. The write that keeps
+   * the user's change is sent: it names the conflict in `conflictIntentId` and has its `serverRevision`.
    *
    * The log and `statebloom_intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
@@ -237,7 +245,8 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * it, so an overlapping flush resolves without it. A write is held the same way while the create of
    * the parent it names is unacknowledged, when the schema's `entities` name the parent column of its
    * table (`EntityTable.parent`). When the server refuses a create, the writes held behind it are
-   * refused with it, each listed on `listRejects`.
+   * refused with it, each listed on `listRejects`, or on `listConflicts` for an edit or a delete whose id
+   * the server has a row with.
    *
    * A failed attempt (the submit throws or resolves without a verdict, or the server answers `retry`)
    * leaves the intent queued and
@@ -266,7 +275,11 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
   hasReject(): boolean;
   /** True iff at least one intent is currently being retried after a failed attempt. */
   hasRetrying(): boolean;
-  /** The conflicts currently surfaced for the user to resolve. */
+  /**
+   * The conflicts currently surfaced for the user to resolve: the writes the server answered with one, and the
+   * edits and deletes that were not sent since their own create was refused or dropped and the server has
+   * another row with the id.
+   */
   listConflicts(): ReadonlyArray<IntentConflict<V>>;
   /**
    * The writes that did not go through, for a notice: the plain rejects the server refused, then the
@@ -737,8 +750,9 @@ export function buildCoordinator<V extends object, Table extends string = never>
   // The same by the id of the emit's intent: the writes its insert gives up.
   const replacements = new Map<IntentId, IntentId[]>();
   // Writes superseded in memory by an emit still persisting whose rows a refused create has turned
-  // `rejected`: if that emit fails, they come back as refused rather than queued.
-  const refusedWhileSuperseded = new Set<IntentId>();
+  // `rejected`, with the server's row of those that are conflicts: if that emit fails, they come back as
+  // refused rather than queued.
+  const refusedWhileSuperseded = new Map<IntentId, BaseRow<V> | undefined>();
   // The dismissals whose delete is under way, by intent id.
   const dismissals = new Map<IntentId, Promise<void>>();
   // For each write the server had not answered when a project was revoked, the test of each such
@@ -798,36 +812,92 @@ export function buildCoordinator<V extends object, Table extends string = never>
     return unmade.has(key) && !state.base.has(key);
   }
 
-  // Whether a new write to the entity `key` needs a row whose create did not happen, its own or its parent's.
-  function needsUnmade(
+  // How a new write to the entity `key` is refused when it needs a row whose create did not happen, its own or
+  // its parent's: with the server's row to choose against, if any. Undefined when it needs none. One that names
+  // such a parent is refused without a row: the choice about its own would not give it a parent.
+  function refusalOf(
     key: string,
-    write: Pick<NewIntent<V>, 'change' | 'entityTable' | 'expectedRevision' | 'op'>
-  ): boolean {
-    if (isOnFirstRevision(write) && isUnmade(key) && !overwritesConflict(key, write.change)) {
-      return true;
-    }
+    write: Pick<
+      NewIntent<V>,
+      'change' | 'conflictIntentId' | 'entityId' | 'entityTable' | 'expectedRevision' | 'op'
+    >
+  ): { readonly row: BaseRow<V> | undefined } | undefined {
     const parent = parentOf(write);
-    return parent !== undefined && parent !== key && isUnmade(parent);
+    if (parent !== undefined && parent !== key && isUnmade(parent)) return { row: undefined };
+    if (!isOnFirstRevision(write) || !isUnmade(key) || answersConflict(key, write))
+      return undefined;
+    return { row: rowInstead(state.of(key), write) };
   }
 
-  // Whether `change` is that of a listed conflict of a create of `key`: the user has seen the server's row and
-  // chosen the own one.
-  function overwritesConflict(key: string, change: Partial<V>): boolean {
-    const text = JSON.stringify(change);
-    return state.conflicts.some(
-      (it) => it.op === 'create' && entityKey(it) === key && JSON.stringify(it.change) === text
+  // Whether the write names a listed conflict of `key`, with the server's row that the user saw there. One that
+  // is being cleared is answered already.
+  function answersConflict(
+    key: string,
+    {
+      conflictIntentId,
+      expectedRevision,
+    }: Pick<NewIntent<V>, 'conflictIntentId' | 'expectedRevision'>
+  ): boolean {
+    return (
+      conflictIntentId !== undefined &&
+      !dismissals.has(conflictIntentId) &&
+      state.conflicts.some(
+        (it) =>
+          it.intentId === conflictIntentId &&
+          entityKey(it) === key &&
+          it.serverRevision === expectedRevision
+      )
     );
+  }
+
+  // The writes `dependents`, which need the row of the refused or dropped `insert`, as `refusalOf` refuses them.
+  // `log` has the server's rows.
+  function refusalsUnder(
+    log: IntentLog<V>,
+    insert: Intent<Partial<V>>,
+    dependents: ReadonlyArray<Intent<Partial<V>>>
+  ): RefusedWrites<V> {
+    const missing = new Set(
+      [insert, ...dependents].filter((it) => it.op === 'create').map(entityKey)
+    );
+    return new Map(
+      dependents.map((it) => {
+        const parent = parentOf(it);
+        const lacksParent =
+          parent !== undefined &&
+          parent !== entityKey(it) &&
+          (missing.has(parent) || isUnmade(parent));
+        return [it.id, lacksParent ? undefined : rowInstead(log, it)];
+      })
+    );
+  }
+
+  // What stores `refused`: one change for the plain refusals, and one for each row.
+  function refusalChanges(refused: RefusedWrites<V>): IntentChange<V>[] {
+    const byRow = new Map<BaseRow<V> | undefined, IntentId[]>();
+    for (const [id, row] of refused) {
+      const ids = byRow.get(row);
+      if (ids === undefined) byRow.set(row, [id]);
+      else ids.push(id);
+    }
+    return [...byRow].map(([row, ids]) => ({
+      op: 'update',
+      ids,
+      set: {
+        status: 'rejected',
+        ...(row !== undefined && { conflict: { revision: row.revision, value: row.value } }),
+      },
+    }));
   }
 
   // The unsent writes that need the row of `dropped`, which the user drops unanswered. With another create of
   // the entity in the log they wait for that one's answer.
-  function dependentsOfDropped(dropped: Intent<Partial<V>>): ReadonlyArray<IntentId> {
-    if (!isUnackedInsert(dropped)) return [];
+  function dependentsOfDropped(dropped: Intent<Partial<V>>): RefusedWrites<V> {
+    if (!isUnackedInsert(dropped)) return new Map();
     const { intents } = state.of(entityKey(dropped));
-    if (intents.some((it) => it.id !== dropped.id && isUnackedInsert(it))) return [];
-    return insertDependents(state.log, dropped, parentOf, true)
-      .filter(isWaiting)
-      .map((it) => it.id);
+    if (intents.some((it) => it.id !== dropped.id && isUnackedInsert(it))) return new Map();
+    const dependents = insertDependents(state.log, dropped, parentOf, true).filter(isWaiting);
+    return refusalsUnder(state.log, dropped, dependents);
   }
 
   // Whether the server has not answered some write to the entity `key`, leaving out the writes `without`.
@@ -1090,12 +1160,11 @@ export function buildCoordinator<V extends object, Table extends string = never>
           .get(id)
           ?.some((namesProject) => namesProject(answer.serverValue, entityTable));
       const result: ServerResult<V> = namesRevoked === true ? { kind: 'reject' } : answer;
-      const answered = applyServerResult(before, id, result, undefined, isWaiting);
+      const answered = applyServerResult(before, id, result, () => [], isWaiting);
       const settled = answered.intents.find((it) => it.id === id);
       if (answered === before || settled === undefined) return undefined;
-      const refused = (isInsert ? insertDependents(state.log, answering, parentOf) : [])
-        .filter(isWaiting)
-        .map((it) => it.id);
+      const dependents = isInsert ? insertDependents(state.log, answering, parentOf) : [];
+      const refused = refusalsUnder(answered, answering, dependents.filter(isWaiting));
       const changes: IntentChange<V>[] = [
         {
           op: 'update',
@@ -1124,20 +1193,18 @@ export function buildCoordinator<V extends object, Table extends string = never>
           });
         }
       }
-      if (refused.length > 0) {
-        changes.push({ op: 'update', ids: refused, set: { status: 'rejected' } });
-      }
+      changes.push(...refusalChanges(refused));
       return {
         store: () => persistence.write(changes),
         apply() {
-          if (isInsert) {
-            state.log = applyServerResult(state.log, id, result, (log, insert) =>
-              insertDependents(log, insert, parentOf)
-            );
-          } else {
-            state.update(key, (log) => applyServerResult(log, id, result, () => [], isWaiting));
+          // With those made since: their own inserts, behind this step, store them as refused.
+          const insert = isInsert ? state.get(id) : undefined;
+          const under = insert === undefined ? [] : insertDependents(state.log, insert, parentOf);
+          state.update(key, (log) => applyServerResult(log, id, result, () => [], isWaiting));
+          if (insert !== undefined) {
+            state.log = refuse(state.log, refusalsUnder(state.log, insert, under));
           }
-          for (const refusedId of refused) {
+          for (const refusedId of refused.keys()) {
             const dependent = state.get(refusedId);
             if (dependent !== undefined) refusedKeys.add(entityKey(dependent));
           }
@@ -1149,16 +1216,23 @@ export function buildCoordinator<V extends object, Table extends string = never>
             acknowledged();
           } else transitioned();
         },
-        changed: { entities: entitiesOf([id, ...refused]), tables: [] },
+        changed: { entities: entitiesOf([id, ...refused.keys()]), tables: [] },
       };
     });
     return refusedKeys;
   }
 
+  // The server's row that `it`, a write in the log, is listed with as a conflict.
+  function listedRow(it: Intent<Partial<V>>): BaseRow<V> | undefined {
+    if (it.status !== 'rejected') return undefined;
+    const conflict = state.conflicts.find((own) => own.intentId === it.id);
+    return conflict && { revision: conflict.serverRevision, value: conflict.serverValue };
+  }
+
   // The bookkeeping of writes whose rows now say `rejected`, since they need a row that was never made.
-  function tookDown(ids: ReadonlyArray<IntentId>): void {
-    for (const id of ids) {
-      if (supersededByUnpersisted.has(id)) refusedWhileSuperseded.add(id);
+  function tookDown(refused: RefusedWrites<V>): void {
+    for (const [id, row] of refused) {
+      if (supersededByUnpersisted.has(id)) refusedWhileSuperseded.set(id, row);
       // It may have been sent before its parent was made.
       retries.forget(id);
     }
@@ -1169,6 +1243,26 @@ export function buildCoordinator<V extends object, Table extends string = never>
     for (const it of state.log.intents) {
       if (!awaitsAnswer(it)) continue;
       revokedSinceSent.set(it.id, [...(revokedSinceSent.get(it.id) ?? []), namesProject]);
+    }
+  }
+
+  // Turns the conflicts that no row in the store has yet into refusals when their server's row names a revoked
+  // project: the revocation found only the stored ones. As `settle` does with an answer that comes after it.
+  function refuseUnstored(namesProject: RevokedWrites['namesProject']): void {
+    for (const id of unpersisted.keys()) {
+      const it = state.get(id);
+      if (it === undefined) continue;
+      const row = refusedWhileSuperseded.get(id);
+      if (row !== undefined && namesProject(row.value, it.entityTable)) {
+        refusedWhileSuperseded.set(id, undefined);
+      }
+      const conflict = state.conflicts.find((own) => own.intentId === id);
+      if (conflict === undefined || !namesProject(conflict.serverValue, it.entityTable)) continue;
+      state.log = {
+        ...state.log,
+        conflicts: withoutIntents(state.conflicts, new Set([id])),
+        rejects: [...state.rejects, rejectOf(it)],
+      };
     }
   }
 
@@ -1198,6 +1292,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
       .filter((it) => entityKeys.has(entityKey(it)) || intentKeys.has(idKey(it.id)))
       .map((it) => it.id);
     dropIntents(dropped);
+    refuseUnstored(namesProject);
     judgeAnswers(namesProject);
     for (const table of tables) incomplete.add(table);
   }
@@ -1214,7 +1309,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
       if (it === undefined) return undefined; // revoked while this waited
       const ids = [id];
       const refused = dependentsOfDropped(it);
-      const settled = new Set([id, ...refused]);
+      const settled = new Set([id, ...refused.keys()]);
       const entities = entitiesOf([...settled]);
       for (const { id: entityId, table } of entities) {
         const key = rowKey(table, entityId);
@@ -1224,16 +1319,10 @@ export function buildCoordinator<V extends object, Table extends string = never>
         }
       }
       return {
-        store: () =>
-          persistence.write([
-            ...(refused.length > 0
-              ? [{ op: 'update' as const, ids: refused, set: { status: 'rejected' as const } }]
-              : []),
-            { op: 'remove', ids },
-          ]),
+        store: () => persistence.write([...refusalChanges(refused), { op: 'remove', ids }]),
         apply() {
           // With those made since: their own inserts, behind this step, store them as refused.
-          state.log = refuse(state.log, new Set([...refused, ...dependentsOfDropped(it)]));
+          state.log = refuse(state.log, dependentsOfDropped(it));
           tookDown(refused);
           if (it.op === 'create') unmade.add(entityKey(it));
           dropCollected(ids);
@@ -1720,12 +1809,17 @@ export function buildCoordinator<V extends object, Table extends string = never>
           `the create of ${spec.entityId} names a parent whose own create waits for it: neither could be sent`
         );
       }
-      const isRefused = needsUnmade(key, { ...spec, change });
-      const superseded = isRefused ? [] : [...supersededBy(state.of(key), key, spec.op, change)];
+      const write = { ...spec, change, entityId };
+      const refusal = refusalOf(key, write);
+      const superseded =
+        refusal === undefined ? [...supersededBy(state.of(key), key, spec.op, change)] : [];
       // `appendIntent` sees this entity's writes alone, so it is given a `createdAt` above all the others'.
       const createdAt = Math.max(spec.createdAt, state.newestAt() + 1);
-      const append = isRefused ? appendRefused : appendIntent;
-      state.update(key, (log) => append<V>(log, { ...spec, change, createdAt, entityId }));
+      state.update(key, (log) =>
+        refusal === undefined
+          ? appendIntent<V>(log, { ...write, createdAt })
+          : appendRefused<V>(log, { ...write, createdAt }, refusal.row)
+      );
       // Captured here, in the same synchronous turn as `appendIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
       const created = state.get(spec.id);
@@ -1766,13 +1860,20 @@ export function buildCoordinator<V extends object, Table extends string = never>
             settled(); // revoked while it waited
             return undefined;
           }
-          const status = refusedWhileSuperseded.has(current.id) ? 'rejected' : 'queued';
+          const isTakenDown = refusedWhileSuperseded.has(current.id);
+          const conflict = isTakenDown
+            ? refusedWhileSuperseded.get(current.id)
+            : listedRow(current);
+          const status = isTakenDown ? 'rejected' : 'queued';
           const again = state.of(key).intents.filter((it) => unstored.has(it.id));
           const changes: IntentChange<V>[] = [
             ...again.map((intent) => ({ op: 'insert' as const, intent })),
             {
               op: 'insert',
               intent: current.status === 'superseded' ? { ...current, status } : current,
+              ...(conflict !== undefined && {
+                conflict: { revision: conflict.revision, value: conflict.value },
+              }),
             },
           ];
           // In one write with the insert, so the replaced writes stay stored until it is.

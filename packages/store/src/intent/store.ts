@@ -32,7 +32,12 @@ export interface IntentUpdate {
 
 /** One change of the stored intents. An id with no stored row is skipped. */
 export type IntentChange<V extends object> =
-  | { readonly intent: Intent<Partial<V>>; readonly op: 'insert' }
+  | {
+      /** The server's row, of a write stored as a conflict from the start: it was never sent. */
+      readonly conflict?: ConflictServerRow;
+      readonly intent: Intent<Partial<V>>;
+      readonly op: 'insert';
+    }
   | { readonly ids: ReadonlyArray<IntentId>; readonly op: 'remove' }
   | { readonly ids: ReadonlyArray<IntentId>; readonly op: 'update'; readonly set: IntentUpdate };
 
@@ -72,7 +77,7 @@ function changeStatement<V extends object>(
 ): string {
   switch (change.op) {
     case 'insert': {
-      const { intent } = change;
+      const { conflict, intent } = change;
       const { entityTable } = intent;
       const idColumn = entityIdColumn(entities, entityTable);
       if (idColumn === undefined) throw unknownTable(entityTable);
@@ -82,12 +87,13 @@ function changeStatement<V extends object>(
       //
       // `COALESCE` with an empty read of the id column gives the entity id that column's type.
       return `INSERT INTO statebloom_intents
-           (id, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, created_at, entity_table)
+           (id, entity_id, workspace_id, op, change, expected_revision, audit_label, status, server_revision, created_at, entity_table, conflict_snapshot)
          VALUES (${bind(intent.id)},
            COALESCE(${bind(intent.entityId)}, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
            ${bind(canonicalId(workspaceId))}, ${bind(intent.op)}, ${bind(JSON.stringify(intent.change))}::jsonb,
            ${bind(intent.expectedRevision)}, ${bind(intent.auditLabel)}, ${bind(intent.status)},
-           ${bind(intent.serverRevision ?? null)}, ${bind(intent.createdAt)}, ${bind(entityTable)})`;
+           ${bind(intent.serverRevision ?? null)}, ${bind(intent.createdAt)}, ${bind(entityTable)},
+           ${bind(conflict === undefined ? null : snapshotJson(conflict))}::jsonb)`;
     }
     case 'update': {
       const { conflict, expectedRevision, op, serverRevision, status } = change.set;

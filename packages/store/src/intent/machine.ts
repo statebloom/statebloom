@@ -45,7 +45,8 @@ export type ServerResult<V> =
 /**
  * A surfaced conflict (invariant I4): a pending intent's `expectedRevision` no longer matched the
  * authoritative revision, so the change was not silently applied; it is recorded here for the
- * ConflictResolver.
+ * ConflictResolver. Also an edit or a delete of a row whose create was refused or dropped, when the server
+ * has another row with its id: it was never sent, and `serverValue` is that row.
  */
 export interface IntentConflict<V> {
   /** The optimistic delta the rejected intent tried to apply (for field-level diffing). Empty for a delete. */
@@ -109,6 +110,15 @@ export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
   /** The fields the write sets. `{}` for a `delete`. */
   readonly change: Partial<V>;
+  /**
+   * The `intentId` of the listed conflict this write answers: the user chose to keep the own change over the
+   * server's row. Give it with the conflict's `serverRevision` as `expectedRevision`, before the conflict is
+   * cleared. Without it the coordinator cannot tell the choice from a late save of the same form, and lists the
+   * write again when it needs a row whose create was refused or dropped. An id that is not that of a listed
+   * conflict of the entity at that revision counts for nothing. Not part of the persisted record, and
+   * `createLocalStore`, which holds no write back, does not read it.
+   */
+  readonly conflictIntentId?: IntentId;
   readonly createdAt: number;
   readonly entityId: EntityId;
   /** The table the entity's row belongs to, by the name Postgres stores. */
@@ -311,18 +321,16 @@ export function appendIntent<V extends object>(
 
 /**
  * Append a write that needs a row whose create did not happen: `rejected` from the start, with its notice, so
- * it replaces no other write. Throws as {@link appendIntent} does. Internal to the kernel, for the coordinator.
+ * it replaces no other write. The notice is a conflict with `row` when there is one, else a reject. Throws as
+ * {@link appendIntent} does. Internal to the kernel, for the coordinator.
  */
 export function appendRefused<V extends object>(
   log: IntentLog<V>,
-  spec: NewIntent<V>
+  spec: NewIntent<V>,
+  row: BaseRow<V> | undefined
 ): IntentLog<V> {
-  const refused = Object.freeze({ ...newIntent(log, spec), status: 'rejected' as const });
-  return {
-    ...log,
-    intents: [...log.intents, refused],
-    rejects: [...log.rejects, rejectOf(refused)],
-  };
+  const created = newIntent(log, spec);
+  return refuse({ ...log, intents: [...log.intents, created] }, new Map([[created.id, row]]));
 }
 
 /** The queued intent `spec` makes in `log`; see {@link appendIntent}. */
@@ -427,21 +435,66 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
   });
 }
 
+/** The conflict of the write `it` with `row`, the server's. */
+function conflictOf<V extends object>(it: Intent<Partial<V>>, row: BaseRow<V>): IntentConflict<V> {
+  return Object.freeze({
+    intentId: it.id,
+    entityTable: it.entityTable,
+    entityId: it.entityId,
+    op: it.op,
+    change: it.change,
+    expectedRevision: it.expectedRevision,
+    serverRevision: row.revision,
+    serverValue: row.value,
+  });
+}
+
+/** Writes to refuse, each with the server's row to list it with as a conflict, or undefined for a reject. */
+export type RefusedWrites<V> = ReadonlyMap<IntentId, BaseRow<V> | undefined>;
+
 /**
- * Refuse the queued writes among `ids`, each with its notice, for a row that was never made. Internal to the
+ * Refuse the queued writes among `refused`, each with its notice, for a row that was never made. Internal to the
  * kernel, for the coordinator.
  */
 export function refuse<V extends object>(
   log: IntentLog<V>,
-  ids: ReadonlySet<IntentId>
+  refused: RefusedWrites<V>
 ): IntentLog<V> {
-  const rejects = [...log.rejects];
+  const conflicts: IntentConflict<V>[] = [];
+  const rejects: IntentReject<V>[] = [];
   const intents = log.intents.map((it) => {
-    if (!ids.has(it.id) || it.status !== 'queued') return it;
-    rejects.push(rejectOf(it));
+    if (!refused.has(it.id) || it.status !== 'queued') return it;
+    const row = refused.get(it.id);
+    if (row === undefined) rejects.push(rejectOf(it));
+    else conflicts.push(conflictOf(it, row));
     return Object.freeze({ ...it, status: 'rejected' as const });
   });
-  return rejects.length === log.rejects.length ? log : { ...log, intents, rejects };
+  if (conflicts.length + rejects.length === 0) return log;
+  return {
+    base: log.base,
+    intents,
+    conflicts: conflicts.length === 0 ? log.conflicts : [...log.conflicts, ...conflicts],
+    rejects: rejects.length === 0 ? log.rejects : [...log.rejects, ...rejects],
+  };
+}
+
+/**
+ * The server's row that `it` would have changed, a write whose own create was refused or dropped: the newest of
+ * the synced one and those of the listed conflicts. Undefined for a create, which would change none, and when
+ * the server is not known to have a row with the id.
+ */
+export function rowInstead<V extends object>(
+  log: IntentLog<V>,
+  it: Pick<Intent<unknown>, 'entityId' | 'entityTable' | 'op'>
+): BaseRow<V> | undefined {
+  if (it.op === 'create') return undefined;
+  const key = entityKey(it);
+  let row: BaseRow<V> | undefined = log.base.get(key);
+  for (const conflict of log.conflicts) {
+    if (entityKey(conflict) !== key || conflict.serverRevision <= (row?.revision ?? 0)) continue;
+    row = { revision: conflict.serverRevision, value: conflict.serverValue };
+  }
+  return row;
 }
 
 /**
@@ -546,7 +599,8 @@ export function abandonIntent<V extends object>(
  * An insert the server refuses (reject or conflict) takes the writes queued behind it down with
  * it: the entity was never created, so each of them would only PATCH a missing row, or one that another
  * client made with the same id. Each ends
- * `rejected` with its own IntentReject, so the revert is shown, never silent. `dependentsOf` gives the
+ * `rejected` with its own IntentReject, or with an IntentConflict when it would have changed such a row
+ * (`rowInstead`), so the revert is shown, never silent. `dependentsOf` gives the
  * writes that need the row of a refused intent, of which the queued ones go. A caller passes it when
  * other entities have some (`insertDependents`), or when it has already stored the verdict. Without it they
  * are read from the log: the writes to the entity of an unacknowledged insert that were made on it.
@@ -580,29 +634,12 @@ export function applyServerResult<V extends object>(
     result.kind === 'conflict'
       ? [
           ...log.conflicts,
-          Object.freeze({
-            intentId,
-            entityTable: target.entityTable,
-            entityId: target.entityId,
-            op: target.op,
-            change: target.change,
-            expectedRevision: target.expectedRevision,
-            serverRevision: result.serverRevision,
-            serverValue: result.serverValue,
-          }),
+          conflictOf(target, { revision: result.serverRevision, value: result.serverValue }),
         ]
       : log.conflicts;
-
-  // Held writes behind an insert that will now never exist (see `awaitsInsert`).
-  const stranded = new Set(
-    result.kind === 'ack' ? [] : dependentsOf(log, target).filter((it) => it.status === 'queued')
-  );
-
-  const refused = [...(result.kind === 'reject' ? [target] : []), ...stranded];
-  const rejects = refused.length > 0 ? [...log.rejects, ...refused.map(rejectOf)] : log.rejects;
+  const rejects = result.kind === 'reject' ? [...log.rejects, rejectOf(target)] : log.rejects;
 
   const intents = log.intents.map((it) => {
-    if (stranded.has(it)) return Object.freeze({ ...it, status: 'rejected' as const });
     if (it.id !== intentId) return isWaiting(it) ? rebaseOnAck(it, target, result) : it;
     if (result.kind !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
     const confirmed = Object.freeze({
@@ -617,7 +654,11 @@ export function applyServerResult<V extends object>(
     return confirmed;
   });
 
-  return { base: log.base, intents, conflicts, rejects };
+  const settled = { base: log.base, intents, conflicts, rejects };
+  if (result.kind === 'ack') return settled;
+  // Held writes behind an insert that will now never exist (see `awaitsInsert`).
+  const stranded = dependentsOf(log, target);
+  return refuse(settled, new Map(stranded.map((it) => [it.id, rowInstead(settled, it)])));
 }
 
 /**
@@ -1021,24 +1062,26 @@ export function release<V extends object>(log: IntentLog<V>, intentId: IntentId)
  * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
  * revoked while the emit was persisting stays gone (`collectGarbage` keeps them while the emit persists). One in
  * `refused` waited for a create the server has refused since: it is restored as refused, with its
- * notice. The dropped intent's own notice goes with it. Internal to the kernel, for the coordinator.
+ * notice (see `refuse`). The dropped intent's own notice goes with it. Internal to the kernel, for the
+ * coordinator.
  */
 export function rollbackEmit<V extends object>(
   log: IntentLog<V>,
   createdId: IntentId,
   supersededIds: ReadonlySet<IntentId>,
-  refused: ReadonlySet<IntentId>
+  refused: RefusedWrites<V>
 ): IntentLog<V> {
-  const rejects = log.rejects.filter((it) => it.intentId !== createdId);
+  const restored = new Map<IntentId, BaseRow<V> | undefined>();
   const intents = log.intents
     .filter((it) => it.id !== createdId)
     .map((it) => {
       if (!supersededIds.has(it.id) || it.status !== 'superseded') return it;
-      if (!refused.has(it.id)) return Object.freeze({ ...it, status: 'queued' as const });
-      rejects.push(rejectOf(it));
-      return Object.freeze({ ...it, status: 'rejected' as const });
+      if (refused.has(it.id)) restored.set(it.id, refused.get(it.id));
+      return Object.freeze({ ...it, status: 'queued' as const });
     });
-  return { ...log, intents, rejects };
+  const conflicts = log.conflicts.filter((it) => it.intentId !== createdId);
+  const rejects = log.rejects.filter((it) => it.intentId !== createdId);
+  return refuse({ base: log.base, intents, conflicts, rejects }, restored);
 }
 
 /**

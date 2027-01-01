@@ -34,6 +34,8 @@ export interface WireNewIntent<Table extends string = string> {
   auditLabel: string;
   /** `{}` for a `delete`. */
   change: Record<string, unknown>;
+  /** The `intentId` of the listed conflict this write answers, when the user keeps the own change. */
+  conflictIntentId?: string; // parse-once-exempt: postMessage wire boundary
   createdAt: number;
   entityId: WireId;
   entityTable: Table;

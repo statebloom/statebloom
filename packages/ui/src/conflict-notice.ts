@@ -272,7 +272,11 @@ function conflictItem<C extends ConflictNoticeConflict>(
  * conflictNotice({
  *   conflicts: syncState.conflicts.map(describeConflict),
  *   store: storeHandle,
- *   keepMine: (c) => storeHandle.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
+ *   keepMine: (c) =>
+ *     storeHandle.emit({
+ *       ...editOf(c.entityId, c.op, c.change, c.serverRevision),
+ *       conflictIntentId: c.intentId,
+ *     }),
  *   formatValue: (value) => (value instanceof Date ? day.format(value) : String(value)),
  * });
  * ```

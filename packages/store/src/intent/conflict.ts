@@ -21,7 +21,10 @@ export interface FieldConflict<V> {
 
 /** What {@link describeConflict} returns: one conflict to show, with the fields that differ and the revision gap. */
 export interface ConflictView<V> {
-  /** The intent's whole change: write it again at `serverRevision` to keep it over the server's row. */
+  /**
+   * The intent's whole change: write it again at `serverRevision`, with `intentId` as the `conflictIntentId` of
+   * the new write, to keep it over the server's row.
+   */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
   /** The matching taxonomy member, for traces/inspector and exhaustive handling. */
@@ -32,7 +35,10 @@ export interface ConflictView<V> {
   readonly intentId: IntentId;
   /** What the write does. To keep a `delete` over the server's row, delete it again at `serverRevision`. */
   readonly op: IntentOp;
-  /** How far the server advanced past the base the intent was computed against (≥ 1). */
+  /**
+   * How far the server advanced past the base the intent was computed against. 0 when a write was held back
+   * because its create was refused or dropped, and the server's row with its id has revision 1 as well.
+   */
   readonly revisionGap: number;
   readonly serverRevision: number;
 }

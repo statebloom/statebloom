@@ -1600,7 +1600,10 @@ describe('writes behind an unacknowledged insert', () => {
     expect(statusOf(log, INSERT)).toBe('queued');
 
     log = applyServerResult(submit(log, INSERT), INSERT, { kind: 'reject' });
-    expect(log.rejects.map((r) => r.intentId)).toEqual([INSERT, U2]);
+    expect(log.rejects.map((r) => r.intentId)).toEqual([INSERT]);
+    expect(log.conflicts).toMatchObject([
+      { intentId: U2, serverRevision: 1, serverValue: { status: 'theirs' } },
+    ]);
     expect(project(log, 'tasks', A)).toEqual({
       optimistic: false,
       revision: 1,
@@ -1624,7 +1627,7 @@ describe('writes behind an unacknowledged insert', () => {
     expect(project(log, 'tasks', A)).toBeUndefined();
   });
 
-  it('a conflicted insert records its conflict and rejects the updates held behind it', () => {
+  it('a conflicted insert records its conflict, and one of each update held behind it', () => {
     let log = submit(update(insert(createLog<Task>()), U1, 'in_progress', 2), INSERT);
     log = applyServerResult(log, INSERT, {
       kind: 'conflict',
@@ -1632,9 +1635,12 @@ describe('writes behind an unacknowledged insert', () => {
       serverValue: { status: 'srv' },
     });
 
-    expect(log.conflicts.map((c) => c.intentId)).toEqual([INSERT]);
+    expect(log.conflicts.map((c) => [c.intentId, c.serverRevision, c.serverValue.status])).toEqual([
+      [INSERT, 4, 'srv'],
+      [U1, 4, 'srv'],
+    ]);
     expect(statusOf(log, U1)).toBe('rejected');
-    expect(log.rejects.map((r) => r.intentId)).toEqual([U1]);
+    expect(log.rejects).toEqual([]);
   });
 
   it('a retried insert keeps the updates held behind it queued', () => {

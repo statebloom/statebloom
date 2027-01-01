@@ -287,6 +287,35 @@ CREATE TABLE links (
     await engine.close();
   });
 
+  it('stores without the row of the project a conflict that was listed while it ran', async () => {
+    const { answer, coordinator, engine } = await seed({});
+    await coordinator.emit({ ...edit('create', '3'), expectedRevision: 0, op: 'create' });
+    answer('create', { kind: 'reject' });
+    await coordinator.flush();
+    // A task of another project that names the revoked one.
+    const theirs = { id: '3', project_id: 'project-2', title: REVOKED };
+    await coordinator.applySync('tasks', asEntityId('3'), theirs, 1);
+    let late: Promise<void> | undefined;
+    const during: PgliteEngine = {
+      ...engine,
+      transaction(fn) {
+        late = coordinator.emit(edit('late', '3'));
+        expect(coordinator.listConflicts().map((it) => it.intentId)).toEqual(['late']);
+        return engine.transaction(fn);
+      },
+    };
+    await revoke(during, coordinator);
+    await late;
+
+    expect(coordinator.listConflicts()).toEqual([]);
+    expect(coordinator.listRejects().map((it) => it.intentId)).toContain('late');
+    const { rows } = await engine.query(
+      `SELECT status, conflict_snapshot FROM statebloom_intents WHERE id = 'late'`
+    );
+    expect(rows).toEqual([{ conflict_snapshot: null, status: 'rejected' }]);
+    await engine.close();
+  });
+
   it.each<[string, { comments?: string; tasks?: string }]>([
     ['takes writes', { comments: 'id', tasks: 'id' }],
     ['takes none', { tasks: 'id' }],
