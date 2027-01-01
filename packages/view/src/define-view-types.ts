@@ -77,7 +77,7 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
    *
    * Loop safety: reflecting calls `this.setAttribute(...)`, which synchronously fires
    * `attributeChangedCallback` for that same attribute, but that callback writes the backing signal
-   * directly (`propSignals.get(key)?.set(...)`), never through this property's own setter/reflect
+   * directly (`propSignals[key]?.set(...)`), never through this property's own setter/reflect
    * path, so there is no re-entrant `setAttribute` call and therefore no infinite loop, by
    * construction (it does not rely on `signal.set`'s `Object.is` dedup happening to break a cycle).
    *

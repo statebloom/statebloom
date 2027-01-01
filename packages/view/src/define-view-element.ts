@@ -164,7 +164,7 @@ export function createDefinedViewClass<
       return def.observedAttributes;
     }
 
-    readonly propSignals = new Map<string, Signal<unknown>>();
+    readonly propSignals: Record<string, Signal<unknown>> = {};
     readonly inputAccessors: InputAccessors<P, R>;
     viewState: S | undefined = undefined;
     capturedContent: readonly Node[] | undefined = undefined;
@@ -502,7 +502,7 @@ function retryOnInput<
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
   let watching = false;
   const waiting = createRenderEffect(() => {
-    for (const input of el.propSignals.values()) input();
+    for (const input of Object.values(el.propSignals)) input();
     if (!watching) {
       watching = true;
       return;

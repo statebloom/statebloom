@@ -51,7 +51,7 @@ function reflectQuietly(el: HTMLElement, attrName: string, text: string | null):
 /** The element members the input channels write through. */
 export interface InputHost extends HTMLElement {
   /** Every declared input's backing signal, `props` and `properties` alike, by input name. */
-  readonly propSignals: Map<string, Signal<unknown>>;
+  readonly propSignals: Record<string, Signal<unknown>>;
 }
 
 /**
@@ -73,10 +73,10 @@ export function installInputPrototypeAccessors<P extends ViewProps>(
   for (const [key] of [...def.propEntries, ...def.propertyEntries]) {
     Object.defineProperty(proto, key, {
       get(this: InputHost): unknown {
-        return this.propSignals.get(key)!.peek();
+        return this.propSignals[key]!.peek();
       },
       set(this: InputHost, value: unknown) {
-        const sig = this.propSignals.get(key)!;
+        const sig = this.propSignals[key]!;
         sig.set(value);
         const prop = key as keyof P & string;
         if (!def.reflectSet.has(prop)) return;
@@ -168,7 +168,7 @@ function createInputSignal(
   defaultValue: unknown
 ): ReadonlySignal<unknown> {
   const sig = signal<unknown>(Object.hasOwn(el, key) ? takeOwnProperty(el, key) : defaultValue);
-  el.propSignals.set(key, sig);
+  el.propSignals[key] = sig;
   return readonly(sig);
 }
 
@@ -211,11 +211,9 @@ export function applyAttributeChange<P extends ViewProps>(
   // triggered by a reflecting property write's own `setAttribute`, nothing here can trigger another
   // `setAttribute` in turn.
   const declaration = def.declarationOf.get(key)!;
-  el.propSignals
-    .get(key)
-    ?.set(
-      coerceDeclaredAttr(value, declaration, (raw, reason) =>
-        rejectViewAttr({ attribute: name, key, viewName: def.viewName }, raw, reason)
-      )
-    );
+  el.propSignals[key]?.set(
+    coerceDeclaredAttr(value, declaration, (raw, reason) =>
+      rejectViewAttr({ attribute: name, key, viewName: def.viewName }, raw, reason)
+    )
+  );
 }
