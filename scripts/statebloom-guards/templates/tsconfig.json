@@ -19,7 +19,6 @@
       "@statebloom/ui/*": ["../../../packages/ui/src/*"],
       "@statebloom/view": ["../../../packages/view/src/index.ts"],
       "@statebloom/view/anchor": ["../../../packages/view/src/anchor-controller.ts"],
-      "@statebloom/view/animation": ["../../../packages/view/src/animation-controller.ts"],
       "@statebloom/view/forms": ["../../../packages/view/src/forms/index.ts"],
       "@statebloom/view/overlays": ["../../../packages/view/src/overlays/index.ts"],
       "@statebloom/view/signals": ["../../../packages/view/src/signals-entry.ts"],

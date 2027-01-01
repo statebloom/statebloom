@@ -137,7 +137,10 @@ export const FEATURES = [
     gallery: ['reduced-motion'],
     how: 'The gallery check asks for reduced motion, then opens each overlay, operates the controls and records every animation: only short fades and the ring of a loading indicator may run. Unit tests cover single components.',
     tests: [
-      ['packages/view/src/animation-controller.test.ts', 'honors prefers-reduced-motion'],
+      [
+        'packages/view/src/virtual-list.reorder-animation.test.ts',
+        'without animating when prefers-reduced-motion',
+      ],
       ['packages/ui/src/accordion.test.ts', 'transition off under reduced motion'],
       ['packages/ui/src/drawer.a11y.test.ts', 'runs no slide under prefers-reduced-motion'],
       ['packages/ui/src/progress.reduced-motion.test.ts', 'indeterminate progress, reduced motion'],

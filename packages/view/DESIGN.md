@@ -373,7 +373,7 @@ guard in `defineElement` makes a double define of the same class a no-op rather 
 
 `props` supports string, number and boolean inputs: the web platform's attribute-coercion set.
 
-Controller hosting lets `RovingTabindexController`, `AnchorController` and `AnimationController`
+Controller hosting lets `RovingTabindexController` and `AnchorController`
 attach directly, without falling back to the element, `mount*` and options split. Because
 `requestUpdate()` bumps a tick signal the render effect reads unconditionally, an ordinary signal
 write and an explicit `requestUpdate()` both go through the one effect.
@@ -1027,7 +1027,7 @@ The excluded names and their reasons:
   `UpdateScheduler`, is there too, beside the other host that takes one.
 - `FormAssociation` and `FormViewHost`, which the types of `defineView` mention, are on `/forms` with the
   `formValue()` that makes the one and gives a component the other.
-- `AnchorController` and `AnimationController` load a package each (`/anchor`, `/animation`).
+- `AnchorController` loads a package, so it has an entry of its own (`/anchor`).
 - Forms, overlays, the in-page primitives, table, virtual list, async work, latency budget and context are
   separate concerns, each with its own subpath.
 - Instrumentation, the profiler and hot reload are the work of tools (`/dev`). A page without a bundler
@@ -1536,7 +1536,7 @@ Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-moda
 
 `open` is a state both sides write (ADR-0041 §6). The dialog opens in the first render that has `open`, `heading` and `body`, so an element that is set up before it is inserted opens as it is inserted, which `openDialog()` relies on. Clearing `open` from code closes in the same call, unlike other writes: focus is back when the call returns, and a pending `beforeClose` is dropped. A close by the user keeps `open` true until `beforeClose` has settled, because the dialog is still there and still modal; then it closes the dialog, clears `open`, fires `dialog-close` and restores focus. Focus comes last so that a listener can put the element that `fallbackFocus` names into the page. A disconnected element closes its dialog but keeps `open`, so moving it in the page shows it again.
 
-Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the `AnimatePresence`-equivalent contract in design-system-authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `openDrawer()` owns its keyframes and its `AnimationController` in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
+Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the exit-before-unmount contract in design-system-authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `openDrawer()` owns its keyframes and its slide in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
 
 ## overlays/popover.ts
 

@@ -12,8 +12,8 @@
 //   2. a CSS `@keyframes` block that sets one, unless its only frame is both the first and the last
 //      (`from, to { … }`): that holds a state for a time and changes nothing between frames;
 //   3. a Tailwind `transition-[<layout property>]` utility in a .ts/.tsx file;
-//   4. an object literal in the arguments of an `animate(` call (`el.animate(…)`, Motion's
-//      `animate(…)`, `AnimationController.animate(…)`) with a layout property as a key, in camelCase
+//   4. an object literal in the arguments of an `animate(` call (`el.animate(…)` or a bare
+//      `animate(…)`) with a layout property as a key, in camelCase
 //      (`maxHeight`) or quoted kebab-case (`'max-height'`), written with a value or as a shorthand
 //      (`{ height }`). Keyframes built elsewhere and passed by name are not seen.
 // The layout properties: `width`, `height`, `inline-size`, `block-size` and their `max-` forms,

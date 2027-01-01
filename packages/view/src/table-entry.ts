@@ -1,7 +1,7 @@
 // The `@statebloom/view/table` entry point: the headless Table (`createTable`) and its opt-in
 // in-memory row model (`applyTableQuery`), and the element over it (`<sb-table>`).
-// Its module graph is the table, the virtual list it composes and lit-html; it reaches neither
-// `motion` nor `@floating-ui/dom`, so a no-build page loading it does not fetch either
+// Its module graph is the table, the virtual list it composes and lit-html; it does not reach
+// `@floating-ui/dom`, so a no-build page loading it does not fetch it
 // (`subpath-graph.node.test.ts`). `table.ts` does not import `table-query.ts`, so this file joins them.
 export {
   createTable,

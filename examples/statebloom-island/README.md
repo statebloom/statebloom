@@ -49,12 +49,12 @@ browser resolves a bare specifier (`@statebloom/ui`, `lit-html`, …) only throu
 package the page imports must have an entry.
 
 It lists `@statebloom/ui`, the `@statebloom/ui/` prefix the page's `@statebloom/ui/input` import
-resolves through, the third-party packages in its dependency closure (`lit-html`, `tailwind-merge`,
-`tslib`, `motion` and its `framer-motion`/`motion-dom`/`motion-utils` parts, `@floating-ui/*`), and
-`@statebloom/view`. The page imports `@statebloom/ui/input`, not the root entry, so the modules it
-loads reach only the root, `/element` and `/forms` entries of `@statebloom/view`: `motion` and `@floating-ui/*` are
-never fetched. They stay in the map because the closure is counted from the package manifests, and
-the check below holds the map to that closure; an unused entry costs no request.
+resolves through, the third-party packages in its dependency closure (`lit-html`, `tailwind-merge`
+and `@floating-ui/*`), and `@statebloom/view`. The page imports `@statebloom/ui/input`, not the
+root entry, so the modules it loads reach only the root, `/element` and `/forms` entries of
+`@statebloom/view`: the `@floating-ui/*` packages are never fetched. They stay in the map because the
+closure is counted from the package manifests, and the check below holds the map to that closure; an
+unused entry costs no request.
 
 The page does **not** list `@statebloom/observe` or `@statebloom/core`. `@statebloom/view` loads
 `@statebloom/observe` only where `process.env.NODE_ENV` exists, and a page without a bundler has no

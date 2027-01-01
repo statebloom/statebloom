@@ -135,7 +135,6 @@ const MIRROR_SLUGS = [
   'api/devtools',
   'api/vite-plugin',
   'api/view/anchor',
-  'api/view/animation',
   'api/view/announcer',
   'api/view/async',
   'api/view/content-security-policy',

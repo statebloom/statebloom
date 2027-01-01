@@ -203,13 +203,13 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
 
   <p>
     State changes must still happen without the animation: a panel that closes with a fade must
-    still close, and still be removed, when the fade is skipped. StateBloom's
-    <code>AnimationController</code> skips the animation engine entirely under reduced motion.
+    still close, and still be removed, when the fade is skipped. StateBloom's drawer and the
+    virtual list's re-rank skip their slides entirely under reduced motion.
   </p>
 
   <p>
-    <strong>Proven by:</strong> <code>packages/view/src/animation-controller.test.ts</code> —
-    "honors prefers-reduced-motion: short-circuits without touching the engine";
+    <strong>Proven by:</strong> <code>packages/view/src/virtual-list.reorder-animation.test.ts</code> —
+    "applies the re-rank without animating when prefers-reduced-motion is set";
     <code>packages/ui/src/drawer.a11y.test.ts</code> — "closes and removes the node with
     prefers-reduced-motion set". <code>pnpm check:gallery</code> records every animation in the
     component gallery with reduced motion emulated and fails on one that moves something.
