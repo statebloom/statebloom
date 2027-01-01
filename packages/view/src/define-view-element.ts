@@ -832,12 +832,15 @@ function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
   }
   // Guard on `hasLatestTemplate`, not `template === undefined`. `Renderable` (the `template()`
   // return type) includes `undefined` as a real, author-returned payload ("render nothing", e.g. a
-  // conditional empty root), so the value alone cannot distinguish "nothing computed yet"
+  // conditional empty root), so the value alone cannot distinguish "nothing to commit"
   // (defensive: `installRenderEffect` always sets `hasLatestTemplate` before `scheduleCommit` runs,
   // so this branch is unreachable in practice) from "a template computed to undefined", which must
   // still commit (clearing whatever was previously rendered) rather than be skipped.
   if (!el.hasLatestTemplate) return;
   const template = el.latestTemplate;
+  // lit-html keeps what it needs of a committed template; the element would keep every value of it.
+  el.latestTemplate = undefined;
+  el.hasLatestTemplate = false;
   // `render(...)` (a template that throws while building/patching DOM) or a controller's
   // `hostUpdated` hook can throw. Without this try/finally, a throw would skip settling:
   // `resolveUpdate` would never be cleared, so `updateComplete` would never settle, and every later

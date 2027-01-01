@@ -79,10 +79,10 @@ export interface ViewInstance extends HTMLElement {
   flushing: boolean;
   /**
    * `latestTemplate` is `Renderable`, which includes `undefined` as a real, author-returned value
-   * ("render nothing", e.g. a conditional empty root), not just its own pre-first-render default.
-   * `hasLatestTemplate` is therefore a separate boolean tracking "has `template()` been evaluated
-   * at least once", independent of what that evaluation returned. Never use `latestTemplate ===
-   * undefined` as that signal: it cannot distinguish "nothing computed yet" from "a template
+   * ("render nothing", e.g. a conditional empty root), not just the value of an empty field.
+   * `hasLatestTemplate` is therefore a separate boolean tracking "does a result of `template()` await
+   * its commit", independent of what that evaluation returned. Never use `latestTemplate ===
+   * undefined` as that signal: it cannot distinguish "nothing to commit" from "a template
    * computed to undefined", so the commit guard would skip a real `render(undefined, this)` call
    * and leave stale, previously rendered DOM on screen.
    */
