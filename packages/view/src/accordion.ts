@@ -1,8 +1,8 @@
 // Headless compound Accordion, following ADR-0010's "native compound parts" convention with the
 // same shape as `radio-group.ts`, `toggle-group.ts` and `overlays/select.ts`:
 //
-//   <sb-accordion collapsible value="a" @open-change=${onOpenChange}>
-//     <sb-accordion-item value="a">
+//   <sb-accordion collapsible @open-change=${onOpenChange}>
+//     <sb-accordion-item value="a" open>
 //       <sb-accordion-trigger>Section A</sb-accordion-trigger>
 //       <sb-accordion-panel>Content A</sb-accordion-panel>
 //     </sb-accordion-item>
@@ -31,6 +31,10 @@
 // One item is open at a time by default, and `collapsible` lets it close to none;
 // `multiple` tracks an independent open set. `value`/`values` parse as in ToggleGroup.
 //
+// Starting state: `open` on an item, as on `<details>`, so that `pre-upgrade.css` can tell the open panels
+// from the closed ones and no panel is authored `hidden`. A `value` or a write on the Root, and any
+// change by the user, wins over it; it is neither reflected nor watched.
+//
 // Find-in-page: a collapsed panel sets `hidden="until-found"`, and `beforematch` on it calls
 // `context.reveal(value)`, which opens the item even while the accordion is disabled. Never write `this.hidden = !expanded`: the
 // boolean setter cannot write `"until-found"`. While collapsed the panel keeps `display: block` and
@@ -56,6 +60,7 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
+import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** Detail of the `open-change` event of `<sb-accordion>`. */
 export interface AccordionOpenChangeDetail {
@@ -105,6 +110,9 @@ export interface AccordionContext {
    * fragment. Unlike {@link toggle} it also acts while the accordion is disabled, because the browser
    * shows the panel in any case, and it never closes. Emits `open-change` when `value` was closed. */
   reveal(value: string): void;
+  /** Open `value` because its item was written `open`. Does nothing once the Root has a `value` or the
+   * user has changed what is open; without `multiple` the first such item wins. Emits nothing. */
+  seed(value: string): void;
   /** Commit a toggle of `value` (single mode: open it, replacing any other open item, or — only when
    * `collapsible` — close it; multiple mode: flip its own membership). Emits `open-change`. A no-op when
    * `value` is already the sole open item in non-collapsible single mode. */
@@ -138,6 +146,8 @@ export class AccordionElement extends CompoundHostElement {
   #attributeParsed: readonly string[] | null = null;
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
+  /** A `value`, a write or the user has said what is open, so no item's `open` does. */
+  #explicit = false;
   readonly #triggers = new Set<AccordionTriggerHandle>();
   #contextProvider: ContextProvider<AccordionContext> | null = null;
 
@@ -149,6 +159,7 @@ export class AccordionElement extends CompoundHostElement {
     openLocked: readonly(this.#openLockedSig),
     registerTrigger: (handle) => this.#registerTrigger(handle),
     reveal: (value) => this.#open(value),
+    seed: (value) => this.#seed(value),
     toggle: (value) => this.#toggle(value),
     multiple: false, // kept up to date by #setMultiple
   };
@@ -193,6 +204,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public set value(next: string) {
+    this.#explicit = true;
     this.#expandedSig.set(next === '' ? [] : [next]);
   }
 
@@ -202,6 +214,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public set values(next: readonly string[]) {
+    this.#explicit = true;
     this.#expandedSig.set([...next]);
   }
 
@@ -252,6 +265,7 @@ export class AccordionElement extends CompoundHostElement {
     } else if (name === 'collapsible') {
       this.#setCollapsible(value !== null);
     } else if (name === 'value') {
+      this.#explicit = true;
       if (value === null || value === '') {
         this.#attributeParsed = null;
         this.#expandedSig.set([]);
@@ -337,8 +351,16 @@ export class AccordionElement extends CompoundHostElement {
     this.#setOpen(toggleInList(current, value, this.#multiple));
   }
 
+  #seed(value: string): void {
+    const current = this.#expandedSig.peek();
+    if (this.#explicit || current.includes(value) || (!this.#multiple && current.length > 0))
+      return;
+    this.#expandedSig.set([...current, value]);
+  }
+
   /** Every change that comes from the user. */
   #setOpen(values: readonly string[]): void {
+    this.#explicit = true;
     this.#expandedSig.set(values);
     this.dispatchEvent(
       new CustomEvent<AccordionOpenChangeDetail>('open-change', {
@@ -497,6 +519,8 @@ function claimPartId(
  * (the trigger/panel carry the canonical state).
  */
 export class AccordionItemElement extends CompoundHostElement {
+  // `open` has no property of its name: `defaultOpen` is it.
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly open: boolean }>;
   readonly #triggerIdSig: Signal<string>;
   readonly #panelIdSig: Signal<string>;
   #disposeEffect: Dispose | undefined = undefined;
@@ -518,7 +542,7 @@ export class AccordionItemElement extends CompoundHostElement {
       panel: { current: this.#panelIdSig, generated: panelId, owner: null },
       trigger: { current: this.#triggerIdSig, generated: triggerId, owner: null },
     });
-    // One-shot: used only to re-sync this item's own `:state(open)`. Registration + keyboard live on the
+    // One-shot: this item's `open` and its own `:state(open)`. Registration + keyboard live on the
     // `trigger` part, not here.
     new ContextConsumer<AccordionContext>(
       this,
@@ -530,7 +554,9 @@ export class AccordionItemElement extends CompoundHostElement {
   }
 
   public static get observedAttributes(): readonly string[] {
-    return ['disabled', 'value'];
+    // `open` is listed for the manifest and the typed templates; it is read when the item joins, so a
+    // later write changes nothing that is shown.
+    return ['disabled', 'value', 'open'];
   }
 
   /** The value this item represents, read by the `trigger`/`panel` parts via
@@ -554,6 +580,16 @@ export class AccordionItemElement extends CompoundHostElement {
     reflectAttribute(this, 'disabled', next);
   }
 
+  /** Whether the item starts open: mirrors the `open` attribute, as `defaultChecked` mirrors `checked`.
+   * Not the current state, which `:state(open)` and the Root's `values` give. */
+  public get defaultOpen(): boolean {
+    return this.hasAttribute('open');
+  }
+
+  public set defaultOpen(next: boolean) {
+    reflectAttribute(this, 'open', next);
+  }
+
   /** The `trigger` part's DOM `id`, the `panel`'s `aria-labelledby` target: the author's, else a
    * generated one. */
   public get triggerId(): string {
@@ -568,7 +604,7 @@ export class AccordionItemElement extends CompoundHostElement {
 
   public connectedCallback(): void {
     this.setAttribute('data-accordion-item', '');
-    this.upgradeProperties('value', 'disabled');
+    this.upgradeProperties('value', 'disabled', 'defaultOpen');
     this.#disabledSig.set(this.hasAttribute('disabled'));
     this.connectHost();
     // A part whose tag was defined before this item's joined without it; it re-resolves now.
@@ -589,6 +625,7 @@ export class AccordionItemElement extends CompoundHostElement {
   }
 
   #receive(context: AccordionContext): void {
+    if (this.hasAttribute('open')) context.seed(this.value);
     this.#disposeEffect = effect(() => {
       const expanded = context.expandedValues().includes(this.value);
       // Presence-only `:state(open)`: a closed item does not carry it, and "closed" styling is the

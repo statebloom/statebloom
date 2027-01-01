@@ -47,18 +47,17 @@ function item(entry: Entry, open: boolean): TemplateResult {
   return html`<sb-accordion-item
     class=${accordionItemClass()}
     value=${entry.value}
+    ?open=${open}
     ?disabled=${entry.disabled === true}
   >
     <h4 class=${accordionHeadingClass()}>
       <sb-accordion-trigger class=${accordionTriggerClass()}>${entry.label}</sb-accordion-trigger>
     </h4>
-    <sb-accordion-panel class=${accordionPanelClass()} ?hidden=${!open}
-      >${entry.body}</sb-accordion-panel
-    >
+    <sb-accordion-panel class=${accordionPanelClass()}>${entry.body}</sb-accordion-panel>
   </sb-accordion-item>`;
 }
 
-/** `open` names what the Root's `value` names: the other panels are `hidden` until it says otherwise. */
+/** `open` names the values of the items that start open. */
 const items = (entries: readonly Entry[], open: readonly string[] = []): TemplateResult[] =>
   entries.map((entry) => item(entry, open.includes(entry.value)));
 
@@ -84,9 +83,7 @@ export const section: GallerySection = {
     return html`<div class="sb-grid">
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single (one item always open)</h3>
-        <sb-accordion class=${accordionClass()} value="shipping">
-          ${items(ENTRIES, ['shipping'])}
-        </sb-accordion>
+        <sb-accordion class=${accordionClass()}> ${items(ENTRIES, ['shipping'])} </sb-accordion>
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Single, collapsible</h3>
@@ -94,7 +91,7 @@ export const section: GallerySection = {
       </div>
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">Multiple, with a disabled item</h3>
-        <sb-accordion class=${accordionClass()} multiple value="shipping,returns">
+        <sb-accordion class=${accordionClass()} multiple>
           ${items([...ENTRIES, DISABLED_ENTRY], ['shipping', 'returns'])}
         </sb-accordion>
       </div>

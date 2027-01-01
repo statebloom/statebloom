@@ -838,9 +838,9 @@ JavaScript, such as a `<link>` in the page.
 - It gives `sb-app-shell` its column where there is room. In a narrow one the links are out of sight
   behind the room of the button.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
-  `sb-tooltip` and `sb-select`, the panels of an `sb-accordion` with no `value`, and any accordion panel
-  marked `hidden`. CSS cannot compare `value` with an item's `value`, so in an accordion that has one,
-  write `hidden` on each closed panel. It hides nothing else. If the element is still not defined after
+  `sb-tooltip` and `sb-select`, and the panels of an `sb-accordion-item` without `open`. CSS cannot
+  compare the accordion's `value` with an item's, so mark each item that starts open with `open`. It
+  hides nothing else. If the element is still not defined after
   ten seconds, the content shows again.
 - It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
   `sb-command`, `sb-conflict-notice`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`,

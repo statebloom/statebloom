@@ -132,12 +132,12 @@ const POPUPS = `<!doctype html><head><title>popups</title></head>
   <sb-select-content><sb-select-item value="a">Alpha</sb-select-item></sb-select-content></sb-select>
 <sb-input><label>Name <input></label></sb-input>`;
 
-const accordionItem = (value: string, closed: boolean): string =>
-  `<sb-accordion-item class="${accordionItemClass()}" value="${value}">
+const accordionItem = (value: string, open: boolean): string =>
+  `<sb-accordion-item class="${accordionItemClass()}" value="${value}"${open ? ' open' : ''}>
     <h4 class="${accordionHeadingClass()}">
       <sb-accordion-trigger class="${accordionTriggerClass()}">${value}</sb-accordion-trigger>
     </h4>
-    <sb-accordion-panel class="${accordionPanelClass()}"${closed ? ' hidden' : ''}>
+    <sb-accordion-panel class="${accordionPanelClass()}">
       Orders placed before noon ship the same day.
     </sb-accordion-panel>
   </sb-accordion-item>`;
@@ -149,10 +149,10 @@ const shell = (header: string): string => `<div class="narrow"><sb-app-shell>${h
 
 /** The HTML form of each kind the gallery fills by script, or writes in one form only. */
 const AUTHORED: Record<string, string> = {
-  'accordion with no value': `<sb-accordion class="${accordionClass()}" collapsible>
+  'accordion with no item open': `<sb-accordion class="${accordionClass()}" collapsible>
     ${accordionItem('Shipping', false)}${accordionItem('Returns', false)}</sb-accordion>`,
-  'accordion with a value': `<sb-accordion class="${accordionClass()}" value="Shipping">
-    ${accordionItem('Shipping', false)}${accordionItem('Returns', true)}</sb-accordion>`,
+  'accordion with an open item': `<sb-accordion class="${accordionClass()}">
+    ${accordionItem('Shipping', true)}${accordionItem('Returns', false)}</sb-accordion>`,
   'narrow shell with a header': shell('<header><strong>Acme</strong></header>'),
   'narrow shell without a header': shell(''),
   callout: '<sb-callout heading="Drafts are private"></sb-callout>',
@@ -374,6 +374,26 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
       await page.close();
     }
   );
+
+  it('shows only the open accordion panel until scripts define it, and every one without them', async () => {
+    const url = server.add(
+      `<!doctype html><html><head></head><body>${AUTHORED['accordion with an open item']}</body></html>`,
+      [stylesheet]
+    );
+    for (const [javaScriptEnabled, shown] of [
+      [true, [true, false]],
+      [false, [true, true]],
+    ] as const) {
+      const context = await browser.newContext({ javaScriptEnabled });
+      const page = await context.newPage();
+      await page.goto(url);
+      const panels = page.locator('sb-accordion-panel');
+      await expect
+        .poll(() => Promise.all([panels.nth(0).isVisible(), panels.nth(1).isVisible()]))
+        .toEqual(shown);
+      await context.close();
+    }
+  });
 
   it('hides nothing with JavaScript off', async () => {
     const context = await browser.newContext({ javaScriptEnabled: false });

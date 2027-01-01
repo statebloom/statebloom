@@ -94,6 +94,13 @@
                 "kind": "plain",
                 "type": "string"
               }
+            },
+            {
+              "name": "open",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
             }
           ],
           "js": {
@@ -106,6 +113,11 @@
               {
                 "name": "disabled",
                 "description": "Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`.",
+                "type": "boolean"
+              },
+              {
+                "name": "defaultOpen",
+                "description": "Whether the item starts open: mirrors the `open` attribute, as `defaultChecked` mirrors `checked`. Not the current state, which `:state(open)` and the Root's `values` give.",
                 "type": "boolean"
               },
               {
