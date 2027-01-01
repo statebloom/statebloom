@@ -228,8 +228,8 @@ which returns it.
 
 ## Curated template directives
 
-`html`/`svg`/`render`/`nothing`/`ifDefined` cover the templating basics. Four more ordinary-authoring
-needs are covered here: identity-keyed lists, stable DOM references, inline styles a strict CSP
+`html`/`svg`/`render`/`nothing`/`ifDefined` cover the templating basics. Five more ordinary-authoring
+needs are covered here: identity-keyed lists, a binding that updates by itself, stable DOM references, inline styles a strict CSP
 allows, and `defineView.template`'s return type. **Do not import `lit-html` or
 `lit-html/directives/*` directly**: every curated helper below is exported from this
 package's root entry (`@statebloom/view`), as `html`/`ifDefined` are, so lit-html stays an
@@ -277,6 +277,36 @@ implementation detail that your code never takes as a dependency.
   without a `schedule` that defers the commit. `guard` runs its callback only when its dependency
   values change, so a signal read only inside it re-renders the view once, keeps the guarded
   output and stops being a dependency: list such a signal's value in the dependency array instead.
+
+- **`watch(signal)`**: binds one signal to one place. Its change writes that place and runs no template, neither
+  the element's nor that of a list item. Pass the signal itself, where a plain binding has `count()`:
+
+  ```ts
+  import { html, keyedRepeat, watch } from '@statebloom/view';
+
+  template: ({ rows }) => html`
+    <ul>
+      ${keyedRepeat(
+        rows(),
+        (row) => row.id,
+        // `price` and `tone` are signals in the row's data.
+        (row) => html`<li class=${watch(row.tone)}>${watch(row.price)}</li>`
+      )}
+    </ul>
+  `;
+  ```
+
+  Use it for a value that changes often in a long list or a large template. It is not the normal form: each
+  `watch()` has an effect of its own, so rows take longer to create and remove and hold more memory, and running a
+  template again is cheap. Create the signal once, in `state()` or with the row's data. For a selection, keep a
+  signal in each row and write the two rows that change: a `computed()` in each row that compares itself with the
+  selected id is evaluated for every row.
+
+  It works in every position that takes a value, and the value is checked as `render()` checks any other. An
+  error stays in the element, as one in `template()` does. With a `schedule` the write waits for it. The
+  subscription ends when the place is removed or the element leaves the document, and starts again with the
+  present value when the element comes back. Signals that a value's own template reads through a directive
+  callback are not followed. No application uses `watch()` yet, so count it as unproven.
 
 - **`ref(refOrCallback)` / `createRef<T>()`**: a stable DOM reference for routine cases (an
   autofocus-on-mount input, an anchor element handed to a controller) without re-running a selector
@@ -966,7 +996,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
-`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,400<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,950<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry, for `/button`, for `/input`, the no-build island's graph, and for `styles.css`, and
 `@statebloom/store`'s for two single exports of its root entry, `createSyncedStore` and
 `createLocalStore` (keys such as `.#createSyncedStore`), each measured as an import of only that name.

@@ -16,6 +16,7 @@ import { listenPress } from '../press-start.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
+import { pauseBindings, resumeBindings, type ViewRenderOptions } from '../view-bindings.js';
 import {
   InstanceMessages,
   type FormMessages,
@@ -363,6 +364,7 @@ export abstract class FormAssociatedElement<
     this.stopPresses = listenPress(this, this.onPointerDown);
     this.addEventListener('click', this.flushBlurRefresh);
     this.requestRender();
+    resumeBindings(this);
   }
 
   public disconnectedCallback(): void {
@@ -372,6 +374,7 @@ export abstract class FormAssociatedElement<
     this.removeEventListener('click', this.flushBlurRefresh);
     this.endPress();
     this.flushBlurRefresh();
+    pauseBindings(this);
   }
 
   public attributeChangedCallback(
@@ -1164,7 +1167,8 @@ export abstract class FormAssociatedElement<
     this.customStates.set('loading', this.submitting);
     this.customStates.set('readonly', this.readOnlyValue);
     this.customStates.set('dirty', this.isDirty);
-    render(this.template(), this);
+    const options: ViewRenderOptions = { view: this };
+    render(this.template(), this, options);
     nameCheck?.(this, { targets: 'button, input:not([type="hidden"]), select, textarea' });
     if (this.validationIssuesByField.size > 0) this.markControls();
     // After the render: a violation's anchor is a rendered element.

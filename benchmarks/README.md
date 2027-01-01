@@ -310,7 +310,7 @@ the default rounds on an Apple M4 Max in use (2027-01-01, Chromium 159.0.8154.6)
 | `startup`                                      | ±2.2%                 |
 
 `--self-test` makes that A/A run, which has to show nothing, and then plants a regression in each metric
-(`ab/planted.mjs`): 0.1 ms in the template, 5,000 objects that stay, a short string, and 30 ms before the
+(`ab/planted.mjs`): 0.1 ms in every click, 5,000 objects that stay, a short string, and 30 ms before the
 element is defined. Each has to show. An A/A run shows a difference by chance in one of twenty, so
 repeat a self-test that fails on it alone.
 
@@ -332,7 +332,7 @@ What it does not measure:
 
 **Counts, on every pull request.** `pnpm check:bench-counts` runs the nine operations in
 Playwright's Chromium and counts, for each, the DOM calls and document changes, the signal
-recomputations, effect runs and flushes, and the template evaluations. They must equal
+recomputations, effect runs and flushes, the template evaluations and the evaluations of item templates. They must equal
 `baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
 Node versions bundle different zlib builds and every byte of a runtime change would otherwise need a
 new baseline. Each run repeats the counts three times and proves that it can fail, by planting four
@@ -346,6 +346,10 @@ table with 200 columns is scrolled by one row and sideways by one column, one
 character is typed in a validated form field, and a dialog is opened and closed. For these it also
 counts the calls of cell functions and how often the page and each component rendered. Its bundle
 size is not held.
+
+A third page (`gate/watched-rows.ts`) is a list of 1,000 rows whose label and class are signals bound with
+`watch()`. Selecting a row and changing every tenth one evaluate no template there, of the list or of a row.
+The implementation that is compared with other libraries uses plain bindings, and evaluates all 1,000.
 
 **Timing, before a release.** `pnpm bench:gate <results file>` compares a measured run with the
 baseline of its kind: `timing` for `pnpm bench`, `interactions` for `pnpm bench:interactions`. It runs only on the machine the baseline came from and refuses in CI, where

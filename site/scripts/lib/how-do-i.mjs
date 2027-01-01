@@ -68,6 +68,13 @@ export const HOW_DO_I = [
     from: '@statebloom/view',
   },
   {
+    need: 'One value in a long list that changes often',
+    guide: { title: 'Update one slot with watch', path: '/templates/#watch' },
+    example: null,
+    exports: ['watch'],
+    from: '@statebloom/view',
+  },
+  {
     need: 'Conditional classes',
     guide: { title: 'Classes with cx', path: '/templates/#classes' },
     example: null,

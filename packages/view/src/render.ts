@@ -159,6 +159,11 @@ function walk(value: unknown, host: unknown, child: boolean): unknown {
   return value;
 }
 
+/** The walk for a value that lit-html only passes on, for a directive that sets a property itself. */
+export function passOn(value: unknown, host: unknown): unknown {
+  return walk(value, host, false);
+}
+
 /** The arrays of passed-on values that the walk is inside right now. */
 const passingThrough = new Set<readonly unknown[]>();
 
@@ -361,6 +366,39 @@ function settle(part: Part, slot: Slot, index: number, value: unknown): unknown 
   return admitted;
 }
 
+/** The signals that the `watch()` bindings of the commit that runs now have read. */
+let watched: (() => unknown)[] | undefined;
+
+/** Called by `watch.ts` for each binding a commit reaches. */
+export function noteWatched(source: () => unknown): void {
+  watched?.push(source);
+}
+
+/**
+ * Commit, and when it throws, make the caller's effect depend on what the `watch()` bindings had read. They
+ * subscribe by themselves and are gone once the element shows its fallback, and the value of one may be why
+ * the commit threw. Its next change then tries again.
+ */
+function commit(value: unknown, container: RenderRootNode, options?: RenderOptions): RootPart {
+  const outer = watched;
+  const own: (() => unknown)[] = [];
+  watched = own;
+  try {
+    return batch(() => litRender(value, container, options));
+  } catch (error) {
+    for (const source of own) {
+      try {
+        source();
+      } catch {
+        // It is a dependency all the same, and `error` is the one to report.
+      }
+    }
+    throw error;
+  } finally {
+    watched = outer;
+  }
+}
+
 /**
  * Drop-in replacement for lit-html's `render()`: same call signature, and the same DOM output except
  * that a value that would run as script is refused. That is a `javascript:` or `vbscript:` URL in a
@@ -392,5 +430,5 @@ export function render(
   options?: RenderOptions
 ): RootPart {
   const wrapped = processValue(value, options?.host);
-  return batch(() => litRender(wrapped, container, options));
+  return commit(wrapped, container, options);
 }

@@ -262,6 +262,8 @@ export interface TemplateChecks {
   tag(tag: OneOf<TagName>): void;
   /** A value inside the text of an attribute. */
   text(value: Handled | Text | typeof nothing | null | undefined): unknown;
+  /** The `watch()` of a binding, with the type of the signal's value. */
+  watch<T>(source: ReadonlySignal<T>): T;
   /** `<tag name="text">` */
   written<K, N>(
     text: K extends CustomTagName

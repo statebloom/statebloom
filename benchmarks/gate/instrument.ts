@@ -5,8 +5,12 @@ import { getPropagationStats, resetPropagationStats } from '@statebloom/view/sig
 
 installDefineViewProfiler();
 
+/** How often `keyedRepeat` asked the page for a row, where the gate counts it (`counts.mjs`). */
+const page = globalThis as { itemTemplates?: number };
+
 const signalCounts = {
   reset(): void {
+    if (page.itemTemplates !== undefined) page.itemTemplates = 0;
     resetPropagationStats();
     resetRenderStats();
   },
@@ -16,6 +20,7 @@ const signalCounts = {
       computeds: total?.computeds ?? 0,
       effects: total?.effects ?? 0,
       flushes: total?.flushes ?? 0,
+      ...(page.itemTemplates === undefined ? {} : { itemTemplates: page.itemTemplates }),
       templates: getRenderStats().reduce((sum, { count }) => sum + count, 0),
     };
   },

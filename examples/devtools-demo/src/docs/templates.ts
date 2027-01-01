@@ -1,7 +1,7 @@
 // The code samples of the docs site's Templates page (site/src/pages/templates.astro), each a
 // `docgen-example` region (site/scripts/lib/doc-examples.mjs) the page prints as is.
 // templates.test.ts checks what the page says each one does.
-import { cx, defineView, html, keyedRepeat, signal } from '@statebloom/view';
+import { cx, defineView, html, keyedRepeat, signal, watch } from '@statebloom/view';
 
 // docgen-example:start bindings
 export const NameField = defineView({
@@ -61,6 +61,36 @@ export const RowEditor = defineView({
   `,
 });
 // docgen-example:end keyed-list
+
+// docgen-example:start watch
+const quote = (id: string, price: number) => ({ id, price: signal(price), tone: signal('') });
+type Quote = ReturnType<typeof quote>;
+
+export const QuoteList = defineView({
+  tag: 'docs-quote-list',
+  state: () => ({
+    quotes: [quote('ACME', 10), quote('INIT', 20)],
+    selected: signal<Quote | undefined>(undefined),
+  }),
+  template: ({ quotes, selected }) => {
+    const select = (next: Quote) => {
+      selected.peek()?.tone.set('');
+      next.tone.set('selected');
+      selected.set(next);
+    };
+    return html`<ul>
+      ${keyedRepeat(
+        quotes,
+        ({ id }) => id,
+        (row) =>
+          html`<li class=${watch(row.tone)}>
+            <button type="button" @click=${() => select(row)}>${row.id}</button> ${watch(row.price)}
+          </li>`
+      )}
+    </ul>`;
+  },
+});
+// docgen-example:end watch
 
 // docgen-example:start cx
 export const SaveButton = defineView({

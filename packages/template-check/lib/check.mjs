@@ -87,7 +87,7 @@ const RULES = [
   ['value', 'kind: template_substitution'],
   [
     'live',
-    'kind: identifier, regex: "^live$", inside: { kind: call_expression, field: function, inside: { kind: template_substitution } }',
+    'kind: identifier, regex: "^(live|watch)$", inside: { kind: call_expression, field: function, inside: { kind: template_substitution } }',
   ],
   ['import', `all: [${IMPORTS}, { not: ${TYPES_ONLY} }]`],
   ['type-names-import', `all: [${IMPORTS}, ${TYPES_ONLY}]`],

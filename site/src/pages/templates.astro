@@ -24,14 +24,15 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     <code>html</code>, <code>svg</code>, <code>render</code> and <code>nothing</code> from
     <code>@statebloom/view</code>, which re-exports them, rather than from <code>lit-html</code>.
     When a <a href="/glossary/#signal">signal</a> the template read changes, the template function
-    runs again and <code>lit-html</code> writes only the slots whose values changed. There is no
+    runs again and <code>lit-html</code> writes only the slots whose values changed.
+    <a href="#watch"><code>watch()</code></a> updates one slot without that. There is no
     virtual DOM and no compiler.
   </p>
 
   <p>
     A template function must be free of side effects: it reads and returns markup. Do not write a
     signal, change the DOM, start a request or count renders in it. How often it runs is not
-    promised: today a change runs the whole function again, and a later version may update single
+    promised: a change runs the whole function again, and a later version may update more single
     slots instead. Put work that follows a change in an <a href="/signals/#effects"><code>effect()</code></a>
     or an event handler.
   </p>
@@ -120,6 +121,30 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
       >one run in Chromium on an Apple M4 Max</a
     >, with StateBloom 0.1.0. A row with more in it spreads the fixed cost of an element over more
     work.
+  </p>
+
+  <h2 id="watch">Update one slot with <code>watch</code></h2>
+
+  <p>
+    <code>${'{'}watch(signal){'}'}</code> binds a signal to one slot. When the signal changes, that slot is
+    written and no template runs again: not the element's, and not those of the other rows of a list.
+    Pass the signal itself, without the call.
+  </p>
+
+  <CodeBlock lang="ts" code={sample('watch')} />
+
+  <p>
+    Use it for values that change often in a long list or a large template. Elsewhere a plain
+    <code>${'{'}count(){'}'}</code> is the better choice: each <code>watch()</code> is a subscription of
+    its own, so rows take longer to create and remove and hold more memory. Keep the signal in
+    <code>state()</code> or in the row's data, so that it is created once. For a selection, write the
+    signals of the two rows that change, as above. A <code>computed()</code> in each row that compares
+    itself with the selected id is evaluated for every row.
+  </p>
+
+  <p>
+    It works in every kind of slot, and what it writes is <a href="/security/">checked</a> like any
+    other value. The subscription ends when the slot is removed or the element leaves the page.
   </p>
 
   <h2 id="classes">Classes with <code>cx</code></h2>

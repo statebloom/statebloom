@@ -44,7 +44,7 @@ import { flushTracer } from './flush-trace.js';
 import { noteViewRender } from './frame-commit-check.js';
 import type { RunCommit } from './flush-trace-types.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
-import type { ReactiveController } from './reactive-controller.js';
+import type { ReactiveController, UpdateScheduler } from './reactive-controller.js';
 // The package's own batching wrapper around `render()`, not lit-html's raw export, so this
 // element's own render effect gets the same auto-batched `@event=` handlers every consumer does.
 import { render } from './render.js';
@@ -60,6 +60,7 @@ import {
   type Signal,
 } from './signals.js';
 import { openTopLevelReadWindow } from './top-level-signal-read-check.js';
+import { pauseBindings, resumeBindings, type ViewRenderOptions } from './view-bindings.js';
 
 /** Caps the pathological re-entrant render drain: a controller whose `hostUpdate`/
  * `hostUpdated` unconditionally calls `requestUpdate()`, so every drained render immediately dirties
@@ -218,7 +219,7 @@ export function createDefinedViewClass<
     }
 
     commitRender(runCommit?: RunCommit): void {
-      commitRender(this, runCommit);
+      commitRender(this, def.schedule, runCommit);
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
@@ -466,6 +467,8 @@ function connectView<
       // Unless its own `state()` removed it.
       el.connected = true;
       rendered = el.installRenderEffect(el.viewState as S);
+      // Those in a part that the render left alone, such as the kept template of a `guard`.
+      if (!captures) resumeBindings(el);
     }
   } finally {
     connecting.delete(el);
@@ -546,7 +549,7 @@ function containRenderError<
   let fallbackFailure: RenderFailure | undefined;
   if (fallback !== undefined) {
     try {
-      commitTemplate(el, fallback(error, el.inputAccessors), undefined);
+      commitTemplate(el, fallback(error, el.inputAccessors), def.schedule);
     } catch (fallbackError) {
       fallbackFailure = { error: fallbackError };
       shown = 'nothing';
@@ -555,7 +558,7 @@ function containRenderError<
   // Children that were never taken out stay: `state()` threw and nothing replaces them.
   if (shown === 'nothing' && el.capturedContent !== undefined) {
     try {
-      commitTemplate(el, nothing, undefined);
+      commitTemplate(el, nothing, def.schedule);
     } catch (clearError) {
       // A directive or an effect of the old template that threw while it was taken off the page.
       fallbackFailure ??= { error: clearError };
@@ -763,6 +766,7 @@ function disconnectView<
   el.disposeEffect = undefined;
   isolateTeardownStage(errors, () => disposeEffect?.());
   isolateTeardownStage(errors, () => releaseCommitTracking(el));
+  isolateTeardownStage(errors, () => pauseBindings(el));
   // Any awaited `updateComplete` from before teardown settles `false` (Lit's convention: the update
   // did not complete cleanly), including one opened by `requestUpdate()` whose scheduled commit has
   // not fired yet (with an async scheduler that commit can still be outstanding at this point).
@@ -820,7 +824,11 @@ function scheduleCommit<
 /** Patch the DOM with `latestTemplate` and fan `hostUpdated`: the deferred half of a render. Runs
  * synchronously (in the same call stack as the triggering write) under the default scheduler; runs
  * later, once, under an injected coalescing one. */
-function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
+function commitRender(
+  el: ViewInstance,
+  schedule: UpdateScheduler,
+  runCommit: RunCommit | undefined
+): void {
   el.commitScheduled = false;
   if (!el.connected) {
     // Disconnected between scheduling and the scheduler firing (e.g. a pending rAF): no DOM to
@@ -853,11 +861,11 @@ function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
     // Inside the render effect's run (the synchronous scheduler), the effect tracks what lit-html
     // reads while committing; a commit the scheduler deferred tracks it in a reaction of its own.
     if (!el.flushing) {
-      trackDeferredCommit(el, template, runCommit);
+      trackDeferredCommit(el, template, schedule, runCommit);
       // The scheduler can fire inside another reaction, which a focus listener must not subscribe.
       untrack(() => restoreFocus(el));
     } else {
-      commitTemplate(el, template, runCommit);
+      commitTemplate(el, template, schedule, runCommit);
       // Not here: a focus listener may write what the template reads. The connect restores the focus
       // when it is done, unless this is the first commit that works after a render that threw.
       if (focusedContent.has(el)) queueMicrotask(() => restoreFocus(el));
@@ -874,13 +882,15 @@ function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
 
 /** Render `template` into the element, or into its shadow root (`shadow.ts`). */
 function commitTemplate(
-  el: HTMLElement,
+  el: ViewInstance,
   template: Renderable,
-  runCommit: RunCommit | undefined
+  schedule: UpdateScheduler,
+  runCommit?: RunCommit
 ): void {
   const root = el.shadowRoot ?? el;
-  if (runCommit === undefined) render(template, root);
-  else runCommit(() => render(template, root));
+  const options: ViewRenderOptions = { schedule, view: el };
+  if (runCommit === undefined) render(template, root, options);
+  else runCommit(() => render(template, root, options));
 }
 
 /**
@@ -899,6 +909,7 @@ function commitTemplate(
 function trackDeferredCommit(
   el: ViewInstance,
   template: Renderable,
+  schedule: UpdateScheduler,
   runCommit: RunCommit | undefined
 ): void {
   releaseCommitTracking(el);
@@ -914,7 +925,7 @@ function trackDeferredCommit(
       }
       committed = true;
       try {
-        commitTemplate(el, template, runCommit);
+        commitTemplate(el, template, schedule, runCommit);
       } catch (error) {
         failure = { error };
       }

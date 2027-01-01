@@ -38,6 +38,7 @@ const CORE = {
     'keyedRepeat',
     'createRef',
     'ref',
+    'watch',
   ],
   values: ['cx', 'styleProperties', 'safeUrl', 'trustedHtml', 'trustedUrl', 'resolveTextDirection'],
   registration: ['defineElement', 'setTagPrefix', 'tag'],

@@ -1,7 +1,7 @@
 // The recycled row pool of `createVirtualList`: the row and inline-editor templates, one
 // fine-grained render effect per pooled host, the window render that assigns rows to hosts, and the
 // re-rank slide over those hosts.
-import { html, nothing } from 'lit-html';
+import { html, nothing, type RootPart } from 'lit-html';
 import { type ChildPart, Directive, directive } from 'lit-html/directive.js';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { TOO_MANY_CELLS } from './diagnostic-registry.js';
@@ -262,6 +262,7 @@ function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
   // Keys this pooled host currently carries via rowAttrs, so they can be cleared when the host
   // is reused for a different row or hidden.
   let appliedRowAttrKeys: string[] = [];
+  let root: RootPart | undefined;
   // One effect per row: reruns only when this row's data/pos or its own cursor/selection/editing
   // state changes.
   s.disposers.push(
@@ -340,7 +341,7 @@ function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
         editing === null ? -1 : s.columns.findIndex((c) => c.key === editing),
         s.entered?.parentElement === host ? columnOf(s.entered) : -1
       );
-      render(rowTemplate(s, row, pos, editing, columns, view.styles), host);
+      root = render(rowTemplate(s, row, pos, editing, columns, view.styles), host);
       s.selectionColumn?.updateRow(host, row, pos, selected);
       markActiveCell(s, host, pos, active);
       // When this row just entered edit mode, move focus to its <select> editor (keyboard
@@ -352,7 +353,9 @@ function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
           sel.focus();
         }
       }
-    })
+    }),
+    // The host is a root of its own: nothing else tells the directives in its cells.
+    () => root?.setConnected(false)
   );
   return entry;
 }

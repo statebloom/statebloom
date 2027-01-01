@@ -170,7 +170,7 @@ export function readTags(source, { start, end }, values, foreign) {
  * @param {string} source
  * @param {{ templates: (Range & { foreign: boolean })[], strings: Range[], values: Range[], lives: Range[], views?: readonly View[] }} parsed
  *   `templates` are the tagged calls, `strings` every template literal, `values` every `${…}`, `lives`
- *   the `live` of a `live(…)` that is a whole value
+ *   the name in a `live(…)` or `watch(…)` that is a whole value
  * @returns {{ text: string, segments: Segment[], tags: Tag[], bindings: (Range & { origin: Origin })[] }}
  */
 export function rewriteTemplates(source, { templates, strings, values, lives, views = [] }) {

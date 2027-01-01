@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-28
+- Amended: 2027-01-01 (#702: §5 has the `watch()` directive, which binds one signal to one place; the owner
+  decided to build it after the first measured run, #433)
 - Scope: how `@statebloom/view` turns state into DOM.
 - Related: [ADR-0006](0006-reactive-controller-protocol-scoped-registry.md) (controllers),
   [ADR-0017](0017-progressive-custom-element-ownership.md) (ownership and the light DOM) and the
@@ -53,21 +55,41 @@ for the handlers of a template.
 A component can pass its own `schedule` to put off the DOM write to a frame. The template still runs at once,
 because reading the signals is what keeps it subscribed.
 
-### 5. A signal re-runs the template of its element
+### 5. A signal re-runs the template of its element, unless `watch()` binds it
 
-This is how it works today, and the documentation has to say it this way. An element has one effect. When a
+The documentation has to say it this way. An element has one effect. When a
 signal that its template read changes, the whole `template()` runs again, and `lit-html` writes only the
 bindings whose value changed. In the benchmark with 1,000 rows, selecting a row runs one template, builds
 1,000 row templates and writes two attributes (`benchmarks/baselines/counts.json`).
 
 So the dependency graph is fine-grained and the DOM update is per element. An author makes updates smaller by
-making elements smaller, or with the virtual list. A directive that binds one signal to one place in the DOM
-is proposed in #702. It waits for a measurement that shows what the difference costs.
+making elements smaller, or with the virtual list, or with `watch()`.
+
+**`${watch(count)}` binds one signal to one place** (owner, 2026-12-27 and 2027-01-01, #702). Its change writes that
+place and runs no template, neither that of the element nor that of a list item. It works in every position
+that takes a value, and the value means what it means without it:
+
+- The script guard of `render()` checks each value it writes.
+- An error belongs to the element (§6): the element renders again, fails and shows its fallback. Where no
+  `defineView` element renders, it reaches the writer.
+- A write waits for the element's `schedule`, when it has one.
+- The subscription ends when its place is removed or the element leaves the document.
+
+`watch()` is a choice for a place that changes often in a large template, and not the normal form. Each binding
+has an effect of its own, which costs time when the row is created and removed and memory while it exists. A
+plain binding costs nothing of that, and running a template again is cheap. In the benchmark with 1,000 rows,
+with the label and the class of each row in signals, selecting a row took about a twentieth of the time.
+Creating the rows took about a tenth longer, and the page held half as much memory again (`pnpm bench:ab`, 2027-01-01, in the
+pull request of #702). One `computed()` per row that compares itself with the selection was slower than the plain
+template, because a selection evaluates all of them.
+
+The form is a named directive. `${count}` without a call stays an error (SB201). It could become valid later without
+breaking anything, and taking it back would break code.
 
 **How often `template()` runs is not promised** (owner, 2026-12-29, #1021). `template()` has no side effects:
 it reads and returns markup, and writes no signal, changes no DOM, starts no request and counts nothing. Code
-must not depend on how often it runs, so that a later version may update single bindings, by a compiler or a
-directive (#702), without breaking an application. Work that follows a change goes in an `effect()` or an
+must not depend on how often it runs, so that a later version may update more of the bindings by themselves
+without breaking an application. Work that follows a change goes in an `effect()` or an
 event handler.
 
 A development diagnostic could detect a part of this. A signal write during `template()` is visible to the
@@ -150,10 +172,14 @@ dependency of it, since the published types name it, and adds no code to an entr
 - A handler that writes many signals outside a template handler has to use `batch()`, or each write renders.
 - Signals from another library do not drive a template. When signals become part of JavaScript, this record is
   reopened; the calls `get()` and `set()` were chosen to be close to that proposal.
-- Claims about speed say "per element" and name a measurement.
+- Claims about speed say "per element", or "per binding" for `watch()`, and name a measurement.
 
 ## Rejected alternatives
 
+- **Every `${count()}` updates its own place.** A template reads a value, so lit-html cannot see which signal it came
+  from. That takes a compiler (§3), or the bare `${count}` that SB201 refuses.
+- **Telling every directive of an element that it left the document**, which lit-html offers and would also end a
+  `watch()`. Each `ref` would lose its element whenever the element is moved or removed.
 - **A complete framework underneath, such as Solid.** It brings a compiler and a component model that only its
   own components can use. The product here is the custom element.
 - **Lit's `LitElement`.** It has a base class and reactive properties, and renders on a later microtask.

@@ -44,8 +44,9 @@ element may take the options of the element, as `badgeClass(options: BadgeOption
 is what a factory takes.
 
 **Reactive primitives and template helpers are bare words:** `signal`, `computed`, `effect`, `batch`,
-`untrack`, `onCleanup`, `html`, `svg`, `nothing`, `ref`, `createRef`, `ifDefined`, `live`. They are written on
-every line of a view, and they are the words of Preact Signals, Solid and Lit.
+`untrack`, `onCleanup`, `html`, `svg`, `nothing`, `ref`, `createRef`, `ifDefined`, `live`, `watch`. They are written on
+every line of a view, and they are the words of Preact Signals, Solid and Lit. `watch` is the directive of
+`@lit-labs/signals` and `@lit-labs/preact-signals`, and does the same.
 
 **Context and controllers use the names of the community protocol and of Lit:** `createContext`,
 `ContextProvider`, `ContextConsumer`, `ContextRequestEvent`, `ReactiveController`, `ReactiveControllerHost`,

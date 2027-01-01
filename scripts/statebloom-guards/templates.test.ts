@@ -202,6 +202,25 @@ export class View {
     expect(rulesOf('<sb-input .value=${live(5)}></sb-input>')).toEqual(['wrong-type']);
   });
 
+  it('takes the value of the signal in watch(), in every position', () => {
+    const signals =
+      "import { signal, watch } from '@statebloom/view';\nconst text = signal('a');\nconst size = signal(5);\nconst on = signal(true);\nconst go = signal((event: MouseEvent) => void event.button);\nconst key = signal((event: KeyboardEvent) => void event.key);\n";
+    expect(
+      rulesOf(
+        '<sb-input label=${watch(text)} .value=${watch(text)} ?disabled=${watch(on)}></sb-input><b title="x ${watch(size)}" @click=${watch(go)}>${watch(text)}</b>',
+        signals
+      )
+    ).toEqual([]);
+    for (const wrong of [
+      '<sb-input .value=${watch(size)}></sb-input>',
+      '<sb-input size=${watch(text)}></sb-input>',
+      '<sb-input ?disabled=${watch(text)}></sb-input>',
+      '<b @click=${watch(key)}></b>',
+    ]) {
+      expect(rulesOf(wrong, signals), wrong).toEqual(['wrong-type']);
+    }
+  });
+
   it('binds the property behind an attribute of an element without a declaration', () => {
     const overlays = "import '@statebloom/view/overlays';\n";
     expect(

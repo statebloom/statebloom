@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// benchmarks/gate/counts.mjs — hold the work of two pages to a committed baseline. For each
+// benchmarks/gate/counts.mjs — hold the work of three pages to a committed baseline. For each
 // operation: the DOM calls and document changes it makes and the signal recomputations, effect runs,
-// flushes and template evaluations it causes. The first page is the benchmark implementation with the
+// flushes, template evaluations and, for its own list, item templates it causes. The first page is the benchmark implementation with the
 // nine js-framework-benchmark operations, and its bundle size is held too. The second
 // (components-page.ts) uses published components: a table of 100,000 rows and 20 columns, or 200, a
 // validated form and a dialog; for it the calls of cell functions and the renders of each component
-// are counted as well. None of these depends on how fast or busy the machine is, so this runs on
+// are counted as well. The third (watched-rows.ts) is a list whose rows change through `watch()`. None of these depends on how fast or busy the machine is, so this runs on
 // every pull request, in Playwright's Chromium (pinned by the lockfile).
 //
 // Usage: node benchmarks/gate/counts.mjs   (pnpm run check:bench-counts)
@@ -44,6 +44,8 @@ const ENTRY = join(BENCHMARKS_DIR, 'statebloom/src/main.ts');
 const INSTRUMENTED = join(BENCHMARKS_DIR, 'gate/instrumented.ts');
 const COMPONENTS = join(BENCHMARKS_DIR, 'gate/components-page.ts');
 const COMPONENTS_INSTRUMENTED = join(BENCHMARKS_DIR, 'gate/components-instrumented.ts');
+const WATCHED = join(BENCHMARKS_DIR, 'gate/watched-rows.ts');
+const WATCHED_INSTRUMENTED = join(BENCHMARKS_DIR, 'gate/watched-rows-instrumented.ts');
 const DEVELOPMENT = {
   minify: false,
   define: {
@@ -211,8 +213,20 @@ const COMPONENT_OPERATIONS = {
   },
 };
 
+const WATCHED_OPERATIONS = {
+  watchedUpdate: benchmarkOperation([], '#update', 1000),
+  watchedSelect: benchmarkOperation(
+    [row(5, 'td:nth-of-type(2) > a')],
+    row(2, 'td:nth-of-type(2) > a'),
+    1000
+  ),
+};
+
+const EMPTY_PAGE =
+  '<!doctype html><meta charset="utf-8"><main></main><script type="module" src="/src/main.ts"></script>';
+
 /**
- * The two pages. `meters` are the page globals counted in the production build, under the key each
+ * The three pages. `meters` are the page globals counted in the production build, under the key each
  * one's counts take (`null`: its counts are spread into the operation's).
  */
 const PAGES = [
@@ -225,13 +239,20 @@ const PAGES = [
     operations: BENCHMARK_OPERATIONS,
   },
   {
-    html: () =>
-      '<!doctype html><meta charset="utf-8"><main></main><script type="module" src="/src/main.ts"></script>',
+    html: () => EMPTY_PAGE,
     ready: GRID,
     entry: COMPONENTS,
     instrumented: COMPONENTS_INSTRUMENTED,
     meters: { dom: 'domCounts', work: 'workCounts' },
     operations: COMPONENT_OPERATIONS,
+  },
+  {
+    html: () => EMPTY_PAGE,
+    ready: '#update',
+    entry: WATCHED,
+    instrumented: WATCHED_INSTRUMENTED,
+    meters: { dom: 'domCounts' },
+    operations: WATCHED_OPERATIONS,
   },
 ];
 
@@ -259,6 +280,23 @@ const unkeyed = replaceImport(
     export const keyedRepeat = (items, _key, row) => Array.from(items, row);
   `
 );
+
+/** Counts the item templates that the `keyedRepeat` of the page `entry` evaluates. */
+const countItems = (entry) =>
+  replaceImport(
+    '@statebloom/view',
+    entry,
+    `
+    import { keyedRepeat as repeat } from '@statebloom/view';
+    export * from '@statebloom/view';
+    globalThis.itemTemplates = 0;
+    export const keyedRepeat = (items, key, row) =>
+      repeat(items, key, (...args) => {
+        globalThis.itemTemplates += 1;
+        return row(...args);
+      });
+  `
+  );
 
 /** Makes the grid drop its row hosts, and build new ones, whenever other rows come into view. */
 const rebuiltPool = {
@@ -409,7 +447,7 @@ async function countOperations(browser, target, script, meters) {
   }
 }
 
-/** The counts of both pages; `production` and `development` hold one bundle for each page. */
+/** The counts of every page; `production` and `development` hold one bundle for each page. */
 async function countPages(browser, production, development) {
   const operations = {};
   for (const [index, target] of PAGES.entries()) {
@@ -455,7 +493,12 @@ export async function measureCounts() {
   if (built.status !== 0) throw new Error('building @statebloom/ui failed');
   const production = await Promise.all(PAGES.map(({ entry }) => bundleEntry(entry)));
   const development = await Promise.all(
-    PAGES.map(({ instrumented }) => bundleEntry(instrumented, DEVELOPMENT))
+    PAGES.map(({ entry, instrumented }) =>
+      bundleEntry(instrumented, {
+        ...DEVELOPMENT,
+        plugins: entry === COMPONENTS ? [] : [countItems(entry)],
+      })
+    )
   );
 
   const browser = await chromium.launch();

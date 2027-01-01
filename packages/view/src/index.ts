@@ -91,6 +91,7 @@ export {
   type RefOrCallback,
 } from './template-directives.js';
 export { styleProperties, type StyleProperties } from './style-properties.js';
+export { watch } from './watch.js';
 export { safeUrl } from './safe-url.js';
 export { trustedHtml, trustedUrl } from './script-sinks.js';
 export { fromObject, type SignalBag } from './from-object.js';

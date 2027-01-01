@@ -835,12 +835,44 @@ blocks every `style` attribute write but no CSSOM write.
 only the properties it set itself. `pnpm run check:inline-style-attributes` keeps `style` attribute
 writes out of the `view`, `ui` and `devtools` sources.
 
+`watch` has a module of its own too, `watch.ts`; see there.
+
 The README's "Curated template directives" explains why `classMap` is not curated.
 Beyond that: lit-html's `AttributePart` already diffs a changed string value on its own (`cx.test.ts`
 pins that a stable output string causes no DOM write), so the `cx` idiom needs no directive
 machinery. `classMap`'s only advantage, toggling per class name without re-parsing the whole string,
 is not a demonstrated need. If it becomes one, this file is the place to add a wrapped re-export, in
 the same shape as `ref`.
+
+## watch.ts
+
+ADR-0045 §5 has the decision and when to use the directive. This is how it keeps the promises made there.
+
+It extends lit-html's `AsyncDirective`, so `setValue()` writes its place at any time. `render()` replaces the class
+of a directive by one that passes each value through the script guard, `setValue()` included, so no check
+is repeated here. The value of a property is the exception: `render()` walks it only as an argument, and
+the argument is a signal, so `watch` walks the value itself.
+
+Each binding has one effect. It is created unowned, because the commit runs inside the element's render
+effect, which would dispose it before its next run. Three things end it instead: lit-html, when the place is
+removed; the element, when it leaves the document (`view-bindings.ts` lists the bindings of each element); and
+another signal at the same place. The element does not use lit-html's `setConnected()`, which reaches every
+directive: a `ref` would lose its element in each move. A reconnect renders again, which reaches most bindings. Those
+in a part that the render leaves alone, such as the kept template of a `guard`, are resumed after it.
+
+An error is not handed to the code that wrote the signal. The binding asks the element to render again, the same
+value fails in that render, and the element contains it as it contains any other (ADR-0045 §6). The fallback
+removes the bindings, and with them their subscriptions. So `render()` notes which signals the bindings
+of a commit read, and when the commit throws it reads them inside the caller's effect: the next change of one
+tries again. A binding inside a part that the new render leaves alone is not reached, and its error is not
+reported; only an uncurated directive such as `guard` keeps such a part.
+
+Limits:
+
+- A production build that refuses one of several values of a form's `action` leaves out the values after it,
+  and they come back with the next render of the template and not with the next good value of the signal.
+- The row hosts of a virtual list are kept for reuse, so the bindings of a hidden row stay subscribed until
+  its host shows another row or the list ends. Their number is that of the hosts.
 
 ## toggle-group.ts
 
@@ -994,7 +1026,7 @@ The included names and their reasons:
   they add no module.
 - `html`, `svg`, `nothing`, `ifDefined` and `render` are the owned templating surface, and `live` is
   the directive a checkbox's `.checked` or an input's `.value` binding needs.
-- `keyedRepeat`, `createRef` and `ref` are the owned template directives.
+- `keyedRepeat`, `createRef`, `ref` and `watch` are the owned template directives.
 - `fromObject` and `cx` are the small, dependency-free helpers the basic tutorial uses.
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
   imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which

@@ -2,7 +2,7 @@
 // What the Templates page says each of its samples (./templates.ts) does.
 import type { ElementOf } from '@statebloom/view';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NameField, RowEditor, SaveButton, TagList } from './templates.js';
+import { NameField, QuoteList, RowEditor, SaveButton, TagList } from './templates.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -51,6 +51,17 @@ describe('the Templates page samples', () => {
     second.value = 'Renamed';
     second.dispatchEvent(new Event('input'));
     expect(renamed).toEqual(['b=Renamed']);
+  });
+
+  it('updates the slots of the rows that change, and no other', () => {
+    expect(customElements.get('docs-quote-list')).toBe(QuoteList);
+    const el = mount<HTMLElement>('docs-quote-list');
+    const rows = () => [...el.querySelectorAll('li')].map((li) => li.className);
+    const [first, second] = el.querySelectorAll('button');
+    first!.click();
+    expect(rows()).toEqual(['selected', '']);
+    second!.click();
+    expect(rows()).toEqual(['', 'selected']);
   });
 
   it('composes the class attribute with cx', () => {

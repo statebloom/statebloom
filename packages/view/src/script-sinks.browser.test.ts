@@ -147,19 +147,23 @@ describe.each([
   );
 
   it.each([
-    ['production', 'the first render', false],
-    ['production', 'an update', true],
-    ['development', 'the first render', false],
-    ['development', 'an update', true],
+    ['production', 'the first render', 'statebloom', false],
+    ['production', 'an update', 'statebloom', true],
+    ['production', 'the first render of watch()', 'watch', false],
+    ['production', 'a write of a watched signal', 'watch', true],
+    ['development', 'the first render', 'statebloom', false],
+    ['development', 'an update', 'statebloom', true],
+    ['development', 'the first render of watch()', 'watch', false],
+    ['development', 'a write of a watched signal', 'watch', true],
   ] as const)(
     '%s runs none of them on %s',
-    async (mode, _when, update) => {
+    async (mode, _when, by, update) => {
       const { navigations, page } = await open(mode);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       const outcome: Record<string, Outcome> = await page.evaluate(
-        (again) => (globalThis as unknown as PageGlobal).page.run('statebloom', again),
-        update
+        ([how, again]) => (globalThis as unknown as PageGlobal).page.run(how, again),
+        [by, update] as const
       );
       await page.close();
       const late = Object.keys(outcome).filter((name) => name.startsWith('late: '));

@@ -9,6 +9,7 @@
 //   | `repeat`                                        | Curated as `keyedRepeat`, a wrapper       |
 //   | `ref`/`createRef`                               | Curated, straight re-export               |
 //   | `live`                                          | Curated, straight re-export in `index.ts` |
+//   | `watch` (of Lit's signal packages)              | Owned, in `watch.ts`                      |
 //   | `styleMap`                                      | Replaced by the owned `styleProperties`   |
 //   | `classMap`                                      | Rejected: use `cx`                        |
 //   | `cache`/`until`/`guard`/`when`/`choose`/`join`/ | Not curated                               |

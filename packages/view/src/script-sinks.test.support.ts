@@ -9,15 +9,18 @@ import { map } from 'lit-html/directives/map.js';
 import { until } from 'lit-html/directives/until.js';
 import { setCheckedAttribute } from './script-sinks.js';
 import {
+  batch,
   html,
   keyedRepeat,
   live,
   nothing,
   render,
+  signal,
   svg,
   trustedHtml,
   trustedUrl,
   type TemplateResult,
+  watch,
 } from './index.js';
 
 /** Bound as text. `nothing` is cast to it, for the render before an update. */
@@ -504,12 +507,34 @@ function payload({ kind, name }: Case): Payload {
   return name.startsWith('iframe') ? `<script>${call}</script>` : `<img src=x onerror="${call}">`;
 }
 
+/** A case with `watch()` around each value that holds the payload, and what gives those their payload. */
+function watching(item: Case): { give: () => void; template: TemplateResult } {
+  const before = item.template(nothing as unknown as Payload) as TemplateResult;
+  const after = item.template(payload(item)) as TemplateResult;
+  const gives: (() => void)[] = [];
+  const values = before.values.map((value, index) => {
+    if (value === after.values[index]) return value;
+    const source = signal<unknown>(value);
+    gives.push(() => source.set(after.values[index]));
+    return watch(source);
+  });
+  if (gives.length === 0) throw new Error(`${item.name} has no value to watch`);
+  return {
+    give: () => batch(() => gives.forEach((give) => give())),
+    template: { ...before, values },
+  };
+}
+
+/** The errors in one: two bindings that refuse in one batch throw together. */
+const errorsIn = (error: Error): readonly Error[] =>
+  'errors' in error ? (error as AggregateError).errors.flatMap(errorsIn) : [error];
+
 /**
  * Renders every case and does what a person would, then says what each payload did. With `engine`, the
- * run waits for each payload that engine runs.
+ * run waits for each payload that engine runs. `watch` is StateBloom with each payload in a signal.
  */
 async function run(
-  by: 'lit-html' | 'statebloom',
+  by: 'lit-html' | 'statebloom' | 'watch',
   update: boolean,
   engine?: Engine
 ): Promise<Record<string, Outcome>> {
@@ -533,13 +558,20 @@ async function run(
         if (update) frame.setAttribute('src', '/nowhere');
         if (by === 'lit-html') frame.setAttribute('src', payload(item));
         else setCheckedAttribute(frame, 'src', payload(item));
+      } else if (by === 'watch') {
+        const { give, template } = watching(item);
+        if (!update) give();
+        draw(template, root as HTMLElement);
+        if (update) give();
       } else {
         if (update) draw(item.template(nothing as unknown as Payload), root as HTMLElement);
         draw(item.template(payload(item)), root as HTMLElement);
       }
       drawn.push([item, root]);
     } catch (error) {
-      if (!(error as Error).message.startsWith('[SB209]')) throw error;
+      if (!errorsIn(error as Error).every(({ message }) => message.startsWith('[SB209]'))) {
+        throw error;
+      }
       outcome[item.name] = 'refused';
     }
   }
