@@ -756,9 +756,9 @@ export interface DefineViewOptions<
    * site.
    *
    * Because `undefined` is a legitimate return value, the commit guard cannot use `template ===
-   * undefined` to mean "no template computed yet": a real "render nothing" return would be skipped
-   * and leave stale, previously rendered DOM on screen. The element tracks "has a template been
-   * computed" as its own boolean (`hasLatestTemplate` in `define-view-element.ts`), independent of
+   * undefined` to mean "no template to commit": a real "render nothing" return would be skipped
+   * and leave stale, previously rendered DOM on screen. The element tracks "does a template await
+   * its commit" as its own boolean (`hasLatestTemplate` in `define-view-element.ts`), independent of
    * the template's value.
    */
   template: (state: S, inputs: InputAccessors<P, R>) => Renderable;
