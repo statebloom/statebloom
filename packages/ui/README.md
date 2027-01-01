@@ -654,14 +654,16 @@ value gives the default, with no message.
 
 ```html
 <main class="sb-page">
-  <form class="sb-stack" data-gap="sm">
+  <form class="sb-stack" data-gap="sm" method="post">
     <h2 class="sb-heading" data-size="lg">Profile</h2>
     <p class="sb-text" data-size="sm">Everyone in your workspace sees this.</p>
-    <sb-input label="Name" name="name"></sb-input>
+    <sb-input>
+      <label>Name <input name="name" /></label>
+    </sb-input>
     <hr class="sb-divider" />
     <div class="sb-cluster">
-      <sb-button type="submit">Save</sb-button>
-      <sb-button type="reset" variant="outline">Reset</sb-button>
+      <sb-button><button type="submit">Save</button></sb-button>
+      <sb-button variant="outline"><button type="reset">Reset</button></sb-button>
     </div>
   </form>
 </main>
