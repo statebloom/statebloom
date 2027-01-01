@@ -33,7 +33,7 @@ const NOT_ON_MACOS = [
   /^packages\/ui\/conformance\//,
   /^scripts\/(?:screen-reader|conformance|disclosure)\//,
   /^scripts\/statebloom-guards\/(?:[^/]+\.test\.ts|screen-reader-excerpts\.json)$/,
-  /^\.github\/workflows\/(?:deploy-docs|disclosure|disclosure-pr|publish|rerun-unacquired|screen-reader-evidence)\.yml$/,
+  /^\.github\/workflows\/(?:counts-baseline|deploy-docs|disclosure|disclosure-pr|publish|rerun-unacquired|screen-reader-evidence)\.yml$/,
 ];
 
 /** The rest of the docs site: it decides what the docs search does, and nothing in the gallery. */
