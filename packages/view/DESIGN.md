@@ -663,6 +663,72 @@ or clicking into the field neither selects the radio nor moves focus. Editable m
 (`editable-control.ts`). A native `<label>` follows the same rule: clicking interactive content
 inside a label does not activate the labelled control. `toggle-group.ts` shares the rule.
 
+## reorder.ts
+
+**Why a move is held.** An application may show a new order much later than the key press: a server decides, or a
+framework renders in the next frame. Three presses of Alt+ArrowDown have to move an item three places in any
+case, so each one counts from the order with the earlier moves in it. Nothing is drawn from the held moves. With
+a local store the page shows the move in the same frame, and a list that looked reordered before its data was
+would have to put every item at a place the element cannot compute for an author's layout.
+
+**Why the item before it says that an item is in its place.** An index changes when items come and go, and the
+two neighbours of a move can be gone by the time it is answered. The nearest item before it that both orders have
+is always there, or there is none and the item is the first.
+
+**Why every held move ends together when one fails.** Each was counted from the order that the earlier ones gave.
+The application may have placed a later item next to the refused one, which changes nothing on the page, and its
+move would then wait forever. Letting go too early costs one thing: the next press counts from the page, which is
+what the user sees. Holding too long makes an item jump two places. So each doubtful case lets go: other items
+changed places among themselves, an answer arrived before the one to an earlier move, or an item went to a place
+nobody asked for. `reorder.property.test.ts` plays random answers, refusals and foreign changes against it.
+
+One case cannot be seen: an answer that somebody else undoes before the page has shown it. The move stays held
+until the list changes again or its `commit` rejects.
+
+**Answers out of order.** `commit` runs for each move at once, so its promises can settle in any order. The last move
+of an item says where it goes. When an earlier one rejects, the last one stays held and nothing is announced, because
+its place does not depend on the earlier one having been stored. When the last one rejects, every held move ends, and
+a later rejection of an earlier one is silent: the user has been told. A promise that resolves ends nothing. The store
+may have the move while the page still shows the old order, and the next press would count from there.
+
+**For a pointer and the virtual list.** `moveItem()` takes a position, so a drop is one call, and the virtual list
+can hold a dropped row through the deltas that still show the old order. With nothing held, `showOrder()` keeps
+the array it was given and does no work for its length.
+
+## reorder-list.ts
+
+**Why it is in this package.** It stands on `menu-tree.ts`, which is internal here, and the grids will share
+`reorder.ts` with it.
+
+**Why one menu for the list.** A `<sb-menu>` for each item would render four hidden choices per item and keep a
+controller for each. The choices are the same for every item but for which of them are unavailable.
+
+**Why the handle is a button the element adds, or the author's.** A plain page gets by with one attribute for each
+item. But a framework that sets the text of an `<li>` (`textContent`) removes a button it does not know, and the
+element has to put it back. An author who wants the button elsewhere, or whose framework does that often, writes
+it. A list has handles of one kind: an item without one between authored handles is fixed on purpose.
+
+**Why an authored handle has `hidden`.** Before the element is defined, or when it never is, the button would do
+nothing. `hidden` works in plain HTML without a style sheet and under any policy. A `:not(:defined)` rule alone
+needs a style sheet that loads. `pre-upgrade.css` keeps the space of such a button with an
+empty box in its item, so the list does not move when the element is defined. The element takes the attribute off once, when it takes the button as a handle.
+
+**Why no mode in which an item is lifted.** Space to lift, arrows to move and Space to drop is the pattern of
+drag-and-drop libraries. It has to be explained, a screen reader in its reading mode takes the arrows, and Escape
+has to undo several moves. A move for each press needs none of this.
+
+**Why `aria-keyshortcuts` and no hidden instructions.** The attribute is made for this, and the menu shows the keys
+beside its choices. A description on every handle would be read for every item.
+
+**The focus.** An engine drops the focus of a button whose `<li>` is taken out and put in again, and a framework
+that reuses nodes leaves it on the button of another item. The element remembers the id of the item whose handle
+has the focus and corrects both in the observer's callback, before the next frame. It lets go when the user goes
+elsewhere. When the item itself is removed, the focus goes to the one that took its place.
+
+**Rejected:** moving the nodes itself (React and Vue then work on nodes that are not where they left them), a
+`role="listbox"` or a grid (the author's list stays a list), and Alt+Home and Alt+End (Alt+Home opens the home
+page in browsers on Windows).
+
 ## resizable.ts
 
 The element is the counterpart of shadcn's `Resizable`. It lives at the package root, beside the other

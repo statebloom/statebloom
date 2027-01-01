@@ -21,6 +21,7 @@ import { defineSelect } from './overlays/select.js';
 import { defineToaster } from './overlays/toaster.js';
 import { defineTooltip } from './overlays/tooltip.js';
 import { defineRadioGroup } from './radio-group.js';
+import { defineReorderList } from './reorder-list.js';
 import { defineResizable } from './resizable.js';
 import { defineTable } from './table-element.js';
 import { defineToggleGroup } from './toggle-group.js';
@@ -37,6 +38,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineMenubar, ['menubar']],
   [defineDialog, ['dialog']],
   [definePopover, ['popover']],
+  [defineReorderList, ['reorder-list']],
   [defineResizable, ['resizable']],
   [defineTable, ['table']],
   [defineToaster, ['toaster']],

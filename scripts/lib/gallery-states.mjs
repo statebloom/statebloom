@@ -212,8 +212,13 @@ export const STATES = [
   },
   {
     state: 'the disabled state',
-    on: '[role="menuitem"][aria-disabled="true"]',
+    on: '[role="menuitem"][aria-disabled="true"]:not([data-disabled])',
     change: { attribute: 'aria-disabled', to: null },
+  },
+  {
+    state: 'the disabled state',
+    on: '[role="menuitem"][data-disabled]',
+    change: { attribute: 'data-disabled', to: null },
   },
   {
     state: 'the disabled state',

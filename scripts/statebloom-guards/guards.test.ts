@@ -1099,6 +1099,7 @@ describe('docs-site-build-output', () => {
           'api/view/overlays',
           'api/view/pre-upgrade',
           'api/view/primitives',
+          'api/view/reorder-list',
           'api/view/shadow',
           'api/view/shortcuts',
           'api/view/signals',

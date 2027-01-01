@@ -11,6 +11,8 @@ const open = () => {};
 const close = () => {};
 const retry = () => {};
 const run = (id: string) => void told.push(id);
+const reorder = (_: { readonly id: string; readonly to: number }) => {};
+const saveOrder = async (_: { readonly id: string; readonly to: number }) => {};
 const setAsking = (_: boolean) => {};
 const setFiltering = (_: boolean) => {};
 const setCode = (_: string) => {};
@@ -309,6 +311,20 @@ export const RejectNotice = () => (
   // docgen-example:start reject-notice
   <sb-reject-notice reapply={reapply} rejects={rejects} store={store} />
   // docgen-example:end reject-notice
+);
+
+export const ReorderList = () => (
+  // docgen-example:start reorder-list
+  <sb-reorder-list commit={saveOrder} onitem-move={(event) => reorder(event.detail)}>
+    <ul aria-label="Sections">
+      {trail.map(({ href, label }) => (
+        <li data-reorder-list-item={href} key={href}>
+          {label}
+        </li>
+      ))}
+    </ul>
+  </sb-reorder-list>
+  // docgen-example:end reorder-list
 );
 
 export const SideNav = () => (

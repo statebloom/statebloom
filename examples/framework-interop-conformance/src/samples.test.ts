@@ -42,6 +42,7 @@ import {
 } from '@statebloom/ui';
 import { defineDeclarativeForm } from '@statebloom/ui/forms';
 import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
+import { defineReorderList } from '@statebloom/view/reorder-list';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList } from '@statebloom/view/virtual-list';
 import { h, render as renderPreact } from 'preact';
@@ -95,6 +96,7 @@ beforeAll(() => {
     definePagination,
     defineProgress,
     defineRejectNotice,
+    defineReorderList,
     defineSideNav,
     defineSkeleton,
     defineSlider,

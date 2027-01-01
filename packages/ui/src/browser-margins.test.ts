@@ -30,6 +30,7 @@ import {
   defineResizable,
   defineToggleGroup,
 } from '@statebloom/view/primitives';
+import { defineReorderList, reorderList } from '@statebloom/view/reorder-list';
 import { createTable, defineTable } from '@statebloom/view/table';
 import { createVirtualList, defineVirtualList } from '@statebloom/view/virtual-list';
 import viewManifest from '../../view/custom-elements.json' with { type: 'json' };
@@ -661,6 +662,31 @@ const scenes: Record<string, Scene> = {
         store: { acknowledgeReject: () => undefined },
       })
     );
+  },
+  'reorder-list': async (host) => {
+    defineReorderList();
+    const items = ['First', 'Second'].map(
+      (name) => html`<li data-reorder-list-item=${name}>${name}</li>`
+    );
+    render(
+      html`${reorderList(
+        {},
+        html`<ol style="margin: 0; padding: 0 0 0 20px">
+          ${items}
+        </ol>`
+      )}
+      ${reorderList(
+        {},
+        html`<ul style="margin: 0; padding: 0; list-style: none">
+          <li data-reorder-list-item="own">
+            <button type="button" data-reorder-list-handle hidden></button>Own
+          </li>
+        </ul>`
+      )}`,
+      host
+    );
+    await settle();
+    host.querySelector<HTMLElement>('[data-reorder-list-handle]')!.click();
   },
   resizable: (host) => {
     defineResizable();

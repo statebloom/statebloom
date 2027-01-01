@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-26
 - Scope: the public interface of every element published by `@statebloom/ui`, and of `sb-combobox`,
-  `sb-command`, `sb-dialog`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
+  `sb-command`, `sb-dialog`, `sb-reorder-list`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
   properties, events, children, factories and manifest.
 - Related: ADR-0010 (compound parts; its §5 is amended by this record), ADR-0017 (who owns which DOM;
   this record adds a profile), ADR-0040 (breaking changes before the first publish need no alias), the
@@ -255,6 +255,11 @@ second otherwise. While the document is loading it waits for its end tag before 
   the one element that does not keep its nodes after the author's children: the node holds the button that
   opens the navigation, and Tab reaches things in the order of the document. The node goes back to its
   place when a host adds or replaces children.
+- `sb-reorder-list` has no control either. Its child is the author's `<ul>` or `<ol>`, and it puts one button, the
+  handle, at the end of each item that has `data-reorder-list-item`. Where the author wrote buttons with
+  `data-reorder-list-handle`, it adds classes, a name and the ARIA attributes of a menu button to those and puts
+  in none of its own. The author writes those with `hidden`, which the element takes off, so that no button shows
+  that does nothing while the element is not defined. It never moves an item: it reports the move, and the host shows the new order (#1160).
 - An element that renders regions (callout, item, empty state, error state) takes text through attributes and
   rich content through properties.
 - Children that an element cannot use are left in place and reported by a coded diagnostic in
@@ -451,6 +456,7 @@ except as the default.
 | `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                                   |
 | `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                                    |
 | `sb-dialog`       | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `dialog-close`                  | `openDialog()` and `openDrawer()` in `ui` stay |
+| `sb-reorder-list` |                                                                                                                                          | `commit`, `itemLabel`                                                                                                                                    | `item-move`                     | `reorderList()`                                |
 | `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                                      |
 | `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                                |
 

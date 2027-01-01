@@ -8,7 +8,7 @@
  * above the part, is narrower than this length. */
 export type PreUpgradeRule =
   /** Declarations on the host or on a `part` of it: the space the element will take. `coarse`: only
-   * with a coarse pointer. */
+   * with a coarse pointer. A part that is `hidden` gets none. */
   | {
       readonly at?: string;
       readonly below?: string;
@@ -35,6 +35,15 @@ const REVEAL_AFTER = '10s';
  */
 export const controlHeight = (size: 'lg' | 'md' | 'sm', steps: number): string =>
   `max(var(--sb-control-${size}, calc(var(--sb-unit) * ${steps})), var(--sb-target-min, 24px))`;
+
+/** An empty box as large as the handle of a reorder list. */
+const HANDLE_ROOM: readonly string[] = [
+  "content: ''",
+  'display: inline-block',
+  'flex-shrink: 0',
+  `width: ${controlHeight('sm', 8)}`,
+  `height: ${controlHeight('sm', 8)}`,
+];
 
 /** The elements of `@statebloom/view`. */
 export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
@@ -76,6 +85,26 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   tooltip: [{ hide: '[data-tooltip-content]' }],
   'radio-group': [],
   radio: [],
+  // The room for the handles. One the author wrote is `hidden` in the markup, so its item has an empty box.
+  'reorder-list': [
+    {
+      at: ':not(:has([data-reorder-list-handle]))',
+      part: '> * > [data-reorder-list-item]',
+      style: [
+        `padding-block: calc((${controlHeight('sm', 8)} - 1lh) / 2)`,
+        `padding-inline-end: calc(${controlHeight('sm', 8)} + var(--sb-unit) * 2)`,
+      ],
+    },
+    // Not on the button itself: Tailwind's preflight makes `hidden` `!important`.
+    {
+      part: '[data-reorder-list-item]:has(> [data-reorder-list-handle]:first-child)::before',
+      style: HANDLE_ROOM,
+    },
+    {
+      part: '[data-reorder-list-item]:has(> * ~ [data-reorder-list-handle])::after',
+      style: HANDLE_ROOM,
+    },
+  ],
   // The row or column of panes and gutter. Across, `resizableClass()` gives it this height when it is
   // defined, since its panes are of a share of one. A pane's share is `value`, which CSS cannot read.
   resizable: [
@@ -123,13 +152,10 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
       } else {
         if (!hosts.includes(tag)) hosts.push(tag);
         const { part } = rule;
-        let selector = `:where(${host}:not([hidden]))`;
         // A pseudo-element cannot be inside `:where()`.
-        if (part !== undefined) {
-          selector = part.startsWith('::')
-            ? `${selector}${part}`
-            : `:where(${host} ${part}:not([hidden]))`;
-        }
+        const [, element = '', pseudo = ''] = /^(.*?)(::.*)?$/.exec(part ?? '')!;
+        const target = element === '' ? host : `${host} ${element}`;
+        const selector = `:where(${target}:not([hidden]))${pseudo}`;
         // The page sets no `box-sizing`, and the class that will is not there yet.
         const boxed = rule.style.some((line) => BOXED.test(line))
           ? [...new Set(['box-sizing: border-box', ...rule.style])]

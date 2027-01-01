@@ -14,6 +14,7 @@ import type {} from '../dist/overlays/select.js';
 import type {} from '../dist/overlays/toaster.js';
 import type {} from '../dist/overlays/tooltip.js';
 import type {} from '../dist/radio-group.js';
+import type {} from '../dist/reorder-list.js';
 import type {} from '../dist/resizable.js';
 import type {} from '../dist/table-element.js';
 import type {} from '../dist/toggle-group.js';
@@ -21,6 +22,7 @@ import type {} from '../dist/virtual-list-element.js';
 import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command.js';
+import type { ReorderListItemMoveDetail } from '../dist/reorder-list.js';
 import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
@@ -233,6 +235,24 @@ export interface ReactViewElements {
       'defaultValue'?: HTMLElementTagNameMap['sb-radio-group']['defaultValue'] | undefined;
       'oninput'?: Listener<HTMLElementTagNameMap['sb-radio-group'], InputEvent> | undefined;
       'onchange'?: Listener<HTMLElementTagNameMap['sb-radio-group'], Event> | undefined;
+    }
+  >;
+  'sb-reorder-list': Tag<
+    'sb-reorder-list',
+    {
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone and the user is told. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      'commit'?: HTMLElementTagNameMap['sb-reorder-list']['commit'] | undefined;
+      /** What an item is called in the name of its handle and in announcements. Default: the text of the item without its controls, or its position when it has no text. */
+      'itemLabel'?: HTMLElementTagNameMap['sb-reorder-list']['itemLabel'] | undefined;
+      /** Overrides the built-in text for this element. */
+      'messages'?: HTMLElementTagNameMap['sb-reorder-list']['messages'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'testId'?: HTMLElementTagNameMap['sb-reorder-list']['testId'] | undefined;
+      /** The `data-testid` of the root the element renders. */
+      'test-id'?: string | undefined;
+      /** Keeps the element inactive until the attribute is removed. */
+      'defer-hydration'?: boolean | undefined;
+      'onitem-move'?: Listener<HTMLElementTagNameMap['sb-reorder-list'], CustomEvent<ReorderListItemMoveDetail>> | undefined;
     }
   >;
   'sb-resizable': Tag<

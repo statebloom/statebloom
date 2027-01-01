@@ -1127,6 +1127,65 @@
           }
         },
         {
+          "name": "sb-reorder-list",
+          "description": "Default tag registered by `defineReorderList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "commit",
+                "description": "Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone and the user is told. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending.",
+                "type": "((move: ReorderListItemMoveDetail) => Promise<void> | void) | undefined"
+              },
+              {
+                "name": "itemLabel",
+                "description": "What an item is called in the name of its handle and in announcements. Default: the text of the item without its controls, or its position when it has no text.",
+                "type": "((id: string) => string) | undefined"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ReorderListMessages> | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "item-move",
+                "description": "bubbles: true, cancelable: true, composed: true",
+                "type": "CustomEvent<ReorderListItemMoveDetail>"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-resizable",
           "description": "Default tag registered by `defineResizable()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [

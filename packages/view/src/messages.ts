@@ -128,6 +128,24 @@ export interface TableMessages {
   readonly sort: string;
 }
 
+/** Text of `<sb-reorder-list>`. An `item` is what `itemLabel` returns for it, its text, or its position when it
+ * has neither. Positions count from 1. */
+export interface ReorderListMessages {
+  /** Accessible name of the button that opens the menu of `item`. */
+  readonly handle: (item: string) => string;
+  /** Spoken after a move. */
+  readonly moved: (item: string, position: number, count: number) => string;
+  /** A choice of the menu, like the next three. */
+  readonly moveDown: string;
+  readonly moveToBottom: string;
+  readonly moveToTop: string;
+  readonly moveUp: string;
+  /** Spoken when the application refused a move. */
+  readonly notMoved: (item: string, position: number, count: number) => string;
+  /** Spoken when a key asks for a move past the first or the last place. */
+  readonly position: (item: string, position: number, count: number) => string;
+}
+
 /** Text of `<sb-resizable>`. */
 export interface ResizableMessages {
   /** Accessible name of the generated button that makes the first pane smaller. */
@@ -148,6 +166,7 @@ export interface MessageCatalog {
   readonly form: FormMessages;
   readonly formErrorSummary: FormErrorSummaryMessages;
   readonly grid: GridMessages;
+  readonly reorderList: ReorderListMessages;
   readonly resizable: ResizableMessages;
   readonly shortcut: ShortcutMessages;
   readonly table: TableMessages;

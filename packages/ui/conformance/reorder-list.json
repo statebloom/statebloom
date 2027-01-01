@@ -1,0 +1,782 @@
+{
+  "section": "reorder-list",
+  "entries": [
+    {
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1",
+      "check": "check-gallery",
+      "method": "agent-review",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "result": "not-tested",
+      "notes": "The section is new, and no CI run has covered it yet. A local run of check:gallery on this section passed in Chromium and WebKit and every theme on 2027-01-01."
+    },
+    {
+      "check": "sr-reading",
+      "method": "human",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-reading",
+      "method": "human",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-reading",
+      "method": "human",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS",
+      "platform": "macOS",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "human",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "human",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "human",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS",
+      "platform": "macOS",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "human",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "human",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "human",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS",
+      "platform": "macOS",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "human",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "human",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows",
+      "platform": "Windows",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "human",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS",
+      "platform": "macOS",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2027-01-01",
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "The dots of a handle are drawn with CSS borders. The button has the name \"Reorder\" and the text of its item.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Read in the accessibility tree: two named lists with their items, an ordered and a bulleted one, which the page wrote, and in each item a button. The open menu is a menu named by its button, with four menuitems.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen, also after a move, since the page moves the items themselves.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component has no field.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "A choice that is not available has aria-disabled, and muted text that forced colors strike through (forced-colors-state of check:gallery). The highlighted choice has an outline beside its tint.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "In the eight themes the dots of a handle measure at least 4.73:1 against what is behind them, and the highlighted choice of the menu at least 4.25:1.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Alt with the arrows moved an item one place. Enter, Space and Arrow Down opened the menu; arrows, a letter, Home, End, Enter, Escape and Tab worked in it. Driven in Chromium; reorder-list.test.ts does the same in three engines.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing. Alt with an arrow acts only on a focused handle.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Tab goes through the handles in the order of the items. The focus stays on the handle of an item that moved, returns to it when the menu closes, and goes on from it after Tab.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Each handle says which item it moves, and each choice where it goes: \"Reorder Print the book\", \"Move to top\".",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "check:gallery found a visible focus indicator on every Tab stop in Chromium and WebKit, in Chromium also with colors forced. The highlighted choice has an outline: see 1.4.11.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "No focused handle or choice was covered by other content at 1280 by 900 px or at 320 by 256 px, after each of 14 key presses that moved items and opened the menu.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "No function needs a path or more than one pointer.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Pressing the pointer on a handle and leaving it before the release opened nothing.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "The name of a handle has the whole text of its item, and a choice is named by its text. The keys beside a choice are hidden from the tree and repeated in aria-keyshortcuts.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging. The menu moves an item with single presses.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "The handles and choices have the same names in both lists.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component takes no input, so it reports no input error.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component takes no input.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "Read in the accessibility tree: each handle is a button with a name, a popup and an expanded state that followed the menu. The choices are menuitems with a disabled state.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "After each move the polite live region held the item, its position and the count: \"Write the text, moved to position 2 of 4\". Read in the document, not heard: see sr-announcements.",
+      "sourceHash": "sha256-45ad143bc5ca6652d3dafff385e9bea90ce4a35cc12b2f0f81bbe30e46b243f1"
+    }
+  ]
+}

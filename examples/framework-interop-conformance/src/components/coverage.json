@@ -34,6 +34,7 @@
   "sb-progress": {},
   "sb-radio-group": { "events": ["change", "input"], "parts": ["sb-radio"] },
   "sb-reject-notice": {},
+  "sb-reorder-list": { "events": ["item-move"] },
   "sb-resizable": { "events": ["size-change"] },
   "sb-select": {
     "events": ["change", "input"],

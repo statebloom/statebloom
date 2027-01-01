@@ -9,6 +9,7 @@ import {
   defineResizable,
   defineToggleGroup,
 } from '@statebloom/view/primitives';
+import { defineReorderList } from '@statebloom/view/reorder-list';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList, type VirtualListElement } from '@statebloom/view/virtual-list';
 import {
@@ -730,6 +731,33 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
           shows: '2',
         },
       ];
+    },
+  },
+  'sb-reorder-list': {
+    ...shown(
+      defineReorderList,
+      attribute('aria-label', '[data-item="a"] [data-reorder-list-handle]'),
+      [{ itemLabel: (id: string) => `Task ${id}` }, 'Reorder Task a'],
+      [{ itemLabel: (id: string) => `Job ${id}` }, 'Reorder Job a']
+    ),
+    children: [node('ul', {}, [each('li', { 'data-reorder-list-item': '{item}' })])],
+    focus: '[data-item="a"] [data-reorder-list-handle]',
+    keeps: {
+      change: click('[data-item="a"] [data-reorder-list-handle]'),
+      read: attribute('aria-expanded', '[data-item="a"] [data-reorder-list-handle]'),
+    },
+    triggers: {
+      'item-move': (element) => {
+        const isLast = find(element, '[data-item="a"]').nextElementSibling === null;
+        find(element, '[data-item="a"] [data-reorder-list-handle]').dispatchEvent(
+          new KeyboardEvent('keydown', {
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+            key: isLast ? 'ArrowUp' : 'ArrowDown',
+          })
+        );
+      },
     },
   },
   'sb-resizable': {
