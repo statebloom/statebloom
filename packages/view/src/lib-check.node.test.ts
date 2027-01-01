@@ -5,8 +5,6 @@
 // entry point, the root entry included. With it off, the compiler checks every `.d.ts` file an
 // import reaches, so one dependency `.d.ts` that does not compile under the consumer's `lib` fails
 // the consumer's build.
-// Motion's did (`HTMLWebViewElement`, absent from the `DOM` lib) while `@statebloom/view` re-exported
-// Motion's types; `animation-controller.ts` now declares its own.
 //
 // It checks the built declarations (`dist/*.d.ts`), the files a consumer's compiler reads, through
 // the package's `exports` map: the fixture links this package into its own `node_modules`. `pnpm
@@ -27,12 +25,6 @@ const tscBin = join(
 );
 
 const CONSUMER = `import { defineView, html, signal } from '@statebloom/view';
-import {
-  AnimationController,
-  springTransition,
-  type AnimationOptions,
-  type DOMKeyframesDefinition,
-} from '@statebloom/view/animation';
 import * as anchor from '@statebloom/view/anchor';
 import * as announcer from '@statebloom/view/announcer';
 import * as async from '@statebloom/view/async';
@@ -74,11 +66,6 @@ export const entries = [
   table,
   virtualList,
 ];
-const keyframes: DOMKeyframesDefinition = { opacity: [0, 1], x: ['-8px', null] };
-const transition: AnimationOptions = { duration: 0.2, ease: [0.4, 0, 0.2, 1] };
-const controller = new AnimationController(null);
-export const handle = controller.animate(document.body, keyframes, transition);
-export const spring = springTransition({ bounce: 0.1 });
 export const count = signal(0);
 export const Counter = defineView({
   tag: 'lib-check-counter',

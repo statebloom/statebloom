@@ -17,13 +17,10 @@
 //   - `size` reuses `DialogSize`'s steps: a width cap on the inline axis, a height cap combined with
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
-//     base motion token, never a CSS transition. Not `AnimationController`: for one transform tween
-//     it would load `motion` into every page that imports `@statebloom/ui`.
-//     Reduced motion is honoured as `AnimationController` honours it: under
-//     `prefers-reduced-motion: reduce`, or with no `Element.animate`, nothing runs and the slide's
-//     promise is already resolved. Exit runs in the overlay's `beforeClose`, so the dialog
-//     stays open, painted and focus-trapped until the slide ends. `AnimatePresenceController` is not
-//     used (see `playExitAnimation()`). A native close the drawer did not start (`<form
+//     base motion token, never a CSS transition.
+//     Under `prefers-reduced-motion: reduce`, or with no `Element.animate`, nothing runs and the
+//     slide's promise is already resolved. Exit runs in the overlay's `beforeClose`, so the dialog
+//     stays open, painted and focus-trapped until the slide ends. A native close the drawer did not start (`<form
 //     method="dialog">`, script calling `dialog.close()`) skips the exit slide and calls `onClose` at
 //     once: the surface is already hidden.
 //   - No `transform` outlives a slide. A transformed element is the containing block of its
@@ -34,9 +31,6 @@
 //   - Tag ownership, body and footer are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
 //     required `placement`.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`.
-//
-// Imports no `@statebloom/view/animation`, so the drawer's module graph does not reach `motion`
-// (`module-graph.node.test.ts`).
 import { resolveTextDirection, type TextDirection } from '@statebloom/view';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from '@statebloom/view/element';
 import type { DialogElement } from '@statebloom/view/overlays';
@@ -142,8 +136,7 @@ export function drawerExitKeyframes(
 }
 
 /** The base motion token (`--transition-duration-base`, `--ease-standard`) as Web Animations
- * timing: the timing `AnimationController` defaults to, and the one the virtual list's re-rank
- * slide uses. */
+ * timing, the one the virtual list's re-rank slide uses too. */
 const SLIDE_TIMING: KeyframeAnimationOptions = {
   duration: MOTION_DURATION_BASE * 1000,
   easing: `cubic-bezier(${MOTION_EASE_STANDARD.join(', ')})`,
@@ -203,13 +196,10 @@ function playEnterAnimation(
 // reduced motion or without WAAPI the promise is already resolved, so the close still happens, just
 // with no visible slide.
 //
-// Not `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half of §5c:
-// that helper's contract is "animate, then remove the animated element". Here the animated element is
-// the `<dialog>` inside the overlay, while the node that must eventually leave is the `<sb-dialog>`
-// host, and removing it is the caller's `dispose()` (via `onClose`), which `DialogElement`
-// orchestrates. Delegating removal to that controller would tear the wrong node out from under the
-// overlay shell mid-close. The ordering §5c cares about holds: animation completes, then the dialog
-// closes, then `onClose` removes the node.
+// Nothing here removes the animated element: it is the `<dialog>` inside the overlay, while the node
+// that must eventually leave is the `<sb-dialog>` host, and removing it is the caller's `dispose()`
+// (via `onClose`), which `DialogElement` orchestrates. The order is: animation completes, then the
+// dialog closes, then `onClose` removes the node.
 //
 // If the enter animation is still in flight (a drawer dismissed while it is still sliding in),
 // `slide()` cancels it first, and the exit starts from the resting position its first keyframe

@@ -125,11 +125,6 @@
     "reason": "The title of the guide about building your own components, or a link to it."
   },
   {
-    "file": "packages/view/src/animation-controller.ts",
-    "text": "Motion One's filters secondary/multitouch pointers and is keyboard-accessible (Enter).",
-    "reason": "Says that a press gesture also works with Enter."
-  },
-  {
     "file": "packages/view/src/forms/field-array.ts",
     "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with it.",
     "reason": "Tells the caller what the label must contain; \"pass\" is the option."

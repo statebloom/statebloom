@@ -1,8 +1,8 @@
 // The `@statebloom/view/controllers` entry point: the Reactive Controller protocol (ADR-0006), for code
 // that packages behavior apart from a component, or attaches it to an element that `defineView` did not
 // make. `MountHost` is the host adapter for the second case. `RovingTabindexController`, the arrow keys
-// of a composite widget, is the controller that needs no other package; the ones that do have entries of
-// their own (`/anchor`, `/animation`), so this graph reaches neither `@floating-ui/dom` nor `motion`.
+// of a composite widget, is the controller that needs no other package; `AnchorController`, which does,
+// has its own entry (`/anchor`), so this graph does not reach `@floating-ui/dom`.
 export {
   MountHost,
   type MountHostOptions,
