@@ -624,7 +624,10 @@ describe('a move that could not be stored', () => {
     element.commit = store;
     handleOf(list, 'a').focus();
     await down();
-    await expect.element(page.getByText('You are offline.', { exact: false })).toBeVisible();
+    // In the toast: the assertive live region says it as well.
+    await expect
+      .element(page.getByTestId('toast').getByText('You are offline.', { exact: false }))
+      .toBeVisible();
     expect(orderOf(list)).toBe('abc');
     expect(isTinted(itemOf(list, 'a'))).toBe(true);
     await page.getByRole('button', { name: 'Try again' }).click();
