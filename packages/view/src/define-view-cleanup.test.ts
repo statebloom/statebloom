@@ -283,6 +283,37 @@ describe('defineView — component-owned lifecycle cleanup', () => {
     expect(ranImmediately).toBe(true); // nothing to wait for: a reconnect never restores it
   });
 
+  it('runs a disposer registered between the removal and the end of the microtask, when that ends', async () => {
+    const tag = freshTag();
+    const hosts: Array<{ addDisposer(dispose: () => void): void }> = [];
+    const ran: string[] = [];
+    defineView({
+      tag,
+      state: (_inputs, h) => {
+        hosts.push(h);
+        return {};
+      },
+      template: () => html`<i>x</i>`,
+    });
+    const elements = [document.createElement(tag), document.createElement(tag)];
+    for (const el of elements) mountElement(el, { parent: document.body });
+    for (const el of elements) el.remove(); // neither has a disposer yet
+    const microtasks = captureMicrotasks();
+    try {
+      hosts[0]?.addDisposer(() => {
+        ran.push('first');
+        throw new Error('first failed');
+      });
+      hosts[1]?.addDisposer(() => ran.push('second'));
+      expect(ran).toEqual([]);
+      await settleTeardown();
+      expect(ran).toEqual(['first', 'second']);
+      expect(() => microtasks.run()).toThrow('first failed'); // for the global error handler
+    } finally {
+      microtasks.restore();
+    }
+  });
+
   it('a reconnect after the terminal teardown opens a new interval: a disposer it registers waits for the next removal', async () => {
     const tag = freshTag();
     const ran: string[] = [];
@@ -787,6 +818,34 @@ describe('defineView — addDisposer work survives a DOM move', () => {
     await settleTeardown();
     // a real removal still runs the disposer exactly once.
     expect(edges).toEqual(['connected', 'disconnected', 'connected', 'disconnected', 'disposed']);
+  });
+
+  it('an element put back by a microtask of the page keeps its disposers, whatever was removed before it', async () => {
+    const tag = freshTag();
+    const disposed: string[] = [];
+    defineView({
+      tag,
+      props: { name: '' },
+      state: ({ name }, host) => {
+        const own = name.peek();
+        host.addDisposer(() => disposed.push(own));
+        return {};
+      },
+      template: () => html`<i>x</i>`,
+    });
+    const [other, kept] = ['other', 'kept'].map((name) => {
+      const el = document.createElement(tag);
+      el.setAttribute('name', name);
+      mountElement(el, { parent: document.body });
+      return el;
+    }) as [HTMLElement, HTMLElement];
+
+    other.remove();
+    queueMicrotask(() => document.body.append(kept)); // before the teardown of `kept` is queued
+    kept.remove();
+    await settleTeardown();
+    await settleTeardown();
+    expect(disposed).toEqual(['other']);
   });
 
   it('an HMR swap after a move registers the new generation instead of running it immediately', async () => {
