@@ -271,6 +271,7 @@ It writes no file, gates nothing and is no source for a published number: those 
 pnpm bench:ab                                        # against where the branch left origin/main
 pnpm bench:ab --base HEAD~1 --metrics memory,transferred
 pnpm bench:ab --metrics update --operations select,update10th --rounds 24
+pnpm bench:ab --element-cost                         # one `defineView` element, see below
 pnpm bench:ab --self-test --metrics update           # proves the tool, see below
 ```
 
@@ -327,6 +328,29 @@ What it does not measure:
 - `startup` is the time of a frame, so the difference comes in steps of a frame and only many loads
   average it. The server is on the same machine.
 - One engine. Nothing here is known of Firefox or Safari.
+
+### One element
+
+`pnpm bench:ab --element-cost` compares the `define-view` variant of "Element cost" at the base commit with the
+one in the working tree, at 1,000 and 10,000 elements. It takes the page and the readings of that scenario, so
+`mount`, `remove` and `memory` mean what they mean there, but it has no other variant: it says nothing about Lit.
+`--base`, `--metrics`, `--rounds` and `--self-test` work as above. A round loads both builds anew and takes
+seven pairs of samples of 10,000 elements at each count for the times, and for memory one pair of page loads at
+each count. All three metrics take about two minutes.
+
+The widest half of the interval in an A/A run on an Apple M4 Max in use (2027-01-01, Chromium 159.0.8154.6):
+
+| Metric   | 1,000 elements | 10,000 elements |
+| -------- | -------------- | --------------- |
+| `mount`  | ±0.9%          | ±2.0%           |
+| `remove` | ±0.9%          | ±3.0%           |
+| `memory` | ±0.3%          | ±0.1%           |
+
+The self-test plants 0.4 µs per mounted and 0.1 µs per removed element, about a tenth of each, and an array of
+32 numbers that each element keeps, 4% of its memory. That run showed every one of them at both counts.
+
+Unlike for the nine operations, no garbage collection precedes a sample, as in the measured run. The removal
+can therefore pay for collecting what the mount before it left.
 
 ## Gates
 

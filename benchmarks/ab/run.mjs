@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 // benchmarks/ab/run.mjs — compares the benchmark implementation at a base commit (A) with the one in the
-// working tree (B), on the four metrics of `FAST_RULE`. What it measures and what not:
-// benchmarks/README.md, "A/B comparison".
+// working tree (B), on the four metrics of `FAST_RULE`, or what one `defineView` element costs, on the
+// three of `PASS_RULE`. What it measures and what not: benchmarks/README.md, "A/B comparison".
 //
 // Usage: node benchmarks/ab/run.mjs [--base <ref>] [--metrics <list>] [--operations <list>]
 //          [--rounds <n>]   (pnpm bench:ab)
-//        node benchmarks/ab/run.mjs --self-test [--metrics <list>] [--rounds <n>]
-//   --base        the commit of A (default: where the branch left origin/main)
-//   --metrics     a comma-separated list of update, memory, transferred, startup (default: all)
-//   --operations  the operations of `update`, by any part of their name: select,update10th (default: all)
-//   --rounds      how often both builds are loaded anew, for each metric (default: config.mjs). Four times as
-//                 many make an interval half as wide
-//   --self-test   compares the working tree with itself, which may show no difference, and then with a
-//                 regression planted in each metric (planted.mjs), which has to show as more
+//        node benchmarks/ab/run.mjs --element-cost [--base <ref>] [--metrics <list>] [--rounds <n>]
+//        node benchmarks/ab/run.mjs --self-test [--element-cost] [--metrics <list>] [--rounds <n>]
+//   --element-cost  compares the `define-view` variant of benchmarks/element-cost instead
+//   --base          the commit of A (default: where the branch left origin/main)
+//   --metrics       a comma-separated list of update, memory, transferred, startup, or with --element-cost
+//                   of mount, remove, memory (default: all)
+//   --operations    the operations of `update`, by any part of their name: select,update10th (default: all)
+//   --rounds        how often both builds are loaded anew, for each metric (default: config.mjs). Four times
+//                   as many make an interval half as wide
+//   --self-test     compares the working tree with itself, which may show no difference, and then with a
+//                   regression planted in each metric (planted.mjs), which has to show as more
 // It writes nothing, gates nothing and refuses to run in CI.
 // Exit: 0 measured, whatever the result; 1 the self-test failed; 2 bad usage or a failure.
 
@@ -22,13 +25,15 @@ import { runGuard, UsageError } from '../../scripts/statebloom-guards/lib.mjs';
 import { OPERATIONS } from '../harness/config.mjs';
 import { compare, perLine, verdictOf } from '../harness/paired.mjs';
 import { collectFacts, judge } from '../harness/preflight.mjs';
-import { AB_METRICS, LINES } from './config.mjs';
+import { AB_METRICS, ELEMENT_COST, ELEMENT_METRICS, LINES } from './config.mjs';
 import {
   bundle,
   bundleCommit,
   bundleWorkingTree,
   commitOf,
   launch,
+  measureElementMemory,
+  measureElementTimes,
   measureMemory,
   measureStartup,
   measureUpdate,
@@ -36,7 +41,7 @@ import {
   serve,
   transferredBytes,
 } from './driver.mjs';
-import { plant, PLANTED } from './planted.mjs';
+import { plant, PLANTED, PLANTED_ELEMENT, plantInElement } from './planted.mjs';
 
 const NAME = 'bench:ab';
 const say = (message = '') => console.log(message);
@@ -59,6 +64,7 @@ export function parseCommand(argv) {
       args: argv,
       options: {
         base: { type: 'string' },
+        'element-cost': { type: 'boolean', default: false },
         metrics: { type: 'string' },
         operations: { type: 'string' },
         rounds: { type: 'string' },
@@ -68,8 +74,10 @@ export function parseCommand(argv) {
   } catch (error) {
     throw new UsageError(error.message);
   }
-  const metrics = values.metrics?.split(',') ?? AB_METRICS;
-  const unknown = metrics.filter((metric) => !AB_METRICS.includes(metric));
+  const elementCost = values['element-cost'];
+  const known = elementCost ? ELEMENT_METRICS : AB_METRICS;
+  const metrics = values.metrics?.split(',') ?? known;
+  const unknown = metrics.filter((metric) => !known.includes(metric));
   if (unknown.length > 0) throw new UsageError(`unknown metric: ${unknown.join(', ')}`);
   const rounds = values.rounds === undefined ? undefined : Number(values.rounds);
   if (rounds !== undefined && !(Number.isInteger(rounds) && rounds >= 2)) {
@@ -83,12 +91,14 @@ export function parseCommand(argv) {
     throw new UsageError('--operations needs the metric update');
   }
   const operations = operationsOf(values.operations);
-  return { base: values.base, metrics, operations, rounds, selfTest };
+  return { base: values.base, elementCost, metrics, operations, rounds, selfTest };
 }
 
 const percent = (fraction) => `${fraction >= 0 ? '+' : ''}${(fraction * 100).toFixed(2)}%`;
 const UNITS = {
+  B: (value) => `${value.toFixed(0)} B`,
   ms: (value) => `${value.toFixed(3)} ms`,
+  µs: (value) => `${(value * 1000).toFixed(3)} µs`,
   KiB: (value) => `${(value / 1024).toFixed(1)} KiB`,
 };
 
@@ -102,8 +112,45 @@ function print(lines, unit) {
   }
 }
 
+/** Serves A and B, two bundles, and calls `take` with a browser and their addresses. */
+async function withBrowser(bundles, take) {
+  const served = await serve(bundles);
+  const browser = await launch();
+  try {
+    await take(browser, served.urls);
+  } finally {
+    await browser.close();
+    await served.close();
+  }
+}
+
+/** What `measureBenchmark` does, for the cost of one element. */
+async function measureElement(bundles, { metrics, rounds }) {
+  const seed = Date.now() >>> 0;
+  const confidence = perLine(metrics.length * ELEMENT_COST.counts.length);
+  const results = [];
+  const report = (title, taken, unit) => {
+    const lines = compare({ rounds: taken, confidence });
+    say(title);
+    print(lines, unit);
+    results.push(...lines);
+  };
+  await withBrowser(bundles, async (browser, urls) => {
+    if (metrics.includes('mount') || metrics.includes('remove')) {
+      const taken = await measureElementTimes(browser, urls, { seed, rounds });
+      if (metrics.includes('mount')) report('mount: per element', taken.mount, 'µs');
+      if (metrics.includes('remove')) report('remove: per element', taken.remove, 'µs');
+    }
+    if (metrics.includes('memory')) {
+      const taken = await measureElementMemory(browser, urls, { seed, rounds });
+      report('memory: kept per element', taken, 'B');
+    }
+  });
+  return results;
+}
+
 /** Measures A and B, two bundles, on `metrics`, prints the result and returns its lines. */
-async function measure([a, b], { metrics, operations, rounds }) {
+async function measureBenchmark([a, b], { metrics, operations, rounds }) {
   const seed = Date.now() >>> 0;
   const timed = metrics.filter((metric) => metric !== 'transferred');
   const count = timed.reduce(
@@ -127,11 +174,9 @@ async function measure([a, b], { metrics, operations, rounds }) {
     results.push({ name: 'transferred', estimate, low: estimate, high: estimate, margin: 0 });
   }
   if (timed.length === 0) return results;
-  const served = await serve([a, b]);
-  const browser = await launch();
-  try {
+  await withBrowser([a, b], async (browser, urls) => {
     if (metrics.includes('update')) {
-      const taken = await measureUpdate(browser, served.urls, { seed, operations, rounds });
+      const taken = await measureUpdate(browser, urls, { seed, operations, rounds });
       const headline = 'update';
       report(
         'update: script, style and layout',
@@ -142,33 +187,39 @@ async function measure([a, b], { metrics, operations, rounds }) {
       print(compare({ rounds: taken.script, headline, confidence }), 'ms');
     }
     if (metrics.includes('memory')) {
-      const taken = await measureMemory(browser, served.urls, { seed, rounds });
+      const taken = await measureMemory(browser, urls, { seed, rounds });
       report('memory', compare({ rounds: taken, headline: 'memory', confidence }), 'KiB');
     }
     if (metrics.includes('startup')) {
-      const taken = await measureStartup(browser, served.urls, { seed, rounds });
+      const taken = await measureStartup(browser, urls, { seed, rounds });
       report('startup: first paint', compare({ rounds: taken, confidence }), 'ms');
     }
-  } finally {
-    await browser.close();
-    await served.close();
-  }
+  });
   return results;
 }
 
-async function selfTest({ metrics, operations, rounds }) {
+/** The two pages that can be compared: a directory of benchmarks/, and how it is measured and spoiled. */
+const BENCHMARK = { name: 'statebloom', measure: measureBenchmark, planted: PLANTED, plant };
+const ELEMENT = {
+  name: 'element-cost',
+  measure: measureElement,
+  planted: PLANTED_ELEMENT,
+  plant: plantInElement,
+};
+
+async function selfTest(page, command) {
   const failures = [];
-  const plain = await bundleWorkingTree();
+  const plain = await bundleWorkingTree(page.name);
   say('A/A: the working tree against itself');
-  const same = await measure([plain, plain], { metrics, operations, rounds });
+  const same = await page.measure([plain, plain], command);
   for (const line of same) {
     if (line.low > 0 || line.high < 0) failures.push(`A/A shows a difference in ${line.name}`);
   }
-  for (const metric of metrics) {
-    const { what, shows } = PLANTED[metric];
+  for (const metric of command.metrics) {
+    const { what, shows } = page.planted[metric];
     say(`\nplanted in ${metric}: ${what}`);
-    const planted = await bundle(undefined, [plant(metric)]);
-    const lines = await measure([plain, planted], { metrics: [metric], operations, rounds });
+    const planted = await bundle(page.name, { plugins: [page.plant(metric)] });
+    const lines = await page.measure([plain, planted], { ...command, metrics: [metric] });
     for (const name of shows) {
       if (!(lines.find((line) => line.name === name)?.low > 0)) {
         failures.push(`the planted regression does not show in ${name}`);
@@ -189,10 +240,14 @@ async function main(argv) {
   // The pairs cancel most of what disturbs a run, so this one is not refused, as a measured run is.
   const notes = facts.platform === 'darwin' ? judge({ ...facts, uncommitted: false }) : [];
   for (const note of notes) say(`note, the interval may be wider: ${note}`);
-  if (command.selfTest) return selfTest(command);
+  const page = command.elementCost ? ELEMENT : BENCHMARK;
+  if (command.selfTest) return selfTest(page, command);
   const base = commitOf(command.base ?? mergeBase());
   say(`A: ${base.slice(0, 7)}, B: the working tree. More is slower or larger.`);
-  await measure([await bundleCommit(base), await bundleWorkingTree()], command);
+  await page.measure(
+    [await bundleCommit(page.name, base), await bundleWorkingTree(page.name)],
+    command
+  );
   return 0;
 }
 

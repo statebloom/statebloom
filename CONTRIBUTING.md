@@ -432,7 +432,8 @@ give that `seed` and `path` to the options of the `fc.assert` of the random sequ
 - CI runs `pnpm bench:element-cost --smoke` too: it renders one list in five ways and checks the text
   of every item.
 - `pnpm bench:ab` compares your working tree with the commit your branch started from, in update time, memory,
-  size and first paint, and says how small a difference it can see. It takes a few minutes, tolerates a machine in
+  size and first paint, and says how small a difference it can see. With `--element-cost` it compares what one
+  `defineView` element costs to mount, remove and keep. It takes a few minutes, tolerates a machine in
   use and gates nothing. Say what it showed when a change is meant to be faster.
 - CI never measures time. `pnpm bench`, `pnpm bench:interactions` and
   `pnpm bench:element-cost --measure` do, on a quiet Mac. Do not run them on a machine in use.

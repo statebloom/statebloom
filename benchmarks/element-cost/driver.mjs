@@ -52,7 +52,7 @@ async function heapBytes(page, devtools) {
 }
 
 /** Heap per element that a mounted list of `count` items keeps. */
-async function memoryPerElement(page, devtools, count) {
+export async function memoryPerElement(page, devtools, count) {
   // Makes what the first mounts of a page make once: code, templates, caches and pools.
   await page.evaluate(
     (items) => globalThis.elementCost.sample({ count: items, cycles: 2, updateMs: 0 }),

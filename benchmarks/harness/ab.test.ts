@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ELEMENT_COST } from '../ab/config.mjs';
 import { transferredBytes } from '../ab/driver.mjs';
 import { operationsOf, parseCommand } from '../ab/run.mjs';
 import { OPERATIONS, REPO_ROOT } from './config.mjs';
@@ -51,6 +52,28 @@ describe('the interval', () => {
     }
     expect(missed / runs).toBeGreaterThan(0.03);
     expect(missed / runs).toBeLessThan(0.07);
+  });
+});
+
+describe('the rounds of --element-cost', () => {
+  it('show a difference of a twentieth nearly always, at twice the noise of an A/A run', () => {
+    const random = generator(11);
+    const noise = () => Array.from({ length: 12 }, random).reduce((a, b) => a + b, -6);
+    const { rounds, pairs, counts } = ELEMENT_COST;
+    const runs = 500;
+    let found = 0;
+    for (let run = 0; run < runs; run += 1) {
+      // A page load differs from the next by 1.5%, and a sample from the next by 3%.
+      const taken = Array.from({ length: rounds }, () => {
+        const [a, b] = [100 + 1.5 * noise(), 105 + 1.5 * noise()];
+        return {
+          remove: Array.from({ length: pairs }, (): Pair => [a + 3 * noise(), b + 3 * noise()]),
+        };
+      });
+      const [line] = compare({ rounds: taken, confidence: perLine(3 * counts.length) });
+      if (verdictOf(line) === 'more') found += 1;
+    }
+    expect(found / runs).toBeGreaterThan(0.95);
   });
 });
 
@@ -111,10 +134,17 @@ describe('the command', () => {
     [['--operations', 'select,'], 'no operation has ""'],
     [['--metrics', 'paint'], 'unknown metric: paint'],
     [['--metrics', 'memory', '--operations', 'select'], 'needs the metric update'],
+    [['--element-cost', '--metrics', 'startup'], 'unknown metric: startup'],
+    [['--metrics', 'remove'], 'unknown metric: remove'],
+    [['--element-cost', '--operations', 'select'], 'needs the metric update'],
     [['--rounds', '1'], 'whole number from 2'],
     [['--self-test', '--base', 'main'], 'neither --base nor'],
   ])('refuses %j', (argv, message) => {
     expect(() => parseCommand(argv)).toThrow(message);
+  });
+
+  it('compares on the judged metrics of the element cost with --element-cost', () => {
+    expect(parseCommand(['--element-cost']).metrics).toEqual(['mount', 'remove', 'memory']);
   });
 
   it('does not measure in CI', () => {
