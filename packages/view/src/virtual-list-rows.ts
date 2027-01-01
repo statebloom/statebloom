@@ -6,6 +6,7 @@ import { type ChildPart, Directive, directive } from 'lit-html/directive.js';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { TOO_MANY_CELLS } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
+import { prefersReducedMotion } from './environment.js';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 // The package's own batching `render()` wrapper, not lit-html's raw export, so each row's per-row
 // render effect gets the same auto-batched `@event=` handlers every consumer does.
@@ -17,17 +18,13 @@ import { releaseCell, reserveEdge } from './virtual-list-cells.js';
 import { followColumns, rowColumns } from './virtual-list-columns.js';
 import { cancelEdit, commitEdit, endEdit, leaveEditor } from './virtual-list-editing.js';
 import {
-  findRanks,
   isSelectionEmpty,
   selectionHas,
+  shownStep,
   type WindowIdentity,
+  windowIdentity,
 } from './virtual-list-identity.js';
-import {
-  computeRenderRange,
-  offsetAt,
-  type RowModel,
-  type VisibleRange,
-} from './virtual-list-layout.js';
+import { computeRenderRange, offsetAt, type VisibleRange } from './virtual-list-layout.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import { CELL_STYLE, layoutGridRow } from './virtual-list-scaffold.js';
 import { columnOf } from './virtual-list-shown.js';
@@ -211,8 +208,10 @@ function sizeHost<Row>(s: VirtualListState<Row>, host: HTMLElement, rank: number
 const placeOf = <Row>(s: VirtualListState<Row>, rank: number): string =>
   `translateY(${s.layout.offsetOf(rank) - s.scroll.shift}px)`;
 
-/** Give every host the size and place the present layout has for its row. */
+/** Give every host the size and place the present layout has for its row. A running slide would end at the
+ * old place, so it ends now. */
 export function placeHosts<Row>(s: VirtualListState<Row>): void {
+  finishReorderAnimations(s);
   placeHeader(s);
   for (const { host, pos } of s.pool) {
     const rank = pos.peek();
@@ -531,13 +530,11 @@ function bindRows<Row>(s: VirtualListState<Row>, range: VisibleRange): void {
     range = renderRange(s);
   }
   const { start, end } = range;
+  // A host takes another rank, where a running slide would not let it be drawn.
+  if (s.bound?.start !== start || s.bound.end !== end) finishReorderAnimations(s);
   s.bound = { end, rows: s.rows, start };
   const grows = s.pool.length < end - start;
-  if (grows) {
-    // A spare host takes another row, so a running slide could land on it.
-    finishReorderAnimations(s);
-    growPool(s, end - start, range);
-  }
+  if (grows) growPool(s, end - start, range);
   const size = s.pool.length;
   const bound = new Array<boolean>(size).fill(false);
   const moved = new Array<boolean>(size).fill(false);
@@ -593,9 +590,33 @@ export function finishReorderAnimations<Row>(s: VirtualListState<Row>): void {
 }
 
 /**
- * After `renderWindow` committed a re-rank, slide each moved row's host from the slot its row held in
- * `prev` to the slot it holds now: a FLIP on the live hosts with the Web Animations API. Only rows that
- * have a host are looked up. `prevLayout` and `prevShift` say where a rank of `prev` was drawn.
+ * The grids whose `sort` changed and whose rows have not come since. The next ones answer the sort and jump
+ * to their places. By container, since `GridView` can create the table again before they come.
+ */
+export const awaitsSortedRows = new WeakSet<HTMLElement>();
+
+/** What a list shows and where it draws it, as it was before a delta. */
+export type Shown<Row> = Pick<
+  VirtualListState<Row>,
+  'bound' | 'count' | 'layout' | 'windowStart'
+> & {
+  readonly shift: number;
+};
+
+/** The ids of the rows that `shown` has hosts for. */
+function shownIdentity<Row>(
+  { bound, count, windowStart }: Pick<Shown<Row>, 'bound' | 'count' | 'windowStart'>,
+  rowId: (row: Row) => string
+): WindowIdentity {
+  const { end, rows, start } = bound ?? { end: windowStart, rows: [], start: windowStart };
+  return windowIdentity(rows.slice(start - windowStart, end - windowStart), start, count, rowId);
+}
+
+/**
+ * After `renderWindow` committed a delta that is a re-rank of the rows on the screen (see
+ * {@link shownStep}), slide each moved row's host from where its row was drawn in `before` to its place
+ * now: a FLIP on the live hosts with the Web Animations API. A row that was not shown before has no place to
+ * come from and is there at once. Slides that still run end when their hosts show other rows.
  *
  * Not `document.startViewTransition`: while a view transition runs, its `::view-transition`
  * overlay takes every click on the page, and named rows are not hit-testable while they take part
@@ -605,29 +626,24 @@ export function finishReorderAnimations<Row>(s: VirtualListState<Row>): void {
  */
 export function slideReorderedRows<Row>(
   s: VirtualListState<Row>,
-  prev: WindowIdentity,
-  prevLayout: RowModel,
-  prevShift: number,
+  before: Shown<Row>,
   rowId: (row: Row) => string
 ): void {
+  const step = shownStep(shownIdentity(before, rowId), shownIdentity(s, rowId));
+  if (step.kind === 'kept') return;
+  finishReorderAnimations(s);
+  if (step.kind === 'replaced' || prefersReducedMotion()) return;
   if (typeof s.layer.animate !== 'function') return;
-  const shown = s.pool.map(({ data, host, pos }) => {
-    const row = data.peek();
-    return { host, id: row ? rowId(row) : undefined, to: pos.peek() };
-  });
-  const prevRank = findRanks(
-    prev,
-    shown.map(({ id }) => id)
-  );
-  for (const { host, id, to } of shown) {
-    const from = id === undefined ? undefined : prevRank.get(id);
-    if (from === undefined || from === to) continue;
+  for (const { host, pos } of s.pool) {
+    const to = pos.peek();
+    const from = step.from.get(to);
+    if (from === undefined) continue;
+    // By place and not by rank: rows that grow also move a row that kept its rank.
+    const top = before.layout.offsetOf(from);
+    if (top === s.layout.offsetOf(to)) continue;
     s.reorderAnimations.push(
       host.animate(
-        [
-          { transform: `translateY(${prevLayout.offsetOf(from) - prevShift}px)` },
-          { transform: placeOf(s, to) },
-        ],
+        [{ transform: `translateY(${top - before.shift}px)` }, { transform: placeOf(s, to) }],
         SLIDE_TIMING
       )
     );

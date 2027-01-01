@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2027-01-01
-- Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, and what
-  stays of any animation under `prefers-reduced-motion: reduce`.
+- Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, what
+  stays of any animation under `prefers-reduced-motion: reduce`, and when the rows of a list or table slide.
 - Related: [ADR-0041](0041-component-contract.md) §6 (`open` and `beforeClose` of `sb-dialog`),
   [ADR-0011](0011-baseline-support-floor.md) (browser support) and
   [ADR-0046](0046-design-tokens.md) (the motion tokens).
@@ -65,6 +65,16 @@ one shows. What fades out is `inert` and has no say in anything.
 The element plays neither its enter nor its exit when it has `beforeClose`. That hook still holds the dialog open
 until it settles, which is right for an exit that has to be seen, and costs the page its input for that time.
 The drawer uses it: its fade under reduced motion takes the `fast` token for that reason.
+
+### 5. Rows slide when the data moves them, and jump when the user sorts them
+
+When data changes the order of the rows on the screen, each slides to its new place with the `base` token, so that
+a reader can follow a row that moved by itself. A sort jumps: the user asked for the order, the arrow in the header
+shows it, and a table is sorted often. Apple's guidelines ask for no added motion in
+[interactions that occur frequently](https://developer.apple.com/design/human-interface-guidelines/motion).
+
+The next rows that a grid receives after its `sort` changed count as the sorted ones, also when a server sends them
+later. A data change that arrives in between is taken for them. There is no option for either.
 
 ## Consequences
 

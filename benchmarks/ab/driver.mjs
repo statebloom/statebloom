@@ -102,10 +102,10 @@ export async function bundle(name, { root = REPO_ROOT, plugins = [] } = {}) {
 /** The page `name` as it is at commit `sha`. */
 export const bundleCommit = (name, sha) => bundle(name, { root: checkoutOf(sha) });
 
-/** The page `name` as it is in the working tree. */
-export function bundleWorkingTree(name) {
+/** The page `name` as it is in the working tree, built with the Vite `plugins`. */
+export function bundleWorkingTree(name, plugins = []) {
   buildPackages(REPO_ROOT);
-  return bundle(name);
+  return bundle(name, { plugins });
 }
 
 /** @param {Buffer} body */

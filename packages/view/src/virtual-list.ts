@@ -19,7 +19,6 @@
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { VIRTUAL_LIST_ROW_IDENTITY } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
-import { prefersReducedMotion } from './environment.js';
 import { signal } from './signals.js';
 import { applyDeltaToWindow } from './window-state.js';
 import {
@@ -51,13 +50,13 @@ import {
 import {
   EMPTY_SELECTION,
   findRanks,
-  isReordered,
   type WindowIdentity,
   windowIdentity,
 } from './virtual-list-identity.js';
 import { constantRows, placeAt } from './virtual-list-layout.js';
 import { closePreview, endPreviewPress, followPreview } from './virtual-list-keymap.js';
 import {
+  awaitsSortedRows,
   cellCountReport,
   finishReorderAnimations,
   followViewport,
@@ -210,10 +209,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       scaffold.spacer,
       () => s.headerHeight,
       () => !s.headerSticks,
-      () => {
-        finishReorderAnimations(s); // a slide moves between places of the old shift
-        placeHosts(s);
-      }
+      () => placeHosts(s)
     ),
     restoresScroll: restore?.place ?? null,
     overscan: options.overscan ?? 8,
@@ -393,10 +389,10 @@ function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>):
   // `applyDeltaToWindow` always returns a fresh `rows` array and never mutates the one it is given,
   // so holding the reference is a snapshot. Non-opted-in callers pay nothing.
   const prev = rowId && windowIdentity(s.rows, s.windowStart, s.count, rowId);
-  const prevStart = s.windowStart;
-  const prevCount = s.count;
-  const prevLayout = s.layout;
-  const prevShift = s.scroll.shift;
+  const { bound, count: prevCount, layout, windowStart: prevStart } = s;
+  const { shift } = s.scroll;
+  // The first rows of a list slide nowhere, and `GridView` gives a new one those it had before.
+  const sorted = bound !== null && delta.kind !== 'count' && awaitsSortedRows.delete(s.container);
   // Shared window arithmetic: the same reducer `coalesce.ts` uses to fold a burst of deltas after a
   // reset, so the two cannot drift apart. Do not inline a second copy of this logic here.
   const { count, rows, start } = (s.received = applyDeltaToWindow(s.received, delta));
@@ -413,10 +409,6 @@ function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>):
     next !== undefined &&
     delta.kind !== 'count' &&
     (delta.kind !== 'patch' || patchMovesRows(prev, next, delta.changes));
-  const reranked = movesRows && delta.kind === 'patch' && isReordered(prev, next);
-  // A slide is keyed to its host's layout slot: a newer re-rank replaces it, and once the window
-  // moves that slot shows another rank. Any other delta leaves running slides alone.
-  if (reranked || s.windowStart !== prevStart) finishReorderAnimations(s);
   // Re-key cursor/anchor/editor and carry the selection before rendering, so the row effects paint
   // the remapped `aria-selected`/cursor state, then fire the `onSelectionChange` seam once if the
   // selection or what it reports changed.
@@ -441,9 +433,15 @@ function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>):
   } else if (!rowId && clipSelection(s)) emitSelection(s);
   // Also closes the editor if its row is no longer rendered (see virtual-list-rows.ts `renderRows`).
   renderWindow(s);
-  // The re-rank is already committed; the slide only animates it, so input is never held back.
-  if (reranked && rowId && !prefersReducedMotion()) {
-    slideReorderedRows(s, prev, prevLayout, prevShift, rowId);
+  // The delta is already committed; the slide only animates it, so input is never held back. Another window
+  // is a scroll: its hosts show other ranks, which slides would carry away.
+  if (sorted || s.windowStart !== prevStart) finishReorderAnimations(s);
+  else if (movesRows && rowId) {
+    slideReorderedRows(
+      s,
+      { bound, count: prevCount, layout, shift, windowStart: prevStart },
+      rowId
+    );
   }
   followPreview(s);
   s.selectionColumn?.sync();

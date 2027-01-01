@@ -81,31 +81,40 @@ export function findRanks(
 }
 
 /**
- * Whether `next` holds the rows of `prev`, and no others, in another order: a re-rank, as opposed to an
- * insert, a removal or an edit. Both windows start at the same rank, as those around a patch do. An id
- * is held only until the other window has shown it too, so a row that moved far past its neighbours
- * costs no more than one that swapped with the next.
+ * What a step did to the rows on the screen. `kept` = every row is at the rank it was shown at;
+ * `reranked` = the rows are in another order, and `from` has the rank each was shown at, by the rank it is
+ * shown at now; `replaced` = rows came or went (an insert, a removal, a filter, another page).
  */
-export function isReordered(prev: WindowIdentity, next: WindowIdentity): boolean {
-  if (prev.length !== next.length) return false;
+export type ShownStep =
+  | { readonly kind: 'kept' }
+  | { readonly from: ReadonlyMap<number, number>; readonly kind: 'reranked' }
+  | { readonly kind: 'replaced' };
+
+/**
+ * Compare the rows a list showed with those it shows now. Each side is the rendered part of a window, so
+ * this costs O(shown rows), whatever the length of the list.
+ *
+ * A re-rank can bring a row into view and push another out, which looks like an insert from here. The result
+ * size tells them apart, and most of the rows have to be the same ones: among strangers, the movement of a
+ * few says nothing.
+ */
+export function shownStep(before: WindowIdentity, after: WindowIdentity): ShownStep {
+  const from = new Map<number, number>();
   let moved = false;
-  /** How many more times `prev` has shown an id than `next`. */
-  const unpaired = new Map<string, number>();
-  const add = (id: string | undefined, by: 1 | -1): void => {
-    if (id === undefined) return;
-    const surplus = (unpaired.get(id) ?? 0) + by;
-    if (surplus) unpaired.set(id, surplus);
-    else unpaired.delete(id);
-  };
-  for (let rank = prev.start; rank < prev.start + prev.length; rank++) {
-    const was = prev.idByRank.get(rank);
-    const now = next.idByRank.get(rank);
-    if (was === now) continue;
-    moved = true;
-    add(was, 1);
-    add(now, -1);
+  let shown = 0;
+  for (let rank = after.start; rank < after.start + after.length; rank++) {
+    const id = after.idByRank.get(rank);
+    if (id === undefined) continue;
+    shown += 1;
+    const was = before.rankById.get(id);
+    if (was === undefined) continue;
+    from.set(rank, was);
+    moved ||= was !== rank;
   }
-  return moved && unpaired.size === 0;
+  if (!moved) return { kind: from.size === shown ? 'kept' : 'replaced' };
+  const most = Math.max(shown, before.rankById.size);
+  const reranked = from.size === most || (before.count === after.count && from.size * 2 > most);
+  return reranked ? { from, kind: 'reranked' } : { kind: 'replaced' };
 }
 
 /** Current (pre-delta) roving cursor and range anchor fed into the identity remap. */

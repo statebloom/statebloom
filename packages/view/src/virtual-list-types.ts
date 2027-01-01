@@ -268,10 +268,12 @@ export interface VirtualListOptions<Row> {
   /**
    * Stable row identity (e.g. a task id), opt-in. Governs three
    * identity-aware behaviors, all no-ops when omitted:
-   *  1. Re-rank slide: a `patch` that reorders existing rows (same ids, new positions, e.g. an
+   *  1. Re-rank slide: a delta that puts the rows on the screen in another order (e.g. an
    *     urgency-driven re-rank) commits at once, then each moved row host slides from its old slot
    *     to its new one with a Web Animations transform (gated on `Element.animate` + `prefers-
-   *     reduced-motion`). The hosts stay live and hit-testable throughout, so a click on a row
+   *     reduced-motion`). Nothing slides when rows came or went (an insert, a removal, a filter), when
+   *     the window starts at another rank, or when most of the rows on the screen are other ones. The
+   *     hosts stay live and hit-testable throughout, so a click on a row
    *     that is still moving activates that row (a View Transition would take every click until
    *     it ended).
    *  2. Selection identity: the multi-selection is keyed by row id, and the roving

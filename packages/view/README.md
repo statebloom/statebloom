@@ -1090,6 +1090,9 @@ cursor, selection and scroll position. Focus in a cell returns to the same contr
 row and column, or to the grid when it is gone. Taking a required option away removes the grid with its
 cursor and scroll position.
 
+When new data puts the rows in view in another order, they slide to their places (200 ms). The first rows after
+a change of `sort` jump, and so does every row with `prefers-reduced-motion: reduce`.
+
 A cell returns a string, a number, a DOM node or a lit template. Return the same node for the same row
 each time, or its state is lost when the cell renders again.
 
