@@ -45,12 +45,12 @@ export default defineConfig({
       },
     },
     {
-      // The count gate's page probe, and the functions it evaluates in the page.
+      // The page probes of the count gate and the A/B comparison, and the functions they evaluate in the page.
       env: {
         browser: true,
         node: true,
       },
-      files: ['benchmarks/gate/**/*.{js,mjs}'],
+      files: ['benchmarks/{ab,gate}/**/*.{js,mjs}'],
     },
     {
       // Classic scripts the gallery page loads as they are, outside its TypeScript build; the second is

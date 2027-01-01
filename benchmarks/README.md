@@ -261,6 +261,73 @@ That run **failed** the rule on `remove`: `define-view` takes 2.04 and 2.34 time
 (#1091). `mount` (0.97 and 0.83 times) and `memory` (1.35 and 1.24 times) pass. The target beyond the
 rule is to be at or below Lit: memory is #1092, and `update` at 10,000 items is #1093.
 
+## A/B comparison
+
+`pnpm bench:ab` answers one question during development: does this change make `benchmarks/statebloom` faster,
+slower, larger or smaller? It compares a base commit (A) with the working tree (B) on the four metrics above.
+It writes no file, gates nothing and is no source for a published number: those come from `pnpm bench`.
+
+```
+pnpm bench:ab                                        # against where the branch left origin/main
+pnpm bench:ab --base HEAD~1 --metrics memory,transferred
+pnpm bench:ab --metrics update --operations select,update10th --rounds 24
+pnpm bench:ab --self-test --metrics update           # proves the tool, see below
+```
+
+Both builds run in turn in one Chromium without a window, in a random order within each pair, so that what
+slows the machine down for a while meets both. Another program may run beside it: the interval gets
+wider, and the run prints what it noticed. It refuses to run in CI. Run one at a time. The base commit is
+checked out, installed and built once under `benchmarks/.work/build/`.
+
+| Metric        | What is compared                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update`      | Each of the nine operations from the click until style and layout are done, and their geometric mean. Script is also shown alone.            |
+| `memory`      | Upstream's reading (`measureUserAgentSpecificMemory()`) in its three states, each after three garbage collections, and their geometric mean. |
+| `transferred` | The page and its scripts compressed with brotli, as upstream's server sends them. Exact, without an interval.                                |
+| `startup`     | From the navigation to the first paint, each time with an empty cache.                                                                       |
+
+**How to read it.** Each line has the two medians, the difference of B in percent of A, and the interval that
+holds the true difference. `more` and `less` mean that the interval leaves out zero. `no difference shown`
+does not mean that there is none: it means none larger than the interval. The chance that any line of a run shows a
+difference that is not there is 5% in all, so a run of fewer metrics or operations has narrower intervals.
+The lines for script alone are extra, and not counted in that.
+
+Samples from one page load are alike, since they share its compiled code. So a run loads both builds anew
+in each round, takes the median difference of the round's pairs, and draws the interval (Student's t) from the
+rounds. More clicks in one page would not narrow it; `--rounds` does, and four times the rounds halve it.
+
+**What it can tell.** The widest half of the interval in an A/A run, the working tree against itself, with
+the default rounds on an Apple M4 Max in use (2027-01-01, Chromium 159.0.8154.6):
+
+| Lines                                          | Resolution            |
+| ---------------------------------------------- | --------------------- |
+| `update`, the mean of the nine                 | ±1.3%                 |
+| creating, replacing and appending rows, update | ±1.7%                 |
+| swap, remove                                   | ±2.5%                 |
+| select, clear                                  | ±6%                   |
+| `memory`, the mean of the three                | ±0.8%                 |
+| after load / with 1,000 rows / after clearing  | ±2.3% / ±0.6% / ±0.7% |
+| `startup`                                      | ±2.2%                 |
+
+`--self-test` makes that A/A run, which has to show nothing, and then plants a regression in each metric
+(`ab/planted.mjs`): 0.1 ms in the template, 5,000 objects that stay, a short string, and 30 ms before the
+element is defined. Each has to show. An A/A run shows a difference by chance in one of twenty, so
+repeat a self-test that fails on it alone.
+
+What it does not measure:
+
+- **Painting and compositing** are not in `update`, and neither is the time until the next frame. Upstream's
+  durations have both.
+- The stylesheet all implementations of upstream share is empty here. Style and layout are therefore
+  cheaper than in `pnpm bench`, and the row that `select` highlights changes its class and not its look.
+- There is no CPU throttling. Upstream slows five of the operations down by a factor of 2 or 4.
+- The click comes from the page's script and not from the browser's input. Every operation is checked once per run to
+  change nothing after the click has returned, so no work is missed.
+- A garbage collection precedes every sample. One that the operation itself brings about counts.
+- `startup` is the time of a frame, so the difference comes in steps of a frame and only many loads
+  average it. The server is on the same machine.
+- One engine. Nothing here is known of Firefox or Safari.
+
 ## Gates
 
 **Counts, on every pull request.** `pnpm check:bench-counts` runs the nine operations in
