@@ -158,44 +158,6 @@ function flattenRoutes<TDepKey extends string>(
   return branches;
 }
 
-/**
- * Every distinct, navigable full path pattern in a route tree (e.g. `/workspaces/:workspaceSlug`),
- * preserving `:param`/`*` segments as literal tokens rather than matching them against a URL. This
- * is the single source of truth for "list every route" consumers (e.g. a route-crawl manifest
- * generator) — it reuses the exact same parent-path + `joinPaths` composition `flattenRoutes` uses
- * for matching, so the crawl list can never drift from how the router itself resolves paths.
- *
- * Wildcard catch-all segments (`path: '*'`, used for not-found routes) are excluded — they aren't
- * a real page a user navigates to. A trailing slash produced by an index/`path: ''` child that
- * resolves to the same URL as its parent (e.g. a `path: ''` dashboard child under
- * `/workspaces/:workspaceSlug`) is stripped before dedup, so such children collapse into their
- * parent's single entry instead of appearing as a spurious near-duplicate.
- */
-export function listRoutePaths(routes: readonly RouteObject[]): string[] {
-  const seen = new Set<string>();
-  const paths: string[] = [];
-
-  function walk(nodes: readonly RouteObject[], parentPath: string): void {
-    for (const route of nodes) {
-      const relativePath = route.path ?? '';
-      if (relativePath !== '*') {
-        const joined = joinPaths([parentPath, relativePath]);
-        const full = joined.length > 1 ? joined.replace(/\/+$/, '') : joined;
-        if (!seen.has(full)) {
-          seen.add(full);
-          paths.push(full);
-        }
-        if (route.children && route.children.length > 0) {
-          walk(route.children, full);
-        }
-      }
-    }
-  }
-
-  walk(routes, '');
-  return paths;
-}
-
 function rankBranches<TDepKey extends string>(
   branches: RouteBranch<TDepKey>[]
 ): RouteBranch<TDepKey>[] {

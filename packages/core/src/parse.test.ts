@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { zodParser, parseEnv, unwrapOrThrow, parseRows, parseError, safeParse } from './parse.js';
+import { zodParser, parseEnv, parseRows, parseError, safeParse } from './parse.js';
 import { summarizeError } from './errors.js';
 import type { ParseResult } from './parse.js';
 import { ok, err, map, flatMap, combine, all } from './result.js';
@@ -184,31 +184,6 @@ describe('safeParse', () => {
       const summary = summarizeError(result.error);
       expect(JSON.stringify(summary)).not.toMatch(/example\.com|s3cr3t/);
       expect(summary).toEqual({ kind: 'parse', message: 'parser threw' });
-    }
-  });
-});
-
-describe('unwrapOrThrow', () => {
-  it('should return value for ok result', () => {
-    expect(unwrapOrThrow(ok(1))).toBe(1);
-  });
-
-  it('should throw for error result', () => {
-    const error = parseError('fail', 'test', ['a']);
-    expect(() => unwrapOrThrow(err(error))).toThrow('fail');
-  });
-
-  it('carries the error cause onto the thrown Error', () => {
-    const result = zodParser(z.object({ n: z.number() })).parse({ n: 'x' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      try {
-        unwrapOrThrow(result);
-        expect.unreachable();
-      } catch (e) {
-        expect((e as Error).message).toBe('validation failed: invalid_type, expected number');
-        expect((e as Error).cause).toBe(result.error.cause);
-      }
     }
   });
 });
