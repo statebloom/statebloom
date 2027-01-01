@@ -58,7 +58,7 @@ before or after your promise rejects, the item slides back and is tinted. Under 
 still tinted. The tint is `--sb-danger-soft` with a line of `--sb-danger-strong`, which forced colors keep.
 
 **Say why.** The element shows which item went back, and your page says why, for example with a
-[toast](/components/toaster/) that offers to try again. Put `<sb-toaster></sb-toaster>` in the page:
+[toast](/components/toast/) that offers to try again. Put `<sb-toaster></sb-toaster>` in the page:
 
 ```ts
 import { defineToaster, toast } from '@statebloom/view/overlays';
