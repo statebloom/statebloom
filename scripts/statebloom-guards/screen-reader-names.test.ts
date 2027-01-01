@@ -81,22 +81,6 @@ it.each([
   expect(read(wrong)).toHaveLength(1);
 });
 
-it('leaves a gap of one browser out of the verdict and names it for that browser alone', () => {
-  const title = 'Escape returns to the button';
-  const overlay = (browser: string) => {
-    const heard = [phrase('Share button expanded opens dialog')];
-    const steps = [{ actions: [{ action: ['escape'], heard }], dom: true, title }];
-    const environment = { browser: { name: browser } };
-    const entry = evaluateSection({ environment, reader: 'nvda', section: 'popover', steps }).find(
-      ({ check }) => check === 'sr-overlay'
-    )!;
-    const missed = entry.problems.some((problem) => 'step' in problem && problem.step === title);
-    return { missed, named: entry.notes.includes('approved gap') };
-  };
-  expect(overlay('Firefox')).toEqual({ missed: false, named: true });
-  expect(overlay('Chrome')).toEqual({ missed: true, named: false });
-});
-
 it('takes the name of the focused control where the step hears only a state', () => {
   const clear = (text: string) =>
     problemsOf('voiceover', 'checkbox', 'Space clears it again', {

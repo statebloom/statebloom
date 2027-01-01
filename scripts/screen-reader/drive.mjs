@@ -123,8 +123,7 @@ async function act(action, { page, reader }) {
  */
 export async function runSection(section, context, repeat) {
   const attempts = [await attemptSection(section, context)];
-  const { environment, id } = context.reader;
-  const transcript = (steps) => ({ environment, reader: id, section, steps });
+  const transcript = (steps) => ({ reader: context.reader.id, section, steps });
   const missed = () =>
     evaluateSection(transcript(attempts[0])).some(({ problems }) => problems.length > 0);
   const times = repeat ?? (missed() ? 2 : 1);
