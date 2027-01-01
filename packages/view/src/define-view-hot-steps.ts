@@ -86,9 +86,9 @@ const stateControllers = new WeakMap<object, readonly ReactiveController[]>();
 function teardownGeneration(el: ViewInstance): void {
   el.connected = false;
   const errors: unknown[] = [];
-  const disposeEffect = el.disposeEffect;
-  el.disposeEffect = undefined;
-  isolateTeardownStage(errors, () => disposeEffect?.());
+  const { renderTick } = el;
+  el.renderTick = undefined;
+  isolateTeardownStage(errors, () => renderTick?.dispose());
   isolateTeardownStage(errors, () => el.controllers.disconnect());
   // Dropped after the release fan-out above, which reaches them too. A `state()` controller that
   // was removed since is no longer attached, so it is not put back.

@@ -55,7 +55,6 @@ export interface InspectableView {
   addController(controller: ReactiveController): void;
   readonly inputAccessors: object;
   readonly propSignals: ReadonlyMap<string, Signal<unknown>>;
-  readonly renderTick: Signal<number>;
   readonly viewState: unknown;
 }
 
@@ -70,7 +69,6 @@ export function createInstrumentationTarget<P extends ViewProps>(
   const causes = new RenderCauseController({
     commitTracker,
     propSignals: el.propSignals,
-    renderTick: el.renderTick,
   });
   el.addController(causes);
   return {

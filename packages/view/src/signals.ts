@@ -130,13 +130,6 @@ function isUnchanged<T>(next: T, prev: T, options: SignalOptions<T> | undefined)
   return Object.is(next, prev);
 }
 
-/** Internal, for the render effect of `defineView`; not in the public type of `effect()`. */
-export interface RenderEffectOptions extends NamedNodeOptions {
-  /** Run the body when checking the sources throws, as a computed does, instead of reporting the error to the
-   * write: the body reads the failing source again, so the error arises where the element contains it. */
-  readonly bodyGetsSourceErrors: true;
-}
-
 /** Thrown when a reaction touches itself synchronously during its own run: an effect writing to a
  * signal it also reads, or a computed reading itself mid-recompute, also through `.peek()`,
  * `untrack()` or other computeds. The CHECK/DIRTY algorithm has
@@ -374,8 +367,6 @@ try {
     throw error;
   }
 }
-
-type Effect = Reaction & { disposed: boolean; run(): void };
 
 let currentObserver: Reaction | null = null;
 // Which reaction is currently running, for `onCleanup()` to attach to. Deliberately a separate
@@ -969,6 +960,193 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
 }
 
 /**
+ * The node of one {@link effect}. A class, so that the methods are shared: a page has an effect for every
+ * element that renders.
+ */
+class Effect implements Reaction {
+  readonly cleanups: Dispose[] = [];
+  disposed = false;
+  readonly name?: string;
+  readonly sources = new Set<Producer>();
+  state: NodeState = DIRTY; // force the initial run
+  /** What the last run of `#fn` returned, until it is run. */
+  #cleanup: Dispose | undefined;
+  readonly #fn: () => void | Dispose;
+  /** See {@link RenderEffect}. An `effect()` reports that error to the write and keeps its last run. */
+  readonly #bodyGetsSourceErrors: boolean;
+  /** `#fn` (or its cleanups) is executing now. */
+  #running = false;
+  /**
+   * The strongest colour something gave this effect while it was running (CLEAN = none). `markStale`
+   * cannot queue it (it is not CLEAN), so `run`'s `finally` re-queues it at that same severity. Without
+   * this, an effect that writes a source of its own computed ends CLEAN with that computed DIRTY and is
+   * never notified again. The severity matters: a CHECK is verified by refreshing sources, which a plain
+   * signal never does, so a DIRTY write to a signal the effect read (an `untrack` callback normalizing
+   * its own dependency) must not be demoted to CHECK or the effect would end CLEAN on a value it never
+   * observed.
+   */
+  #staleDuringRun: NodeState = CLEAN;
+  /**
+   * The computeds whose source a write of this run changed, each with its version from before: the one
+   * the run read. When the run reads or peeks such a computed again, that brings it up to date, and the
+   * CHECK would find nothing stale. Created by the first such write only.
+   */
+  #readVersions: Array<readonly [Producer, number]> | undefined;
+  /**
+   * The effect owes a run of `#fn` it has not completed. Set while `#fn` is mid-flight, so a throwing
+   * `#fn` (which already tore down its previous run: cleanups, links) is retried; a CHECK that verifies
+   * "nothing actually changed" is only a valid reason to skip the body when the last execution completed
+   * against the cached values; a computed recovering to its pre-error value is Object.is-equal, yet the
+   * effect never observed it. An effect that merely failed while *verifying* (nothing torn down) keeps
+   * its run, unless a source had already changed in that verification: it ends CLEAN, that change is
+   * consumed, and the failing computed recovering to its pre-error value would otherwise verify as
+   * "nothing changed".
+   */
+  #lastRunFailed = false;
+
+  constructor(
+    fn: () => void | Dispose,
+    { bodyGetsSourceErrors = false, name }: { bodyGetsSourceErrors?: boolean } & NamedNodeOptions
+  ) {
+    this.#fn = fn;
+    this.#bodyGetsSourceErrors = bodyGetsSourceErrors;
+    // exactOptionalPropertyTypes: only set `name` when actually provided.
+    if (name !== undefined) this.name = name;
+  }
+
+  /** The first run. */
+  start(): void {
+    try {
+      this.run();
+    } catch (err) {
+      // The first run linked the effect to the signals it read, then threw before the caller ever
+      // received it. Nothing else could unlink it, so every later set() on those signals would
+      // re-run and re-throw it. Fully tear it down, then re-throw so the
+      // effect-creation failure still surfaces to the caller.
+      this.dispose();
+      throw err;
+    }
+    // The first run happens outside any flush; run what it queued (including this effect, if it
+    // wrote a source of its own computed). Not inside a `batch()`: that flush belongs to the batch.
+    if (batchDepth === 0 && pending.has(this)) {
+      try {
+        flush();
+      } catch (err) {
+        // An effect that cycles at creation is disposed rather than left as a queued zombie that
+        // would make every later write throw.
+        this.dispose();
+        throw err;
+      }
+    }
+  }
+
+  rerun(): void {
+    devNodes?.noteRerun(this);
+    batch(() => this.markStale(DIRTY));
+  }
+
+  markStale(next: NodeState, from?: Producer): void {
+    if (this.disposed) return;
+    if (this.state < next) {
+      if (this.state === CLEAN) pending.add(this); // schedule once, on first colouring
+      this.state = next;
+    } else if (this.#running) {
+      if (next > this.#staleDuringRun) this.#staleDuringRun = next;
+      if (from) (this.#readVersions ??= []).push([from, from.version]);
+    }
+  }
+
+  run(): void {
+    // A sibling effect notified earlier in the same flush may have disposed this one; the
+    // pre-notify `pending` snapshot can't see that, so re-check liveness here.
+    if (this.disposed) return;
+    // `this.state = CLEAN` must run even when `#fn()` throws: otherwise the effect is
+    // left DIRTY while no longer in `pending`, and `markStale` (which only schedules on the
+    // CLEAN→stale transition) can never reach it again, so a single throw would wedge it forever.
+    // The finally re-clears state *after* the observer restore below; the exception still
+    // propagates so `flush()` can aggregate it. Guarded behind the `disposed` early-return above,
+    // so a disposed effect is never resurrected to CLEAN.
+    this.#running = true;
+    try {
+      if (this.state === CHECK) {
+        try {
+          verifySources(this, this.#bodyGetsSourceErrors);
+        } catch (err) {
+          // verifySources may have raised the state to DIRTY; widen past the CHECK narrowing.
+          if ((this.state as NodeState) === DIRTY) this.#lastRunFailed = true; // see `#lastRunFailed`
+          throw err;
+        }
+      }
+      if (this.state === DIRTY || this.#lastRunFailed) this.#runBody();
+    } finally {
+      this.#running = false;
+      this.state = CLEAN;
+      if (this.#staleDuringRun !== CLEAN) {
+        const severity = this.#readVersions?.some(([src, version]) => src.version !== version)
+          ? DIRTY
+          : this.#staleDuringRun;
+        this.#staleDuringRun = CLEAN;
+        this.#readVersions = undefined;
+        this.markStale(severity); // queue another run to observe the in-run write
+      }
+      // Computeds this run (or its cleanups) stopped observing, now that it has ended.
+      releaseUnobserved();
+      // Disposal during this very run released only what `dispose` could see: cleanups
+      // registered before it. Whatever the run acquired afterwards (`onCleanup()` calls after
+      // the disposal point, the cleanup it returned) has no later owner, so release it now.
+      if (this.disposed) this.#release();
+    }
+  }
+
+  #runBody(): void {
+    this.#lastRunFailed = true; // cleared below, only once `#fn` has returned
+    this.#release();
+    if (this.disposed) return; // the cleanup stopped this effect: do not re-run the body
+    unlink(this);
+    this.#readVersions = undefined; // of the previous run's reads
+    const prevObserver = currentObserver;
+    const prevReaction = currentReaction;
+    const prevOwner = currentOwner;
+    currentObserver = this;
+    currentReaction = this;
+    currentOwner = this;
+    try {
+      // TS allows a `void`-typed callback to return anything (the value is just ignored),
+      // so an ordinary expression-bodied effect (e.g. `() => arr.push(x)`) returns a
+      // number, not undefined. Only a genuine function return is a cleanup.
+      const fn = this.#fn;
+      const result = fn();
+      this.#cleanup = typeof result === 'function' ? result : undefined;
+      this.#lastRunFailed = false;
+    } finally {
+      currentObserver = prevObserver;
+      currentReaction = prevReaction;
+      currentOwner = prevOwner;
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    unlink(this);
+    pending.delete(this);
+    releaseUnobserved();
+    this.#release();
+  }
+
+  /**
+   * Runs everything the effect currently owns: `onCleanup()` registrations in order, then the
+   * returned cleanup. The returned cleanup is taken before anything runs, so each cleanup executes
+   * at most once even when one throws or calls this effect's own `stop()`. An error then propagates
+   * (replacing a body error of the same run, as a throwing `dispose()` does at creation).
+   */
+  #release(): void {
+    const returned = this.#cleanup;
+    this.#cleanup = undefined;
+    runCleanups(this, returned);
+  }
+}
+
+/**
  * Run `fn` immediately, tracking signal reads; re-run whenever a read dependency changes.
  * Dependencies are re-tracked each run (stale ones pruned). `fn` may return a cleanup, which runs
  * right before the next re-run and on dispose (the Solid/Preact/React effect-cleanup convention),
@@ -1012,159 +1190,34 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  * `NamedNodeOptions` rather than the full `SignalOptions<T>`.
  */
 export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Dispose {
-  const owner = currentOwner;
-  const bodyGetsSourceErrors =
-    (options as Partial<RenderEffectOptions> | undefined)?.bodyGetsSourceErrors === true;
-  let cleanup: Dispose | undefined;
-  // `running`: `fn` (or its cleanups) is executing now. `staleDuringRun`: the strongest colour
-  // something gave this effect while it was running (CLEAN = none). `markStale` cannot queue it (it
-  // is not CLEAN), so `run`'s `finally` re-queues it at that same severity. Without this, an effect
-  // that writes a source of its own computed ends CLEAN with that computed DIRTY and is never
-  // notified again. The severity matters: a CHECK is verified by refreshing
-  // sources, which a plain signal never does, so a DIRTY write to a signal the effect read (an
-  // `untrack` callback normalizing its own dependency) must not be demoted to CHECK or the
-  // effect would end CLEAN on a value it never observed.
-  let running = false;
-  let staleDuringRun: NodeState = CLEAN;
-  // The computeds whose source a write of this run changed, each with its version from before: the one
-  // the run read. When the run reads or peeks such a computed again, that brings it up to date, and the
-  // CHECK would find nothing stale. Created by the first such write only.
-  let readVersions: Array<readonly [Producer, number]> | undefined;
-  // `lastRunFailed`: the effect owes a run of `fn` it has not completed. Set while `fn` is
-  // mid-flight, so a throwing `fn` (which already tore down its previous run: cleanups, links) is
-  // retried; a CHECK that verifies "nothing actually changed" is only a valid reason to skip the
-  // body when the last execution completed against the cached values; a computed recovering to
-  // its pre-error value is Object.is-equal, yet the effect never observed it. An effect that merely
-  // failed while *verifying* (nothing torn down) keeps its run, unless a source had already
-  // changed in that verification: it ends CLEAN, that change is consumed, and the failing
-  // computed recovering to its pre-error value would otherwise verify as "nothing changed".
-  let lastRunFailed = false;
-  const reaction: Effect = {
-    sources: new Set<Producer>(),
-    state: DIRTY, // force the initial run
-    disposed: false,
-    cleanups: [],
-    // exactOptionalPropertyTypes: only set `name` when actually provided.
-    ...(options?.name !== undefined ? { name: options.name } : {}),
-    markStale(next: NodeState, from?: Producer): void {
-      if (reaction.disposed) return;
-      if (reaction.state < next) {
-        if (reaction.state === CLEAN) pending.add(reaction); // schedule once, on first colouring
-        reaction.state = next;
-      } else if (running) {
-        if (next > staleDuringRun) staleDuringRun = next;
-        if (from) (readVersions ??= []).push([from, from.version]);
-      }
-    },
-    run(): void {
-      // A sibling effect notified earlier in the same flush may have disposed this one; the
-      // pre-notify `pending` snapshot can't see that, so re-check liveness here.
-      if (reaction.disposed) return;
-      // `reaction.state = CLEAN` must run even when `fn()` throws: otherwise the effect is
-      // left DIRTY while no longer in `pending`, and `markStale` (which only schedules on the
-      // CLEAN→stale transition) can never reach it again, so a single throw would wedge it forever.
-      // The finally re-clears state *after* the observer restore below; the exception still
-      // propagates so `flush()` can aggregate it. Guarded behind the `disposed` early-return above,
-      // so a disposed effect is never resurrected to CLEAN.
-      running = true;
-      try {
-        if (reaction.state === CHECK) {
-          try {
-            verifySources(reaction, bodyGetsSourceErrors);
-          } catch (err) {
-            // verifySources may have raised the state to DIRTY; widen past the CHECK narrowing.
-            if ((reaction.state as NodeState) === DIRTY) lastRunFailed = true; // see `lastRunFailed`
-            throw err;
-          }
-        }
-        if (reaction.state === DIRTY || lastRunFailed) {
-          lastRunFailed = true; // cleared below, only once `fn` has returned
-          release();
-          if (reaction.disposed) return; // the cleanup stopped this effect: do not re-run the body
-          unlink(reaction);
-          readVersions = undefined; // of the previous run's reads
-          const prevObserver = currentObserver;
-          const prevReaction = currentReaction;
-          const prevOwner = currentOwner;
-          currentObserver = reaction;
-          currentReaction = reaction;
-          currentOwner = reaction;
-          try {
-            // TS allows a `void`-typed callback to return anything (the value is just ignored),
-            // so an ordinary expression-bodied effect (e.g. `() => arr.push(x)`) returns a
-            // number, not undefined. Only a genuine function return is a cleanup.
-            const result = fn();
-            cleanup = typeof result === 'function' ? result : undefined;
-            lastRunFailed = false;
-          } finally {
-            currentObserver = prevObserver;
-            currentReaction = prevReaction;
-            currentOwner = prevOwner;
-          }
-        }
-      } finally {
-        running = false;
-        reaction.state = CLEAN;
-        if (staleDuringRun !== CLEAN) {
-          const severity = readVersions?.some(([src, version]) => src.version !== version)
-            ? DIRTY
-            : staleDuringRun;
-          staleDuringRun = CLEAN;
-          readVersions = undefined;
-          reaction.markStale(severity); // queue another run to observe the in-run write
-        }
-        // Computeds this run (or its cleanups) stopped observing, now that it has ended.
-        releaseUnobserved();
-        // Disposal during this very run released only what `dispose` could see: cleanups
-        // registered before it. Whatever the run acquired afterwards (`onCleanup()` calls after
-        // the disposal point, the cleanup it returned) has no later owner, so release it now.
-        if (reaction.disposed) release();
-      }
-    },
-  };
-  // Runs everything the effect currently owns: `onCleanup()` registrations in order, then the
-  // returned cleanup. The returned cleanup is taken before anything runs, so each cleanup executes
-  // at most once even when one throws or calls this effect's own `stop()`. An error then propagates
-  // (replacing a body error of the same run, as a throwing `dispose()` does at creation).
-  const release = (): void => {
-    const returned = cleanup;
-    cleanup = undefined;
-    runCleanups(reaction, returned);
-  };
-  const dispose = (): void => {
-    reaction.disposed = true;
-    unlink(reaction);
-    pending.delete(reaction);
-    releaseUnobserved();
-    release();
-  };
+  const reaction = new Effect(fn, options ?? {});
+  const dispose = (): void => reaction.dispose();
   if (options?.name !== undefined) nodeHandles.set(dispose, options.name);
   devNodes?.trackEffect(dispose, reaction);
-  try {
-    reaction.run();
-  } catch (err) {
-    // The first run linked the reaction to the signals it read, then threw before the caller ever
-    // received `dispose`. Nothing else could unlink it, so every later set() on those signals would
-    // re-run and re-throw it. Fully tear it down via the same dispose closure, then re-throw so the
-    // effect-creation failure still surfaces to the caller.
-    dispose();
-    throw err;
-  }
-  // The first run happens outside any flush; run what it queued (including this effect, if it
-  // wrote a source of its own computed). Not inside a `batch()`: that flush belongs to the batch.
-  if (batchDepth === 0 && pending.has(reaction)) {
-    try {
-      flush();
-    } catch (err) {
-      // An effect that cycles at creation is disposed rather than left as a queued zombie that
-      // would make every later write throw.
-      dispose();
-      throw err;
-    }
-  }
+  reaction.start();
   // Owned by the reaction that was running when it was created; see the doc comment above.
-  if (owner !== null) owner.cleanups.push(dispose);
+  currentOwner?.cleanups.push(dispose);
   return dispose;
+}
+
+/**
+ * Internal, for `defineView`: an {@link effect} that the element holds itself, without an owner. It can run
+ * again although nothing it read has changed. Checking its sources never throws to the write: the body reads
+ * the failing source again, so the error arises where the element contains it.
+ */
+export interface RenderEffect {
+  dispose(): void;
+  /** Run the body again, at once or when the running batch ends. */
+  rerun(): void;
+  /** Run the body for the first time. */
+  start(): void;
+}
+
+/** See {@link RenderEffect}. */
+export function renderEffect(fn: () => void): RenderEffect {
+  const reaction = new Effect(fn, { bodyGetsSourceErrors: true });
+  devNodes?.trackEffect(reaction, reaction);
+  return reaction;
 }
 
 /**
