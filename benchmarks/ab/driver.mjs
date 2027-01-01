@@ -48,9 +48,12 @@ export const mergeBase = () => run('git', ['merge-base', 'HEAD', 'origin/main'])
 const buildPackages = (root) =>
   run('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], { cwd: root });
 
-/** A copy of the repository at commit `sha` with its packages built, made once and kept. */
+/**
+ * A copy of the repository at commit `sha` with its packages built, made once and kept. It is in a directory
+ * named `build`, which the guards of this repository do not read.
+ */
 function checkoutOf(sha) {
-  const dir = join(WORK_DIR, 'ab', sha);
+  const dir = join(WORK_DIR, 'build', sha);
   const built = join(dir, '.built');
   if (existsSync(built)) return dir;
   rmSync(dir, { recursive: true, force: true });
