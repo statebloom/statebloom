@@ -303,6 +303,12 @@ twice.
 | `sb-dialog`, `openDialog()`, `openDrawer()`                            | `<dialog>` would replace the element's own                 | Fallback, #1182                              |
 | `sb-progress`                                                          | `<progress>` would replace the element's bar               | Fallback, #1182                              |
 
+**`<select>` and radios.** They own the value, keys, validity and submission, and the element submits
+nothing. `sb-select` takes a `<select>` that is its child, in a `<label>` or not, and reads and writes it.
+`sb-radio-group` takes radios anywhere inside, and an `<sb-radio>` around one has no role or tab stop: it
+only shows `:state(checked)` and `:state(disabled)`. An option of the control that is written on the tag is
+reported in development.
+
 The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
 second form breaks nobody.
 

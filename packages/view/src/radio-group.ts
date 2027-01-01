@@ -6,6 +6,10 @@
 //     <sb-radio value="b">Beta</sb-radio>
 //   </sb-radio-group>
 //
+// The author may write the radios: `<sb-radio><label><input type="radio" name="plan" …> Alpha</label></sb-radio>`
+// (ADR-0041 §4). They own the value, keys, validity and submission. The Root reads and writes them and
+// submits nothing, and each `<sb-radio>` around one has no role of its own and only shows its state.
+//
 // Root-level, not an overlay: a radio group has no popover or anchoring, so it lives at the package
 // root and is exported from the main barrel.
 //
@@ -45,6 +49,7 @@
 // Imports only sibling `@statebloom/view` modules. Its one text of its own, for a missing choice, comes
 // from the message catalog.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
+import { authoredTagCheck } from './authored-tag-check.js';
 import { CompoundHostElement } from './compound-host-element.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
@@ -70,6 +75,7 @@ import {
 import { formMessageSource } from './forms/form-text.js';
 import { reportChoice } from './forms/value-events.js';
 import { type ControlMessages, InstanceMessages } from './messages.js';
+import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import { resolveTextDirection } from './text-direction.js';
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation). Supplied by `RadioElement` on registration. */
@@ -113,6 +119,9 @@ export interface RadioGroupContext {
 export const RADIO_GROUP_CONTEXT: Context<RadioGroupContext> = createContext<RadioGroupContext>(
   Symbol('sb-radio-group-context')
 );
+
+/** Show on an `<sb-radio>` the state of the radio the author wrote inside it. */
+const mirrorAuthored = Symbol('mirrorAuthored');
 
 /**
  * The RadioGroup root. Owns state, provides {@link RADIO_GROUP_CONTEXT}, owns keyboard (roving
@@ -172,10 +181,18 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   /** The selected value (empty string ⇒ nothing selected). Writing it leaves {@link defaultValue}
    * alone. */
   public get value(): string {
+    const radios = this.#authoredRadios();
+    if (radios.length > 0) return radios.find((radio) => radio.checked)?.value ?? '';
     return this.#selectedSig.peek() ?? '';
   }
 
   public set value(next: string) {
+    const radios = this.#authoredRadios();
+    if (radios.length > 0) {
+      for (const radio of radios) radio.checked = radio.value === next;
+      this.#mirror();
+      return;
+    }
     this.#changed = true;
     this.#show(next === '' ? null : next);
   }
@@ -183,10 +200,18 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   /** What a form reset restores, and what shows until something changes the selection. The `value`
    * attribute sets it too. */
   public get defaultValue(): string {
+    const radios = this.#authoredRadios();
+    if (radios.length > 0) return radios.find((radio) => radio.defaultChecked)?.value ?? '';
     return this.#defaultValue ?? '';
   }
 
   public set defaultValue(next: string) {
+    const radios = this.#authoredRadios();
+    if (radios.length > 0) {
+      for (const radio of radios) radio.defaultChecked = radio.value === next;
+      this.#mirror();
+      return;
+    }
     this.#defaultValue = next === '' ? null : next;
     if (!this.#changed) this.#show(this.#defaultValue);
   }
@@ -203,11 +228,58 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
    * introspection (as Select's `formValue`). */
   public get formValue(): string | null {
     const selected = this.#selectedSig.peek();
-    if (selected === null) return null;
+    if (selected === null || this.#authoredRadios().length > 0) return null;
     for (const item of this.#items) {
       if (item.value() === selected && !item.disabled()) return selected;
     }
     return null;
+  }
+
+  // A write reaches every radio the author wrote, not only the one the form members read.
+
+  public override get name(): string {
+    return super.name;
+  }
+
+  public override set name(next: string) {
+    const radios = this.#authoredRadios();
+    if (radios.length === 0) super.name = next;
+    else for (const radio of radios) radio.name = next;
+  }
+
+  public override get disabled(): boolean {
+    return super.disabled;
+  }
+
+  public override set disabled(next: boolean) {
+    const radios = this.#authoredRadios();
+    if (radios.length === 0) super.disabled = next;
+    else for (const radio of radios) radio.disabled = next;
+    this.#mirror();
+  }
+
+  public override get required(): boolean {
+    const radios = this.#authoredRadios();
+    return radios.length === 0 ? super.required : radios.some((radio) => radio.required);
+  }
+
+  public override set required(next: boolean) {
+    const radios = this.#authoredRadios();
+    if (radios.length === 0) super.required = next;
+    else for (const radio of radios) radio.required = next;
+  }
+
+  /** The `<label>` elements that name the group. A radio inside it has its own. */
+  public override get labels(): NodeList {
+    if (this.authoredControl === null) return super.labels;
+    return this.internals?.labels ?? this.ownerDocument.createDocumentFragment().childNodes;
+  }
+
+  /** Of the radios the author wrote, the checked one or else the first: the platform gives each radio of
+   * a group the validity of the group. */
+  protected override get authoredControl(): HTMLInputElement | null {
+    const radios = this.#authoredRadios();
+    return radios.find((radio) => radio.checked) ?? radios[0] ?? null;
   }
 
   public override connectedCallback(): void {
@@ -237,16 +309,22 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
       );
     }
     this.addEventListener('keydown', this.#onKeydown);
+    this.addEventListener('change', this.#mirror);
     this.addEventListener('click', this.#onLabelClick, true);
     this.#messages.connect();
     this.connectHost();
     this.#recomputeTabStop();
     this.syncForm();
     this.#nameFromLabel();
+    const control = this.authoredControl;
+    if (control !== null) {
+      authoredTagCheck?.(this, control, ['name', 'value', 'required', 'disabled']);
+    }
   }
 
   public disconnectedCallback(): void {
     this.removeEventListener('keydown', this.#onKeydown);
+    this.removeEventListener('change', this.#mirror);
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
     this.#messages.disconnect();
@@ -274,6 +352,8 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   /** Restores the authored default, without a user `change` event. */
   protected override resetFormValue(): void {
+    // The platform may reset the author's radios after this callback.
+    queueMicrotask(this.#mirror);
     this.#changed = false;
     this.#show(this.#defaultValue ?? null);
   }
@@ -295,7 +375,13 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   }
 
   protected override formSubmission(): FormSubmission {
+    // The author's radios submit and are restored by themselves.
+    if (this.authoredControl !== null) return { state: null, value: null };
     return { state: this.value, value: this.formValue };
+  }
+
+  protected override pageShown(): void {
+    this.#mirror();
   }
 
   protected override formViolation(): ConstraintViolation | null {
@@ -308,13 +394,27 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   // Focus alone, on the radio that holds the tab stop: a label of the group chooses nothing.
   readonly #onLabelClick = (event: MouseEvent): void => {
-    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) this.formAnchor?.focus();
+    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) {
+      (this.authoredControl ?? this.formAnchor)?.focus();
+    }
   };
 
   #syncDisabled(): void {
     this.#disabledSig.set(this.isDisabled());
     this.syncForm();
+    this.#mirror();
   }
+
+  #authoredRadios(): HTMLInputElement[] {
+    return [...this.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(
+      (radio) => radio.closest(this.localName) === this
+    );
+  }
+
+  readonly #mirror = (): void => {
+    for (const radio of this.querySelectorAll<RadioElement>('[data-radio]'))
+      radio[mirrorAuthored]?.();
+  };
 
   /** Registered radios in DOM order. */
   #orderedItems(): RadioItemHandle[] {
@@ -414,6 +514,9 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
  * radio set and order, and exposes `:state(checked)`/`:state(disabled)` custom states. Click and
  * Space (bubbled to the Root, which owns keyboard) select; the Root's roving-tabindex model drives
  * this radio's `tabindex`.
+ *
+ * Around a radio the author wrote it does none of that: it has no role and no tab stop, and its states
+ * follow that radio.
  */
 export class RadioElement extends CompoundHostElement {
   #groupContext: RadioGroupContext | null = null;
@@ -465,10 +568,13 @@ export class RadioElement extends CompoundHostElement {
 
   public connectedCallback(): void {
     this.upgradeProperties('value', 'disabled');
-    this.connectHost();
+    // Whether the author wrote a radio inside is known at the end tag.
+    if (!isBeingParsed(this)) this.connectHost();
+    else waitForParser(this, () => this.isConnected && this.connectHost());
   }
 
   public disconnectedCallback(): void {
+    cancelParserWait(this);
     this.#disposeEffect?.();
     this.#disposeEffect = undefined;
     this.removeEventListener('click', this.#onClick);
@@ -491,7 +597,23 @@ export class RadioElement extends CompoundHostElement {
     this.#groupContext?.itemDisabledChanged();
   }
 
+  [mirrorAuthored](): void {
+    const input = this.#authoredRadio();
+    if (input === null) return;
+    this.customStates.set('checked', input.checked);
+    this.customStates.set('disabled', input.matches(':disabled'));
+  }
+
+  #authoredRadio(): HTMLInputElement | null {
+    return this.querySelector<HTMLInputElement>('input[type="radio"]');
+  }
+
   #receive(context: RadioGroupContext): void {
+    if (this.#authoredRadio() !== null) {
+      this.setAttribute('data-radio', '');
+      this[mirrorAuthored]();
+      return;
+    }
     this.#groupContext = context;
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
     this.ariaDefaults.set('role', 'radio');
