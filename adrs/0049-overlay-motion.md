@@ -2,8 +2,11 @@
 
 - Status: Accepted
 - Date: 2027-01-01
+- Amended: 2027-01-01 (#1160, #1164: §1 says what a drag keeps under reduced motion, and §6 how a dropped item
+  settles)
 - Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, what
-  stays of any animation under `prefers-reduced-motion: reduce`, and when the rows of a list or table slide.
+  stays of any animation under `prefers-reduced-motion: reduce`, when the rows of a list or table slide, and how
+  a dragged item moves.
 - Related: [ADR-0041](0041-component-contract.md) §6 (`open` and `beforeClose` of `sb-dialog`),
   [ADR-0011](0011-baseline-support-floor.md) (browser support) and
   [ADR-0046](0046-design-tokens.md) (the motion tokens).
@@ -31,6 +34,10 @@ change stays, for at most the `slow` token (300 ms). A component that has only m
 virtual list or the reflow of the toast stack, jumps. The ring of something that is loading still turns, since a
 still ring says that the work has stopped. `pnpm check:gallery` records every animation of the gallery with the
 preference set and fails on any other.
+
+An item that the user drags still follows the pointer one to one, since that is the user's own movement and no
+animation, and a list still scrolls when it is dragged to an edge, since its end could not be reached otherwise.
+The other items jump out of the way, and a dropped item is at its place at once.
 
 ### 2. One enter and one exit
 
@@ -75,6 +82,15 @@ shows it, and a table is sorted often. Apple's guidelines ask for no added motio
 
 The next rows that a grid receives after its `sort` changed count as the sorted ones, also when a server sends them
 later. A data change that arrives in between is taken for them. There is no option for either.
+
+### 6. A dropped item settles with one fixed curve
+
+While an item is dragged it has a shadow and keeps its size. The others make room with the `base` token. A dropped
+item goes to its place in 400 ms with one precomputed CSS `linear()` curve, a spring with a bounce of 0.15, which
+overshoots by 0.6%. It starts at rest whatever the speed of the pointer was. The curve is defined once, as
+`MOTION_EASE_SETTLE` in `packages/view/src/motion-tokens.ts`, with the formula it was sampled from. It is no public
+token while #1164 may still replace it with a solver, after a test on a phone. An application cannot reach it with a
+CSS property either way, since the element plays it from script.
 
 ## Consequences
 

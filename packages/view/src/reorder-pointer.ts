@@ -1,0 +1,516 @@
+// The pointer of `<sb-reorder-list>`: the events of a drag, the pointer's capture, and what moves on the
+// page. What the events mean and where the items go is in `reorder-drag.ts`. Internal.
+//
+// Rules:
+//   - Nothing of a drag outlives it. Every listener of a gesture is on one `AbortController`, which ends with
+//     the gesture, and while the list is idle there is no listener, capture, frame or timer here. A release, a
+//     cancel, a lost capture, a page that is hidden or loses the focus, a move with no button down and
+//     the next press each end the gesture.
+//   - The pointer is captured by the element, which the application does not move while it shows a new order.
+//     That happens when the drag starts and not at the press: a captured pointer clicks on the element, and
+//     the click of a tap has to reach the handle.
+//   - Nodes are only translated, over the Web Animations API. So no `style` of the author is touched, a
+//     transition of theirs does not delay the pointer, and `cancel()` leaves nothing behind. The dragged item
+//     also gets classes, which go again.
+//   - A move of the pointer stores a number. One frame loop, which runs during the drag alone, reads the
+//     place of the list once per frame, scrolls near an edge, and writes.
+//   - Places count from the top of the list, so nothing has to be measured again when anything scrolls.
+//   - After a drop the items stay where the user sees them until the application shows the order. Then the
+//     translations go, and what is not at its place yet slides there from where it was.
+//   - Under `prefers-reduced-motion: reduce` the item follows the pointer, and everything else jumps (ADR-0049).
+//
+// Reasoning: packages/view/DESIGN.md, `reorder-pointer.ts`.
+import { AddedAttributes } from './element-additions.js';
+import { prefersReducedMotion } from './environment.js';
+import {
+  MOTION_DURATION_BASE,
+  MOTION_DURATION_SETTLE,
+  MOTION_EASE_SETTLE,
+  MOTION_EASE_STANDARD,
+} from './motion-tokens.js';
+import {
+  ended,
+  givenUp,
+  IDLE,
+  keepInside,
+  landingOffset,
+  moved,
+  pressed,
+  pressedAgain,
+  scrollSpeed,
+  shiftOf,
+  targetOf,
+  type Gesture,
+  type RowPlace,
+} from './reorder-drag.js';
+
+export interface ReorderPointerHost {
+  /** Take in what the application did to its nodes, which calls {@link ReorderPointer.refresh}. */
+  readonly catchUp: () => void;
+  /** `id` goes before or after the item `beside`. `false` when that was refused. */
+  readonly dropped: (id: string, beside: string, isAfter: boolean) => boolean;
+  /** The id of a row, `undefined` for one that is no item. */
+  readonly idOf: (row: Element) => string | undefined;
+  /** The list, whose children are the rows. */
+  readonly list: () => Element | null;
+  /** A drag starts or ends. */
+  readonly toggled: (isDragging: boolean) => void;
+}
+
+/** A row on the page. It is translated from `start` to `end`, as far as `animation` is, else to `end`. */
+interface Row extends RowPlace {
+  animation: Animation | undefined;
+  end: number;
+  readonly node: HTMLElement;
+  start: number;
+}
+
+interface Lift {
+  from: number;
+  /** Where the pointer holds the item, in px from its top. */
+  readonly grabbedAt: number;
+  readonly id: string;
+  readonly isReduced: boolean;
+  /** The classes on the item. */
+  look: AddedAttributes;
+  /** `dropped` is out of the user's hand and not shown by the application yet, `landing` on its way to rest. */
+  phase: 'dragging' | 'dropped' | 'landing';
+  rows: readonly Row[];
+  /** What can scroll around the list, the innermost first. */
+  readonly scrollers: readonly Element[];
+  /** Where the pointer was when the drag started. */
+  readonly startY: number;
+  to: number;
+  y: number;
+}
+
+// The background keeps the text below from showing through. A dark theme hides the shadow and forced colors drop it,
+// so there is a line around the item too.
+const heldClass =
+  'sb:relative sb:z-raised sb:rounded-control sb:bg-surface sb:transition-shadow sb:duration-fast sb:ease-standard sb:motion-reduce:transition-none';
+const liftedClass = `${heldClass} sb:shadow-overlay sb:outline-solid sb:outline-1 sb:outline-border`;
+
+const SLIDE: KeyframeAnimationOptions = {
+  duration: MOTION_DURATION_BASE * 1000,
+  easing: `cubic-bezier(${MOTION_EASE_STANDARD.join(', ')})`,
+  fill: 'forwards',
+};
+const SETTLE: KeyframeAnimationOptions = {
+  duration: MOTION_DURATION_SETTLE * 1000,
+  easing: MOTION_EASE_SETTLE,
+  fill: 'forwards',
+};
+/** For a translation that stays as it is. */
+const HOLD: KeyframeAnimationOptions = { duration: 1, fill: 'forwards' };
+
+/** How long after a release its click can come, in ms. That of a finger is a message of its own. */
+const CLICK_MS = 100;
+/** The longest time one frame scrolls for, in ms, so that a slow frame does not make the list jump. */
+const LONGEST_FRAME_MS = 50;
+
+const translation = (from: number, to: number): PropertyIndexedKeyframes => ({
+  translate: [`0 ${from}px`, `0 ${to}px`],
+});
+
+/** How far `row` is from its place on the page now, also in the middle of a slide. */
+function offsetOf({ animation, end, start }: Row): number {
+  return start + (end - start) * (animation?.effect?.getComputedTiming().progress ?? 1);
+}
+
+function slide(row: Row, end: number, timing: KeyframeAnimationOptions | undefined): void {
+  const start = offsetOf(row);
+  const isMoving = timing !== undefined && Math.abs(end - start) >= 0.5;
+  row.animation?.cancel();
+  row.animation = undefined;
+  row.start = start;
+  row.end = end;
+  if (isMoving) row.animation = row.node.animate(translation(start, end), timing);
+  else if (end !== 0) row.animation = row.node.animate(translation(end, end), HOLD);
+}
+
+/** Put `row` at `offset`, for as long as the pointer has it. A paused animation keeps its layer. */
+function hold(row: Row, offset: number): void {
+  const { animation } = row;
+  if (animation !== undefined && row.end === offset) return;
+  row.start = offset;
+  row.end = offset;
+  const keyframes = translation(offset, offset);
+  if (animation !== undefined) (animation.effect as KeyframeEffect).setKeyframes(keyframes);
+  else {
+    row.animation = row.node.animate(keyframes, HOLD);
+    row.animation.pause();
+  }
+}
+
+/** Where the content of `list` starts in the viewport. */
+const originOf = (list: Element): number => list.getBoundingClientRect().top - list.scrollTop;
+
+/** What scrolls `list` up and down. The page does not when the list is in something fixed, as a dialog is, or
+ * while the page is kept from scrolling. */
+function scrollersOf(list: Element): readonly Element[] {
+  const scrollers: Element[] = [];
+  const { body, documentElement, scrollingElement } = list.ownerDocument;
+  const root = getComputedStyle(documentElement).overflowY;
+  // The page takes the overflow of the body when the root has none.
+  const isBodyPage = root === 'visible';
+  const end = isBodyPage ? body : documentElement;
+  let node: Element | null = list;
+  while (node !== null && node !== end) {
+    const { overflowY, position } = getComputedStyle(node);
+    if (/auto|scroll/.test(overflowY) && node.scrollHeight > node.clientHeight) {
+      scrollers.push(node);
+    }
+    if (position === 'fixed') return scrollers;
+    const parent: Node | null = node.assignedSlot ?? node.parentNode;
+    const isShadow: boolean = parent?.nodeType === Node.DOCUMENT_FRAGMENT_NODE;
+    node = isShadow ? (parent as ShadowRoot).host : (parent as Element | null);
+  }
+  const page = isBodyPage ? getComputedStyle(body).overflowY : root;
+  if (scrollingElement !== null && page !== 'hidden') scrollers.push(scrollingElement);
+  return scrollers;
+}
+
+export class ReorderPointer {
+  readonly #element: HTMLElement;
+  readonly #host: ReorderPointerHost;
+  #frame = 0;
+  #gesture: Gesture = IDLE;
+  #lastFrame = 0;
+  #lift: Lift | undefined;
+  /** Ends the listeners of the gesture. */
+  #listening: AbortController | undefined;
+
+  public constructor(element: HTMLElement, host: ReorderPointerHost) {
+    this.#element = element;
+    this.#host = host;
+  }
+
+  /** Whether an item is in the user's hand. */
+  public get isDragging(): boolean {
+    return this.#gesture.phase === 'dragging';
+  }
+
+  /** A press on the handle of `id`. */
+  public press(event: PointerEvent, id: string): void {
+    // A second pointer has given the gesture up (`#heard`), and is none of its own.
+    if (this.#gesture.phase !== 'idle') return;
+    this.#gesture = pressed(id, event);
+    this.#listening = new AbortController();
+    const options = { capture: true, signal: this.#listening.signal };
+    for (const type of [
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'lostpointercapture',
+      'pointerdown',
+      'keydown',
+      'blur',
+      'visibilitychange',
+      'selectstart',
+      'dragstart',
+      'contextmenu',
+    ]) {
+      window.addEventListener(type, this.#heard, options);
+    }
+  }
+
+  /** The application changed its nodes. `held` has the items whose move it has not shown yet. */
+  public refresh(held: ReadonlyMap<string, number>): void {
+    const lift = this.#lift;
+    if (lift === undefined) return;
+    if (lift.phase === 'dropped' && !held.has(lift.id)) lift.phase = 'landing';
+    this.#measureAgain(lift);
+  }
+
+  /** The drop was undone: the item goes back, if it is still shown where it was dropped. */
+  public putBack(): void {
+    if (this.#lift?.phase === 'dropped') this.#land(this.#lift);
+  }
+
+  /** End everything at once, with each item at its own place. */
+  public stop(): void {
+    this.#enter(IDLE);
+    this.#clear();
+  }
+
+  // ── The gesture ────────────────────────────────────────────────────────────
+
+  readonly #heard = (event: Event): void => {
+    const gesture = this.#gesture;
+    const { clientX, clientY, pointerId } = event as PointerEvent;
+    switch (event.type) {
+      case 'pointermove':
+        // The release happened where the page did not hear it.
+        if ((event as PointerEvent).buttons === 0) this.#enter(ended(gesture, pointerId));
+        else {
+          if (this.#lift?.phase === 'dragging' && this.#isOurs(pointerId)) this.#lift.y = clientY;
+          this.#enter(moved(gesture, pointerId, clientX, clientY), clientY);
+        }
+        return;
+      case 'pointerup':
+        if (!this.#isOurs(pointerId)) return;
+        if (gesture.phase !== 'pressed') this.#swallowClick();
+        if (gesture.phase === 'dragging') this.#lift!.y = clientY;
+        this.#enter(IDLE, undefined, gesture.phase === 'dragging');
+        return;
+      case 'pointercancel':
+        this.#enter(ended(gesture, pointerId));
+        return;
+      case 'lostpointercapture':
+        // A finger's pointer goes from the handle to the element when the drag starts, and is let go by the
+        // element when it is given up. Neither ends the gesture.
+        if (gesture.phase !== 'spent' && !this.#element.hasPointerCapture(pointerId)) {
+          this.#enter(ended(gesture, pointerId));
+        }
+        return;
+      case 'pointerdown':
+        this.#enter(pressedAgain(gesture, pointerId));
+        return;
+      case 'keydown':
+        if ((event as KeyboardEvent).key !== 'Escape' || gesture.phase !== 'dragging') return;
+        // It does not also close the dialog the list is in.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.#enter(givenUp(gesture));
+        return;
+      case 'blur':
+        if (event.target === window) this.#enter(IDLE);
+        return;
+      case 'visibilitychange':
+        if (document.visibilityState === 'hidden') this.#enter(IDLE);
+        return;
+      default:
+        // No selection, no drag of selected text and no menu of the browser out of a press on a handle.
+        if (gesture.phase !== 'spent') event.preventDefault();
+    }
+  };
+
+  #isOurs(pointerId: number): boolean {
+    return this.#gesture.phase !== 'idle' && this.#gesture.pointerId === pointerId;
+  }
+
+  #enter(next: Gesture, y = 0, isDrop = false): void {
+    const before = this.#gesture;
+    if (next === before) return;
+    if (next.phase === 'dragging') this.#element.setPointerCapture(next.pointerId);
+    this.#gesture = next;
+    if (next.phase === 'idle') this.#listening?.abort();
+    if (next.phase === 'dragging') {
+      // There is nothing to drag when the press itself took the item off the page.
+      if (this.#liftUp(next.id, y)) this.#host.toggled(true);
+      else this.#enter(givenUp(next));
+      return;
+    }
+    if (before.phase !== 'dragging') return;
+    cancelAnimationFrame(this.#frame);
+    if (this.#element.hasPointerCapture(before.pointerId)) {
+      this.#element.releasePointerCapture(before.pointerId);
+    }
+    this.#host.toggled(false);
+    if (this.#lift?.phase !== 'dragging') return;
+    if (isDrop) this.#drop(this.#lift);
+    else this.#land(this.#lift);
+  }
+
+  /** The click of the release that comes now is not one on what is under the pointer. */
+  #swallowClick(): void {
+    const guard = new AbortController();
+    const options = { capture: true, signal: guard.signal };
+    const end = (): void => guard.abort();
+    window.addEventListener('pointerdown', end, options);
+    window.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        end();
+      },
+      options
+    );
+    setTimeout(end, CLICK_MS);
+  }
+
+  // ── The items ──────────────────────────────────────────────────────────────
+
+  #liftUp(id: string, y: number): boolean {
+    this.#clear();
+    this.#host.catchUp();
+    const list = this.#host.list();
+    const rows = this.#measure(list);
+    const from = rows.findIndex((row) => row.id === id);
+    if (list === null || from < 0) return false;
+    const { node, top } = rows[from]!;
+    this.#lift = {
+      from,
+      grabbedAt: y - originOf(list) - top,
+      id,
+      isReduced: prefersReducedMotion(),
+      look: new AddedAttributes(node),
+      phase: 'dragging',
+      rows,
+      scrollers: scrollersOf(list),
+      startY: y,
+      to: from,
+      y,
+    };
+    this.#lift.look.apply({ class: liftedClass });
+    hold(rows[from]!, 0);
+    this.#lastFrame = performance.now();
+    this.#frame = requestAnimationFrame(this.#tick);
+    return true;
+  }
+
+  readonly #tick = (now: number): void => {
+    const lift = this.#lift!;
+    const list = this.#host.list();
+    if (list !== null) {
+      this.#scroll(lift, list, Math.min(Math.max(now - this.#lastFrame, 0), LONGEST_FRAME_MS));
+      this.#follow(lift, list);
+    }
+    this.#lastFrame = now;
+    this.#frame = requestAnimationFrame(this.#tick);
+  };
+
+  /** Scroll when the pointer is near an edge that hides a part of the list. */
+  #scroll({ rows, scrollers, startY, y }: Lift, list: Element, elapsed: number): void {
+    const origin = originOf(list);
+    const height = list.ownerDocument.documentElement.clientHeight;
+    for (const scroller of scrollers) {
+      const isPage = scroller === list.ownerDocument.scrollingElement;
+      const box = isPage ? { bottom: height, top: 0 } : scroller.getBoundingClientRect();
+      const top = Math.max(box.top, 0);
+      const bottom = Math.min(box.bottom, height);
+      const speed = scrollSpeed(y, top, bottom);
+      // An item picked up near an edge stays until it is moved toward it.
+      const isWanted =
+        speed < 0
+          ? y < startY && origin + rows[0]!.top < top
+          : speed > 0 && y > startY && origin + rows.at(-1)!.bottom > bottom;
+      if (!isWanted) continue;
+      const before = scroller.scrollTop;
+      // A whole px at least: some engines round the rest away.
+      const distance = Math.sign(speed) * Math.ceil(Math.abs(speed) * elapsed);
+      scroller.scrollBy({ behavior: 'instant', top: distance });
+      if (scroller.scrollTop !== before) return;
+    }
+  }
+
+  /** Put the item under the pointer, and the others out of its way. */
+  #follow(lift: Lift, list: Element): void {
+    const { from, grabbedAt, rows, y } = lift;
+    const row = rows[from]!;
+    const offset = keepInside(rows, from, y - originOf(list) - grabbedAt - row.top);
+    hold(row, offset);
+    const to = targetOf(rows, from, offset);
+    if (to === lift.to) return;
+    lift.to = to;
+    this.#arrange(lift);
+  }
+
+  #drop(lift: Lift): void {
+    this.#host.catchUp();
+    const list = this.#host.list();
+    // The item can have gone in that, and the drag with it.
+    if (lift.phase !== 'dragging' || list === null) return;
+    this.#follow(lift, list);
+    const { from, id, rows, to } = lift;
+    if (to === from) {
+      this.#land(lift);
+      return;
+    }
+    lift.phase = 'dropped';
+    if (!this.#host.dropped(id, rows[to]!.id!, to > from)) this.#land(lift);
+    // An application that shows the order within the event may have taken it over.
+    if (lift.phase !== 'dropped') return;
+    lift.look.apply({ class: heldClass });
+    this.#arrange(lift);
+  }
+
+  /** Let every row go to its own place. */
+  #land(lift: Lift): void {
+    lift.phase = 'landing';
+    lift.look.apply({ class: heldClass });
+    this.#arrange(lift);
+    const { rows } = lift;
+    void Promise.allSettled(rows.map(({ animation }) => animation?.finished)).then(() => {
+      if (this.#lift === lift && lift.rows === rows) this.#clear();
+    });
+  }
+
+  /** Bring every row to where it belongs in this phase. The one in the user's hand follows the pointer. */
+  #arrange({ from, isReduced, phase, rows, to }: Lift): void {
+    for (const [index, row] of rows.entries()) {
+      const isLifted = index === from;
+      if (isLifted && phase === 'dragging') continue;
+      let end = 0;
+      if (phase !== 'landing') {
+        end = isLifted ? landingOffset(rows, from, to) : shiftOf(rows, from, to, index);
+      }
+      // On its way there already.
+      if (row.end === end && row.animation?.playState === 'running') continue;
+      slide(row, end, isReduced ? undefined : isLifted ? SETTLE : SLIDE);
+    }
+  }
+
+  /** The rows with a box, as they are without the translations of a drag. */
+  #measure(list: Element | null): readonly Row[] {
+    if (list === null) return [];
+    const origin = originOf(list);
+    const rows: Row[] = [];
+    for (const node of list.children) {
+      const { bottom, height, top } = node.getBoundingClientRect();
+      if (height === 0) continue;
+      rows.push({
+        animation: undefined,
+        bottom: bottom - origin,
+        end: 0,
+        id: this.#host.idOf(node),
+        node: node as HTMLElement,
+        start: 0,
+        top: top - origin,
+      });
+    }
+    return rows;
+  }
+
+  /** The nodes changed: find the rows again, by id, and let each go on from where it was seen last. */
+  #measureAgain(lift: Lift): void {
+    const before = lift.rows;
+    const wasDragging = lift.phase === 'dragging';
+    const seen = new Map(before.map((row) => [row.id ?? row.node, row.top + offsetOf(row)]));
+    for (const { animation } of before) animation?.cancel();
+    const beside = before[lift.to]?.id;
+    const list = this.#host.list();
+    const rows = this.#measure(list);
+    for (const row of rows) {
+      const place = seen.get(row.id ?? row.node);
+      if (place !== undefined) row.start = row.end = place - row.top;
+    }
+    lift.rows = rows;
+    lift.from = rows.findIndex(({ id }) => id === lift.id);
+    lift.to = rows.findIndex(({ id }) => id === beside);
+    const item = rows[lift.from];
+    if (item !== undefined && item.node !== lift.look.element) {
+      lift.look.release();
+      lift.look = new AddedAttributes(item.node);
+      lift.look.apply({ class: lift.phase === 'dragging' ? liftedClass : heldClass });
+    }
+    if (lift.phase === 'landing' || item === undefined || list === null) {
+      this.#land(lift);
+      // Without its item there is nothing left to drag.
+      if (wasDragging) this.#enter(givenUp(this.#gesture));
+    } else if (lift.phase === 'dropped' && lift.to < 0) this.#land(lift);
+    else {
+      if (lift.phase === 'dragging') this.#follow(lift, list);
+      this.#arrange(lift);
+    }
+  }
+
+  #clear(): void {
+    const lift = this.#lift;
+    if (lift === undefined) return;
+    this.#lift = undefined;
+    for (const { animation } of lift.rows) animation?.cancel();
+    lift.look.release();
+  }
+}

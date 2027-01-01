@@ -24,6 +24,11 @@ list.addEventListener('item-move', ({ detail: { id, nextId } }) => {
 });
 ```
 
+**Dragging.** The user drags an item by its handle, with a mouse, a finger or a pen. The other items make room, and
+the list scrolls when the pointer is near an edge. A finger anywhere else on the item scrolls the page. <kbd>Esc</kbd>
+or a second finger puts the item back. A tap or a click on the handle opens a menu with the same moves, for
+everybody who cannot drag. The list has to be one column.
+
 **Your page moves the item.** The element reports the move with `item-move` and changes no order itself. `detail`
 has:
 
@@ -48,7 +53,8 @@ When it throws or rejects, the move is undone and a screen reader user is told. 
 else. If your page has shown the move already, show the old order again before you reject. To refuse a move at once,
 cancel the event with `event.preventDefault()`; `commit` does not run then.
 
-**Your page can show the move later,** for example when a server has answered. The element remembers a move until the
+**Your page can show the move later,** for example when a server has answered. A dropped item stays where it was dropped
+until then, and goes back when `commit` fails or the user drags another item first. The element remembers a move until the
 item is in its new place or gone, and the next move counts from there. A promise that resolves does not end this: show
 the new order.
 

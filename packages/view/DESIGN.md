@@ -717,7 +717,7 @@ nothing. `hidden` works in plain HTML without a style sheet and under any policy
 needs a style sheet that loads. `pre-upgrade.css` keeps the space of such a button with an
 empty box in its item, so the list does not move when the element is defined. The element takes the attribute off once, when it takes the button as a handle.
 
-**Why no mode in which an item is lifted.** Space to lift, arrows to move and Space to drop is the pattern of
+**Why no mode in which the keyboard lifts an item.** Space to lift, arrows to move and Space to drop is the pattern of
 drag-and-drop libraries. It has to be explained, a screen reader in its reading mode takes the arrows, and Escape
 has to undo several moves. A move for each press needs none of this.
 
@@ -732,6 +732,48 @@ elsewhere. When the item itself is removed, the focus goes to the one that took 
 **Rejected:** moving the nodes itself (React and Vue then work on nodes that are not where they left them), a
 `role="listbox"` or a grid (the author's list stays a list), and Alt+Home and Alt+End (Alt+Home opens the home
 page in browsers on Windows).
+
+## reorder-drag.ts
+
+**Why the gesture and the places are apart from the nodes.** Which events end a drag is the part that goes wrong, and a
+property test can play any sequence of them. The virtual list has other nodes and the same gesture (#1160, step 3).
+
+**Why there is a phase `spent`.** After Escape or a second finger the first pointer is still down, and its release over
+the handle is a click, which would open the menu. So the release is waited for. In that phase there is no capture and
+nothing is prevented, and the next press anywhere ends it when the release never comes.
+
+**Why a row is passed at its middle, by the edge in front.** With the middle of the dragged item, a tall item would have
+to go far past a short one before they change places. The rows are compared where they are without the drag, so a row
+that moves away cannot change the answer.
+
+## reorder-pointer.ts
+
+**Why Pointer Events and no HTML drag and drop.** That has no touch support in Firefox for Android (Mozilla bug
+1764177), draws a picture of the item that no style reaches, and hides the pointer's position in some engines.
+
+**Why the capture is on the element and starts with the drag.** A node that is moved or removed while it has the
+capture loses it, and an application may render in the middle of a drag. Captured at the press, the click of a tap
+would go to the element and not to the handle.
+
+**Why the Web Animations API and no `style`.** A framework may own the `style` attribute of the item and write it
+again. An animation is beside it, wins over a transition of the author's, can be read in the middle of a slide
+(`getComputedTiming().progress`), and is gone after `cancel()`.
+
+**Why places count from the list, and are measured once.** One read per frame, of the top of the list, covers every
+scroller around it, the wheel, and content that arrives above. That read is at the start of a frame, when the layout is
+clean. `pointermove` reads and writes nothing but a number.
+
+**Why the translations stay after a drop.** The application may show the order in the next frame or after a server has
+answered. Without them the item would jump back first. When the nodes change, each row goes on from where it was
+seen last, whether the application moved the nodes, made new ones or wrote new content into the old ones. When
+another drag starts before the answer, the first item shows at its old place again.
+
+**A press that is not noticed.** WebKit on macOS announces a press after a drag of selected text with a `pointermove`
+(`press-start.ts`). Hearing it would take a listener for every move over an idle list. That one press opens the menu
+and does not drag.
+
+**Size.** Dragging adds about 3.3 kB of gzip to `/reorder-list`. It is not loaded on demand: the first press would
+wait for the network.
 
 ## resizable.ts
 
