@@ -249,12 +249,11 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       },
       { ...create('i3', 'x'), change: { note: 'later' }, op: 'update', expectedRevision: 1 }
     ),
-    answered(
-      'a conflict of a create with an edit behind it',
-      CONFLICT,
-      create('i1', 'new'),
-      { ...create('i2', 'renamed'), op: 'update', expectedRevision: 1 }
-    ),
+    answered('a conflict of a create with an edit behind it', CONFLICT, create('i1', 'new'), {
+      ...create('i2', 'renamed'),
+      op: 'update',
+      expectedRevision: 1,
+    }),
   ],
   claim: [
     {

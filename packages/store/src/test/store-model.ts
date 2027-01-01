@@ -1221,7 +1221,10 @@ class Run {
     op: Written['op'],
     change: Fields,
     expectedRevision: number,
-    { answers, seen = this.seen.get(keyOf(entity)) ?? 0 }: Partial<Pick<Written, 'answers' | 'seen'>> = {}
+    {
+      answers,
+      seen = this.seen.get(keyOf(entity)) ?? 0,
+    }: Partial<Pick<Written, 'answers' | 'seen'>> = {}
   ): Promise<boolean> {
     const id = asIntentId(`w${(this.nextId += 1)}`);
     // Every other integer id is spelled in a way that the id column reads and does not print.
@@ -1293,7 +1296,9 @@ class Run {
     const target = entity;
     const seen = this.seen.get(keyOf(target)) ?? 0;
     const send = (): void => {
-      this.chore(async () => void (await this.emit(target, op, change, expectedRevision, { seen })));
+      this.chore(
+        async () => void (await this.emit(target, op, change, expectedRevision, { seen }))
+      );
       if (isSent) void this.ask({ kind: 'flush' });
     };
     if (isLate !== true) send();

@@ -824,7 +824,8 @@ export function buildCoordinator<V extends object, Table extends string = never>
   ): { readonly row: BaseRow<V> | undefined } | undefined {
     const parent = parentOf(write);
     if (parent !== undefined && parent !== key && isUnmade(parent)) return { row: undefined };
-    if (!isOnFirstRevision(write) || !isUnmade(key) || answersConflict(key, write)) return undefined;
+    if (!isOnFirstRevision(write) || !isUnmade(key) || answersConflict(key, write))
+      return undefined;
     return { row: rowInstead(state.of(key), write) };
   }
 
@@ -832,7 +833,10 @@ export function buildCoordinator<V extends object, Table extends string = never>
   // is being cleared is answered already.
   function answersConflict(
     key: string,
-    { conflictIntentId, expectedRevision }: Pick<NewIntent<V>, 'conflictIntentId' | 'expectedRevision'>
+    {
+      conflictIntentId,
+      expectedRevision,
+    }: Pick<NewIntent<V>, 'conflictIntentId' | 'expectedRevision'>
   ): boolean {
     return (
       conflictIntentId !== undefined &&
@@ -1315,8 +1319,7 @@ export function buildCoordinator<V extends object, Table extends string = never>
         }
       }
       return {
-        store: () =>
-          persistence.write([...refusalChanges(refused), { op: 'remove', ids }]),
+        store: () => persistence.write([...refusalChanges(refused), { op: 'remove', ids }]),
         apply() {
           // With those made since: their own inserts, behind this step, store them as refused.
           state.log = refuse(state.log, dependentsOfDropped(it));

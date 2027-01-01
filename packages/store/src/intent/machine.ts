@@ -436,10 +436,7 @@ export function rejectOf<V extends object>(it: Intent<Partial<V>>): IntentReject
 }
 
 /** The conflict of the write `it` with `row`, the server's. */
-function conflictOf<V extends object>(
-  it: Intent<Partial<V>>,
-  row: BaseRow<V>
-): IntentConflict<V> {
+function conflictOf<V extends object>(it: Intent<Partial<V>>, row: BaseRow<V>): IntentConflict<V> {
   return Object.freeze({
     intentId: it.id,
     entityTable: it.entityTable,

@@ -433,7 +433,10 @@ describe('a write that arrives after its create was refused', () => {
 
   it.each([
     ['is refused too when no row has its id', false],
-    ['is a conflict with the row of another client that has its id, but for what is under it', true],
+    [
+      'is a conflict with the row of another client that has its id, but for what is under it',
+      true,
+    ],
   ])('%s', async (_name, hasRow) => {
     const { c, sent, stored } = await refused();
     if (hasRow) await c.applySync('tasks', T1, { title: 'theirs' }, 1);
@@ -500,17 +503,20 @@ describe('a write that arrives after its create was refused', () => {
       'tasks 1',
     ],
     ['of an edit that was not sent', REFUSED, 'late'],
-  ])('is sent when it names the conflict %s, which the user answers with it', async (_n, answer, id) => {
-    const { c, sent } = await refused(answer);
-    await c.applySync('tasks', T1, { title: 'theirs' }, 1);
-    await c.emit(edit('late', 'tasks', '1', { title: 'late' }));
-    const conflictIntentId = asIntentId(id);
-    await c.emit({ ...edit('keep mine', 'tasks', '1', { title: 'mine' }), conflictIntentId });
-    await c.clearConflict(conflictIntentId);
-    await c.flush();
-    expect(sent).toEqual(['tasks 1', 'keep mine']);
-    expect(statuses(c)).toMatchObject({ 'keep mine': 'confirmed' });
-  });
+  ])(
+    'is sent when it names the conflict %s, which the user answers with it',
+    async (_n, answer, id) => {
+      const { c, sent } = await refused(answer);
+      await c.applySync('tasks', T1, { title: 'theirs' }, 1);
+      await c.emit(edit('late', 'tasks', '1', { title: 'late' }));
+      const conflictIntentId = asIntentId(id);
+      await c.emit({ ...edit('keep mine', 'tasks', '1', { title: 'mine' }), conflictIntentId });
+      await c.clearConflict(conflictIntentId);
+      await c.flush();
+      expect(sent).toEqual(['tasks 1', 'keep mine']);
+      expect(statuses(c)).toMatchObject({ 'keep mine': 'confirmed' });
+    }
+  );
 
   it('deletes the row of another client only when the user keeps the delete', async () => {
     const { c, sent } = await refused();
@@ -605,7 +611,9 @@ describe('a write that arrives after its create was refused', () => {
     await c.flush();
     await c.applySync('tasks', T1, { title: 'theirs' }, 1);
     isBroken = true;
-    await expect(c.emit(edit('late', 'tasks', '1', { title: 'mine' }))).rejects.toThrow('not stored');
+    await expect(c.emit(edit('late', 'tasks', '1', { title: 'mine' }))).rejects.toThrow(
+      'not stored'
+    );
     expect(c.listConflicts()).toEqual([]);
     expect(statuses(c)).toEqual({ 'tasks 1': 'rejected' });
   });

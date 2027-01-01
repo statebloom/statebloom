@@ -350,7 +350,12 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
       )
       .map(([task, it, batch, of, verdict, choices, isFaulty]): Action[] => {
         const isChild = it.op === 'create';
-        const late = { ...it, isStale: false, pick: -1, table: isChild ? 'comments' : 'tasks' } as const;
+        const late = {
+          ...it,
+          isStale: false,
+          pick: -1,
+          table: isChild ? 'comments' : 'tasks',
+        } as const;
         return [
           { ...task, table: 'tasks' },
           { ...batch, isSplit: false, table: of, what: 'changes' },
