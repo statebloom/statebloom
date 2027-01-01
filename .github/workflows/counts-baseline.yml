@@ -1,0 +1,45 @@
+# Records the counts baseline (benchmarks/README.md, "Baselines") on a runner, for a change that is meant to
+# do different work. Started by hand on the branch of that change, whose copy of this file runs, so the
+# branch has to contain it. It changes nothing in the repository: the files it writes are an artifact, for
+# whoever started it to commit. It counts and reads no clock, so a shared runner gives the right numbers.
+name: Counts baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why the counts change, for the record in benchmarks/baselines/updates/
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record the counts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium
+      - env:
+          REASON: ${{ inputs.reason }}
+        run: pnpm bench:baseline counts --reason "$REASON"
+      # Only what the command wrote, at its path in the repository. The upload fails when that is nothing,
+      # which is when the baseline already holds these counts.
+      - run: |
+          mkdir "$RUNNER_TEMP/counts-baseline"
+          git ls-files -z --modified --others --exclude-standard benchmarks/baselines |
+            xargs -0 -r cp --parents -t "$RUNNER_TEMP/counts-baseline"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: counts-baseline
+          path: ${{ runner.temp }}/counts-baseline/
+          if-no-files-found: error
+          retention-days: 7

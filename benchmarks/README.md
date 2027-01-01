@@ -268,6 +268,18 @@ It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm
 check:bench-baselines` fails when a baseline does not match its last record, or when a record that
 `main` already has was edited or removed.
 
+The counts can be recorded on a GitHub runner instead, with the workflow "Counts baseline". Push the
+branch first, with a version of `main` in it that has the workflow:
+
+```
+gh workflow run counts-baseline.yml --ref <branch> -f reason="<why>"
+gh run download <run id> --name counts-baseline --dir /tmp/counts-baseline
+cp -R /tmp/counts-baseline/benchmarks .
+```
+
+`cp`, in the root of a checkout of that branch, puts both files in place to commit. The run
+fails at its upload when the baseline already holds these counts.
+
 **Published numbers.** A page states a benchmark number only inside a generated region, which
 `scripts/statebloom-guards/bench-published.mjs --write` fills from the timing baseline; its header
 lists the region names. Each such page also carries the `benchmark.stamp` region with the date,

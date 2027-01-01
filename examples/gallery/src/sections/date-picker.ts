@@ -3,8 +3,12 @@ import { html, ref, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 
-const MIN = '2026-01-01';
-const MAX = '2026-12-31';
+// Last year and this year, so that the bounds never fall behind the clock and the range presets, the
+// longest of which reaches 30 days back, stay inside them in early January too.
+const YEAR = new Date().getFullYear();
+const MIN = `${YEAR - 1}-01-01`;
+const MAX = `${YEAR}-12-31`;
+const BOUNDS = `${YEAR - 1} to ${YEAR}`;
 
 type Options = Parameters<typeof datePicker>[0];
 
@@ -84,7 +88,7 @@ export const section: GallerySection = {
     defineDatePicker(); // registers <sb-date-picker>
     return html`<div class="sb-grid">
       ${single('Single date', { label: 'Start date' })}
-      ${single('Single date, 2026 only', { label: 'Delivery date', min: MIN, max: MAX })}
+      ${single(`Single date, ${BOUNDS}`, { label: 'Delivery date', min: MIN, max: MAX })}
       ${single('Single date with typed entry', {
         label: 'Due date',
         min: MIN,
@@ -96,7 +100,7 @@ export const section: GallerySection = {
         locale: 'en-US-u-ca-persian',
       })}
       ${range('Date range', { label: 'Report period' })}
-      ${range('Date range with typed entry, 2026 only', {
+      ${range(`Date range with typed entry, ${BOUNDS}`, {
         label: 'Booking dates',
         min: MIN,
         max: MAX,
