@@ -6,6 +6,7 @@ import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
 import { defineCombobox, defineCommand, defineDialog } from '@statebloom/view/overlays';
 import { html, render } from '@statebloom/view';
+import { defineReorderList } from '@statebloom/view/reorder-list';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
@@ -42,6 +43,7 @@ beforeAll(async () => {
   defineCombobox();
   defineCommand();
   defineDialog();
+  defineReorderList();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -128,6 +130,18 @@ describe('native controls take the parent font', () => {
       'sb-number-input input',
       'sb-number-input button'
     );
+  });
+
+  it('the choices in the menu of a reorder list', () => {
+    const host = mount(
+      html`<sb-reorder-list>
+        <ul>
+          <li data-reorder-list-item="a">Apples</li>
+        </ul>
+      </sb-reorder-list>`
+    );
+    host.querySelector<HTMLButtonElement>('[data-reorder-list-handle]')!.click();
+    expectParentFont(host, '[role="menuitem"]');
   });
 
   it('the date picker trigger, popup, presets and clear button', async () => {
