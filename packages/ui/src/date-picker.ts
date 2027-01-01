@@ -206,7 +206,7 @@ function defaultDateRangePresets(
 // flowed text: the formatted date, or for the range trigger a longer "Jun 20, 2026 – Jun 26, 2026"
 // string, which wraps to a second line at 320px with the text-spacing overrides.
 const triggerBase =
-  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:items-center sb:justify-between sb:gap-2 sb:rounded-control sb:border sb:border-border-control sb:data-[invalid]:border-danger sb:forced-colors:data-[invalid]:border-dashed sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:flex sb:w-full sb:items-center sb:justify-between sb:gap-2 sb:rounded-control sb:border sb:border-border-control sb:data-[invalid]:border-danger sb:forced-colors:data-[invalid]:border-dashed sb:bg-surface sb:text-app-fg sb:enabled:active:translate-y-px sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // `size`: the height of `control-size.ts`, and the padding and type size of `field-classes.ts`, so a date
 // picker lines up with the inputs beside it. The three maps apply to the trigger button, whose text can
 // wrap and keeps more block padding, to the text-entry `<input>` and to the icon-only trigger beside it.
@@ -269,7 +269,7 @@ const rangeEntryFieldBase = 'sb:min-w-0 sb:grow sb:basis-40';
 // The trigger is a square at the height of the field. `shrink-0` keeps it when the field beside it is
 // squeezed.
 const entryTriggerBase =
-  'sb:font-[family-name:inherit] sb:inline-flex sb:shrink-0 sb:items-center sb:justify-center sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
+  'sb:font-[family-name:inherit] sb:inline-flex sb:shrink-0 sb:items-center sb:justify-center sb:rounded-control sb:border sb:border-border-control sb:bg-surface sb:text-app-fg sb:enabled:active:translate-y-px sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:disabled:cursor-not-allowed sb:disabled:opacity-50';
 // `fixed m-0` are the position and margin `AnchorController` writes through the CSSOM once it
 // places the dialog, as classes rather than a `style` attribute, which a strict CSP blocks.
 const dialogBase =
@@ -289,7 +289,7 @@ const dialogBase =
 // none) a `<button>` keeps the browser's own button face, which is mid-grey under a dark
 // `color-scheme` and puts the muted text below 4.5:1. `border-0` is the same reset for the border:
 // the browser's default is a 2px outset frame that the island stylesheet does not remove.
-const navButtonBase = `sb:font-[family-name:inherit] sb:inline-flex sb:h-7 sb:w-7 ${TARGET_SIZE_MIN_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring`;
+const navButtonBase = `sb:font-[family-name:inherit] sb:inline-flex sb:h-7 sb:w-7 ${TARGET_SIZE_MIN_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:active:translate-y-px sb:active:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring`;
 // `accent-strong`/`accent-contrast` (the `accent` tone of `button()`) is the AA-verified filled-accent
 // pairing in every theme `catppuccin-contrast.node.test.ts` covers (light, dark, high-contrast,
 // dark-high-contrast and the four Catppuccin flavors).
@@ -341,7 +341,7 @@ const navButtonBase = `sb:font-[family-name:inherit] sb:inline-flex sb:h-7 sb:w-
 // unused by every other day state here (`data-[in-range]`'s `underline` is the only other decoration,
 // and an in-range day is inside the window by definition, so the two never co-occur).
 const dayBase =
-  'sb:h-[max(calc(var(--spacing)*8),var(--sb-target-min,24px))] sb:w-8 sb:rounded-control sb:p-0 sb:text-center sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-accent-soft sb:hover:text-accent-soft-text sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[outside]:text-text-soft sb:data-[today]:font-semibold sb:data-[today]:border sb:data-[today]:border-border-control sb:data-[selected]:bg-[color:var(--sb-accent-strong)] sb:data-[selected]:text-[color:var(--sb-accent-contrast)] sb:data-[in-range]:bg-accent-soft sb:data-[in-range]:text-accent-soft-text sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:hover:bg-transparent sb:forced-colors:data-[selected]:outline sb:forced-colors:data-[selected]:outline-2 sb:forced-colors:data-[selected]:[outline-color:Highlight] sb:forced-colors:data-[in-range]:underline sb:forced-colors:data-[disabled]:line-through';
+  'sb:h-[max(calc(var(--spacing)*8),var(--sb-target-min,24px))] sb:w-8 sb:rounded-control sb:p-0 sb:text-center sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-accent-soft sb:hover:text-accent-soft-text sb:active:translate-y-px sb:active:bg-accent-soft sb:active:text-accent-soft-text sb:focus:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:data-[outside]:text-text-soft sb:data-[today]:font-semibold sb:data-[today]:border sb:data-[today]:border-border-control sb:data-[selected]:bg-[color:var(--sb-accent-strong)] sb:data-[selected]:text-[color:var(--sb-accent-contrast)] sb:data-[in-range]:bg-accent-soft sb:data-[in-range]:text-accent-soft-text sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:active:translate-y-0 sb:data-[disabled]:active:bg-transparent sb:data-[disabled]:active:text-text-muted sb:data-[disabled]:hover:bg-transparent sb:forced-colors:data-[selected]:outline sb:forced-colors:data-[selected]:outline-2 sb:forced-colors:data-[selected]:[outline-color:Highlight] sb:forced-colors:data-[in-range]:underline sb:forced-colors:data-[disabled]:line-through';
 
 // The messages about a refused entry are factual and free of "must", deadline or urgency framing.
 const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =
@@ -1838,7 +1838,7 @@ export class DatePickerElement
         ${isRange ? this.#presetsTemplate() : nothing}
         <div class="sb:mt-2 sb:flex sb:justify-end sb:border-t sb:border-border sb:pt-2">
           <button
-            class="sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[family-name:inherit] sb:text-xs sb:text-text-muted sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring"
+            class="sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:font-[family-name:inherit] sb:text-xs sb:text-text-muted sb:hover:bg-surface-muted sb:active:translate-y-px sb:active:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring"
             data-date-picker-clear
             type="button"
             @click=${this.#clear}
@@ -1882,7 +1882,7 @@ export class DatePickerElement
           const isDisabled = rangeOutOfBounds(parseRange(preset.range), bounds);
           return html`<button
             aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
-            class="${TARGET_SIZE_MIN_BLOCK_CLASS} sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:text-start sb:font-[family-name:inherit] sb:text-xs sb:text-app-fg sb:hover:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50"
+            class="${TARGET_SIZE_MIN_BLOCK_CLASS} sb:rounded-control sb:border-0 sb:bg-transparent sb:px-2 sb:py-1 sb:text-start sb:font-[family-name:inherit] sb:text-xs sb:text-app-fg sb:hover:bg-surface-muted sb:active:translate-y-px sb:active:bg-surface-muted sb:focus:outline-hidden sb:focus:ring-focus sb:focus:ring-focus-ring sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50 sb:data-[disabled]:active:translate-y-0 sb:data-[disabled]:active:bg-transparent"
             data-date-picker-preset
             ?data-disabled=${isDisabled}
             type="button"

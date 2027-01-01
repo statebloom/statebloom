@@ -128,6 +128,7 @@ export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement
               this.sort = direction === 'none' ? null : { columnKey, direction };
               this.emit('sort-change', { columnKey, direction });
             },
+            sort: this.sort ?? null,
           })
         ),
       emit: (name, detail) => emitDeclared(this, tableDeclaration, name, detail),
@@ -142,10 +143,11 @@ export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement
   }
 
   protected override updated(): void {
+    // Before the rows, which are in the order of a sort that was written with them.
+    this.#grid?.parts?.setSort(this.sort ?? null);
     this.#grid?.update(this, this.caption ?? '');
     const table = this.#grid?.parts;
     if (!table) return;
-    table.setSort(this.sort ?? null);
     table.setFilters(this.filters ?? {});
     table.setGlobalFilter(this.globalFilter);
   }

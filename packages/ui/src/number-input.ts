@@ -143,7 +143,7 @@ const inputClass =
 
 // `invisible` keeps the place, so the field does not change its width while a form is being saved.
 const stepButtonsClass = 'sb:ms-auto sb:flex sb:gap-2 sb:[[readonly]~&]:invisible';
-const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50`;
+const stepButtonClass = `${TARGET_SIZE_MIN_INLINE_CLASS} sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50 sb:data-[disabled]:active:bg-transparent`;
 
 let numberInputSeq = 0;
 

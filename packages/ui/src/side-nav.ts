@@ -35,6 +35,7 @@ const sideNavClass = [
   'sb:[&_ul]:m-0 sb:[&_ul]:list-none sb:[&_ul]:p-0 sb:[&_li+li]:mt-1 sb:[&_details>ul]:mt-1 sb:[&_details>ul]:ps-4',
   'sb:[&_:is(a,summary)]:min-h-[var(--sb-target-min,24px)] sb:[&_:is(a,summary)]:rounded-control sb:[&_:is(a,summary)]:px-3 sb:[&_:is(a,summary)]:py-2 sb:any-pointer-coarse:[&_:is(a,summary)]:py-3',
   'sb:[&_:is(a,summary):hover]:bg-surface-muted',
+  'sb:[&_:is(a,summary):active]:translate-y-px sb:[&_:is(a,summary):active]:bg-surface-muted',
   'sb:[&_:is(a,summary):focus-visible]:outline-hidden sb:[&_:is(a,summary):focus-visible]:ring-focus sb:[&_:is(a,summary):focus-visible]:ring-inset sb:[&_:is(a,summary):focus-visible]:ring-focus-ring',
   'sb:[&_a]:box-border sb:[&_a]:flex sb:[&_a]:items-center sb:[&_a]:gap-2 sb:[&_a]:text-app-fg sb:[&_a]:no-underline',
   'sb:[&_summary]:box-border sb:[&_summary]:cursor-pointer sb:[&_summary]:font-medium',

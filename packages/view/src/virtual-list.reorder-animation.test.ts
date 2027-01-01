@@ -1,4 +1,4 @@
-// Re-rank animation: a `patch` delta that reorders existing rows (same row ids, new
+// Re-rank animation: a delta of any kind that reorders the rows on the screen (same row ids, new
 // positions — e.g. an urgency-driven re-rank) commits at once and slides each moved row host from its
 // old slot to its new one with a Web Animations transform. Gated behind `prefers-reduced-motion`, WAAPI
 // support, and the host opting in via `rowId`.
@@ -236,6 +236,43 @@ describe('VirtualList — re-rank animation', () => {
 
     expect(visibleTitles()).toEqual(['B', 'A']);
     expect(animateCalls).toHaveLength(0);
+  });
+
+  it('slides for a reset that holds the shown rows in another order', () => {
+    const list = mount({ rowId: byId });
+    list.apply(reset([A, B, C]));
+    expect(animateCalls).toHaveLength(0);
+
+    list.apply(reset([C, A, B]));
+
+    expect(visibleTitles()).toEqual(['C', 'A', 'B']);
+    expect(animateCalls.map(({ keyframes }) => keyframes[0]?.transform)).toEqual([
+      `translateY(${2 * ROW_H}px)`,
+      'translateY(0px)',
+      `translateY(${ROW_H}px)`,
+    ]);
+  });
+
+  it('does not slide for a reset to a window that starts at another rank', () => {
+    const list = mount({ rowId: byId });
+    list.apply({ kind: 'reset', result: { rows: [A, B, C], start: 0, count: 9 } });
+    list.apply({ kind: 'reset', result: { rows: [B, A, C], start: 1, count: 9 } });
+    expect(animateCalls).toHaveLength(0);
+  });
+
+  it('a reset ends running slides only when it changes which row a host shows', () => {
+    const list = mount({ rowId: byId });
+    list.apply(reset([A, B, C]));
+    list.apply(reset([C, A, B]));
+    const slides = animateCalls.map((call) => call.animation);
+    expect(slides).toHaveLength(3);
+
+    list.apply(reset([C, { id: 'a', title: 'A!' }, B]));
+    for (const animation of slides) expect(animation.finish).not.toHaveBeenCalled();
+
+    list.apply(reset([A, B])); // a filter
+    for (const animation of slides) expect(animation.finish).toHaveBeenCalledTimes(1);
+    expect(animateCalls).toHaveLength(3);
   });
 
   it('a newer re-rank ends the slides still running from the previous one', () => {

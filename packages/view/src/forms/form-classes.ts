@@ -10,15 +10,15 @@
 // never under `--sb-target-min`.
 export const formClasses = {
   button:
-    'sb:inline-flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:items-center sb:justify-center sb:rounded-control sb:px-4 sb:py-1 sb:font-[family-name:inherit] sb:text-[length:inherit] sb:leading-[inherit] sb:font-medium sb:transition-colors sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-[color:var(--sb-focus-ring)] sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-[color:var(--sb-surface)] sb:disabled:pointer-events-none sb:disabled:opacity-50',
+    'sb:inline-flex sb:min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:items-center sb:justify-center sb:rounded-control sb:px-4 sb:py-1 sb:font-[family-name:inherit] sb:text-[length:inherit] sb:leading-[inherit] sb:font-medium sb:transition-colors sb:enabled:active:translate-y-px sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-[color:var(--sb-focus-ring)] sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-[color:var(--sb-surface)] sb:disabled:pointer-events-none sb:disabled:opacity-50',
   buttonGhost:
-    'sb:border-0 sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)]',
+    'sb:border-0 sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:active:bg-[color:var(--sb-surface-muted)]',
   buttonOutline:
-    'sb:border sb:border-[color:var(--sb-border-strong)] sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)]',
+    'sb:border sb:border-[color:var(--sb-border-strong)] sb:bg-transparent sb:text-[color:var(--sb-app-fg)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:active:bg-[color:var(--sb-surface-muted)]',
   // Forced colors replace the fill with the button face, so a transparent border, which they paint,
   // is what keeps the button's shape.
   buttonPrimary:
-    'sb:border sb:border-transparent sb:bg-[color:var(--sb-accent-strong)] sb:text-[color:var(--sb-accent-contrast)] sb:hover:bg-[color:var(--sb-accent-strong-hover)]',
+    'sb:border sb:border-transparent sb:bg-[color:var(--sb-accent-strong)] sb:text-[color:var(--sb-accent-contrast)] sb:hover:bg-[color:var(--sb-accent-strong-hover)] sb:active:bg-[color:var(--sb-accent-strong-hover)]',
   // The text color here must be `--sb-danger-soft-text` (ramp step 11), never `--sb-danger-strong`
   // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
   // `--sb-danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--sb-danger-soft`

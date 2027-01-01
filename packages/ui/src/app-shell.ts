@@ -72,7 +72,7 @@ const panelClass =
   'sb:[&>nav:not(:popover-open)]:hidden sb:[&>nav]:fixed sb:[&>nav]:start-0 sb:[&>nav]:end-auto sb:[&>nav]:top-[calc(var(--sb-app-shell-top,0px)+var(--spacing)*2)] sb:[&>nav]:bottom-0 sb:[&>nav]:m-0 sb:[&>nav]:h-auto sb:[&>nav]:w-80 sb:[&>nav]:max-w-[calc(100vw-3rem)] sb:[&>nav]:border sb:[&>nav]:border-border sb:[&>nav]:bg-surface sb:[&>nav]:text-app-fg sb:[&>nav]:shadow-overlay';
 
 const toggleClass =
-  'sb:z-raised sb:m-0 sb:inline-flex sb:size-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:active:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden';
+  'sb:z-raised sb:m-0 sb:inline-flex sb:size-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-app-fg sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:active:translate-y-px sb:active:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden';
 
 // Three bars, drawn with borders, which forced colors keep.
 const barsClass =

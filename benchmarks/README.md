@@ -261,6 +261,43 @@ That run **failed** the rule on `remove`: `define-view` takes 2.04 and 2.34 time
 (#1091). `mount` (0.97 and 0.83 times) and `memory` (1.35 and 1.24 times) pass. The target beyond the
 rule is to be at or below Lit: memory is #1092, and `update` at 10,000 items is #1093.
 
+### Where the cost is
+
+`pnpm bench:element-attribution` says what the removal and the memory of an element consist of, for `define-view`
+and `lit` side by side. Use it to find what to change, and `pnpm bench:ab --element-cost` to measure the change.
+
+```
+pnpm bench:element-attribution                       # both, about 40 seconds
+pnpm bench:element-attribution --metrics memory --all
+```
+
+It builds the working tree with the names of its functions kept, and adds no code to a package. It writes no
+file, gates nothing and refuses to run in CI. Every table has one column for each variant and the difference,
+the largest first. `--all` also prints the small entries, `--count` sets the number of elements (10,000) and
+`--rounds` how often the removal loads both pages anew (6).
+
+**Removal** comes from Chrome's CPU profile, in ns per element:
+
+- by kind: `script` is JavaScript of the page, `browser` what its calls make the browser do, such as taking the
+  nodes out, `layout` the layout after it, and `collection` the collection of garbage;
+- by function, without what it calls. A name in brackets is a function of the browser;
+- as a tree of calls, each with what it calls. Below `disconnectedCallback` these are the stages of the teardown,
+  and a function at the top is one that a microtask ran.
+
+**Memory** comes from two heap snapshots, before and after the list is mounted, in bytes per element. An object
+counts for the element that leads to it in the fewest steps:
+
+- by what holds it: the field of the element, or the browser for nodes, styles and layout;
+- by type, such as a closure or the table of a `Set`;
+- by the way from the element to the object.
+
+What it does not say:
+
+- The profiler makes code slower, calls of short functions most. The first table has the time without it. Read
+  the others for their order and their shares.
+- The snapshots add up to about 3% less than `memory` in the table above, which includes what the heap cannot use.
+- An entry is not what removing it would save, since the code in its place costs something too.
+
 ## A/B comparison
 
 `pnpm bench:ab` answers one question during development: does this change make `benchmarks/statebloom` faster,

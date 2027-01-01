@@ -44,7 +44,9 @@ import {
 } from './messages.js';
 import { untrack } from './signals.js';
 import { addHeaderControl } from './virtual-list-header.js';
+import { awaitsSortedRows } from './virtual-list-rows.js';
 import { gridText } from './virtual-list-state.js';
+import { PRESSABLE_CLASS } from './virtual-list-scaffold.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 
 /** The text of the table, and of the list in it. */
@@ -209,7 +211,8 @@ export interface TableHandle<Row> {
   setFilters(next: TableColumnFilters): void;
   /** Replace the global search term. Reflects `data-filtered` on searchable headers; emits nothing. */
   setGlobalFilter(next: string): void;
-  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSortChange`. */
+  /** Programmatically set (or clear) the sort. Reflects `aria-sort`; does not fire `onSortChange`. Call it
+   * before you apply the rows in the new order: the first rows after a changed sort do not slide. */
   setSort(next: TableSortState | null): void;
   readonly sort: TableSortState | null;
 }
@@ -307,6 +310,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   const cycle = (columnKey: string): void => {
     const dir = nextSortDirection(currentSort, columnKey);
     currentSort = dir === 'none' ? null : { columnKey, direction: dir };
+    awaitsSortedRows.add(container);
     applySortAttrs();
     options.onSortChange?.(columnKey, dir);
   };
@@ -332,6 +336,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     // never a Tab stop (the grid is one), and is reached with the grid's keys (virtual-list-header.ts).
     cell.id = `${headerIdPrefix}${i + 1}`;
     cell.dataset.sortable = '';
+    cell.classList.add(...PRESSABLE_CLASS.split(' '));
     addHeaderControl(state, { cell, press: () => cycle(col.key), target: cell });
     sortableCells.push({ cell, key: col.key });
   }
@@ -388,6 +393,12 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       applyFilterAttrs();
     },
     setSort(next) {
+      if (
+        next?.columnKey !== currentSort?.columnKey ||
+        next?.direction !== currentSort?.direction
+      ) {
+        awaitsSortedRows.add(container);
+      }
       currentSort = next;
       applySortAttrs();
     },

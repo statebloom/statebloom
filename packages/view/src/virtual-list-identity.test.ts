@@ -4,10 +4,10 @@ import {
   type WindowIdentity,
   findRanks,
   holdsWholeResult,
-  isReordered,
   positionsShifted,
   remapCursorIdentity,
   remapEditingIdentity,
+  shownStep,
   trackSelection,
   windowIdentity,
 } from './virtual-list-identity.js';
@@ -49,19 +49,40 @@ describe('findRanks', () => {
   });
 });
 
-describe('isReordered', () => {
-  const reordered = (prev: ReadonlyArray<string | null>, next: ReadonlyArray<string | null>) =>
-    isReordered(win(prev, 5, 50), win(next, 5, 50));
+describe('shownStep', () => {
+  type Ids = ReadonlyArray<string | null>;
+  const step = (before: Ids, after: Ids, count = 50) =>
+    shownStep(win(before, 5, 50), win(after, 5, count));
+  const reranked = (...from: Array<[number, number]>) => ({
+    from: new Map(from),
+    kind: 'reranked',
+  });
 
-  it('is true only for the same rows in another order', () => {
-    expect(reordered(['a', 'b', 'c', 'd'], ['d', 'a', 'b', 'c'])).toBe(true);
-    expect(reordered(['a', 'b', 'c', 'd'], ['b', 'a', 'd', 'c'])).toBe(true);
-    expect(reordered(['a', null, 'b'], ['b', null, 'a'])).toBe(true);
-    expect(reordered(['a', 'b'], ['a', 'b'])).toBe(false);
-    expect(reordered(['a', 'b'], ['x', 'a'])).toBe(false); // an insert that pushed b out
-    expect(reordered(['a', 'b'], ['b', null])).toBe(false); // a removal
-    expect(reordered(['a', 'b'], ['b', 'a', 'c'])).toBe(false);
-    expect(reordered([], [])).toBe(false);
+  it('gives the rank each row was shown at when the same rows are in another order', () => {
+    expect(step(['a', 'b', 'c'], ['c', 'a', 'b'])).toEqual(reranked([5, 7], [6, 5], [7, 6]));
+    expect(step(['a', null, 'b'], ['b', null, 'a'])).toEqual(reranked([5, 7], [7, 5]));
+    // Rows were added out of view in the same step.
+    expect(step(['a', 'b', 'c'], ['a', 'c', 'b'], 53)).toEqual(reranked([5, 5], [6, 7], [7, 6]));
+  });
+
+  it('takes a row that came into view for a re-rank only when the result kept its size', () => {
+    expect(step(['a', 'b', 'c'], ['x', 'a', 'b'])).toEqual(reranked([6, 5], [7, 6]));
+    expect(step(['a', 'b', 'c'], ['x', 'a', 'b'], 51)).toEqual({ kind: 'replaced' }); // an insert
+    expect(step(['a', 'b', 'c'], ['b', 'c', 'x'], 49)).toEqual({ kind: 'replaced' }); // a removal
+    expect(step(['a', 'b', 'c'], ['b', 'c'], 49)).toEqual({ kind: 'replaced' });
+  });
+
+  it('follows no row among mostly other rows', () => {
+    expect(step([], ['a', 'b'])).toEqual({ kind: 'replaced' });
+    expect(step(['a', 'b'], ['x', 'a'])).toEqual({ kind: 'replaced' });
+    expect(step(['a', 'b', 'c', 'd'], ['d', 'x', 'y', 'z'])).toEqual({ kind: 'replaced' });
+  });
+
+  it('tells rows that stayed from a row that was replaced in place', () => {
+    expect(step(['a', 'b'], ['a', 'b'])).toEqual({ kind: 'kept' });
+    expect(step(['a', 'b'], ['a', null])).toEqual({ kind: 'kept' });
+    expect(step([], [])).toEqual({ kind: 'kept' });
+    expect(step(['a', 'b'], ['a', 'x'])).toEqual({ kind: 'replaced' });
   });
 });
 

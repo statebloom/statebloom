@@ -18,7 +18,8 @@
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition.
-//     Under `prefers-reduced-motion: reduce` a short fade runs in place of the slide (ADR-0049). With no
+//     Under `prefers-reduced-motion: reduce` a short fade runs in place of the slide (ADR-0049). An exit
+//     that interrupts the enter starts from the position or opacity showing then. With no
 //     `Element.animate` nothing runs and the slide's promise is already resolved. Exit runs in the
 //     overlay's `beforeClose`, so the dialog stays open, painted and focus-trapped until the slide ends.
 //     A native close the drawer did not start (`<form
@@ -74,6 +75,9 @@ export interface DrawerHandle {
 
 const OFFSCREEN = '100%';
 
+/** The two ends of one animated property, first to last. */
+type Ends<T = string> = [from: T, to: T];
+
 /**
  * The two ends of a drawer's slide, for one placement in one writing direction: `offscreen` is the
  * parked position beyond the anchored edge, `resting` the in-view position. Enter reads them one way,
@@ -117,7 +121,7 @@ function drawerSlideTransforms(
 export function drawerEnterKeyframes(
   placement: DrawerPlacement,
   direction: TextDirection
-): PropertyIndexedKeyframes {
+): { transform: Ends } {
   const { offscreen, resting } = drawerSlideTransforms(placement, direction);
   return { transform: [offscreen, resting] };
 }
@@ -135,7 +139,7 @@ export function drawerEnterKeyframes(
 export function drawerExitKeyframes(
   placement: DrawerPlacement,
   direction: TextDirection
-): PropertyIndexedKeyframes {
+): { transform: Ends } {
   const { offscreen, resting } = drawerSlideTransforms(placement, direction);
   return { transform: [resting, offscreen] };
 }
@@ -159,8 +163,10 @@ interface SlideState {
   animation: Animation | undefined;
 }
 
-// Cancels the drawer's slide in flight, then runs one slide on `dialogEl`, or `fade` (the opacity it
-// starts and ends at) under reduced motion. With no `Element.animate` (jsdom) nothing runs, nothing is
+// Runs one slide on `dialogEl`, or `fade` (the opacity it starts and ends at) under reduced motion,
+// in place of the drawer's slide in flight. One that takes over from a slide still running starts
+// from what shows at that moment, not from its own first end (ADR-0049 §2): the value is read before
+// the cancel, which drops it. With no `Element.animate` (jsdom) nothing runs, nothing is
 // written, and the promise is already resolved, so a close waiting on it still happens.
 // The promise resolves when the slide finishes or
 // is cancelled and never rejects (a cancelled `Animation.finished` rejects with an `AbortError`), so
@@ -169,20 +175,27 @@ interface SlideState {
 function slide(
   dialogEl: HTMLElement,
   state: SlideState,
-  keyframes: PropertyIndexedKeyframes,
-  fade: [from: number, to: number]
+  keyframes: { transform: Ends },
+  fade: Ends<number>
 ): Promise<void> {
-  state.animation?.cancel();
-  state.animation = undefined;
-  const reducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (typeof dialogEl.animate !== 'function') {
     return Promise.resolve();
   }
-  const animation = reducedMotion
-    ? dialogEl.animate({ opacity: fade }, FADE_TIMING)
-    : dialogEl.animate(keyframes, SLIDE_TIMING);
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const property = reducedMotion ? 'opacity' : 'transform';
+  const [start, to]: Ends<number | string> = reducedMotion ? fade : keyframes.transform;
+  let from = start;
+  const playState = state.animation?.playState;
+  if (playState === 'running' || playState === 'paused') {
+    from = getComputedStyle(dialogEl)[property];
+  }
+  state.animation?.cancel();
+  const animation = dialogEl.animate(
+    { [property]: [from, to] },
+    reducedMotion ? FADE_TIMING : SLIDE_TIMING
+  );
   state.animation = animation;
   return animation.finished.then(
     () => undefined,
@@ -216,8 +229,7 @@ function playEnterAnimation(
 // dialog closes, then `onClose` removes the node.
 //
 // If the enter animation is still in flight (a drawer dismissed while it is still sliding in),
-// `slide()` cancels it first, and the exit starts from the resting position its first keyframe
-// names.
+// `slide()` takes over from it: the exit starts where the enter had got to.
 function playExitAnimation(
   element: DialogElement,
   placement: DrawerPlacement,

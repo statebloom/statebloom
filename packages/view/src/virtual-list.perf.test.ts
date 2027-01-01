@@ -394,7 +394,7 @@ describe('VirtualList — a delta that moves rows costs a few passes over the wi
   it.each<[string, ProjectionDelta<Row>]>([
     ['patch', { changes: reranked.map((row, pos) => ({ pos, row })), count: N, kind: 'patch' }],
     ['reset', { result: { count: N, rows: reranked, start: 0 }, kind: 'reset' }],
-  ])('a one-row re-rank by a %s builds no map of the window', async (type, delta) => {
+  ])('a one-row re-rank by a %s builds no map of the window', async (_type, delta) => {
     let rowIdCalls = 0;
     container = document.createElement('div');
     document.body.append(container);
@@ -418,14 +418,13 @@ describe('VirtualList — a delta that moves rows costs a few passes over the wi
     expect(container.querySelector('[data-rowindex="0"]')?.textContent).toContain(`Task ${N - 1}`);
     // The viewport's rows, not the 10,000 of the window.
     expect(largest).toBeLessThan(100);
-    // Whether it is a re-rank reads both windows, and the slide looks for the row from the other end.
-    expect(rowIdCalls).toBeLessThan((type === 'patch' ? 3 : 0) * N + 500);
-    const slides = [...container.querySelectorAll('[data-rowindex]')].filter(
-      (host) => host.getAnimations().length > 0
+    // Whether it is a re-rank is read from the rows on the screen alone.
+    expect(rowIdCalls).toBeLessThan(500);
+    // All of them slide but the one from the other end, which was not shown.
+    const still = [...container.querySelectorAll<HTMLElement>('[data-rowindex]')].filter(
+      (host) => host.getAnimations().length === 0
     );
-    expect(slides.length).toBe(
-      type === 'patch' ? container.querySelectorAll('[data-rowindex]').length : 0
-    );
+    expect(still.map((host) => host.dataset['rowindex'])).toEqual(['0']);
   });
 });
 
