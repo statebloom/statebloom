@@ -19,6 +19,7 @@
 // The registry retains the last changed value of each tracked node (development only), so a large
 // value stays reachable as long as its node does.
 
+import { linked, type Links } from './links.js';
 import type { Dispose } from './signals.js';
 
 /** What kind of node a handle is. An `effect` is a leaf: it has sources and no dependents. */
@@ -67,8 +68,8 @@ export interface NodeInspection extends NodeRef {
 export interface GraphNode {
   readonly disposed?: boolean | undefined;
   readonly name?: string | undefined;
-  readonly observers?: ReadonlySet<GraphNode> | undefined;
-  readonly sources?: ReadonlySet<GraphNode>;
+  readonly observers?: Links<GraphNode>;
+  readonly sources?: Links<GraphNode>;
   readonly version?: number;
 }
 
@@ -189,7 +190,7 @@ export function createNodeRegistry(): NodeRegistry {
 
   /** The signals below `node`. */
   const signalsOf = (node: GraphNode, seen = new Set<GraphNode>()): Entry[] =>
-    Array.from(node.sources ?? []).flatMap((source) => {
+    Array.from(linked(node.sources)).flatMap((source) => {
       if (seen.has(source)) return [];
       seen.add(source);
       const entry = byNode.get(source);
@@ -211,10 +212,9 @@ export function createNodeRegistry(): NodeRegistry {
     inspect: () => snapshot(entry),
   });
 
-  const refsOf = (nodes: ReadonlySet<GraphNode> | undefined): NodeRef[] => {
+  const refsOf = (links: Links<GraphNode>): NodeRef[] => {
     const refs: NodeRef[] = [];
-    if (nodes === undefined) return refs;
-    for (const node of nodes) {
+    for (const node of linked(links)) {
       const entry = byNode.get(node);
       if (entry !== undefined) refs.push(refOf(entry));
     }
