@@ -402,7 +402,10 @@ describe.each([
         await frames(page);
         expect(await scrolled()).toBe(before);
         expect(await end()).toBeGreaterThan(edge - 25);
-        expect(await top(page, 'a')).toBeCloseTo((await end()) - 40, 0);
+        // The last item can still be sliding.
+        await expect
+          .poll(async () => (await end()) - 40 - (await top(page, 'a')))
+          .toBeCloseTo(0, 0);
         await page.mouse.up();
         expect((await order(page)).at(-1)).toBe('a');
       }),
