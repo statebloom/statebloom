@@ -54,7 +54,7 @@ export function restoreStateSignals(state: unknown, values: ReadonlyMap<string, 
 export interface InspectableView {
   addController(controller: ReactiveController): void;
   readonly inputAccessors: object;
-  readonly propSignals: ReadonlyMap<string, Signal<unknown>>;
+  readonly propSignals: Readonly<Record<string, Signal<unknown>>>;
   readonly viewState: unknown;
 }
 

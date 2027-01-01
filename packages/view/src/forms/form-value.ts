@@ -52,7 +52,7 @@ interface ViewBase extends HTMLElement {
   readonly capturedContent: readonly Node[] | undefined;
   deriveState(): unknown;
   readonly inputAccessors: Readonly<Record<string, unknown>>;
-  readonly propSignals: Map<string, Signal<unknown>>;
+  readonly propSignals: Record<string, Signal<unknown>>;
 }
 interface ViewBaseClass {
   new (): ViewBase;
@@ -168,15 +168,15 @@ function formView<T>(
       super();
       this.#field = this.#createField();
       // A constraint can depend on any input, so a write to one updates the validity in the same call.
-      for (const [name, input] of this.propSignals) {
-        this.propSignals.set(name, {
+      for (const [name, input] of Object.entries(this.propSignals)) {
+        this.propSignals[name] = {
           peek: () => input.peek(),
           set: (value) =>
             batch(() => {
               input.set(value);
               this.#updateValidity();
             }),
-        } as Signal<unknown>);
+        } as Signal<unknown>;
       }
       for (const type of ['input', 'change']) {
         this.addEventListener(type, FormView.#stopInner, true);

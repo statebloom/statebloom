@@ -89,7 +89,7 @@ export interface ViewInstance extends HTMLElement {
   pendingRerender: boolean;
   /** Per-instance backing signals for every declared input (`props` and `properties`), read and
    * written by the input accessors on the class prototype; see `inputAccessors`. */
-  readonly propSignals: Map<string, Signal<unknown>>;
+  readonly propSignals: Record<string, Signal<unknown>>;
   /** The render effect of this connection (unlike `viewState`, which survives a reconnect). `requestUpdate()`
    * runs it again. While `state()` has failed, the effect that waits for a new input. */
   renderTick: RenderEffect | undefined;
