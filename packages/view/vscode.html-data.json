@@ -351,6 +351,21 @@
       ]
     },
     {
+      "name": "sb-reorder-list",
+      "description": "Default tag registered by `defineReorderList()`. The tag is configurable — pass a different value to the factory to override it.",
+      "attributes": [
+        {
+          "name": "test-id",
+          "description": "The `data-testid` of the root the element renders."
+        },
+        {
+          "name": "defer-hydration",
+          "description": "Keeps the element inactive until the attribute is removed.",
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
       "name": "sb-resizable",
       "description": "Default tag registered by `defineResizable()`. The tag is configurable — pass a different value to the factory to override it.",
       "attributes": [

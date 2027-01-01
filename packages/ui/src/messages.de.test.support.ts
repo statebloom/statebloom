@@ -130,6 +130,17 @@ export const de: MessageCatalog = {
     retry: 'Erneut versuchen',
     unanswered: 'Eine Änderung ist noch nicht gespeichert. Der Server hat nicht geantwortet.',
   },
+  reorderList: {
+    handle: (item) => `${item} verschieben`,
+    moveDown: 'Nach unten',
+    moveToBottom: 'Ganz nach unten',
+    moveToTop: 'Ganz nach oben',
+    moveUp: 'Nach oben',
+    moved: (item, position, count) => `${item} ist jetzt an Position ${position} von ${count}`,
+    notMoved: (item, position, count) =>
+      `${item} ließ sich nicht verschieben und bleibt an Position ${position} von ${count}`,
+    position: (item, position, count) => `${item} ist an Position ${position} von ${count}`,
+  },
   resizable: { decrease: 'Verkleinern', increase: 'Vergrößern' },
   shortcut: { keyName: (name) => (name === 'Control' ? 'Strg' : name) },
   slider: { lower: 'Minimum (von)', upper: 'Maximum (bis)' },

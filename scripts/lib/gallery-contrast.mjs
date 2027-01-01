@@ -41,6 +41,11 @@ export const MARKS = [
     parts: ['line'],
     hover: true,
   },
+  {
+    what: 'the dots of the handle',
+    on: '[data-reorder-list-handle]',
+    parts: ['line'],
+  },
 ];
 
 const ENABLED = ':not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *, :disabled *)';
@@ -90,6 +95,7 @@ const FORCED_MARKS = [
     drawn: true,
   },
   { what: 'the line of the separator', on: '[data-resizable-handle]', parts: ['line'] },
+  { what: 'the dots of the handle', on: '[data-reorder-list-handle]', parts: ['line'] },
   { what: 'the graphic', on: `svg${ENABLED}`, parts: ['graphic'] },
 ];
 

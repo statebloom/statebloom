@@ -386,6 +386,7 @@
       "properties": ["body", "footer", "initialFocus", "fallbackFocus", "beforeClose"],
       "events": ["dialog-close"]
     },
+    "sb-reorder-list": { "properties": ["commit", "itemLabel"], "events": ["item-move"] },
     "sb-table": {
       "attributes": [
         "caption",

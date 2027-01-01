@@ -56,6 +56,7 @@
   onform-cancel={onEvent}
   oninput={onEvent}
   onitem-activate={onEvent}
+  onitem-move={onEvent}
   onloading-change={onEvent}
   onopen-change={onEvent}
   ondialog-close={onEvent}

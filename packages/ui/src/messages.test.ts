@@ -12,6 +12,7 @@ import * as viewForms from '@statebloom/view/forms';
 import { messageLocale, provideMessages } from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
 import * as primitives from '@statebloom/view/primitives';
+import * as reorderList from '@statebloom/view/reorder-list';
 import * as table from '@statebloom/view/table';
 import * as virtualList from '@statebloom/view/virtual-list';
 import { taskEnd } from './declared.test.support.js';
@@ -228,6 +229,15 @@ const rows: readonly Row[] = [
     tag: 'sb-reject-notice',
   },
   {
+    english: 'Reorder Ada',
+    german: 'Ada verschieben',
+    html: '<ul><li data-reorder-list-item="ada">Ada</li></ul>',
+    own: { handle: (item: string) => `Move ${item}` },
+    ownText: 'Move Ada',
+    read: label('[data-reorder-list-handle]'),
+    tag: 'sb-reorder-list',
+  },
+  {
     english: 'Decrease size',
     german: 'Verkleinern',
     html: '<div data-resizable-pane></div><div data-resizable-handle aria-label="Split"></div><div data-resizable-pane></div>',
@@ -319,7 +329,7 @@ function mount({ html = '', open, options, tag }: Row): TextElement {
 }
 
 beforeAll(() => {
-  for (const module of [primitives, table, virtualList, overlays, ui, forms]) {
+  for (const module of [primitives, reorderList, table, virtualList, overlays, ui, forms]) {
     for (const [name, value] of Object.entries(module)) {
       // `defineView`, `defineElement` and the like take a definition.
       if (/^define[A-Z]/.test(name) && !/^define(?:Element|View)$/.test(name)) {

@@ -1095,6 +1095,33 @@ export const SCENARIOS = {
       { comparison: true, page: '/fixture.html?case=reference-states' }
     ),
   ],
+  'reorder-list': [
+    reading('the list is read with its items and their handles', [read()], {
+      lines: [['Write the text'], ['Reorder Write the text', say.button]],
+    }),
+    operation('the handle says which item it moves, and that it has a menu', [tour()], {
+      stops: [
+        ['Reorder Write the text', say.button, say.menu],
+        ['Reorder Draw the pictures', say.button],
+      ],
+    }),
+    announcement(
+      'Alt with an arrow says where the item is now',
+      [focus('button|Reorder Write the text'), press('Alt+ArrowDown', LIVE)],
+      { hear: ['Write the text, moved to position 2 of 4'] }
+    ),
+    overlay('Enter opens the menu of the item', [press('Enter')], {
+      hear: ['Reorder Write the text', 'Move up'],
+    }),
+    overlay('Escape returns to the handle', [escape()], {
+      hear: ['Reorder Write the text', say.button],
+    }),
+    announcement(
+      'a choice of the menu is announced',
+      [press('Enter'), press('ArrowDown'), press('Enter', LIVE)],
+      { hear: ['Write the text, moved to position 3 of 4'] }
+    ),
+  ],
   popover: [
     operation('the button says it is collapsed', [focus('button|Share')], {
       hear: ['Share', say.button, say.collapsed],

@@ -72,6 +72,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-pagination': ui('pagination'),
   'sb-progress': ui('progress'),
   'sb-reject-notice': ui('rejectNotice'),
+  'sb-reorder-list': view('/reorder-list', 'reorderList', 'ReorderListElement'),
   'sb-side-nav': ui('sideNav', 'SideNavElement'),
   'sb-skeleton': ui('skeleton'),
   'sb-slider': ui('slider', 'SliderElement'),

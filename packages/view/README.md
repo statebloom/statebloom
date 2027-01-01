@@ -38,6 +38,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | `@statebloom/view/forms`                   | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                 |
 | `@statebloom/view/virtual-list`            | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                          |
 | `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@statebloom/view/reorder-list`            | The `<sb-reorder-list>` element (`defineReorderList`, `reorderList()`): your own `<ul>` or `<ol>`, with items the user can move by a menu and by the keyboard. Loads `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `@statebloom/view/growing-rows`            | `enableGrowingRows`, for lists and tables whose rows are as high as their text; see [Rows that grow with their text](#rows-that-grow-with-their-text).                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@statebloom/view/async`                   | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `@statebloom/view/shortcuts`               | Keyboard shortcuts of an application: `bindShortcuts`, and `shortcutText` and `shortcutAria` for the text to show. [Keyboard shortcuts](https://docs.statebloom.dev/shortcuts/) has the rules.                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -55,7 +56,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | `@statebloom/view/pre-upgrade`             | `preUpgradeCss(prefix)`, for a build script; see [Before the elements are defined](#before-the-elements-are-defined).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 A page without a bundler (an import map, a CDN) fetches the whole module graph of an entry, whichever
-names it uses. Only `/anchor` and `/overlays` reach `@floating-ui/dom`; `src/subpath-graph.node.test.ts`
+names it uses. Only `/anchor`, `/overlays` and `/reorder-list` reach `@floating-ui/dom`; `src/subpath-graph.node.test.ts`
 checks that for every entry. The `MOTION_*` timing tokens are on `/element`.
 
 The surface classes of `/overlays` are Tailwind utilities inside this package's `dist`, so a Tailwind v4
@@ -528,6 +529,7 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                                                    | none                                                                                                                                                                                                                                       |
 | `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
 | `sb-radio-group`       | none                                                    | `input` `change`                                                                                            | `data-radio`                                                                                                                                                                                  | none                                                                                                                                                                                                                                       |
+| `sb-reorder-list`      | none                                                    | `item-move`                                                                                                 | `data-reorder-list-handle` `data-reorder-list-item` `data-disabled` `data-menu-item` `data-menu-content` `data-reorder-list-menu`                                                             | `--sb-control-sm` `--sb-target-min` `--spacing` `--sb-radius-md`                                                                                                                                                                           |
 | `sb-resizable`         | `:state(collapsed)` `:state(horizontal)`                | `size-change`                                                                                               | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-orientation` `data-disabled` `data-dragging`                                                                        | `--sb-target-min`                                                                                                                                                                                                                          |
 | `sb-select`            | none                                                    | `input` `change`                                                                                            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
 | `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                                                                                                       |
@@ -1004,6 +1006,8 @@ consumer would surface.
 - `@statebloom/view/overlays::menubar`
 - `@statebloom/view/overlays::select`
 
+`@statebloom/view/reorder-list` is in the same state.
+
 Scope note: this list covers `@statebloom/view/overlays` only. The exports of the other entries
 (signals, `defineView`, the controller protocol, `createVirtualList`, `createTable`) are not
 listed, because "no direct application caller" carries no information about a reactivity or
@@ -1398,6 +1402,73 @@ Escape, Ctrl/Cmd + A, Ctrl/Cmd + Space, Ctrl/Cmd + Arrow, Shift + a move key and
 click alone. `aria-selected` then marks the cursor row, as in any single-select grid. With a keymap the
 grid also ignores keys from any other element inside the container, such as a search field beside the
 rows, and keys pressed during IME composition.
+
+## A list the user can reorder
+
+`<sb-reorder-list>` goes around your own `<ul>` or `<ol>` and gives each item a button, its handle, with a menu to
+move it up, down, to the top and to the bottom. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the handle does it
+without the menu. It is on an entry of its own, so an application that does not import it loads nothing of it.
+
+```html
+<sb-reorder-list>
+  <ul aria-label="Tasks">
+    <li data-reorder-list-item="t1">Write the text</li>
+    <li data-reorder-list-item="t2">Draw the pictures</li>
+  </ul>
+</sb-reorder-list>
+```
+
+```js
+import { defineReorderList } from '@statebloom/view/reorder-list';
+
+defineReorderList(); // registers <sb-reorder-list>
+
+document.querySelector('sb-reorder-list').addEventListener('item-move', (event) => {
+  const { id, previousId, nextId, from, to } = event.detail;
+  // Change your data and show the list in its new order.
+});
+```
+
+The element reports a move and changes no order itself. `previousId` and `nextId` are the items the moved one
+comes between, `null` at an end. Cancel the event to refuse the move. The property `commit`,
+`(move) => Promise<void> | void`, stores it. When it throws or rejects, the element forgets the move and announces
+that it failed. It moves no node, so your code puts the saved order back and shows the error, in `commit`:
+
+```js
+list.commit = async (move) => {
+  try {
+    await save(move);
+  } catch (error) {
+    renderSavedOrder(); // from your stored data, not from a copy taken before this move
+    showError(error);
+    throw error; // tells the element
+  }
+};
+```
+
+`itemLabel` is a function
+that names an item where its text is too long. Without JavaScript the list is a plain list with no handles. A handle
+that you write yourself needs `hidden` for that, which the element takes off. The
+[component page](https://docs.statebloom.dev/components/reorder-list/) has the rest, and
+[Recipes](https://docs.statebloom.dev/recipes/#order-that-the-user-sets) says how to store the order.
+
+In a template, key the items by their id, so that the nodes move with them:
+
+```ts
+import { html, keyedRepeat } from '@statebloom/view';
+import { reorderList } from '@statebloom/view/reorder-list';
+
+reorderList(
+  { onItemMove: ({ id, to }) => moveTask(id, to) },
+  html`<ul aria-label="Tasks">
+    ${keyedRepeat(
+      tasks(),
+      (task) => task.id,
+      (task) => html`<li data-reorder-list-item=${task.id}>${task.title}</li>`
+    )}
+  </ul>`
+);
+```
 
 ## Combobox and command
 

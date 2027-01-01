@@ -154,6 +154,12 @@ export const ROWS = [
       ['button', 'Retry'],
     ],
   }),
+  row('sb-reorder-list', {
+    roles: [
+      ['list', 'Steps'],
+      ['button', 'Reorder Write the text'],
+    ],
+  }),
   row('sb-resizable', { roles: [['separator', 'Folders width']] }),
   row('sb-select', { roles: [['combobox', 'City']], entries: { city: ['oslo'] } }),
   row('sb-select-trigger', { at: inSelect, roles: [['combobox', 'City']] }),

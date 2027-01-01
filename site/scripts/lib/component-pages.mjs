@@ -358,6 +358,19 @@ export const COMPONENT_MAP = {
     },
     related: ['conflict-notice', 'sync-status'],
   },
+  'reorder-list': {
+    elements: ['sb-reorder-list'],
+    exports: {
+      '@statebloom/view/reorder-list': [
+        'defineReorderList',
+        'reorderList',
+        'ReorderListOptions',
+        'ReorderListItemMoveDetail',
+      ],
+    },
+    height: 480,
+    related: ['data-list', 'virtual-list'],
+  },
   resizable: {
     elements: ['sb-resizable'],
     exports: {

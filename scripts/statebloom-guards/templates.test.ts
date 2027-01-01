@@ -69,7 +69,7 @@ function check(
 }
 
 const example = (template: string, before = ''): string =>
-  `import { html, live, nothing } from '@statebloom/view';\nimport '@statebloom/ui';\nimport '@statebloom/ui/forms';\nimport '@statebloom/view/primitives';\nimport '@statebloom/view/table';\nimport '@statebloom/view/virtual-list';\n${before}export const example = () => html\`${template}\`;\nvoid live;\nvoid nothing;\n`;
+  `import { html, live, nothing } from '@statebloom/view';\nimport '@statebloom/ui';\nimport '@statebloom/ui/forms';\nimport '@statebloom/view/primitives';\nimport '@statebloom/view/reorder-list';\nimport '@statebloom/view/table';\nimport '@statebloom/view/virtual-list';\n${before}export const example = () => html\`${template}\`;\nvoid live;\nvoid nothing;\n`;
 const rulesOf = (template: string, before?: string): string[] =>
   check({ 'src/a.ts': example(template, before) }).map(({ rule }) => rule);
 
@@ -190,7 +190,7 @@ export class View {
           '<sb-empty-state .action=${html`\n<sb-button zz="x"></sb-button>`}></sb-empty-state>'
         ),
       }).map(({ line, message }) => ({ line, message }))
-    ).toEqual([{ line: 8, message: "Unknown attribute 'zz' on <sb-button>." }]);
+    ).toEqual([{ line: 9, message: "Unknown attribute 'zz' on <sb-button>." }]);
   });
 
   it('can be nothing, a directive, or live() around a value of the right type', () => {
@@ -539,7 +539,7 @@ describe('the command', () => {
         code: 'SB201',
         file: 'src/a.ts',
         fix: expect.stringContaining('call the signal'),
-        line: 8,
+        line: 9,
         rule: 'bare-signal-read',
       }),
       expect.not.objectContaining({ code: expect.anything() }),

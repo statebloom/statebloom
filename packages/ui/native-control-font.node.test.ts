@@ -29,6 +29,8 @@ const COVERED: Controls = {
   'view/overlays/command.ts button': 1,
   'view/overlays/command.ts input': 1,
   'view/overlays/dialog.ts button': 1,
+  // The choices of its menu. The other button is below.
+  'view/reorder-list.ts button': 1,
   // `toast-font.test.ts` covers these two.
   'view/overlays/toaster.ts button': 2,
 };
@@ -42,6 +44,7 @@ const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly rea
   'ui/tabs.ts button': { count: 1, reason: 'unstyled by design: the caller passes the classes' },
   'view/diagnostic-registry.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/overlays/combobox.ts button': { count: 1, reason: 'the toggle shows an arrow, no text' },
+  'view/reorder-list.ts button': { count: 1, reason: 'the handle shows dots, no text' },
   'view/resizable.ts button': { count: 1, reason: 'generated step buttons are unstyled by design' },
   'view/safe-url.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/virtual-list-rows.ts select': {

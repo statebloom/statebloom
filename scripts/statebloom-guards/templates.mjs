@@ -88,7 +88,14 @@ function checkDocs(root) {
   }
   writeFileSync(
     join(dir, 'elements.ts'),
-    ['ui', 'view/overlays', 'view/primitives', 'view/table', 'view/virtual-list']
+    [
+      'ui',
+      'view/overlays',
+      'view/primitives',
+      'view/reorder-list',
+      'view/table',
+      'view/virtual-list',
+    ]
       .map((entry) => `import '@statebloom/${entry}';\n`)
       // The element of the page "Forms", which prints its source and then uses it.
       .concat("import '../../examples/devtools-demo/src/docs/star-rating.js';\n")

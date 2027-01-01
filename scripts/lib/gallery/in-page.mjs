@@ -116,14 +116,16 @@ export const inPage = {
   /**
    * Visible, enabled controls inside `roots` (selectors) that say they open a popup and carry no
    * `data-gallery-open`, so no check would open it. A command palette's field is left out: its rows
-   * are always shown.
+   * are always shown. So are the handles of a reorder list: they share one menu, and the demo marks one.
    */
   unmarkedTriggers: (roots) =>
     roots.flatMap((css) =>
       [...(document.querySelector(css)?.querySelectorAll('[aria-haspopup]') ?? [])]
         .filter(
           (el) =>
-            !el.matches('[aria-haspopup="false"], [data-gallery-open], :disabled, sb-command *') &&
+            !el.matches(
+              '[aria-haspopup="false"], [data-gallery-open], :disabled, sb-command *, [data-reorder-list-handle]'
+            ) &&
             el.getAttribute('aria-disabled') !== 'true' &&
             el.checkVisibility()
         )
