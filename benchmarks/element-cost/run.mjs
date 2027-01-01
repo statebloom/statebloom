@@ -26,6 +26,7 @@ import { parseArgs } from 'node:util';
 import { isEntryPoint } from '../../scripts/lib/entry-point.mjs';
 import { runGuard, UsageError } from '../../scripts/statebloom-guards/lib.mjs';
 import { BENCHMARKS_DIR, REPO_ROOT, RESULTS_DIR, WORK_DIR } from '../harness/config.mjs';
+import { accessibilityActive } from '../harness/accessibility.mjs';
 import { admit, measureUnits, refuse, resultsName } from '../harness/measured-run.mjs';
 import { describeEnvironment, gitSha } from '../harness/preflight.mjs';
 import { openRun, writeJson } from '../harness/run-store.mjs';
@@ -152,6 +153,7 @@ async function measure({ headless, restart }) {
       units,
       measured: true,
       say,
+      accessibility: headless ? undefined : () => accessibilityActive(),
       nameOf: ({ variant, count }) => `${variant} ${count}`,
       measure: async ({ variant, count }) => {
         const taken = await measureVariant(variant, count, {

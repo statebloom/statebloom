@@ -77,6 +77,11 @@ export function judge(facts, { midRun = false } = {}) {
   if (facts.browsers.length > 0) {
     reasons.push(`other browsers are running: ${facts.browsers.join(', ')}. Quit them.`);
   }
+  if (facts.accessibility) {
+    reasons.push(
+      'Chrome turns accessibility on here, which changes what is measured. Quit the apps listed under System Settings > Privacy & Security > Accessibility, or switch them off there.'
+    );
+  }
   if (!facts.onMainsPower) reasons.push('the machine is not on mains power');
   if (facts.lowPowerMode) reasons.push('Low Power Mode is on');
   if (facts.throttled) reasons.push('macOS reports a thermal or performance limit; let it cool');
