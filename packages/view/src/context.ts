@@ -18,7 +18,7 @@
 //   - `subscribe: true` retains the callback and re-invokes it on every future value change until the
 //     handed-back `unsubscribe` is called (e.g. on consumer teardown).
 //
-// Design: `getElement` injection (as in `click-outside-controller.ts`). A `MountHost` is not an
+// Design: `getElement` injection. A `MountHost` is not an
 // `EventTarget`; only the DOM container it renders into is, and that is closed over by its render
 // callback, not exposed on the host. A `defineView` element is both host and element. So neither
 // controller assumes `host` is dispatchable: the `host` argument is only for the lifecycle edges

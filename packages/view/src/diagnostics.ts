@@ -6,10 +6,9 @@
 // Not exported from any package entry point: no public surface. The codes are a public
 // contract nonetheless: each is registered in `diagnostic-registry.ts` and documented on the
 // diagnostics page, and never renumbered. Dev checks reach this module only through their own
-// `process.env.NODE_ENV !== 'production'` branches, so a production bundle drops them and the
-// capture machinery (`capture` below). The one caller that runs in production is the
-// `define-view-attributes.ts` malformed-attribute fallback, so `emitDiagnostic` itself stays in the
-// production root bundle on that path alone.
+// `process.env.NODE_ENV !== 'production'` branches, so a production bundle drops them. What an
+// application has to hear of in production too calls it there: a contained render error, a malformed
+// attribute, an undeclared event and an unregistered icon.
 
 export type DiagnosticSeverity = 'error' | 'warn';
 

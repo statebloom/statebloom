@@ -7,7 +7,7 @@
 import type { ViteDevServer } from 'vite';
 
 /** Below the base path of the server. */
-export const SNAPSHOT_PATH = '__statebloom/snapshot';
+const SNAPSHOT_PATH = '__statebloom/snapshot';
 export const SNAPSHOT_MODULE = 'virtual:statebloom-dev-snapshot';
 export const RESOLVED_SNAPSHOT_MODULE = `\0${SNAPSHOT_MODULE}`;
 

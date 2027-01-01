@@ -25,7 +25,7 @@
 // a layout-triggering width/position keyframe), so it passes the `pnpm run check:layout-animations`
 // guardrail (which targets width/height/top/left/right/bottom/margin/padding
 // transitions/keyframes), and pairs it with `motion-reduce:animate-none` so
-// `prefers-reduced-motion: reduce` users get a static bar instead (design_system.md's motion-tokens
+// `prefers-reduced-motion: reduce` users get a static bar instead (the motion-tokens
 // convention). Both utilities are Tailwind built-ins, so no `@keyframes` are defined for this. A
 // static two-fifths bar would read as 40%, so under reduced motion the fill covers the whole track
 // in diagonal stripes, which no determinate value paints.

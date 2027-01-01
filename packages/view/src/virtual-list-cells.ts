@@ -139,8 +139,7 @@ function flushMutations<Row>(s: VirtualListState<Row>): void {
 }
 
 /** Whether a header or body cell is pinned now, and so always in view. */
-export const isPinned = (cell: Element): boolean =>
-  (cell as HTMLElement).style.position === 'sticky';
+const isPinned = (cell: Element): boolean => (cell as HTMLElement).style.position === 'sticky';
 
 /**
  * Tell the browser that the pinned columns cover `covered` pixels, so that what it scrolls into view by itself,

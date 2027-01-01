@@ -1,8 +1,7 @@
-// `createAsyncResource()`: an async-resource primitive for the REST/`apiFetch` path, built on
+// `createAsyncResource()`: an async-resource primitive for the REST path, built on
 // `createAbortHandle` (./abort-handle). The abort handle covers cancellation; this adds the state
 // around it that each abortable fetch otherwise writes by hand: a `loading` flag, an `error` slot,
-// and the `if (!signal.aborted)` finally-guard (callers include
-// `mountAuditLogView` and `TemplateFormElement`).
+// and the `if (!signal.aborted)` finally-guard.
 //
 // Why this is not `createResource`, and when not to use it
 // A general `createResource()` is rejected at the
@@ -24,12 +23,11 @@
 // It is generic over the fetch function (`(signal) => Promise<T>`) and knows nothing about HTTP or
 // specific fetch clients; the application layer owns that. Auto-refetch on a dependency signal
 // change is not a dedicated method: read the dependency in an `effect`, e.g.
-// `effect(() => { const id = dep(); void resource.run((s) => apiFetch(url(id), { signal: s })); })`.
+// `effect(() => { const id = dep(); void resource.run((s) => fetch(url(id), { signal: s })); })`.
 // Each `run()` cancels the prior in-flight request (via `createAbortHandle().renew()`), so that
 // composition gives "re-fetch and cancel the previous request when a dependency changes" with no
-// extra machinery. Call sites whose trigger already owns an effect/subscription (a workspace-store
-// bridge) or a non-signal lifecycle (`FormAssociatedElement.configurationChanged`) call `run()`
-// imperatively instead.
+// extra machinery. Call sites whose trigger already owns an effect/subscription or a non-signal
+// lifecycle (`FormAssociatedElement.configurationChanged`) call `run()` imperatively instead.
 
 import type { AsyncState } from '@statebloom/core';
 import { createAbortHandle } from './abort-handle.js';
@@ -152,8 +150,8 @@ export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncRes
   ): Promise<void> {
     // Aborts any prior in-flight run and hands this one a fresh token (abort-on-rebuild).
     const token = inFlight.renew();
-    // `run()` can be invoked synchronously from inside an unrelated ambient effect (e.g. a
-    // `subscribeSignal`-driven controller mounting a view whose own MountHost render, not itself
+    // `run()` can be invoked synchronously from inside an unrelated ambient effect (e.g. an
+    // effect-driven controller mounting a view whose own MountHost render, not itself
     // signal-tracked, reads this resource's `loading`/`data`/`error` while that outer effect is
     // still executing). Without `untrack()`, that incidental read subscribes the outer effect to
     // this resource's signals, and this resource's own writes moments later (still inside the same

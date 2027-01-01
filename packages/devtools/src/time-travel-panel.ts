@@ -1,7 +1,7 @@
 // The time-travel scrubber: a plain owned `HTMLElement` + lit-html panel that steps
 // through an append-only intent log with a keyboard-operable ARIA slider and shows the projected
 // state at each step. This is the flagship of the StateBloom debugging story — time-travel over real
-// domain history, the thing React DevTools has no equivalent for (see statebloom_debugging.md §2).
+// domain history, the thing React DevTools has no equivalent for.
 //
 // Authored as a plain owned element (not `defineView`) to match the sibling `InspectorElement` idiom
 // in this package: it owns `connectedCallback` (style injection + reading its own `source` property)

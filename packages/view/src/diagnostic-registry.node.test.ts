@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { DefineViewFlushLoopError, MountHostFlushLoopError } from './define-view-errors.js';
 import * as registry from './diagnostic-registry.js';
 import {
-  ADVISORY_LINT_RULES,
   DEFINE_VIEW_FLUSH_LOOP,
   DIAGNOSTICS,
   DIAGNOSTICS_PAGE_URL,
@@ -24,6 +23,16 @@ import { ReactiveCycleError } from './signals.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
+
+/**
+ * Lint rules of `@statebloom/lint-preset` that have no code: they advise, and no check of the runtime
+ * reports what they find. The id of every other rule is the anchor of its diagnostic.
+ */
+const ADVISORY_LINT_RULES: readonly string[] = [
+  'bare-custom-element-define',
+  'click-on-non-interactive',
+  'custom-element-registration',
+];
 
 // Every code ever released, with its anchor. A code is never renumbered, reused or
 // removed and an anchor is never renamed, so an entry here only ever gains neighbours. Adding a

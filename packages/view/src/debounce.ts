@@ -1,5 +1,4 @@
 // `createDebouncedCallback()`: a debounce primitive for keystroke-driven filter/search inputs
-// (`ComboboxElement`, `CommandPaletteElement`, the workspace-dashboard/portfolio project search),
 // which would otherwise re-filter/re-render on every keystroke. See
 // `guides/runtime-authoring-contract.md` §1 for how the wall-clock delay this
 // introduces relates to the two in-process clocks (signals/render) that doc names.
@@ -9,11 +8,11 @@
 // fast typist and still lag a slow one. Every call site has the "wait for a pause, then act once
 // with the latest value" shape, so this primitive implements only debounce.
 //
-// Plain-callback shaped, not signal-shaped: the call sites (`onSearchChange` etc.) are plain
-// callback props invoked imperatively from a DOM event handler, not signals read reactively, so a
-// signal-based primitive (`createDebouncedSignal`) would add a read/subscribe step none of them
-// needs. `createDebouncedCallback` has `createAbortHandle`'s shape instead: a plain closure-based
-// factory returning a small object with the two operations each site needs.
+// Plain-callback shaped, not signal-shaped: the call sites are plain callback props invoked
+// imperatively from a DOM event handler, not signals read reactively, so a signal-based primitive
+// would add a read/subscribe step none of them needs. `createDebouncedCallback` has
+// `createAbortHandle`'s shape instead: a plain closure-based factory returning a small object with
+// the two operations each site needs.
 
 /** A typical debounce window for a search-as-you-type input: long enough to collapse a fast
  * typist's per-character keystrokes into one settled call, short enough that the delay itself is

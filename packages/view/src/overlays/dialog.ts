@@ -180,7 +180,7 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
 });
 
 // Per-instance ids via a module-level sequence. Shared constant ids would be duplicated as soon as two
-// overlays coexist in the document (e.g. an `openConfirmDialog` raised from inside an open form
+// overlays coexist in the document (e.g. a confirmation raised from inside an open form
 // modal), and `aria-labelledby` would resolve to whichever element comes first in document order, so
 // the second dialog would announce the first dialog's title. `packages/ui/src/input.ts` uses the same
 // pattern for its `#inputId`, for the same reason: duplicate ids silently break the
@@ -833,7 +833,7 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   // the dialog's own surface that isn't inside a child, e.g. the `p-6` padding, or the gaps between
   // the header/content children. Without a coordinate check, missing a button by a few px, or
   // clicking to deselect text inside the dialog, would close it and discard whatever state the (often
-  // form-carrying, via `FormModalHost`) content held. Hit-testing the pointer against the dialog's
+  // form-carrying) content held. Hit-testing the pointer against the dialog's
   // `getBoundingClientRect()` is the standard `<dialog>` idiom for telling a real
   // outside-the-surface backdrop click apart from a click on the dialog's own padding/whitespace.
   // Strict inequalities so a click exactly on the boundary counts as inside (no dismissal), the

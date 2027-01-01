@@ -574,9 +574,6 @@ importers:
       '@statebloom/view':
         specifier: workspace:*
         version: link:../view
-      happy-dom:
-        specifier: ^21.0.4
-        version: 21.0.4
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
