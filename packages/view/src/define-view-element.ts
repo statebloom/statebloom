@@ -425,7 +425,7 @@ function connectView<
       // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
       // every commit of `inputs.content` re-inserts them. They leave the element after `state()`: when
       // that throws and there is no `fallback`, they are still on the page, with the focus.
-      el.capturedContent = [...el.childNodes];
+      el.capturedContent = childrenOf(el);
       (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
     }
     // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
@@ -567,6 +567,13 @@ function containRenderError<
   if (fallbackFailure !== undefined) {
     reportRenderError(fallbackFailure.error, el, 'its fallback', shown);
   }
+}
+
+/** The child nodes of `el`. Not read from `childNodes`, whose list the browser keeps with the element. */
+function childrenOf(el: HTMLElement): readonly Node[] {
+  const nodes: Node[] = [];
+  for (let node = el.firstChild; node !== null; node = node.nextSibling) nodes.push(node);
+  return nodes;
 }
 
 /**
@@ -1000,10 +1007,13 @@ function requestViewUpdate(el: ViewInstance): void {
 // after it runs, so a second disconnect, however it might arise, is a safe no-op instead of a
 // double-dispose.
 
-/** Elements whose terminal teardown is already queued, so repeated disconnects within one microtask
- * queue it once. Module-private rather than an instance field, so it adds no reserved input name
- * (`RESERVED_VIEW_FIELDS`). */
+/** Elements that hold disposers and whose terminal teardown is already queued, so repeated disconnects
+ * within one microtask queue it once. Module-private rather than an instance field, so it adds no
+ * reserved input name (`RESERVED_VIEW_FIELDS`). */
 const terminalTeardownQueued = new WeakSet<object>();
+
+/** Elements that were disconnected in this microtask without a disposer to run. */
+let removedWithoutDisposers: ViewInstance[] = [];
 
 /**
  * Queue the terminal `addDisposer` teardown for the end of the current microtask, and skip
@@ -1012,18 +1022,49 @@ const terminalTeardownQueued = new WeakSet<object>();
  * disposers already ran in `deriveViewState`) must not make the retry's registrations run at
  * registration time. A disposer that throws here throws from the microtask, i.e. to the global
  * error handler, since no caller is on the stack any more.
+ *
+ * An element with disposers has a microtask of its own, so whether it is back in the document in time
+ * does not depend on which other elements were removed before it. One without has only its interval to
+ * end, and all of those share a microtask, which makes removing a long list of them cheaper.
  */
 function scheduleTerminalTeardown(el: ViewInstance): void {
-  if (el.disposersRan || !stateDerived.has(el) || terminalTeardownQueued.has(el)) return;
+  if (el.disposersRan || !stateDerived.has(el)) return;
+  if (el.disposers.length === 0) {
+    // Not `queueMicrotask`: a test that replaces it with a fake one and drops what that holds would
+    // leave the list waiting for every later element too.
+    if (removedWithoutDisposers.push(el) === 1) void settledUpdate.then(endSharedIntervals);
+    return;
+  }
+  if (terminalTeardownQueued.has(el)) return;
   terminalTeardownQueued.add(el);
   queueMicrotask(() => {
     terminalTeardownQueued.delete(el);
-    if (el.isConnected || el.disposersRan) return;
-    // Flip first: `runDisposers` rethrows a disposer's error after running every one of them, and
-    // the ownership interval has ended either way.
-    el.disposersRan = true;
-    el.runDisposers();
+    endOwnershipInterval(el);
   });
+}
+
+function endSharedIntervals(): void {
+  const removed = removedWithoutDisposers;
+  removedWithoutDisposers = [];
+  for (const el of removed) {
+    try {
+      endOwnershipInterval(el);
+    } catch (error) {
+      // A disposer registered since the removal. Its error goes to the global handler too.
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
+}
+
+/** The terminal teardown of `el`, unless it is connected again. */
+function endOwnershipInterval(el: ViewInstance): void {
+  if (el.isConnected || el.disposersRan) return;
+  // Flip first: `runDisposers` rethrows a disposer's error after running every one of them, and
+  // the ownership interval has ended either way.
+  el.disposersRan = true;
+  el.runDisposers();
 }
 
 /**

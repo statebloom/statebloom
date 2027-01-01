@@ -22,7 +22,7 @@ export class ControllerRegistry {
    * from inside another controller's hook is acquired exactly once and released exactly once, and
    * never released without having been acquired.
    */
-  readonly #acquired = new Set<ReactiveController>();
+  #acquired: Set<ReactiveController> | undefined;
   #connected = false;
   /** Bumped by every connect/disconnect so an in-flight fan-out can tell its edge was superseded. */
   #epoch = 0;
@@ -129,13 +129,13 @@ export class ControllerRegistry {
    * owned by whatever effect is running (e.g. a parent's render connecting this host). Both edges
    * run untracked, so a hook's reads and writes are never attributed to that running effect. */
   #acquire(controller: ReactiveController): void {
-    if (this.#acquired.has(controller)) return;
-    this.#acquired.add(controller);
+    if (this.#acquired?.has(controller)) return;
+    (this.#acquired ??= new Set()).add(controller);
     untrack(() => unowned(() => controller.hostConnected?.()));
   }
 
   #release(controller: ReactiveController): void {
-    if (!this.#acquired.delete(controller)) return;
+    if (!this.#acquired?.delete(controller)) return;
     untrack(() => controller.hostDisconnected?.());
   }
 
