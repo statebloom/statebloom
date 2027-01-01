@@ -3,7 +3,7 @@
 import { MEMORY, OPERATIONS, PAGE_LOAD } from './config.mjs';
 
 /** A seeded generator (mulberry32), so an interrupted run resumes in the order it started with. */
-function generator(seed) {
+export function generator(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d_2b_79_f5) >>> 0;
@@ -14,7 +14,8 @@ function generator(seed) {
   };
 }
 
-function shuffle(items, random) {
+/** `items` in an order drawn from `random`. */
+export function shuffle(items, random) {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));

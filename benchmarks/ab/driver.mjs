@@ -1,0 +1,274 @@
+// benchmarks/ab/driver.mjs — builds the two variants of the benchmark implementation, serves both from
+// this process, and measures them in turn in one browser.
+
+import { chromium } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
+import { build } from 'vite';
+import { BENCHMARKS_DIR, MEMORY, REPO_ROOT, WORK_DIR } from '../harness/config.mjs';
+import { generator, shuffle } from '../harness/schedule.mjs';
+import { MEMORY_ROUNDS, STARTUP_ROUNDS, UPDATE } from './config.mjs';
+
+/** Upstream's server sends a smaller file as it is. */
+const COMPRESSED_FROM = 1024;
+
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {{ cwd?: string, input?: Buffer }} [options]
+ */
+function run(command, args, { cwd = REPO_ROOT, input } = {}) {
+  const result = spawnSync(command, args, {
+    cwd,
+    input,
+    maxBuffer: Infinity,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      `\`${command} ${args.join(' ')}\` exited with ${result.status}\n${result.stdout}`
+    );
+  }
+  return result.stdout;
+}
+
+/** The commit that `ref` names. */
+export const commitOf = (ref) =>
+  run('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])
+    .toString()
+    .trim();
+
+/** Where the branch left `origin/main`. */
+export const mergeBase = () => run('git', ['merge-base', 'HEAD', 'origin/main']).toString().trim();
+
+const buildPackages = (root) =>
+  run('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], { cwd: root });
+
+/** A copy of the repository at commit `sha` with its packages built, made once and kept. */
+function checkoutOf(sha) {
+  const dir = join(WORK_DIR, 'ab', sha);
+  const built = join(dir, '.built');
+  if (existsSync(built)) return dir;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  run('tar', ['-x', '-C', dir], { input: run('git', ['archive', '--format=tar', sha]) });
+  // Without scripts: the copy has no repository of its own, and a hook would go to this one.
+  run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], {
+    cwd: dir,
+  });
+  buildPackages(dir);
+  writeFileSync(built, '');
+  return dir;
+}
+
+/** Builds `benchmarks/statebloom` under `root` as an application would, and returns its files by name. */
+export async function bundle(root = REPO_ROOT, plugins = []) {
+  const { output } = /** @type {any} */ (
+    await build({
+      configFile: false,
+      root: join(root, 'benchmarks/statebloom'),
+      base: './',
+      logLevel: 'error',
+      plugins,
+      build: { write: false },
+    })
+  );
+  return Object.fromEntries(
+    output.map((file) => [
+      file.fileName,
+      Buffer.from(file.type === 'chunk' ? file.code : file.source),
+    ])
+  );
+}
+
+/** The benchmark as it is at commit `sha`. */
+export const bundleCommit = (sha) => bundle(checkoutOf(sha));
+
+/** The benchmark as it is in the working tree. */
+export function bundleWorkingTree() {
+  buildPackages(REPO_ROOT);
+  return bundle(REPO_ROOT);
+}
+
+/** @param {Buffer} body */
+const encode = (body) =>
+  body.length >= COMPRESSED_FROM
+    ? { body: brotliCompressSync(body), headers: { 'content-encoding': 'br' } }
+    : { body, headers: {} };
+
+/** The bytes a page load transfers, as upstream counts them: page and scripts, without headers. */
+export const transferredBytes = (files) =>
+  Object.values(files).reduce((sum, body) => sum + encode(body).body.length, 0);
+
+const TYPES = { css: 'text/css', html: 'text/html', js: 'text/javascript' };
+
+/** Serves each variant at `/<its index>/`, compressed. The shared stylesheet of upstream is empty here. */
+export async function serve(variants) {
+  const responses = new Map([['/css/currentStyle.css', encode(Buffer.alloc(0))]]);
+  for (const [index, files] of variants.entries()) {
+    for (const [name, body] of Object.entries(files)) {
+      responses.set(`/${index}/${name}`, encode(body));
+    }
+  }
+  const server = createServer(({ url = '/' }, response) => {
+    const found = responses.get(url);
+    if (found === undefined) return response.writeHead(404).end();
+    return response
+      .writeHead(200, {
+        ...found.headers,
+        'content-type': TYPES[extname(url).slice(1)],
+        'content-length': found.body.length,
+        // An isolated page has a clock of 5 µs instead of 100 µs, and may measure its memory.
+        'cross-origin-opener-policy': 'same-origin',
+        'cross-origin-embedder-policy': 'require-corp',
+      })
+      .end(found.body);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  return {
+    urls: variants.map((_, index) => `http://127.0.0.1:${port}/${index}/index.html`),
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+export const launch = () =>
+  chromium.launch({
+    // Chromium itself without a window. The headless shell, Playwright's default, cannot measure memory.
+    channel: 'chromium',
+    args: [
+      '--js-flags=--expose-gc',
+      // The browser would otherwise wait up to 20 s for a garbage collection of its own.
+      '--enable-blink-features=ForceEagerMeasureMemory',
+    ],
+  });
+
+/** Opens `url` with an empty cache, which also gives the page a process of its own. */
+async function open(browser, url, { instrumented = true } = {}) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  if (instrumented) await page.addInitScript({ path: join(BENCHMARKS_DIR, 'ab/page.js') });
+  await page.goto(url);
+  await page.locator('#run').waitFor();
+  return {
+    page,
+    async close() {
+      await context.close();
+      if (errors.length > 0) throw new Error(`the page threw: ${errors.join('; ')}`);
+    },
+  };
+}
+
+/** Takes one value of A (0) and one of B (1) with `take`, in a random order. */
+async function pair(random, take) {
+  const taken = [];
+  for (const variant of shuffle([0, 1], random)) taken[variant] = await take(variant);
+  return taken;
+}
+
+/** Opens both pages in a random order, calls `take` with them, and closes them. */
+async function withBoth(browser, urls, random, take) {
+  const pages = await pair(random, (variant) => open(browser, urls[variant]));
+  const result = await take(pages.map(({ page }) => page));
+  for (const opened of pages) await opened.close();
+  return result;
+}
+
+/** Per round and operation its pairs, of `script` and of `total`. */
+export async function measureUpdate(browser, urls, { seed, operations, rounds = UPDATE.rounds }) {
+  const random = generator(seed);
+  /** @type {Record<'script' | 'total', Record<string, [number, number][]>[]>} */
+  const taken = { script: [], total: [] };
+  for (let round = 0; round < rounds; round += 1) {
+    const [script, total] = await withBoth(browser, urls, random, async (pages) => {
+      const samples = [{}, {}];
+      for (const name of shuffle(operations, random)) {
+        const { pairs, repeats } = UPDATE.operations[name];
+        if (round === 0) {
+          for (const page of pages) {
+            await page.evaluate((id) => globalThis.ab.finishesInClick(id), name);
+          }
+        }
+        const measured = [];
+        for (let at = -UPDATE.warmups; at < pairs; at += 1) {
+          const options = { name, repeats, seed: Math.floor(random() * 2 ** 32) };
+          const both = await pair(random, (variant) =>
+            pages[variant].evaluate((o) => globalThis.ab.sample(o.name, o.repeats, o.seed), options)
+          );
+          if (at >= 0) measured.push(both);
+        }
+        samples[0][name] = measured.map(([a, b]) => [a.script, b.script]);
+        samples[1][name] = measured.map(([a, b]) => [a.total, b.total]);
+      }
+      return samples;
+    });
+    taken.script.push(script);
+    taken.total.push(total);
+  }
+  return taken;
+}
+
+/** The page is idle this long before each garbage collection. Without it a reading moves by a fifth. */
+const SETTLE_MS = 100;
+
+/** Bytes `page` holds in each of the three states, without garbage, as upstream reads them. */
+async function memoryOf(page) {
+  const devtools = await page.context().newCDPSession(page);
+  const held = {};
+  for (const id of MEMORY) {
+    await page.evaluate((state) => globalThis.ab.states[state](), id);
+    for (let collection = 0; collection < 3; collection += 1) {
+      await page.waitForTimeout(SETTLE_MS);
+      await devtools.send('HeapProfiler.collectGarbage');
+    }
+    held[id] = await page.evaluate(
+      async () => (await /** @type {any} */ (performance).measureUserAgentSpecificMemory()).bytes
+    );
+  }
+  return held;
+}
+
+/** Per round and scenario one pair, in bytes. */
+export async function measureMemory(browser, urls, { seed, rounds = MEMORY_ROUNDS }) {
+  const random = generator(seed);
+  const taken = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const [a, b] = await pair(random, async (variant) => {
+      const { page, close } = await open(browser, urls[variant]);
+      const held = await memoryOf(page);
+      await close();
+      return held;
+    });
+    taken.push(Object.fromEntries(MEMORY.map((id) => [id, [[a[id], b[id]]]])));
+  }
+  return taken;
+}
+
+/** Per round its pairs of page loads, in ms from the navigation to the first paint. */
+export async function measureStartup(browser, urls, { seed, rounds = STARTUP_ROUNDS.rounds }) {
+  const random = generator(seed);
+  const load = async (variant) => {
+    const { page, close } = await open(browser, urls[variant], { instrumented: false });
+    const handle = await page.waitForFunction(
+      () => performance.getEntriesByName('first-paint')[0]?.startTime
+    );
+    const painted = await handle.jsonValue();
+    await close();
+    return painted;
+  };
+  // The first loads of a browser start its processes.
+  for (const variant of [0, 1, 0, 1]) await load(variant);
+  const taken = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const pairs = [];
+    for (let at = 0; at < STARTUP_ROUNDS.pairs; at += 1) pairs.push(await pair(random, load));
+    taken.push({ startup: pairs });
+  }
+  return taken;
+}
