@@ -1085,7 +1085,6 @@ describe('docs-site-build-output', () => {
         ...[
           ...MIRRORS,
           'api/view/anchor',
-          'api/view/animation',
           'api/view/announcer',
           'api/view/async',
           'api/view/content-security-policy',

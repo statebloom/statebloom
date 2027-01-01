@@ -3,9 +3,9 @@
 //
 // Rules:
 //   - A plain re-export curation, no logic. Every name is sourced from its own leaf module. None may
-//     lead to `anchor-controller.js` or `animation-controller.js`: a page that loads this entry through
+//     lead to `anchor-controller.js`: a page that loads this entry through
 //     an import map fetches the whole module graph, with no tree-shaking, and would fetch
-//     `@floating-ui/dom` or `motion` with it. `subpath-graph.node.test.ts` holds that on the source,
+//     `@floating-ui/dom` with it. `subpath-graph.node.test.ts` holds that on the source,
 //     `pnpm check:create-statebloom-nobuild` in a browser on the built output.
 //   - A name is core or advanced, never both: it is here or on one subpath. `/signals` and `/announcer`
 //     are the two exceptions; their files say why.

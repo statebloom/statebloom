@@ -489,13 +489,9 @@ Only the edge away from the viewport is rounded. A flush square edge reads as pa
 frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
-token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`). It does not run
-through `AnimationController` as `design-system-authoring.md` §5c asks: that controller
-(`@statebloom/view/animation`) loads `motion`, and a page without a bundler would
-fetch the whole `motion` graph for one transform tween as soon as it imported `@statebloom/ui`
-(`src/module-graph.node.test.ts` holds every ui module off it). `slide()` honours reduced motion the way
-the controller does: under `prefers-reduced-motion: reduce`, or where `Element.animate` is missing
-(jsdom), it runs nothing and returns an already-resolved promise. On enter, `openDrawer()` animates
+token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`), as
+`design-system-authoring.md` §5c describes. Under `prefers-reduced-motion: reduce`, or where
+`Element.animate` is missing (jsdom), it runs nothing and returns an already-resolved promise. On enter, `openDrawer()` animates
 the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
 drawer simply appears.
 
@@ -512,7 +508,7 @@ is an optional async hook it awaits first. `openDrawer()` passes one that plays
 - Under reduced motion the hook's promise is already resolved, so the close is immediate.
 - The hook is opaque: `DialogElement` awaits a promise and knows nothing about motion. That keeps the
   layering legal, since `@statebloom/view` sits below this package and cannot hold a placement-aware
-  animation or import Motion. Every other overlay sets no hook and closes synchronously.
+  animation. Every other overlay sets no hook and closes synchronously.
 
 No `transform` outlives a slide. A transformed element is the containing block of its
 `position: fixed` descendants, so fixed content in an open drawer would sit against the drawer
@@ -522,9 +518,6 @@ exit starts where the enter ended. Enter and exit share one slide state: a close
 slide-in cancels the enter, and `dispose()` cancels whichever slide is running. A cancelled
 animation's `finished` rejects, so `slide()` resolves on both outcomes and a close never waits on
 a frame, which a hidden tab does not deliver.
-
-`AnimatePresenceController` is not used because it removes the element it animates, which here would
-be the inner `<dialog>` rather than the host node that has to leave.
 
 ## error-state.ts
 

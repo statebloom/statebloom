@@ -120,10 +120,6 @@
       "types": "./dist/anchor-controller.d.ts",
       "default": "./dist/anchor-controller.js"
     },
-    "./animation": {
-      "types": "./dist/animation-controller.d.ts",
-      "default": "./dist/animation-controller.js"
-    },
     "./dev": {
       "types": "./dist/dev.d.ts",
       "default": "./dist/dev.js"
@@ -160,8 +156,7 @@
     "@statebloom/boundaries": "workspace:*",
     "@statebloom/core": "workspace:*",
     "@statebloom/observe": "workspace:*",
-    "lit-html": "^3.2.0",
-    "motion": "^12.42.2"
+    "lit-html": "^3.2.0"
   },
   "devDependencies": {
     "@statebloom/testing": "workspace:*",

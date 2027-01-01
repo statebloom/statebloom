@@ -339,7 +339,7 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
     importMapImports[`${specifier}/`] = `/vendor/${vendorDirName}/`;
 
     // Import maps do plain string-prefix substitution and know nothing about npm's `exports`
-    // conditions, so subpaths that resolve through `dist/` indirection (framer-motion's `./dom`,
+    // conditions, so subpaths that resolve through `dist/` indirection (such as
     // @statebloom/view's `./forms`) need an explicit entry. addExportsMapEntries emits one per
     // declared subpath (the package's public API), not per internal file.
     addExportsMapEntries(importMapImports, specifier, manifest, `/vendor/${vendorDirName}/`);

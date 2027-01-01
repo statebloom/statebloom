@@ -14,7 +14,7 @@
 These choices are easy to make once and hard to undo. After somebody outside the project has contributed,
 changing the license needs that person's consent. A record of the reasons has to exist before then.
 
-The dependencies left the choice open. `lit-html` is BSD-3-Clause, PGlite is Apache-2.0, and `motion`,
+The dependencies left the choice open. `lit-html` is BSD-3-Clause, PGlite is Apache-2.0, and
 `@floating-ui/dom`, `tailwind-merge`, `kysely` and `zod` are MIT.
 
 ## Decision

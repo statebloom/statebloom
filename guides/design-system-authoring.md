@@ -598,51 +598,44 @@ focus; only visibility is affected.
 
 ---
 
-## 5c. Motion: one animation engine
+## 5c. Motion: native Web Animations
 
-Every spring, gesture, and enter/exit transition in the owned view layer runs through **one owned
-controller**, `AnimationController` (`packages/view/src/animation-controller.ts`), which is the
-**single import site** for **Motion One** (the framework-agnostic `motion` package) in the whole
-codebase: the same discipline §5b's `AnchorController` applies to `@floating-ui/dom`. No primitive or
-view imports `motion` directly; the Motion One type surface it
-needs (`DOMKeyframesDefinition`, `AnimationOptions`) is exported from `@statebloom/view/animation` too. Swap the
-engine (WAAPI directly, a different library) inside that one file and no consumer changes.
+The view layer exports no animation controller and depends on no animation library. A component that
+animates calls `Element.animate()` itself, on composited and paint properties only
+(`pnpm run check:layout-animations`). Two places do:
 
-`AnimationController` is a `ReactiveController` (ADR-0006): attach it to a host and `hostDisconnected`
-cancels every in-flight animation and removes every gesture binding automatically; or use it
-standalone (`host: null`) and drive `stop()` yourself. The **`AnimatePresence`-equivalent** is built on
-it rather than beside it: play the exit animation through the controller and remove the element from
-the DOM **only after** its `finished` promise resolves (the ordering Framer's `<AnimatePresence>` gives
-you). Because the exit goes through `AnimationController`, the single-import-site invariant holds and
-the exit inherits the reduced-motion behavior below for free.
+- the drawer's slide, `slide()` in `packages/ui/src/drawer.ts`;
+- the virtual list's re-rank slide, `slideReorderedRows()` in `packages/view/src/virtual-list-rows.ts`.
 
-**Reduced motion** is honored once, at the engine seam: every animation funnels
-through one guard that short-circuits to an already-resolved "finished" handle when the OS-level
-`prefers-reduced-motion` is set (the same global policy the CSS applies), or when the environment has no
-WAAPI (`Element.animate`), which is also what lets the controller run under jsdom/happy-dom in unit tests.
-Under reduce, an exit still _removes_ its element; it just does so without a visible transition. The
-controller's **default timing consumes the motion tokens** rather than inventing a competing scale:
-`MOTION_DURATION_FAST/BASE/SLOW` and `MOTION_EASE_STANDARD` are the seconds/bezier twins of
-`--transition-duration-fast/base/slow` and `--ease-standard` (@statebloom/view can't read the app's
-CSS custom properties at runtime, so the values are duplicated deliberately, with the CSS remaining
-the source of truth for hand-written CSS; `packages/ui/tokens.node.test.ts` fails when they disagree).
+**Timing comes from the motion tokens** rather than a competing scale:
+`MOTION_DURATION_FAST/BASE/SLOW` and `MOTION_EASE_STANDARD` (`@statebloom/view/element`) are the
+seconds/bezier twins of `--transition-duration-fast/base/slow` and `--ease-standard`. `@statebloom/view`
+can't read the app's CSS custom properties at runtime, so the values are duplicated deliberately, with
+the CSS remaining the source of truth for hand-written CSS; `packages/ui/tokens.node.test.ts` fails
+when they disagree.
 
-The honest map: coming from Framer Motion:
+**Reduced motion** is checked where the animation starts: under `prefers-reduced-motion: reduce`, or
+where `Element.animate` is missing (jsdom, happy-dom), nothing animates and the state change happens at
+once. An exit still _removes_ its element, and a promise that waits on the animation is already
+resolved.
 
-| Framer Motion                           | StateBloom via `AnimationController`                                     | Maps?                   |
-| --------------------------------------- | ------------------------------------------------------------------------ | ----------------------- |
-| `animate(el, keyframes, transition)`    | `controller.animate(el, keyframes, transition?)`                         | ✅ yes                  |
-| spring transitions                      | `controller.spring(el, keyframes, config?)` / `{ type: 'spring' }`       | ✅ yes                  |
-| `whileHover` / `whileTap` gestures      | `controller.hover(el, fn)` / `controller.press(el, fn)` (auto-torn-down) | ✅ yes                  |
-| `<AnimatePresence>` exit-before-unmount | `AnimatePresenceController.enter(el)` / `exit(el)`                       | ✅ yes (capability)     |
-| `<motion.div layout>` (declarative)     | none                                                                     | ❌ no authoring surface |
-| shared-element / layout morphs          | hand-written FLIP on WAAPI (§ virtual-list reorder)                      | ↔ platform              |
-| fine WAAPI playback control             | reach for WAAPI directly at the boundary                                 | ↔ platform              |
+**Exit before unmount.** Play the exit animation and remove the element only after its `finished`
+promise settles. A cancelled animation's `finished` rejects, so handle both outcomes, or the removal
+never happens.
 
-The _capability_ (springs, gestures, orchestrated enter/exit) is reachable; the declarative
-`<motion.div layout>` **authoring surface** is not: that is inherent to not being React. A layout
-morph is a FLIP written against WAAPI at the call site: the virtual list's re-rank slides each moved
-row host from its old slot to its new one with `Element.animate()`. Do not reach for
+The honest map, coming from Framer Motion:
+
+| Framer Motion                           | StateBloom                                          | Maps?                   |
+| --------------------------------------- | --------------------------------------------------- | ----------------------- |
+| `animate(el, keyframes, transition)`    | `el.animate(keyframes, options)`                    | ↔ platform              |
+| spring transitions                      | none; tween with the motion tokens                  | ❌ no                   |
+| `whileHover` / `whileTap` gestures      | CSS `:hover` / `:active`, or pointer events         | ↔ platform              |
+| `<AnimatePresence>` exit-before-unmount | remove the element after `finished` settles         | ↔ platform              |
+| `<motion.div layout>` (declarative)     | none                                                | ❌ no authoring surface |
+| shared-element / layout morphs          | hand-written FLIP on WAAPI (§ virtual-list reorder) | ↔ platform              |
+
+A layout morph is a FLIP written against WAAPI at the call site: the virtual list's re-rank slides
+each moved row host from its old slot to its new one with `Element.animate()`. Do not reach for
 `document.startViewTransition()` for a morph inside an interactive surface: while a transition runs,
 its `::view-transition` overlay takes every click on the page, and the named elements are not
 hit-testable, so input during the morph is lost. This is the same reorientation honesty as the
@@ -652,11 +645,11 @@ rest of §9: nothing here is drop-in.
 
 Anything built on `DialogElement` (which is **every modal in the app**; dialog, openAlertDialog, drawer,
 command palette, conflict overlay, task detail) needs a dedicated hook for an exit animation, and the reason
-is worth knowing before you reach for `AnimatePresenceController` on a modal. `dialog.close()` drops the `open`
-attribute, and the surface's display utilities are deliberately `[open]`-gated to avoid a specificity fight
-with the UA's `dialog { display: none }` rule, so the instant the dialog closes it is `display: none`. Every
-dismissal path (Escape, backdrop, close button) would run that synchronously, before `dialog-close`
-fires, leaving **no paint window** in which an exit animation could be seen.
+is worth knowing. `dialog.close()` drops the `open` attribute, and the surface's display utilities are
+deliberately `[open]`-gated to avoid a specificity fight with the UA's `dialog { display: none }` rule,
+so the instant the dialog closes it is `display: none`. Every dismissal path (Escape, backdrop, close
+button) would run that synchronously, before `dialog-close` fires, leaving **no paint window** in which
+an exit animation could be seen.
 
 The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-dialog>`: an optional async
 hook it awaits before a close by the user. Three properties to preserve if you touch it:
@@ -674,35 +667,17 @@ hook it awaits before a close by the user. Three properties to preserve if you t
 - **Under reduced motion the close is immediate.** The hook's promise is already resolved, so the
   node still leaves the DOM with no visible slide.
 
-**The one exception to the one-engine rule: `openDrawer()` slides with native WAAPI.** Its enter and exit are
-each a single `transform` tween, run with `Element.animate()` in `packages/ui/src/drawer.ts`'s `slide()`,
-bypassing `AnimationController`. The controller (`@statebloom/view/animation`) imports `motion`, so a
-page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
-`motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
-it is timed by the same motion tokens (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD`, exported from
-`@statebloom/view/element`), and it honours reduced motion the same way, running nothing and resolving at
-once under `prefers-reduced-motion: reduce` or where `Element.animate` is missing. No `@statebloom/ui`
-module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
-or makes the case for loading `motion`.
-
-Note that `openDrawer()` runs its exit through its own `slide()` rather than
-`AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half. `exit()` removes
-_the element it animates_; here the animated node is the `<dialog>` **inside** the overlay while the node
-that must leave is the overlay **host**, whose removal the caller's `onClose` already owns. The §5c
-ordering still holds exactly (animation completes, then the dialog closes, then the node leaves) it is
-just orchestrated by `DialogElement` instead of by that controller.
+The animated node is the `<dialog>` **inside** the overlay while the node that must leave is the overlay
+**host**, whose removal the caller's `onClose` already owns. So the drawer does not remove what it
+animates: the slide completes, then `DialogElement` closes the dialog, then the node leaves.
 
 ### Rejected: `@starting-style` / `transition-behavior: allow-discrete` for overlay exit
 
 CSS's own answer to "animate a `display: none`/top-layer transition", `@starting-style` (Baseline
 `newly` since 2024-08-06) plus `transition-behavior: allow-discrete`, is not used in place of the
-`beforeClose` mechanism above. It is precisely the "hand-rolled CSS transition" this section's opening
-paragraph forbids: a CSS `@media (prefers-reduced-motion: reduce) { transition: none }` rule per component
-would re-decide reduced-motion handling at each call site, which is the anti-pattern the one-engine rule
-exists to prevent, and it would add a second timing/easing scale alongside `AnimationController`'s motion
-tokens. The question only reopens if `AnimationController`'s own internals are reconsidered (using
-`@starting-style` as an alternative to WAAPI _inside_ the one owned engine, preserving the centralized
-reduced-motion guard), which is a larger decision than a per-component swap.
+`beforeClose` mechanism above. A CSS `@media (prefers-reduced-motion: reduce) { transition: none }` rule
+per component would re-decide reduced-motion handling at each call site, and a browser below that
+support would close with no exit while the script still had no signal of when it ended.
 
 ---
 
@@ -1894,11 +1869,9 @@ picker component, moved through `defineView` → `defineView` + a controller →
 - **TS safety inside markup** is weaker than TSX. _Mitigation:_ most authoring is **typed factory calls** (safe
   as written) + **`statebloom-template-check`** (`@statebloom/template-check`), which checks raw templates with
   `tsc` (`pnpm check:templates` in this repository).
-- **Motion** is not Framer Motion's API. _Mitigation:_ **Motion One** (framework-agnostic springs/gestures) +
-  WAAPI behind an `AnimationController`, with an `AnimatePresence`-equivalent for enter/exit; the honest
-  map of what maps and what doesn't is
-  [§5c](#5c-motion-one-animation-engine). The _capability_ is reachable; the `<motion.div layout>`
-  authoring surface is not.
+- **Motion** is not Framer Motion's API, and there are no springs or gesture helpers. _Mitigation:_ the
+  platform's Web Animations API, timed by the motion tokens; the honest map of what maps and what doesn't
+  is [§5c](#5c-motion-native-web-animations).
 - **Escape hatch** (hack a component) is preserved: every primitive takes a `class` passthrough
   merged last via **`tailwind-merge`** (via `cn` from `@statebloom/ui`), so a conflicting consumer utility deterministically
   wins, and the `@layer` order guarantees consumer overrides win without `!important`; forking a primitive = copy

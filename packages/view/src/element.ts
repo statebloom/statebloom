@@ -63,8 +63,7 @@ export { DEFAULT_TAG_PREFIX, getTagPrefix } from './define-element.js';
 // assigned before its tag was defined, and a `display` of its own that `hidden` still beats.
 export { setDefaultDisplay } from './default-display.js';
 export { upgradeProperties } from './upgrade-properties.js';
-// The motion tokens, for timing a native `Element.animate` (the `@statebloom/ui` drawer slide). They are
-// not on `/animation`, whose graph has `motion`.
+// The motion tokens, for timing a native `Element.animate` (the `@statebloom/ui` drawer slide).
 export {
   MOTION_DURATION_BASE,
   MOTION_DURATION_FAST,

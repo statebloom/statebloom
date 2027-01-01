@@ -3,11 +3,10 @@
 //
 // Which heavy third-party packages each `exports` subpath loads. A no-build page (an import map, a
 // CDN) fetches exactly the static import graph of the entry it imports, with no tree-shaking, so an
-// entry that reaches `animation-controller.ts` costs it the whole `motion` graph, and one that
-// reaches `anchor-controller.ts` costs it `@floating-ui/dom`. Each subpath's source is bundled with
+// entry that reaches `anchor-controller.ts` costs it `@floating-ui/dom`. Each subpath's source is bundled with
 // every package left external, and the packages its static imports reach (dynamic `import()` is not
 // followed: a page loads those only when they run) are compared with what that subpath needs. `/anchor`
-// and `/animation` are the control: each reaches its own. An entry without a row here fails.
+// is the control: it reaches its own. An entry without a row here fails.
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +17,7 @@ const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as {
   exports: Record<string, { default: string }>;
 };
-const HEAVY: Record<string, true> = { motion: true, '@floating-ui/dom': true };
+const HEAVY: Record<string, true> = { '@floating-ui/dom': true };
 
 /** The source module a subpath's built `default` target is compiled from. */
 function sourceOf(subpath: string): string {
@@ -87,7 +86,6 @@ const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonl
   ['./context', []],
   ['./announcer', []],
   ['./anchor', ['@floating-ui/dom']],
-  ['./animation', ['motion']],
   ['./overlays', ['@floating-ui/dom']],
   ['./dev', []],
   ['./pre-upgrade', []],
@@ -117,7 +115,6 @@ describe('the graph of the root entry', () => {
     const advanced = new Set([
       'src/accordion.ts',
       'src/anchor-controller.ts',
-      'src/animation-controller.ts',
       'src/async-resource.ts',
       'src/compound-host-element.ts',
       'src/context.ts',

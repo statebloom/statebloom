@@ -2,8 +2,8 @@
 // `DialogElement` (native `<dialog>` + focus trap), the non-modal `PopoverElement`, the
 // `TooltipElement` and `MenuElement` (WAI-ARIA APG behavior over light-DOM children), the
 // `ToasterElement` + its framework-free `toast` pub/sub bus, and the `ComboboxElement`
-// searchable-select. Positioning/motion go through `AnchorController` / `AnimationController`; no
-// primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: built-in
+// searchable-select. Positioning goes through `AnchorController`; no
+// primitive imports `@floating-ui/dom` directly. No i18n or application coupling: built-in
 // text comes from the message catalog (`@statebloom/view/messages`), and every element registers
 // explicitly through a caller-invoked
 // `defineXxx()` helper (never a module-load side-effect). None of it is on the root entry.

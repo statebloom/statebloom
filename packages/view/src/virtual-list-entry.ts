@@ -2,7 +2,7 @@
 // (`<sb-virtual-list>`), and what feeds either from a live query: `bindProjection` applies the deltas of
 // a `ProjectionSource` to any `DeltaSink` (a list, or the handle of a `/table`), at most one per frame.
 //
-// Its graph reaches neither `motion` nor `@floating-ui/dom` (`subpath-graph.node.test.ts`).
+// Its graph does not reach `@floating-ui/dom` (`subpath-graph.node.test.ts`).
 export {
   createVirtualList,
   type CellEditor,
