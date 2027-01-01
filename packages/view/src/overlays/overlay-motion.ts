@@ -23,6 +23,18 @@ const EXIT: KeyframeAnimationOptions = {
   fill: 'forwards',
 };
 
+function play(
+  element: Element,
+  keyframes: PropertyIndexedKeyframes,
+  timing: KeyframeAnimationOptions
+): Animation {
+  const animation = element.animate(keyframes, timing);
+  // A cancelled animation rejects `finished`. A browser reports that to nobody, but happy-dom does, and
+  // an application's test run fails on it.
+  animation.finished.catch(() => undefined);
+  return animation;
+}
+
 /** Whether an animation started on `element` now would be seen, and end. */
 export function canAnimate(element: Element): boolean {
   return typeof element.animate === 'function' && document.visibilityState !== 'hidden';
@@ -30,7 +42,8 @@ export function canAnimate(element: Element): boolean {
 
 /** Brings `element` in from `origin`, a transform of where it rests. Needs {@link canAnimate}. */
 export function playEnter(element: Element, origin: string): Animation {
-  return element.animate(
+  return play(
+    element,
     prefersReducedMotion() ? { opacity: [0, 1] } : { opacity: [0, 1], transform: [origin, 'none'] },
     ENTER
   );
@@ -39,7 +52,8 @@ export function playEnter(element: Element, origin: string): Animation {
 /** Takes `element` out to `origin`, from where it is now: an enter in flight does not jump. Needs
  * {@link canAnimate}. */
 export function playExit(element: Element, origin: string): Animation {
-  return element.animate(
+  return play(
+    element,
     prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, transform: origin },
     EXIT
   );
@@ -51,7 +65,7 @@ export function fadeBackdrop(dialog: Element, direction: 'in' | 'out'): Animatio
   const [keyframes, timing] =
     direction === 'in' ? [{ opacity: [0, 1] }, ENTER] : [{ opacity: 0 }, EXIT];
   try {
-    return dialog.animate(keyframes, { ...timing, pseudoElement: '::backdrop' });
+    return play(dialog, keyframes, { ...timing, pseudoElement: '::backdrop' });
   } catch {
     return undefined;
   }
@@ -61,5 +75,5 @@ export function fadeBackdrop(dialog: Element, direction: 'in' | 'out'): Animatio
  * under reduced motion. Needs {@link canAnimate}. */
 export function playReflow(element: Element, distance: number): void {
   if (prefersReducedMotion()) return;
-  element.animate({ transform: [`translateY(${distance}px)`, 'none'] }, ENTER);
+  play(element, { transform: [`translateY(${distance}px)`, 'none'] }, ENTER);
 }
