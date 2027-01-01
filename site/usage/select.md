@@ -9,6 +9,8 @@
 </sb-select>
 ```
 
+Before scripts load, the options show as plain text and none can be chosen or submitted.
+
 ```ts
 import { defineSelect } from '@statebloom/view/overlays';
 

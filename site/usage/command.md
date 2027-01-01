@@ -2,6 +2,8 @@
 <sb-command label="Commands" placeholder="Type a command"></sb-command>
 ```
 
+Nothing shows before scripts load.
+
 The entries are a property.
 
 ```ts

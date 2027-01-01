@@ -5,6 +5,8 @@ open it. It renders once it has a `heading` and a `body`, and `body` is a proper
 <sb-dialog heading="Delete the project?" alert></sb-dialog>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { defineDialog } from '@statebloom/view/overlays';
 

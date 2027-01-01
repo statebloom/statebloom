@@ -2,6 +2,8 @@
 <sb-otp-input label="Code" name="code"></sb-otp-input>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { defineOtpInput } from '@statebloom/ui/otp-input';
 

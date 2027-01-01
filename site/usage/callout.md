@@ -5,6 +5,8 @@ other libraries call an alert or a banner.
 <sb-callout tone="warning" heading="Your trial ends in 3 days" description="Add a payment method."></sb-callout>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { callout, defineCallout } from '@statebloom/ui/callout';
 

@@ -7,7 +7,7 @@ itself and works before scripts load.
 </sb-switch>
 ```
 
-Or write attributes, and the element renders the switch.
+Or write attributes, and the element renders the switch. Nothing shows before scripts load.
 
 ```html
 <sb-switch label="Alerts" name="alerts" checked></sb-switch>

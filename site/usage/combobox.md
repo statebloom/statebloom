@@ -2,6 +2,8 @@
 <sb-combobox label="City" name="city" required></sb-combobox>
 ```
 
+Nothing shows before scripts load.
+
 The options are a property.
 
 ```ts

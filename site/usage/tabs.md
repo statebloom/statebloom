@@ -2,6 +2,8 @@
 <sb-tabs label="Sections" value="files"></sb-tabs>
 ```
 
+Nothing shows before scripts load.
+
 The tabs are a property.
 
 ```ts

@@ -6,7 +6,7 @@ Write the range input yourself, for one thumb. It owns its value, and it works b
 </sb-slider>
 ```
 
-Or write attributes, and the element renders the slider. `mode="range"` gives two thumbs, in this form only.
+Or write attributes, and the element renders the slider. `mode="range"` gives two thumbs, in this form only. Nothing shows before scripts load.
 
 ```html
 <sb-slider label="Volume" name="volume" value="40"></sb-slider>

@@ -5,6 +5,8 @@ takes the edge as `placement`.
 <sb-dialog heading="Filters" placement="inline-end"></sb-dialog>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { defineDialog } from '@statebloom/view/overlays';
 

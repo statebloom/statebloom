@@ -1967,9 +1967,10 @@ no field is invalid (a failed save with no field issue from `commitError`).
 
 ## Attributes, properties and events
 
-The button and every form control work from HTML alone. Define them once. `sb-button`, `sb-input`,
-`sb-textarea`, `sb-checkbox`, `sb-switch` and `sb-slider` take your own control or attributes. The others
-take attributes only:
+The button and every form control can be written in HTML. Define them once. `sb-button`, `sb-input`,
+`sb-textarea`, `sb-checkbox`, `sb-switch`, a one-thumb `sb-slider` and `sb-file-input` take your own
+control or attributes. The other controls take attributes and properties only. Only your own control
+works before scripts load: the attribute form shows nothing until its element is defined.
 
 ```html
 <!-- You write the native control. The element gives it its look and what is missing around it. -->

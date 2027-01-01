@@ -2,6 +2,8 @@
 <sb-pagination page="1" page-count="8"></sb-pagination>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { definePagination } from '@statebloom/ui/pagination';
 
