@@ -17,7 +17,7 @@ import type { ViewDefinition, ViewInputDefinition } from './define-view-definiti
 import { UNDECLARED_EVENT } from './diagnostic-registry.js';
 import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
-import { nothing } from 'lit-html';
+import { nothing, type RenderOptions } from 'lit-html';
 import { instrumentationHook } from './define-view-hooks.js';
 import { viewHmr } from './define-view-hot-steps.js';
 import { applyAttributeChange, installInputAccessors } from './define-view-inputs.js';
@@ -52,11 +52,11 @@ import { reportRenderError } from './render-errors.js';
 import {
   effect,
   ownEffects,
-  signal,
+  createRenderEffect,
   unowned,
   untrack,
   type Dispose,
-  type RenderEffectOptions,
+  type RenderEffect,
   type Signal,
 } from './signals.js';
 import { openTopLevelReadWindow } from './top-level-signal-read-check.js';
@@ -82,7 +82,7 @@ const RESERVED_VIEW_FIELDS: ReadonlySet<string> = new Set([
   'propSignals',
   'inputAccessors',
   'viewState',
-  'disposeEffect',
+  'disposeEffect', // no field any more, and still refused
   'controllers',
   'renderTick',
   'connected',
@@ -114,9 +114,6 @@ export function reservedViewInputNames(ctor: { readonly prototype: object }): Se
   }
   return names;
 }
-
-/** The failure of a source reaches the template that reads it, which the element contains. */
-const RENDER_EFFECT: RenderEffectOptions = { bodyGetsSourceErrors: true };
 
 /** Elements whose `state()` has returned (whatever it returned, `undefined` included). Kept apart
  * from `viewState`'s value, and module-private rather than an instance field, so it adds no
@@ -167,13 +164,12 @@ export function createDefinedViewClass<
       return def.observedAttributes;
     }
 
-    readonly propSignals = new Map<string, Signal<unknown>>();
+    readonly propSignals: Record<string, Signal<unknown>> = {};
     readonly inputAccessors: InputAccessors<P, R>;
     viewState: S | undefined = undefined;
-    disposeEffect: Dispose | undefined = undefined;
     capturedContent: readonly Node[] | undefined = undefined;
     readonly controllers = new ControllerRegistry();
-    readonly renderTick = signal(0);
+    renderTick: RenderEffect | undefined = undefined;
     connected = false;
     updatePromise: Promise<boolean> = settledUpdate;
     resolveUpdate: ((value: boolean) => void) | undefined = undefined;
@@ -505,17 +501,18 @@ function retryOnInput<
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>): void {
   let watching = false;
-  const stop = effect(() => {
-    for (const input of el.propSignals.values()) input();
+  const waiting = createRenderEffect(() => {
+    for (const input of Object.values(el.propSignals)) input();
     if (!watching) {
       watching = true;
       return;
     }
-    stop();
-    el.disposeEffect = undefined;
+    waiting.dispose();
+    el.renderTick = undefined;
     untrack(() => unowned(() => connectView(el, def)));
   });
-  el.disposeEffect = stop;
+  el.renderTick = waiting;
+  waiting.start();
 }
 
 /**
@@ -673,7 +670,7 @@ function deriveViewState<
 
 /**
  * The single render engine, separate so a hot update can rebuild it against a swapped-in `template`
- * + freshly derived `state`. `renderTick()` is read unconditionally so `requestUpdate()` can force
+ * + freshly derived `state`. `requestUpdate()` runs it again through `el.renderTick`, which forces
  * a re-render off state the template does not itself read; a state/prop signal read inside the
  * template subscribes the effect the ordinary way. `template()` evaluates here, synchronously, on
  * every triggering write: that read is what keeps the effect subscribed to whatever signals the
@@ -686,8 +683,7 @@ function deriveViewState<
  * `requestUpdate()` from `hostUpdate` or
  * (under the synchronous scheduler, where `scheduleCommit` nests `commitRender` right here)
  * `hostUpdated`, off state it just derived. Both hooks therefore run inside this effect run under
- * sync, so their `requestUpdate()` cannot write `renderTick` (that would be the effect writing a
- * signal it reads, a `ReactiveCycleError`); `requestUpdate` sets `pendingRerender` instead while
+ * sync, which cannot start another one; `requestUpdate` sets `pendingRerender` instead while
  * `flushing` is true, and this loop re-drains it in place, as `MountHost` does. `flushing` is owned
  * by this loop for its whole duration (never toggled inside `commitRender`, which under sync runs
  * mid-loop and would otherwise clear it early). Reads `activeOptions.template` so a hot-swapped
@@ -705,11 +701,10 @@ function installRenderEffect<
   C extends ViewCssStates,
 >(el: ViewElement<S, P, R, E, C>, def: ViewDefinition<S, P, R, E, C>, state: S): boolean {
   let rendered = true;
-  el.disposeEffect = effect(() => {
+  el.renderTick = createRenderEffect(() => {
     // The last deferred commit's reads were tracked for this run; the commit this run schedules
     // tracks its own.
     releaseCommitTracking(el);
-    el.renderTick();
     el.flushing = true;
     try {
       let iterations = 0;
@@ -744,7 +739,8 @@ function installRenderEffect<
     } finally {
       el.flushing = false;
     }
-  }, RENDER_EFFECT);
+  });
+  el.renderTick.start();
   return rendered;
 }
 
@@ -766,9 +762,9 @@ function disconnectView<
   // teardown scheduling and the HMR instance cleanup, so every stage is isolated, and the collected
   // error(s) are rethrown once, after all of them have run.
   const errors: unknown[] = [];
-  const disposeEffect = el.disposeEffect;
-  el.disposeEffect = undefined;
-  isolateTeardownStage(errors, () => disposeEffect?.());
+  const { renderTick } = el;
+  el.renderTick = undefined;
+  isolateTeardownStage(errors, () => renderTick?.dispose());
   isolateTeardownStage(errors, () => releaseCommitTracking(el));
   // Any awaited `updateComplete` from before teardown settles `false` (Lit's convention: the update
   // did not complete cleanly), including one opened by `requestUpdate()` whose scheduled commit has
@@ -882,6 +878,9 @@ function commitRender(el: ViewInstance, runCommit?: RunCommit): void {
   }
 }
 
+/** One object for all elements. Without it lit-html makes one for each and keeps it. */
+const RENDER_OPTIONS: RenderOptions = Object.freeze({});
+
 /** Render `template` into the element, or into its shadow root (`shadow.ts`). */
 function commitTemplate(
   el: HTMLElement,
@@ -889,8 +888,8 @@ function commitTemplate(
   runCommit: RunCommit | undefined
 ): void {
   const root = el.shadowRoot ?? el;
-  if (runCommit === undefined) render(template, root);
-  else runCommit(() => render(template, root));
+  if (runCommit === undefined) render(template, root, RENDER_OPTIONS);
+  else runCommit(() => render(template, root, RENDER_OPTIONS));
 }
 
 /**
@@ -912,14 +911,14 @@ function trackDeferredCommit(
   runCommit: RunCommit | undefined
 ): void {
   releaseCommitTracking(el);
-  const { disposeEffect } = el;
+  const { renderTick } = el;
   let committed = false;
   let failure: RenderFailure | undefined;
   // Unowned: the scheduler may fire inside another reaction's run, which must not adopt it.
   const dispose = unowned(() =>
     effect(() => {
       if (committed) {
-        el.renderTick.set(el.renderTick.peek() + 1);
+        el.renderTick?.rerun();
         return;
       }
       committed = true;
@@ -932,7 +931,7 @@ function trackDeferredCommit(
   );
   // The commit removed the element, or moved it, which installed another render effect: the release
   // that belongs to this reaction has been and gone.
-  if (el.disposeEffect === disposeEffect) commitTrackers.set(el, dispose);
+  if (el.renderTick === renderTick) commitTrackers.set(el, dispose);
   else dispose();
   if (failure !== undefined) throw failure.error;
 }
@@ -963,23 +962,21 @@ function requestViewUpdate(el: ViewInstance): void {
     });
   }
   // A controller calling this from `hostUpdate`/`hostUpdated` while the render drain is running
-  // must not write `renderTick`: under the synchronous scheduler both hooks execute inside the
-  // render effect's own run (`scheduleCommit` nests `commitRender` there), so a `renderTick.set`
-  // would be the effect writing a signal it reads, and the signals re-entrancy guard would throw
-  // (`ReactiveCycleError`). Record the request instead and let the effect's drain loop re-render in
-  // place, the same `pendingFlush` mechanism `MountHost.requestUpdate()` uses mid-`flush`. This
-  // sits after the post-disconnect guard and after opening `updateComplete` (as MountHost opens
-  // `resolveUpdate` before its own `flushing` check), so a mid-flush request still surfaces on
-  // `updateComplete`. Under an async scheduler `hostUpdated` runs later with `flushing === false`,
-  // so it skips this branch and falls through to the ordinary `renderTick.set` follow-up below.
+  // does not run the effect again: under the synchronous scheduler both hooks execute inside the
+  // render effect's own run (`scheduleCommit` nests `commitRender` there). Record the request
+  // instead and let the effect's drain loop re-render in place, the same `pendingFlush` mechanism
+  // `MountHost.requestUpdate()` uses mid-`flush`. This sits after the post-disconnect guard and after
+  // opening `updateComplete` (as MountHost opens `resolveUpdate` before its own `flushing` check), so
+  // a mid-flush request still surfaces on `updateComplete`. Under an async scheduler `hostUpdated` runs later with `flushing === false`,
+  // so it skips this branch and falls through to the ordinary follow-up below.
   if (el.flushing) {
     el.pendingRerender = true;
     return;
   }
-  // Bump the tick the render effect reads: under the default synchronous scheduler this flushes all
-  // the way through `commitRender` (and resolves the promise above) before this method returns; an
-  // injected scheduler defers that resolution instead.
-  el.renderTick.set(el.renderTick.peek() + 1);
+  // Under the default synchronous scheduler the run goes all the way through `commitRender` (and
+  // resolves the promise above) before this method returns; an injected scheduler defers that
+  // resolution instead.
+  el.renderTick?.rerun();
 }
 
 // --- Component-owned lifecycle cleanup

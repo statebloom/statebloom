@@ -14,7 +14,7 @@ import type {
   ViewProps,
 } from './define-view-types.js';
 import type { RunCommit } from './flush-trace-types.js';
-import type { Dispose, Signal } from './signals.js';
+import type { Dispose, RenderEffect, Signal } from './signals.js';
 
 /** The instance state and internal methods that do not depend on the type of the definition. */
 export interface ViewInstance extends HTMLElement {
@@ -48,8 +48,6 @@ export interface ViewInstance extends HTMLElement {
   /** The declared-CSS-state writer, created on first use; borrows `ariaDefaultsWriter`'s handle
    * (see `viewCssStates`). */
   cssStateWriter: CustomStates | undefined;
-  /** The per-connection render effect's disposer (unlike `viewState`, which survives a reconnect). */
-  disposeEffect: Dispose | undefined;
   /**
    * Component-owned lifecycle cleanup: everything `state()` registers via `host.addDisposer(...)`, and
    * the dispose of each effect it creates (`ownEffects`).
@@ -68,13 +66,11 @@ export interface ViewInstance extends HTMLElement {
    * Re-entrancy guard for the render drain, the `defineView` counterpart of MountHost's
    * `flushing`/`pendingFlush` pair. `flushing` is true only for the duration of the effect body's
    * drain loop; a controller that calls `requestUpdate()` from `hostUpdate`/`hostUpdated` while it
-   * is set records the request on `pendingRerender` (instead of writing `renderTick`) so the loop
-   * drains it in place. Under the synchronous scheduler this is what averts the crash:
-   * `commitRender` (and so `hostUpdated`) runs inside the effect run, so a `renderTick.set` there
-   * would be the effect writing a signal it reads, and the signals re-entrancy guard
-   * (`ReactiveCycleError`) would throw. Under an async scheduler `hostUpdated` runs later, in the
+   * is set records the request on `pendingRerender` so the loop drains it in place: under the
+   * synchronous scheduler `commitRender` (and so `hostUpdated`) runs inside the effect run, which
+   * cannot start another one. Under an async scheduler `hostUpdated` runs later, in the
    * scheduler callback, with `flushing === false`, so its `requestUpdate()` falls through to
-   * `renderTick.set` and schedules an ordinary follow-up render.
+   * `renderTick.rerun` and schedules an ordinary follow-up render.
    */
   flushing: boolean;
   /**
@@ -93,10 +89,10 @@ export interface ViewInstance extends HTMLElement {
   pendingRerender: boolean;
   /** Per-instance backing signals for every declared input (`props` and `properties`), read and
    * written by the input accessors on the class prototype; see `inputAccessors`. */
-  readonly propSignals: Map<string, Signal<unknown>>;
-  /** The force-render channel `requestUpdate()` bumps; the render effect reads it unconditionally.
-   * */
-  readonly renderTick: Signal<number>;
+  readonly propSignals: Record<string, Signal<unknown>>;
+  /** The render effect of this connection (unlike `viewState`, which survives a reconnect). `requestUpdate()`
+   * runs it again. While `state()` has failed, the effect that waits for a new input. */
+  renderTick: RenderEffect | undefined;
   /**
    * Resolves the current `updatePromise`, when one is open. Only `requestUpdate()` opens one (an
    * ordinary template-read signal write is not tied to `updateComplete`); the deferred commit
