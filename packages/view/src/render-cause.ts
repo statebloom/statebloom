@@ -37,7 +37,6 @@ interface ObservedView {
   /** The disposer of the reaction that tracks the last deferred commit, if there is one. */
   commitTracker(): Dispose | undefined;
   readonly propSignals: ReadonlyMap<string, Signal<unknown>>;
-  readonly renderTick: Signal<number>;
 }
 
 const idOf = (handle: object): number | undefined => inspectNode(handle)?.id;
@@ -91,9 +90,7 @@ export class RenderCauseController implements ReactiveController {
   }
 
   #describe(written: ReturnType<NonNullable<ReturnType<typeof watchRun>>>): RenderCause[] {
-    const { propSignals, renderTick } = this.#view;
-    const tick = idOf(renderTick);
-    const inputs = new Map([...propSignals].map(([name, input]) => [idOf(input), name]));
+    const inputs = new Map([...this.#view.propSignals].map(([name, input]) => [idOf(input), name]));
     const describeSignal = ({ context, createdAt, id, name }: WrittenSignal): RenderCause => {
       const input = inputs.get(id);
       if (input !== undefined) return { kind: 'input', name: input };
@@ -105,11 +102,13 @@ export class RenderCauseController implements ReactiveController {
       if (name !== undefined) return { kind: 'signal', name };
       return createdAt === undefined ? { kind: 'signal' } : { createdAt, kind: 'signal' };
     };
-    return written.read.flatMap((source): RenderCause[] => {
-      if (source.id !== tick) return [describeSignal(source)];
-      // A signal that a deferred commit read changed, and its reaction forced the render.
-      const read = written.all.filter(({ id }) => this.#commitReads.has(id));
-      return read.length > 0 ? read.map(describeSignal) : [{ kind: 'request' }];
-    });
+    const causes = written.read.map(describeSignal);
+    if (!written.rerun) return causes;
+    // A signal that a deferred commit read changed, and its reaction forced the render.
+    const read = written.all.filter(({ id }) => this.#commitReads.has(id));
+    return [
+      ...causes,
+      ...(read.length > 0 ? read.map(describeSignal) : [{ kind: 'request' } as const]),
+    ];
   }
 }
