@@ -17,6 +17,8 @@
 //   - Places count from the top of the list, so nothing has to be measured again when anything scrolls.
 //   - After a drop the items stay where the user sees them until the application shows the order. Then the
 //     translations go, and what is not at its place yet slides there from where it was.
+//   - A move that could not be stored is marked here too: the rows slide back from the places the move gave
+//     them, and the item gets one brief tint. Both are animations, so nothing of the author's is written.
 //   - Under `prefers-reduced-motion: reduce` the item follows the pointer, and everything else jumps (ADR-0049).
 //
 // Reasoning: packages/view/DESIGN.md, `reorder-pointer.ts`.
@@ -25,6 +27,7 @@ import { prefersReducedMotion } from './environment.js';
 import {
   MOTION_DURATION_BASE,
   MOTION_DURATION_SETTLE,
+  MOTION_DURATION_SLOW,
   MOTION_EASE_SETTLE,
   MOTION_EASE_STANDARD,
 } from './motion-tokens.js';
@@ -43,6 +46,7 @@ import {
   type Gesture,
   type RowPlace,
 } from './reorder-drag.js';
+import type { Move } from './reorder.js';
 
 export interface ReorderPointerHost {
   /** Take in what the application did to its nodes, which calls {@link ReorderPointer.refresh}. */
@@ -71,8 +75,8 @@ interface Lift {
   readonly grabbedAt: number;
   readonly id: string;
   readonly isReduced: boolean;
-  /** The classes on the item. */
-  look: AddedAttributes;
+  /** The classes on the item. `undefined` for a move that goes back by itself, which writes none. */
+  look: AddedAttributes | undefined;
   /** `dropped` is out of the user's hand and not shown by the application yet, `landing` on its way to rest. */
   phase: 'dragging' | 'dropped' | 'landing';
   rows: readonly Row[];
@@ -100,6 +104,22 @@ const SETTLE: KeyframeAnimationOptions = {
   easing: MOTION_EASE_SETTLE,
   fill: 'forwards',
 };
+// The tint of an item whose move failed: it holds for half its time and fades. Only colors change, so it
+// stays under reduced motion. Forced colors drop the background and keep the line. It is over the rows it
+// passes on its way back, where the item is positioned.
+const line = { outlineOffset: '-2px', outlineStyle: 'solid', outlineWidth: '2px' };
+const tinted = {
+  ...line,
+  backgroundColor: 'var(--sb-danger-soft, rgb(220 38 38 / 0.16))',
+  outlineColor: 'var(--sb-danger-strong, #b91c1c)',
+  zIndex: 1,
+};
+const TINT: Keyframe[] = [
+  { ...tinted, offset: 0 },
+  { ...tinted, offset: 0.5 },
+  { ...line, offset: 1, outlineColor: 'transparent', zIndex: 1 },
+];
+
 /** For a translation that stays as it is. */
 const HOLD: KeyframeAnimationOptions = { duration: 1, fill: 'forwards' };
 
@@ -225,6 +245,15 @@ export class ReorderPointer {
   /** The drop was undone: the item goes back, if it is still shown where it was dropped. */
   public putBack(): void {
     if (this.#lift?.phase === 'dropped') this.#land(this.#lift);
+  }
+
+  /** `move` of `item` could not be stored, and the page does not show it. `wasShown`: the page did, so the
+   * rows go back from there. A drag has its own way back ({@link putBack}). */
+  public failed(item: HTMLElement, move: Move, wasShown: boolean): void {
+    // Without the Web Animations API, as in jsdom, nothing plays.
+    if (typeof item.animate !== 'function') return;
+    if (wasShown) this.#goBack(move);
+    item.animate(TINT, MOTION_DURATION_SLOW * 1000);
   }
 
   /** End everything at once, with each item at its own place. */
@@ -353,7 +382,7 @@ export class ReorderPointer {
       to: from,
       y,
     };
-    this.#lift.look.apply({ class: liftedClass });
+    this.#lift.look!.apply({ class: liftedClass });
     hold(rows[from]!, 0);
     this.#lastFrame = performance.now();
     this.#frame = requestAnimationFrame(this.#tick);
@@ -422,14 +451,47 @@ export class ReorderPointer {
     if (!this.#host.dropped(id, rows[to]!.id!, to > from)) this.#land(lift);
     // An application that shows the order within the event may have taken it over.
     if (lift.phase !== 'dropped') return;
-    lift.look.apply({ class: heldClass });
+    lift.look!.apply({ class: heldClass });
     this.#arrange(lift);
+  }
+
+  /** The page shows the item at its old place again: slide the rows there from where `move` had them. */
+  #goBack({ id, nextId, previousId }: Move): void {
+    // Rows in the user's hand stay there, and an item on its way goes on from where it is (`#measureAgain`).
+    const lift = this.#lift;
+    if (lift !== undefined && (lift.phase !== 'landing' || lift.id === id)) return;
+    this.#clear();
+    const rows = this.#measure(this.#host.list());
+    const from = rows.findIndex((row) => row.id === id);
+    if (from < 0) return;
+    const others = rows.toSpliced(from, 1);
+    const after = others.findIndex((row) => row.id === previousId);
+    const to = after < 0 ? others.findIndex((row) => row.id === nextId) : after + 1;
+    if (to < 0 || to === from) return;
+    for (const [index, row] of rows.entries()) {
+      row.start = row.end =
+        index === from ? landingOffset(rows, from, to) : shiftOf(rows, from, to, index);
+    }
+    this.#lift = {
+      from,
+      grabbedAt: 0,
+      id,
+      isReduced: prefersReducedMotion(),
+      look: undefined,
+      phase: 'landing',
+      rows,
+      scrollers: [],
+      startY: 0,
+      to,
+      y: 0,
+    };
+    this.#land(this.#lift);
   }
 
   /** Let every row go to its own place. */
   #land(lift: Lift): void {
     lift.phase = 'landing';
-    lift.look.apply({ class: heldClass });
+    lift.look?.apply({ class: heldClass });
     this.#arrange(lift);
     const { rows } = lift;
     void Promise.allSettled(rows.map(({ animation }) => animation?.finished)).then(() => {
@@ -490,7 +552,7 @@ export class ReorderPointer {
     lift.from = rows.findIndex(({ id }) => id === lift.id);
     lift.to = rows.findIndex(({ id }) => id === beside);
     const item = rows[lift.from];
-    if (item !== undefined && item.node !== lift.look.element) {
+    if (item !== undefined && lift.look !== undefined && item.node !== lift.look.element) {
       lift.look.release();
       lift.look = new AddedAttributes(item.node);
       lift.look.apply({ class: lift.phase === 'dragging' ? liftedClass : heldClass });
@@ -511,6 +573,6 @@ export class ReorderPointer {
     if (lift === undefined) return;
     this.#lift = undefined;
     for (const { animation } of lift.rows) animation?.cancel();
-    lift.look.release();
+    lift.look?.release();
   }
 }

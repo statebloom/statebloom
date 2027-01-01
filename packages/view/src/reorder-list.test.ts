@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { unmountAnnouncer } from './announcer.js';
 import { html } from './index.js';
 import { messageLocale, provideMessages } from './messages.js';
+import { defineToaster, toast } from './overlays/index.js';
 import { render } from './render.js';
 import {
   defineReorderList,
@@ -14,7 +15,10 @@ import {
   type ReorderListItemMoveDetail,
 } from './reorder-list.js';
 
-beforeAll(() => defineReorderList());
+beforeAll(() => {
+  defineReorderList();
+  defineToaster();
+});
 afterEach(() => {
   document.body.replaceChildren();
   unmountAnnouncer();
@@ -494,5 +498,137 @@ describe('reorderList()', () => {
       { from: 1, id: 'b', nextId: 'a', previousId: null, to: 0 },
       expect.any(CustomEvent)
     );
+  });
+});
+
+/** The keyframes of `kind` that play on `element`: its tint has an outline, a slide a `translate`. */
+const playing = (element: Element, kind: 'outlineStyle' | 'translate'): ComputedKeyframe[] =>
+  element
+    .getAnimations()
+    .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+    .find((keyframes) => kind in keyframes[0]!) ?? [];
+const isTinted = (element: Element): boolean => playing(element, 'outlineStyle').length > 0;
+
+describe('a move that could not be stored', () => {
+  function mountFailing(answer: 'later' | 'now' = 'now'): Mounted & {
+    readonly commits: PromiseWithResolvers<void>[];
+  } {
+    const mounted = mount(['a', 'b', 'c'], answer);
+    const commits: PromiseWithResolvers<void>[] = [];
+    mounted.element.commit = () => {
+      const commit = Promise.withResolvers<void>();
+      commits.push(commit);
+      return commit.promise;
+    };
+    return { ...mounted, commits };
+  }
+  const restore = (list: Element): void => {
+    for (const id of ['a', 'b', 'c']) list.append(itemOf(list, id));
+  };
+  const down = (): Promise<void> => userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+  const byMenu = async (): Promise<void> => {
+    await userEvent.keyboard('{Enter}');
+    await item('Move down').click();
+  };
+
+  it.each([
+    ['Alt with an arrow', down],
+    ['the menu', byMenu],
+  ] as const)(
+    'by %s slides back and is tinted when the page restores the order first',
+    async (_way, move) => {
+      const { commits, list } = mountFailing();
+      handleOf(list, 'a').focus();
+      await move();
+      await mutationsSeen();
+      const row = itemOf(list, 'a');
+      const moved = row.getBoundingClientRect().top;
+      const attributes = row.getAttributeNames();
+      restore(list);
+      const old = row.getBoundingClientRect().top;
+      commits[0]!.reject(new Error('offline'));
+      await vi.waitFor(() => expect(isTinted(row)).toBe(true));
+      const [, from] = String(playing(row, 'translate')[0]!['translate']).split(' ');
+      expect(Number.parseFloat(from!)).toBeCloseTo(moved - old, 2);
+      expect(playing(itemOf(list, 'b'), 'translate')).not.toEqual([]);
+      expect(isTinted(itemOf(list, 'b'))).toBe(false);
+      expect(row.getAttributeNames()).toEqual(attributes);
+      // Nothing stays.
+      await vi.waitFor(() => expect(list.getAnimations({ subtree: true })).toEqual([]));
+    }
+  );
+
+  it('waits with the tint for a page that restores the order after the rejection', async () => {
+    const { commits, list } = mountFailing();
+    handleOf(list, 'a').focus();
+    await down();
+    await mutationsSeen();
+    commits[0]!.reject(new Error('offline'));
+    await vi.waitFor(() => expect(spoken()).toContain('could not be moved'));
+    const row = itemOf(list, 'a');
+    expect(isTinted(row)).toBe(false);
+    await mutationsSeen();
+    restore(list);
+    await vi.waitFor(() => expect(isTinted(row)).toBe(true));
+    expect(playing(row, 'translate')).not.toEqual([]);
+  });
+
+  it('is tinted where it is when the page never showed the move', async () => {
+    const { commits, list } = mountFailing('later');
+    handleOf(list, 'a').focus();
+    await down();
+    commits[0]!.reject(new Error('offline'));
+    await vi.waitFor(() => expect(isTinted(itemOf(list, 'a'))).toBe(true));
+    expect(playing(itemOf(list, 'a'), 'translate')).toEqual([]);
+  });
+
+  it('is tinted when `commit` throws, and not when `item-move` is cancelled', async () => {
+    const { element, list } = mount(['a', 'b', 'c'], 'later');
+    element.commit = () => {
+      throw new Error('not allowed');
+    };
+    element.addEventListener('item-move', (event) => event.preventDefault(), { once: true });
+    handleOf(list, 'a').focus();
+    await down();
+    expect(isTinted(itemOf(list, 'a'))).toBe(false);
+    await down();
+    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+  });
+
+  // The example of the component page.
+  it('can say why in a toast that offers to try again', async () => {
+    const toaster = document.createElement('sb-toaster');
+    document.body.append(toaster);
+    const { element, list } = mount(['a', 'b', 'c'], 'now');
+    const save = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('You are offline.'))
+      .mockResolvedValue();
+    const store = async (move: ReorderListItemMoveDetail): Promise<void> => {
+      try {
+        await save();
+      } catch (error) {
+        restore(list);
+        toast.error(`The order was not saved. ${(error as Error).message}`, {
+          action: {
+            label: 'Try again',
+            onClick: () => {
+              show(list, move);
+              void store(move).catch(() => {});
+            },
+          },
+        });
+        throw error;
+      }
+    };
+    element.commit = store;
+    handleOf(list, 'a').focus();
+    await down();
+    await expect.element(page.getByText('You are offline.', { exact: false })).toBeVisible();
+    expect(orderOf(list)).toBe('abc');
+    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    expect(orderOf(list)).toBe('bac');
+    expect(save).toHaveBeenCalledTimes(2);
   });
 });
