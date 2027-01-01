@@ -659,7 +659,7 @@
               },
               {
                 "name": "beforeClose",
-                "description": "Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`.",
+                "description": "Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`.",
                 "type": "(() => Promise<void> | void) | undefined"
               },
               {

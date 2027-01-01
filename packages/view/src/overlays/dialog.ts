@@ -39,11 +39,17 @@
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
 //     `dialog { display: none; }` and keeps a closed dialog laid out and hit-testable.
 //
-// Exit-animation seam. Because of the `[open]` gating, `close()` hides the surface at once, so an
-// exit animation goes through `beforeClose`: an optional, opaque async
-// hook `handleClose()` awaits before closing (`openDrawer()` in `@statebloom/ui` owns its keyframes).
-// `handleClose`/`finishClose` keep an explicit no-hook branch so overlays that do not opt in close on
-// the same synchronous tick as the dismissal.
+// Motion (`overlay-motion.ts`, ADR-0049). A centred dialog grows a little from its centre as it fades in,
+// and leaves the same way:
+//   - It closes first, on the same tick as the dismissal: the page takes input, focus is restored and
+//     `dialog-close` has fired. Only then does the closed `<dialog>` show once more, as an `inert`
+//     `popover="manual"` that fades out (`#playExit`). A popover, since `[open]` would mean open.
+//   - Taken out of the document it goes at once. So does one the browser closed (`<form
+//     method="dialog">`), which may have been off the screen for a frame already.
+//   - With `beforeClose` the caller has an animation of its own, and the element plays none. The hook is
+//     an optional, opaque async function `handleClose()` awaits before closing; `openDrawer()` in
+//     `@statebloom/ui` slides its drawer out in it. `handleClose`/`finishClose` keep an explicit
+//     no-hook branch so an overlay without one closes synchronously.
 //
 // Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` from the
 // moment focus is inside it until it closes by any route (`finishClose`, a native close, `open` cleared,
@@ -66,6 +72,8 @@ import {
   removeOpenModal,
   topmostOpenModal,
 } from '../open-modals.js';
+import { canAnimate, fadeBackdrop, playEnter, playExit } from './overlay-motion.js';
+import { togglePlatformPopover } from './popover-visibility.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import { messageSource, type MessageSource, type DialogMessages } from '../messages.js';
 
@@ -153,10 +161,11 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
      */
     fallbackFocus: undefined as (() => HTMLElement | null | undefined) | undefined,
     /**
-     * Runs before the dialog closes for the user, for an exit animation: closing hides the surface at
-     * once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too.
-     * Without this function the whole close is synchronous. It is called once per close, and not for a
-     * dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`.
+     * Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays
+     * open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog
+     * plays none of its own animations. Without it the whole close is synchronous, and a centred dialog
+     * fades out after it. It is called once per close, and not for a dialog that is already hidden: a
+     * `<form method="dialog">`, or script that called `dialog.close()`.
      */
     beforeClose: undefined as (() => Promise<void> | void) | undefined,
   },
@@ -177,6 +186,12 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
 // pattern for its `#inputId`, for the same reason: duplicate ids silently break the
 // label/description association these ids exist to make.
 let dialogSeq = 0;
+
+/** Where a centred dialog comes from and goes to: its own centre. */
+const ORIGIN = 'scale(0.96)';
+
+/** How many closed dialogs are still fading out, each with its backdrop. */
+let leaving = 0;
 
 /** Focuses `target` and reports whether it took focus. */
 function focusTook(target: HTMLElement): boolean {
@@ -376,11 +391,12 @@ function applyOverlayHeightCap(
 /** The least height, in px, the content region keeps under a header that does not scroll. */
 const MIN_REGION_HEIGHT = 96;
 
-/** The height `element` takes in the dialog's column: its box and margins. */
-function outerHeight(element: Element): number {
+/** The height `element` takes in the dialog's column: its box and margins. Not by its bounding box, which
+ * is smaller while the dialog grows into place. */
+function outerHeight(element: HTMLElement): number {
   const style = getComputedStyle(element);
   return (
-    element.getBoundingClientRect().height +
+    element.offsetHeight +
     Number.parseFloat(style.marginTop) +
     Number.parseFloat(style.marginBottom)
   );
@@ -401,7 +417,7 @@ function isAllShown(dialog: HTMLDialogElement, region: Element): boolean {
 /** Sets `data-dialog-stacked` on `dialog` and its content region when the header and footer leave the
  * region less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the
  * cap's, which does not depend on the current layout, so the two layouts cannot alternate. */
-function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
+function fitOverlayHeader(dialog: HTMLDialogElement, header: HTMLElement, region: Element): void {
   const style = getComputedStyle(dialog);
   const footer = footerOf(dialog);
   const room =
@@ -455,10 +471,17 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   #headerObserver: ResizeObserver | null = null;
   /** Ends the watch that makes the content region a Tab stop while it scrolls. */
   #stopScrollWatch: Dispose | null = null;
+  /** The animations of the last enter or exit. */
+  #motion: readonly Animation[] = [];
+  /** The one of them that fades the backdrop in. */
+  #backdropEnter: Animation | undefined;
+  /** The closed dialog that is fading out. */
+  #leaving: HTMLDialogElement | null = null;
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#hideAndRestoreFocus();
+    this.#endMotion();
   }
 
   protected override optionChanged(name: string): void {
@@ -490,15 +513,56 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   /** Close the dialog, and release the toast stack, the live regions and the scroll lock it held. */
   #hide(): void {
     this.#exit = null;
+    const dialog = this.#shown;
+    // One the browser has closed may have been off the screen since.
+    const visible = dialog?.open === true;
     this.#closeOwnDialog();
     this.#releaseOpenModal();
-    if (this.#shown === null) return;
+    if (dialog === null) return;
     this.#shown = null;
     releaseScrollLock();
     this.#headerObserver?.disconnect();
     this.#headerObserver = null;
     this.#stopScrollWatch?.();
     this.#stopScrollWatch = null;
+    if (visible && dialog.isConnected && this.#animates(dialog)) this.#playExit(dialog);
+  }
+
+  /** Whether the element animates `dialog` itself. A drawer is its opener's to slide. */
+  #animates(dialog: HTMLDialogElement): boolean {
+    return this.placement === 'center' && this.beforeClose === undefined && canAnimate(dialog);
+  }
+
+  /** Shows the closed `dialog` once more while it fades out. It is `inert`, and its backdrop, as that of
+   * any popover, takes no pointer, so the page has all input. */
+  #playExit(dialog: HTMLDialogElement): void {
+    // Before it is shown: showing a dialog as a popover focuses it otherwise.
+    dialog.inert = true;
+    dialog.setAttribute('popover', 'manual');
+    togglePlatformPopover(dialog, true);
+    this.#leaving = dialog;
+    leaving += 1;
+    const backdrop = fadeBackdrop(dialog, 'out');
+    const exit = playExit(dialog, ORIGIN);
+    this.#motion = [...this.#motion, exit, ...(backdrop ? [backdrop] : [])];
+    const end = (): void => {
+      if (this.#motion.includes(exit)) this.#endMotion();
+    };
+    exit.finished.then(end, end);
+  }
+
+  /** Ends the enter or exit in flight, and hides a dialog that was fading out. */
+  #endMotion(): void {
+    for (const animation of this.#motion) animation.cancel();
+    this.#motion = [];
+    this.#backdropEnter = undefined;
+    const dialog = this.#leaving;
+    if (dialog === null) return;
+    this.#leaving = null;
+    leaving -= 1;
+    togglePlatformPopover(dialog, false);
+    dialog.removeAttribute('popover');
+    dialog.inert = false;
   }
 
   /** Returns focus once per open: to the element focused before the dialog opened when it is still
@@ -536,6 +600,10 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   }
 
   #show(dialog: HTMLDialogElement): void {
+    // The backdrop of a dialog that is fading out already dims the page: a second one that fades in would
+    // let the page flash between two dialogs.
+    const dimmed = leaving > 0;
+    this.#endMotion();
     this.#previousFocus = (document.activeElement as HTMLElement | null) ?? document.body;
     const modal = typeof dialog.showModal === 'function';
     if (modal) {
@@ -546,7 +614,7 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     this.#shown = dialog;
     acquireScrollLock();
     const contentRegion = this.querySelector<HTMLElement>('[data-dialog-content]');
-    const header = dialog.querySelector(':scope > header');
+    const header = dialog.querySelector<HTMLElement>(':scope > header');
     if (header && contentRegion) this.#watchHeader(dialog, header, contentRegion);
     if (contentRegion) {
       // Stacked, the dialog is the scroller and the region's arrow keys scroll it. An empty region
@@ -597,6 +665,14 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
       this.#openModal = dialog;
       addOpenModal(dialog);
     }
+    // Last, so that everything above measured the dialog where it rests.
+    if (this.#animates(dialog)) {
+      this.#backdropEnter = dimmed ? undefined : fadeBackdrop(dialog, 'in');
+      this.#motion = [
+        playEnter(dialog, ORIGIN),
+        ...(this.#backdropEnter ? [this.#backdropEnter] : []),
+      ];
+    }
   }
 
   /**
@@ -623,8 +699,10 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
         if (restoresCaret(target)) {
           const { autofocus } = target;
           target.autofocus = true;
+          const reached = this.#backdropEnter?.currentTime;
           this.#closeOwnDialog();
           dialog.showModal();
+          this.#resumeBackdrop(dialog, reached);
           target.autofocus = autofocus;
           notifyOpenModals(true);
         }
@@ -633,9 +711,21 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     });
   }
 
+  /** Goes on with the backdrop's fade from `reached`: the dialog was opened again in place, with a new
+   * `::backdrop`, and Chromium drops the animation of the old one. */
+  #resumeBackdrop(dialog: HTMLDialogElement, reached: CSSNumberish | null | undefined): void {
+    const previous = this.#backdropEnter;
+    if (previous === undefined) return;
+    previous.cancel();
+    this.#backdropEnter = fadeBackdrop(dialog, 'in');
+    if (this.#backdropEnter === undefined) return;
+    this.#backdropEnter.currentTime = reached ?? 0;
+    this.#motion = [...this.#motion, this.#backdropEnter];
+  }
+
   // Fitted once at open, before focus is placed, so the focused control is scrolled into view in the
   // layout it will be seen in.
-  #watchHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
+  #watchHeader(dialog: HTMLDialogElement, header: HTMLElement, region: Element): void {
     fitOverlayHeader(dialog, header, region);
     if (typeof ResizeObserver === 'undefined') return;
     this.#headerObserver?.disconnect();

@@ -171,7 +171,7 @@ export interface ReactViewElements {
       'initialFocus'?: HTMLElementTagNameMap['sb-dialog']['initialFocus'] | undefined;
       /** Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling. */
       'fallbackFocus'?: HTMLElementTagNameMap['sb-dialog']['fallbackFocus'] | undefined;
-      /** Runs before the dialog closes for the user, for an exit animation: closing hides the surface at once. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. Without this function the whole close is synchronous. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
+      /** Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
       'beforeClose'?: HTMLElementTagNameMap['sb-dialog']['beforeClose'] | undefined;
       /** Overrides the built-in text for this element. */
       'messages'?: HTMLElementTagNameMap['sb-dialog']['messages'] | undefined;

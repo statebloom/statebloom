@@ -470,14 +470,12 @@ describe('drawer() a11y', () => {
       expect(dialogOf().hasAttribute('open')).toBe(false);
     });
 
-    describe('reduced motion: close is immediate and the node leaves the DOM', () => {
+    describe('reduced motion: the node leaves the DOM after the fade', () => {
       afterEach(() => {
         vi.unstubAllGlobals();
       });
 
       it('closes and removes the node with prefers-reduced-motion set', async () => {
-        // The slide's promise is already resolved, so the close proceeds with no visible slide and
-        // the node is not stranded in the DOM waiting on an animation.
         vi.stubGlobal(
           'matchMedia',
           (query: string) =>
@@ -576,12 +574,18 @@ describe('drawer() a11y', () => {
       });
     });
 
-    it('runs no slide under prefers-reduced-motion, in or out', async () => {
+    it('runs no slide under prefers-reduced-motion, in or out, but a short fade', async () => {
       stubMotion(true);
       const { onClose } = openDrawerShape();
+      const timing = { duration: 120, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+      expect(slides).toMatchObject([{ keyframes: { opacity: [0, 1] }, options: timing }]);
+      expect(slides[0]!.keyframes).not.toHaveProperty('transform');
+
       dialogOf().dispatchEvent(new Event('cancel'));
+      expect(slides).toMatchObject([{}, { keyframes: { opacity: [1, 0] }, options: timing }]);
+      expect(slides[1]!.keyframes).not.toHaveProperty('transform');
+      slides[1]!.finish();
       await settleExit();
-      expect(slides).toHaveLength(0);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 

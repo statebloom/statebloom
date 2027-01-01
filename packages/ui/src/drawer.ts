@@ -18,9 +18,10 @@
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition.
-//     Under `prefers-reduced-motion: reduce`, or with no `Element.animate`, nothing runs and the
-//     slide's promise is already resolved. Exit runs in the overlay's `beforeClose`, so the dialog
-//     stays open, painted and focus-trapped until the slide ends. A native close the drawer did not start (`<form
+//     Under `prefers-reduced-motion: reduce` a short fade runs in place of the slide (ADR-0049). With no
+//     `Element.animate` nothing runs and the slide's promise is already resolved. Exit runs in the
+//     overlay's `beforeClose`, so the dialog stays open, painted and focus-trapped until the slide ends.
+//     A native close the drawer did not start (`<form
 //     method="dialog">`, script calling `dialog.close()`) skips the exit slide and calls `onClose` at
 //     once: the surface is already hidden.
 //   - No `transform` outlives a slide. A transformed element is the containing block of its
@@ -32,7 +33,11 @@
 //     required `placement`.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`.
 import { resolveTextDirection, type TextDirection } from '@statebloom/view';
-import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from '@statebloom/view/element';
+import {
+  MOTION_DURATION_BASE,
+  MOTION_DURATION_FAST,
+  MOTION_EASE_STANDARD,
+} from '@statebloom/view/element';
 import type { DialogElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
 import { openOverlay } from './overlay-options.js';
@@ -142,32 +147,42 @@ const SLIDE_TIMING: KeyframeAnimationOptions = {
   easing: `cubic-bezier(${MOTION_EASE_STANDARD.join(', ')})`,
 };
 
+/** The fade that stands in for a slide under reduced motion. The fast token, since a close waits for it. */
+const FADE_TIMING: KeyframeAnimationOptions = {
+  ...SLIDE_TIMING,
+  duration: MOTION_DURATION_FAST * 1000,
+};
+
 /** The slide a drawer is running, if any: enter and exit share it, so a new slide or `dispose()`
  * cancels the one in flight instead of letting two fight over `transform`. */
 interface SlideState {
   animation: Animation | undefined;
 }
 
-// Cancels the drawer's slide in flight, then runs one slide on `dialogEl`. Under reduced motion, or
-// with no `Element.animate` (jsdom), nothing runs, nothing is written, and the promise is already
-// resolved, so a close waiting on it still happens. The promise resolves when the slide finishes or
+// Cancels the drawer's slide in flight, then runs one slide on `dialogEl`, or `fade` (the opacity it
+// starts and ends at) under reduced motion. With no `Element.animate` (jsdom) nothing runs, nothing is
+// written, and the promise is already resolved, so a close waiting on it still happens.
+// The promise resolves when the slide finishes or
 // is cancelled and never rejects (a cancelled `Animation.finished` rejects with an `AbortError`), so
 // the close that waits on an exit never hangs; it never waits on a frame either, which a hidden tab
 // does not deliver.
 function slide(
   dialogEl: HTMLElement,
   state: SlideState,
-  keyframes: PropertyIndexedKeyframes
+  keyframes: PropertyIndexedKeyframes,
+  fade: [from: number, to: number]
 ): Promise<void> {
   state.animation?.cancel();
   state.animation = undefined;
   const reducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reducedMotion || typeof dialogEl.animate !== 'function') {
+  if (typeof dialogEl.animate !== 'function') {
     return Promise.resolve();
   }
-  const animation = dialogEl.animate(keyframes, SLIDE_TIMING);
+  const animation = reducedMotion
+    ? dialogEl.animate({ opacity: fade }, FADE_TIMING)
+    : dialogEl.animate(keyframes, SLIDE_TIMING);
   state.animation = animation;
   return animation.finished.then(
     () => undefined,
@@ -187,14 +202,13 @@ function playEnterAnimation(
   const dialogEl = element.querySelector('dialog');
   if (dialogEl) {
     const direction = resolveTextDirection(element);
-    void slide(dialogEl, state, drawerEnterKeyframes(placement, direction));
+    void slide(dialogEl, state, drawerEnterKeyframes(placement, direction), [0, 1]);
   }
 }
 
 // The exit animation, run through the overlay's `beforeClose`, which holds the `<dialog>` open
-// (and therefore painted, since its display utilities are `[open]`-gated) until this resolves. Under
-// reduced motion or without WAAPI the promise is already resolved, so the close still happens, just
-// with no visible slide.
+// (and therefore painted, since its display utilities are `[open]`-gated) until this resolves. Without
+// WAAPI the promise is already resolved, so the close still happens, just with no visible slide.
 //
 // Nothing here removes the animated element: it is the `<dialog>` inside the overlay, while the node
 // that must eventually leave is the `<sb-dialog>` host, and removing it is the caller's `dispose()`
@@ -214,7 +228,7 @@ function playExitAnimation(
     return Promise.resolve();
   }
   const direction = resolveTextDirection(element);
-  return slide(dialogEl, state, drawerExitKeyframes(placement, direction));
+  return slide(dialogEl, state, drawerExitKeyframes(placement, direction), [1, 0]);
 }
 /**
  * Open a slide-in drawer/sheet anchored to a viewport edge. Options-first (§3); returns a

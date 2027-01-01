@@ -143,6 +143,7 @@ export const FEATURES = [
       ],
       ['packages/ui/src/accordion.test.ts', 'transition off under reduced motion'],
       ['packages/ui/src/drawer.a11y.test.ts', 'runs no slide under prefers-reduced-motion'],
+      ['packages/view/src/overlays/overlay-motion.test.ts', 'reduced motion'],
       ['packages/ui/src/progress.reduced-motion.test.ts', 'indeterminate progress, reduced motion'],
       ['packages/ui/src/select.test.ts', 'chevron transition under reduced motion'],
       ['packages/ui/src/sizes-and-states.browser.test.ts', 'the user asks for reduced motion'],

@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 13,
+  "previous": "80fe6665bf2f740469942ab8b3d5eca140792753186d51c2180388694f8edefb",
+  "sha256": "1443f7cb6f052595a4c1577cb5f815ee0a6494f9385b43fccb4fd0a502f0745a",
+  "date": "2027-01-01",
+  "version": "0.1.0",
+  "reason": "A closed dialog is shown once more as an inert popover while it fades out (#1139)"
+}

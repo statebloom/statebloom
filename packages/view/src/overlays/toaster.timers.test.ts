@@ -19,7 +19,7 @@ function mount(): ToasterElement {
 }
 
 const statusOf = (el: ToasterElement): HTMLElement | null =>
-  el.querySelector('[data-toast-type="success"]');
+  el.querySelector('[data-toast-id][data-toast-type="success"]');
 
 let visibility: DocumentVisibilityState = 'visible';
 
