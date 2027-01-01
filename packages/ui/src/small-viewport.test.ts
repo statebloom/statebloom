@@ -238,7 +238,7 @@ describe('a popover longer than the screen', () => {
     await userEvent.keyboard('{End}');
     await expect.poll(() => shown(last, content)).toBe(true);
     await userEvent.keyboard('{Escape}');
-    expect(document.activeElement).toBe(trigger);
+    await expect.poll(() => document.activeElement).toBe(trigger);
     expect(content.hasAttribute('tabindex')).toBe(false);
   });
 

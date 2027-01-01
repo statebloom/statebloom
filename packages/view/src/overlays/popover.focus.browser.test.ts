@@ -133,6 +133,7 @@ describe.each(engines)('PopoverElement focus leaving in %s', (_name, type) => {
     expect(await focused(page)).toBe('<body>');
     expect(await isOpen(page)).toBe(true);
     await page.keyboard.press('Escape');
+    await expect.poll(() => page.locator('#panel').isVisible()).toBe(false);
     expect(await isOpen(page)).toBe(false);
     expect(await focused(page)).toBe('share');
   });
@@ -189,6 +190,7 @@ describe.each([...engines, ['webkit', webkit] as const])(
       expect(await focused(page)).toBe('main');
       expect(await isOpen(page)).toBe(true);
       await page.keyboard.press('Escape');
+      await expect.poll(() => page.locator('#panel').isVisible()).toBe(false);
       expect(await isOpen(page)).toBe(false);
       expect(await focused(page)).toBe('share');
     });
