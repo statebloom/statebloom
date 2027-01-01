@@ -163,7 +163,8 @@ export interface AlertDialogOptions extends Omit<DialogOptions, 'description'> {
 
 /** Imperative handle over an open dialog. */
 export interface DialogHandle {
-  /** Close the dialog, restore focus, and remove the element. Does not fire `onClose`. Idempotent. */
+  /** Close the dialog and restore focus, before the call returns. The element leaves the document once it
+   * has faded out, and takes no input until then. Does not fire `onClose`. Idempotent. */
   dispose: () => void;
   /** Merge new options and show them at the end of the current task. Does nothing after `dispose()`. */
   update: (partial: Partial<DialogOptions>) => void;

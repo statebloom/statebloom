@@ -19,7 +19,7 @@ function mount(): ToasterElement {
 }
 
 const alertOf = (el: ToasterElement): HTMLElement | null =>
-  el.querySelector('[data-toast-type="error"]');
+  el.querySelector('[data-toast-id][data-toast-type="error"]');
 const dismissButtonOf = (scope: HTMLElement): HTMLButtonElement =>
   scope.querySelector('[aria-label="Dismiss"]')!;
 const assertiveRegion = (): HTMLElement | null =>

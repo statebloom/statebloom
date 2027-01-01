@@ -205,7 +205,16 @@ function look(step: 'arm' | 'closed' | 'opened'): Closed | Overlay | Trigger | n
 const at = (step: Parameters<typeof look>[0]): string =>
   `(${look.toString()})(${JSON.stringify(step)})`;
 
-const SCAN = `axe.run(globalThis.__statebloomOverlay.overlay, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => ({
+/** The longest wait for an overlay that is still on its way in. */
+const ENTER_TIMEOUT_MS = 1000;
+
+// A color has less contrast while it fades in, so the scan waits for the animations that end.
+const SCAN = `Promise.race([
+  Promise.allSettled(globalThis.__statebloomOverlay.overlay.getAnimations({ subtree: true })
+    .filter(({ effect }) => Number.isFinite(effect.getComputedTiming().endTime))
+    .map(({ finished }) => finished)),
+  new Promise((resolve) => setTimeout(resolve, ${ENTER_TIMEOUT_MS})),
+]).then(() => axe.run(globalThis.__statebloomOverlay.overlay, { resultTypes: ['violations'] })).then((r) => r.violations.map((v) => ({
   id: v.id, help: v.help, helpUrl: v.helpUrl,
   nodes: v.nodes.map((n) => ({ target: n.target.join(' '), failureSummary: n.failureSummary })),
 })))`;

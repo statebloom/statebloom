@@ -439,6 +439,12 @@ The module adds no background, border or colour-coded state (the surface is `Dia
 with an accessible name (and, for `alertdialog`, a description); it must not also push a live-region
 message.
 
+`dispose()` closes the dialog and restores focus in the call, and removes the element once it has faded out
+(ADR-0049). It learns when from the animations on the `<dialog>`, so `@statebloom/view` needs no public name for it.
+The next overlay that opens removes the ones still fading, after it has opened: the same dialog opened again has
+the same ids, and a `<label for>` would find the old field. The drawer's `dispose()` cancels its slide first, so it
+removes the element at once.
+
 ## drawer.ts
 
 The drawer composes `DialogElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
@@ -490,10 +496,10 @@ frame, the right affordance for a slide-in panel.
 
 The slide is one native `Element.animate()` per direction (`slide()`), timed by the base motion
 token (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD` from `@statebloom/view/element`), as
-`design-system-authoring.md` §5c describes. Under `prefers-reduced-motion: reduce`, or where
-`Element.animate` is missing (jsdom), it runs nothing and returns an already-resolved promise. On enter, `openDrawer()` animates
-the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
-drawer simply appears.
+`design-system-authoring.md` §5c describes. Under `prefers-reduced-motion: reduce` `slide()` plays a short
+fade in place of the movement (ADR-0049). Where `Element.animate` is missing (jsdom), it runs nothing and
+returns an already-resolved promise. On enter, `openDrawer()` animates the `<dialog>` right after the
+element was inserted, which calls `showModal()`.
 
 Exit needs a hook before the dialog closes. `DialogElement` (Escape, backdrop click
 or the close button) closes the native `<dialog>`, and the dialog's `open:flex` display utilities
@@ -505,10 +511,10 @@ is an optional async hook it awaits first. `openDrawer()` passes one that plays
 - The dialog stays open, painted and focus-trapped for the whole animation. The close event,
   `onClose()` and focus restore then run in their usual order, so a caller whose `onClose` calls
   `handle.dispose()` removes the node just after the slide, the exit-then-remove order §5c asks for.
-- Under reduced motion the hook's promise is already resolved, so the close is immediate.
+- Under reduced motion the hook plays a fade of the `fast` token instead (ADR-0049).
 - The hook is opaque: `DialogElement` awaits a promise and knows nothing about motion. That keeps the
   layering legal, since `@statebloom/view` sits below this package and cannot hold a placement-aware
-  animation. Every other overlay sets no hook and closes synchronously.
+  animation. Every other overlay sets no hook and closes synchronously; a dialog fades out after that.
 
 No `transform` outlives a slide. A transformed element is the containing block of its
 `position: fixed` descendants, so fixed content in an open drawer would sit against the drawer

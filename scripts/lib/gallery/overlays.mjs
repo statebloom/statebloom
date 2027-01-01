@@ -110,6 +110,21 @@ export const focusPlaced = (page) =>
   page.waitForFunction(inPage.focusPlaced, null, { timeout: 1000 }).catch(() => {});
 
 /**
+ * Waits for the animations that end: an overlay that is fading has neither its contrast nor its size, and
+ * one that has closed still shows.
+ */
+const animationsOver = (page) =>
+  page.evaluate(() =>
+    Promise.allSettled(
+      // oxlint-disable-next-line no-undef -- runs inside the page
+      document
+        .getAnimations()
+        .filter(({ effect }) => Number.isFinite(effect?.getComputedTiming().endTime))
+        .map(({ finished }) => finished)
+    ).then(() => undefined)
+  );
+
+/**
  * Operates `trigger` with the action `actions` holds for its `data-gallery-open` value and waits
  * for a new overlay. Returns `inPage.overlaySelectors`' result; throws when nothing opened.
  */
@@ -138,6 +153,7 @@ async function openOverlay(page, trigger, actions) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
   await focusPlaced(page);
+  await animationsOver(page);
   return page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR);
 }
 
@@ -227,6 +243,7 @@ async function closeOverlay(page, trigger, overlay) {
         : `did not close on its "${closeButton}" button`
     );
   });
+  await animationsOver(page);
 }
 
 /**

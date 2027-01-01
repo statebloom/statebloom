@@ -614,10 +614,10 @@ can't read the app's CSS custom properties at runtime, so the values are duplica
 the CSS remaining the source of truth for hand-written CSS; `packages/ui/tokens.node.test.ts` fails
 when they disagree.
 
-**Reduced motion** is checked where the animation starts: under `prefers-reduced-motion: reduce`, or
-where `Element.animate` is missing (jsdom, happy-dom), nothing animates and the state change happens at
-once. An exit still _removes_ its element, and a promise that waits on the animation is already
-resolved.
+**Reduced motion** is checked where the animation starts. Under `prefers-reduced-motion: reduce` drop the
+movement and keep a short fade ([§5n](#5n-overlays-that-come-and-go-and-reduced-motion)). Where
+`Element.animate` is missing (jsdom, happy-dom), nothing animates and the state change happens at once:
+an exit still _removes_ its element, and a promise that waits on the animation is already resolved.
 
 **Exit before unmount.** Play the exit animation and remove the element only after its `finished`
 promise settles. A cancelled animation's `finished` rejects, so handle both outcomes, or the removal
@@ -663,9 +663,9 @@ hook it awaits before a close by the user. Three properties to preserve if you t
 - **The hook is opaque, and that is a layering requirement.** `@statebloom/view`
   sits _below_ `@statebloom/ui`, so a placement-aware exit animation cannot live in the overlay shell. The
   element awaits a promise and knows nothing about motion; `openDrawer()` owns its keyframes and its slide
-  in its own layer. Do not move an animation import down into `overlays/`.
-- **Under reduced motion the close is immediate.** The hook's promise is already resolved, so the
-  node still leaves the DOM with no visible slide.
+  in its own layer. A centred dialog needs no hook: it fades out after it has closed
+  ([§5n](#5n-overlays-that-come-and-go-and-reduced-motion)).
+- **Under reduced motion the drawer fades instead,** for the `fast` token, since the close waits for it.
 
 The animated node is the `<dialog>` **inside** the overlay while the node that must leave is the overlay
 **host**, whose removal the caller's `onClose` already owns. So the drawer does not remove what it
@@ -1708,6 +1708,40 @@ while the dialog is open. Mount the dialog on `<body>`, a sibling of the shell, 
 Library overlays above stay hidden; this exception is app-level and adds no StateBloom surface.
 Screen behaviour is untouched (print: variants only). This repository has no such dialog
 and no test of the pattern.
+
+---
+
+## 5n. Overlays that come and go, and reduced motion
+
+[ADR-0049](../adrs/0049-overlay-motion.md) has the decision and its reasons. What to do in a component:
+
+**Reduced motion: drop the movement, keep a short fade.** Under `prefers-reduced-motion: reduce` nothing
+changes its position, size or rotation. A fade of `opacity` or a color stays, for at most `duration-slow`
+(300ms). Something that only moves (a re-rank, a reflow) jumps.
+
+| How it animates                 | Full motion                                  | Reduced motion                            |
+| ------------------------------- | -------------------------------------------- | ----------------------------------------- |
+| A color or `opacity` transition | `duration-fast`                              | The same                                  |
+| A `transform` transition        | `duration-fast`                              | Off: `motion-reduce:transition-none`      |
+| An overlay, from script         | `playEnter()`, `playExit()`: fade and origin | The same call leaves out the transform    |
+| A loading ring                  | Turns                                        | Turns: a still ring says the work stopped |
+
+`pnpm check:gallery` emulates the preference, operates every section and fails on whatever moves, fades for
+longer than 300ms or never ends. It reads the animations the page starts, so a new component is covered as soon
+as it has a gallery section.
+
+**Enter and exit.** An overlay of `@statebloom/view` uses `packages/view/src/overlays/overlay-motion.ts`, which
+has the timing and the reduced-motion rule. Give it the overlay's origin as a transform: a centred dialog
+`scale(0.96)`, a toast 1rem toward the edge its stack is at. Enter takes `duration-base`, exit `duration-fast`.
+
+**Close first, then animate the exit.** Change the state, restore focus and fire the event as if there were no
+animation. Then make the element `inert`, show it once more and play the exit, and take it away when
+`finished` settles, also when it rejects. The page's input, the next toast and the caller
+all go on without it. Test that with a paused exit and a real click on what is behind it
+(`packages/view/src/overlays/overlay-motion.test.ts`).
+
+**Measure an overlay by `offsetWidth` and `offsetHeight`** while it may be on its way in.
+`getBoundingClientRect()` includes the scale.
 
 ---
 
