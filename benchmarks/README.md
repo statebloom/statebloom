@@ -4,9 +4,9 @@ This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
 [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
 StateBloom to committed baselines so that it does not get slower unnoticed. It also has five scenarios
 that measure real components from an input to the painted result (see "Interactions"), and one that
-measures what a list costs per element (see "Element cost"). The only measured run so far is that of the
-element cost (see "First measured run"); a run of the comparison with the other libraries is
-committed but not adopted (see "A run that is not adopted").
+measures what a list costs per element (see "Element cost"). The comparison with the other libraries and
+the element cost have been measured (see "First measured run of the comparison" and "Measured runs");
+the interactions have not.
 
 How well a coding agent works with StateBloom, beside React, Lit and Solid, is measured by
 [the agent eval](agents/README.md).
@@ -67,13 +67,25 @@ layout and paint) parts of each duration, to show where the time went. The `.sum
 per library and benchmark the median, quartiles, interquartile range, minimum, maximum and the
 deviation between rounds, then the verdict.
 
-### A run that is not adopted
+### First measured run of the comparison
 
-2026-12-31 at `c90b52f`: [the samples](results/2026-12-31T2032-c90b52f.json) and
-[their summary](results/2026-12-31T2032-c90b52f.summary.json). It is not a baseline and no number of it
-is published. Within one browser, an operation often takes about three times as long in a later sample
-as in an earlier one. All six libraries show this, but not at the same sample, so a median can compare
-the slow samples of one library with the fast samples of another. The cause is not known.
+2027-01-01 07:21 UTC at `22d9d84`, Chrome 158.0.8127.107 (not headless), Apple M4 Max (Mac16,9), macOS
+27.3.1: [the samples](results/2027-01-01T0721-22d9d84.json) and
+[their summary](results/2027-01-01T0721-22d9d84.summary.json). It is the `timing` baseline.
+
+| Metric      | StateBloom | Median of the other five | Ratio |
+| ----------- | ---------- | ------------------------ | ----- |
+| update      | 23.3 ms    | 19.9 ms                  | 1.17  |
+| startup     | 94.4 ms    | 90.7 ms                  | 1.04  |
+| memory      | 1.62 MiB   | 1.21 MiB                 | 1.34  |
+| transferred | 15,013 B   | 7,527 B                  | 1.99  |
+
+StateBloom **does not count as fast** by the rule below: none of the four is at or better than the
+median. No operation takes more than 1.5 times the median; selecting a row is closest, at 1.47.
+
+An earlier run at `c90b52f` ([samples](results/2026-12-31T2032-c90b52f.json),
+[summary](results/2026-12-31T2032-c90b52f.summary.json)) is not adopted: Chrome had accessibility on,
+which the run now refuses (issue #1111).
 
 ## What is compared
 
@@ -213,7 +225,23 @@ median of `lit`, for each of `mount`, `remove` and `memory`. `update` and the co
 and not judged. The rule was fixed before the first measured run (`PASS_RULE` in
 `element-cost/config.mjs`).
 
-### First measured run
+### Measured runs
+
+2027-01-01 at `22d9d84`, with the same Chromium and machine as the run below:
+[`results/element-cost-2027-01-01T0802-22d9d84.json`](results/element-cost-2027-01-01T0802-22d9d84.json).
+
+| Variant        | `mount` µs   | `update` µs | `remove` µs | `memory` bytes |
+| -------------- | ------------ | ----------- | ----------- | -------------- |
+| `define-view`  | 4.04 / 4.75  | 94 / 930    | 0.97 / 1.07 | 3,705 / 3,699  |
+| `html-element` | 3.59 / 3.70  | 99 / 878    | 0.21 / 0.19 | 1,742 / 1,758  |
+| `keyed-repeat` | 2.32 / 2.92  | 137 / 1,319 | 0.32 / 0.34 | 1,847 / 1,863  |
+| `lit`          | 4.04 / 4.86  | 89 / 964    | 0.42 / 0.53 | 2,745 / 2,724  |
+| `react`        | 2.68 / 11.32 | 163 / 1,895 | 0.31 / 0.40 | 1,621 / 1,605  |
+
+It **fails** the rule on `remove` (2.30 and 2.03 times `lit`, #1091). `mount` (1.00 and 0.98) and
+`memory` (1.35 and 1.36) pass.
+
+The earlier run, made before the accessibility check and probably with accessibility on:
 
 2026-12-31, StateBloom 0.1.0 at `c90b52f`, Chromium 159.0.8154.6 (not headless), Apple M4 Max
 (Mac16,9, 16 cores, 64 GiB), macOS 27.3.1. Samples, settings, environment and verdict:
@@ -229,7 +257,7 @@ Medians per element (`update`: per changed item), at 1,000 / 10,000 items:
 | `lit`          | 5.36 / 7.18  | 96 / 936    | 0.51 / 0.50 | 2,743 / 4,158  |
 | `react`        | 3.25 / 11.96 | 171 / 1,833 | 0.34 / 0.35 | 1,624 / 2,795  |
 
-The run **fails** the rule below on `remove`: `define-view` takes 2.04 and 2.34 times as long as `lit`
+That run **failed** the rule on `remove`: `define-view` takes 2.04 and 2.34 times as long as `lit`
 (#1091). `mount` (0.97 and 0.83 times) and `memory` (1.35 and 1.24 times) pass. The target beyond the
 rule is to be at or below Lit: memory is #1092, and `update` at 10,000 items is #1093.
 
