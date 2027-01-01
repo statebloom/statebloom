@@ -28,6 +28,7 @@
 //     listeners and row effects, and created again on reconnect with its state.
 import { batch, signal } from './signals.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
+import { awaitsSortedRows } from './virtual-list-rows.js';
 import { eventType } from './define-view.js';
 import type { FactoryOptions } from './element-declaration.js';
 import {
@@ -434,6 +435,8 @@ export class GridView<
       if (recreate && before !== null) parts.apply(resetTo(before));
       const delta = before === null ? resetTo(next) : deltaBetween(before, next);
       if (delta !== null) parts.apply(delta);
+      // The rows were in the order of the new sort already.
+      else if (next.rows !== before?.rows) awaitsSortedRows.delete(container);
       if (this.#replacesSelection) {
         this.#replacesSelection = false;
         this.#selection = next.selection;

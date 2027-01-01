@@ -75,7 +75,7 @@ export function coalesce<Row>(
     // delta type, `reset` included, through the same reducer, so the coalesced reset lands on the
     // same window state as window+patch applied separately. `apply()`'s selection remap treats a
     // `reset` as "may just be a large scroll, keep selection", which is right for a window move (a
-    // window move is a scroll, not a row removal), and its re-rank slide fires only for `patch`, so a
+    // window move is a scroll, not a row removal), and its re-rank slide needs the same window start, so a
     // window move does not animate.
     //
     // Nothing after the last window is itself a window, so only patch/count follow it. The seed count

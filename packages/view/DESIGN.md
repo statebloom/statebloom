@@ -1218,6 +1218,30 @@ allowed; this entry has the cases that are easy to get wrong.
 - **`shortcutAria()` returns `undefined` for a sequence.** A space in `aria-keyshortcuts` separates two
   shortcuts.
 
+## The slide of a re-rank
+
+`shownStep()` (virtual-list-identity.ts) decides whether rows slide, from the ids on the screen before and after a
+delta. The kind of the delta says only how the rows arrived: `<sb-table>` and a store whose window changed its
+length send a `reset` for a new order. The comparison reads the rendered rows alone, so its cost does not grow
+with the list, and a list without `rowId` does not run it.
+
+More than half of the rows have to be the same. When a page or a filter brings mostly other rows, the few that
+stay jump with them, since their movement explains nothing among strangers.
+
+A sort jumps (ADR-0049, §5). Row identity cannot tell it from a re-rank, and a server sends the sorted rows some
+time after the header was pressed. So a changed `sort` marks the grid (`awaitsSortedRows`), and the next rows it
+receives, whatever they hold, take the mark and jump. A data change that arrives between the two jumps in their
+place, and the sorted rows slide; the owner accepted that, because nothing in the rows says what they answer.
+The mark belongs to the container, which outlives a table that is created again meanwhile.
+
+From the rendered rows alone, a row that a re-rank brought into view looks like one that was inserted. The size of
+the result tells them apart: a re-rank keeps it. That row has no slide of its own. Looking for where it was would read the
+whole list, and it would cross the screen too fast to be seen. Nothing slides when the window starts at
+another rank, which is a scroll.
+
+A slide belongs to a host at its rank. It ends early when the host shows another row, when a scroll takes the
+host to another rank, and when the rows get another height.
+
 ## growing-rows.ts, virtual-list-growing-model.ts
 
 `rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with
@@ -1255,9 +1279,9 @@ scrolls sideways.
 `GridView` is what `<sb-virtual-list>` and `<sb-table>` share: they are declared elements, and this drives the
 list inside from their options after each render. A host has the new rows after a change and no delta, so
 the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
-are a `patch`, which slides nothing and touches only the edited rows. Everything else is a `reset`, which
-already moves the cursor, selection, editor and focus by id. `insert` and `remove` deltas would add only
-the slide animation, and finding them needs a diff of the whole result on every render.
+are a `patch`, which touches only the edited rows. Everything else is a `reset`, which already moves the
+cursor, selection, editor and focus by id, and slides a re-rank. Naming what moved in the delta would need a
+diff of the whole result on every render, and the list only has to know it of the rows on the screen.
 
 `rowId` is required here, although it is optional in `createVirtualList`: without ids every new array
 would drop the selection, and a host that renders often would lose it at once.

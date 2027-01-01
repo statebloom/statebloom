@@ -335,6 +335,8 @@ describe('the place in rows that grow', () => {
     const rows = tasks(400).toReversed();
     list.apply({ result: { count: 400, rows, start: 0 }, kind: 'reset' });
     await frames();
+    // Near the middle of the list most rows stay in view, and slide.
+    for (const slide of container.getAnimations({ subtree: true })) slide.finish();
     expect(inView(container).map(({ rank }) => rank)).toContain(before.rank);
     for (const { bottom, rank, top } of inView(container)) {
       expect(bottom - top).toBe(Math.max(24, (1 + ((399 - rank) % 4)) * LINE));
