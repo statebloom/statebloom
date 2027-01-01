@@ -435,6 +435,8 @@ give that `seed` and `path` to the options of the `fc.assert` of the random sequ
   size and first paint, and says how small a difference it can see. With `--element-cost` it compares what one
   `defineView` element costs to mount, remove and keep. It takes a few minutes, tolerates a machine in
   use and gates nothing. Say what it showed when a change is meant to be faster.
+- `pnpm bench:element-attribution` shows what the removal and the memory of one element consist of, beside a
+  `LitElement`: by function, by object type and by what holds it.
 - CI never measures time. `pnpm bench`, `pnpm bench:interactions` and
   `pnpm bench:element-cost --measure` do, on a quiet Mac. Do not run them on a machine in use.
 
