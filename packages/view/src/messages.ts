@@ -174,18 +174,40 @@ export interface CatalogSource<M extends object> extends MessageSource<M> {
   readonly english: Partial<MessageCatalog>;
 }
 
+/** What makes the text follow a change. */
+interface Translator {
+  /** The translation now. Tracked. */
+  readonly current: () => Partial<MessageCatalog> | undefined;
+  readonly subscribe: (listener: () => void) => Dispose;
+}
+
+// Set by `followed()`, so by the module's own load wherever the text can change. A production bundle that
+// uses neither `messageLocale` nor `provideMessages` drops both signals, and with them this translator and
+// the reactive graph: English is then all the text there is.
+let translator: Translator | undefined;
+
+/** `source`, a signal that decides the text, with the translator in place to follow it. */
+function followed<T>(source: Signal<T>): Signal<T> {
+  translator = { current: translation, subscribe };
+  return source;
+}
+
+// Before the two signals: making one reads it.
+const translation = /* @__PURE__ */ computed(() =>
+  provider()?.(messageLocale() ?? globalThis.document?.documentElement.lang ?? '')
+);
+
 /**
  * The language of the built-in text, as a BCP 47 tag (`'de'`, `'pt-BR'`). The date picker also formats
  * dates in it. Set it when the user changes the language; `undefined` follows the page's
  * `<html lang>` as it was when the text was first read.
  */
-export const messageLocale: Signal<string | undefined> = /* @__PURE__ */ signal<string | undefined>(
-  undefined
+export const messageLocale: Signal<string | undefined> = /* @__PURE__ */ followed(
+  /* @__PURE__ */ signal<string | undefined>(undefined)
 );
 
-const provider = /* @__PURE__ */ signal<MessageProvider | undefined>(undefined);
-const translation = /* @__PURE__ */ computed(() =>
-  provider()?.(messageLocale() ?? globalThis.document?.documentElement.lang ?? '')
+const provider = /* @__PURE__ */ followed(
+  /* @__PURE__ */ signal<MessageProvider | undefined>(undefined)
 );
 
 // A bare `process.env.NODE_ENV` read in a `try`, for the reasons at `signals.ts`'s NODE_ENV gate: a
@@ -275,7 +297,7 @@ export function messageSource<K extends keyof MessageCatalog, M extends object =
   return {
     english: groups,
     read(override) {
-      const next = translation();
+      const next = translator?.current();
       if (text === undefined || next !== current) {
         current = next;
         translated = next && merge(next);
@@ -284,7 +306,7 @@ export function messageSource<K extends keyof MessageCatalog, M extends object =
       const result = override === undefined ? text : { ...text, ...override };
       return check === undefined ? result : check(result, { ...translated, ...override }, groups);
     },
-    subscribe,
+    subscribe: (listener) => translator?.subscribe(listener) ?? (() => {}),
   };
 }
 

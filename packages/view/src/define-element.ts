@@ -24,7 +24,6 @@
 // HMR, per-instance prefixes and other rejected alternatives: packages/view/DESIGN.md,
 // `define-element.ts`.
 import { CUSTOM_ELEMENT_REGISTRATION_SAFETY } from './diagnostic-registry.js';
-import { isProductionEnvironment } from './environment.js';
 
 /** Optional collision hook for {@link defineElement}. Defaults to fail-loud-dev/fail-soft-prod (see
  * {@link defaultOnCollision} and ADR-0006 §2 on the collision default). Override it when
@@ -60,40 +59,54 @@ export interface DefineElementOptions {
 // anchor appears in both dev-throw messages below but not in the prod `console.warn` messages,
 // which an operator reads in a log rather than an author fixing their code.
 
+/** The error of a collision in dev/test. */
+function collisionError(
+  name: string,
+  existingCtor: CustomElementConstructor,
+  existingTagForCtor?: string
+): Error {
+  if (existingTagForCtor !== undefined) {
+    return new Error(
+      `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: this constructor (${existingCtor.name}) is ` +
+        `already registered as "${existingTagForCtor}"; cannot also register it as "${name}". The ` +
+        'Custom Elements spec forbids registering one constructor under two tag names. Fix: ' +
+        'define a subclass for the second tag, or pass an onCollision option to override this ' +
+        `fail-loud default if this is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
+    );
+  }
+  return new Error(
+    `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: "${name}" is already registered with a ` +
+      'different constructor. This is a registration collision, not a hot-reload no-op (a ' +
+      'hot-reload of this exact module re-runs with the SAME constructor and is a silent ' +
+      'no-op). Fix: give each component its own tag name, or pass an onCollision option to ' +
+      `override this fail-loud default if this collision is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
+  );
+}
+
 const defaultOnCollision = (
   name: string,
   existingCtor: CustomElementConstructor,
   existingTagForCtor?: string
 ): void => {
-  if (existingTagForCtor !== undefined) {
-    if (!isProductionEnvironment()) {
-      throw new Error(
-        `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: this constructor (${existingCtor.name}) is ` +
-          `already registered as "${existingTagForCtor}"; cannot also register it as "${name}". The ` +
-          'Custom Elements spec forbids registering one constructor under two tag names. Fix: ' +
-          'define a subclass for the second tag, or pass an onCollision option to override this ' +
-          `fail-loud default if this is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
-      );
+  // `isProductionEnvironment()` written out: a bundler folds this read here, and so drops the text of the
+  // error from a production bundle. It does not fold the result of a call.
+  let error: Error | undefined;
+  try {
+    if (process.env.NODE_ENV !== 'production') {
+      error = collisionError(name, existingCtor, existingTagForCtor);
     }
-    console.warn(
-      `defineElement: this constructor (${existingCtor.name}) is already registered as ` +
-        `"${existingTagForCtor}"; cannot also register it as "${name}". Keeping the existing ` +
-        'registration.'
-    );
-    return;
+  } catch {
+    // A page with no `process`: the development posture.
+    error = collisionError(name, existingCtor, existingTagForCtor);
   }
-  if (!isProductionEnvironment()) {
-    throw new Error(
-      `[${CUSTOM_ELEMENT_REGISTRATION_SAFETY.code}] defineElement: "${name}" is already registered with a ` +
-        'different constructor. This is a registration collision, not a hot-reload no-op (a ' +
-        'hot-reload of this exact module re-runs with the SAME constructor and is a silent ' +
-        'no-op). Fix: give each component its own tag name, or pass an onCollision option to ' +
-        `override this fail-loud default if this collision is expected. See: ${CUSTOM_ELEMENT_REGISTRATION_SAFETY.url}.`
-    );
-  }
+  if (error !== undefined) throw error;
   console.warn(
-    `defineElement: "${name}" is already registered with a different constructor; ` +
-      'keeping the existing registration.'
+    existingTagForCtor === undefined
+      ? `defineElement: "${name}" is already registered with a different constructor; ` +
+          'keeping the existing registration.'
+      : `defineElement: this constructor (${existingCtor.name}) is already registered as ` +
+          `"${existingTagForCtor}"; cannot also register it as "${name}". Keeping the existing ` +
+          'registration.'
   );
 };
 

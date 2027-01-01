@@ -156,7 +156,7 @@ export function declaredOptions<D extends AnyElementDeclaration, B extends AnyBa
       const option = byAttribute.get(name);
       // `Base` reads an attribute that reflects.
       if (option === undefined || option.reflect || isSkippedAttributeReplay(this, name)) return;
-      const next = parseOption(this, option, name, value);
+      const next = parseOption(this, option, value);
       if (option.name in base) Reflect.set(this, option.name, next ?? option.default);
       else this.#store(option, next);
     }

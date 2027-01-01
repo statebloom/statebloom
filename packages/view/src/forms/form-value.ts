@@ -13,6 +13,7 @@
 import {
   builtinParseAttr,
   coerceDeclaredAttr,
+  rejectViewAttr,
   type AttributeConversion,
 } from '../define-view-attributes.js';
 import { isSkippedAttributeReplay, skipUpgradeAttributeReplay } from '../define-view-inputs.js';
@@ -354,11 +355,13 @@ function formView<T>(
     }
 
     #parseAttribute(text: string): T {
-      return coerceDeclaredAttr(text, options() as unknown as AttributeConversion<ViewPropValue>, {
-        attribute: 'value',
-        key: 'defaultValue',
-        viewName: definition.viewName,
-      }) as T;
+      const { viewName } = definition;
+      return coerceDeclaredAttr(
+        text,
+        options() as unknown as AttributeConversion<ViewPropValue>,
+        (raw, reason) =>
+          rejectViewAttr({ attribute: 'value', key: 'defaultValue', viewName }, raw, reason)
+      ) as T;
     }
 
     #edit(value: T, original?: Event | InputSource): void {

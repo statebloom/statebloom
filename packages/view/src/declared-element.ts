@@ -80,19 +80,15 @@ try {
   checks = { check: checkDeclaredElement, reportInvalid: reportInvalidOption };
 }
 
-/** The value of `raw`, the text of `attribute`, for `option` of `host`; `undefined` shows the default. */
+/** The value of `raw`, the text of an attribute, for `option` of `host`; `undefined` shows the default. */
 export function parseOption(
   host: HTMLElement,
   option: ResolvedOption,
-  attribute: string,
   raw: string | null
 ): ViewPropValue | undefined {
-  return coerceDeclaredAttr(raw, option.conversion!, {
-    attribute,
-    key: option.name,
-    reject: (value, reason) => checks?.reportInvalid(host, option, value, reason),
-    viewName: host.localName,
-  });
+  return coerceDeclaredAttr(raw, option.conversion!, (value, reason) =>
+    checks?.reportInvalid(host, option, value, reason)
+  );
 }
 
 /** A property write as the value to store; `undefined` shows the default. Text goes through the
@@ -106,7 +102,7 @@ export function acceptOption(host: HTMLElement, option: ResolvedOption, value: u
   } else if (value === '' && (option.kind === 'number' || option.choices !== undefined)) {
     return option.nullable ? null : undefined; // how a framework clears a property
   }
-  return parseOption(host, option, option.attribute ?? option.name, String(value));
+  return parseOption(host, option, String(value));
 }
 
 /** The names of the required options that `read` gives no value for. */
@@ -375,7 +371,7 @@ export abstract class DeclaredElement<
     }
     this.#reflected.delete(option.name);
     this.#unreflected.delete(option.name);
-    let next = parseOption(this, option, name, value);
+    let next = parseOption(this, option, value);
     if (option.pair?.includes(name) === true) {
       // Kept under the attribute's name, which no option can have: it has a dash.
       this.#values.set(name, next);
