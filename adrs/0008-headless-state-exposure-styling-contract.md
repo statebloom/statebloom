@@ -121,6 +121,13 @@ The list ships no look for either state. The gallery shows a reference treatment
 selected row, an inset outline for the cursor row. The two are visible independently, because a row
 can be selected, hold the cursor, do both or do neither.
 
+A pressed row is the exception to "no look" (#1157). It is not state the primitive holds, so it has no
+attribute: each data row, and each sortable header cell of the table, carries classes that tint it while
+`:active`, with an outline under forced colors. They are painted with the `@statebloom/ui` stylesheet or
+a Tailwind build that reads `@statebloom/view`, and do nothing otherwise. `:active` matches every
+ancestor of what is pressed, so the selector leaves out a press on a control inside the row, not every
+press on a descendant. No `touchstart` listener is added for it.
+
 ### 5. Validity: `data-invalid` is the styling hook
 
 The bare presence attribute `data-invalid` is the single authored styling hook for validity that the

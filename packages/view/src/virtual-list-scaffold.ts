@@ -5,6 +5,15 @@ import { render } from './render.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import type { VirtualListColumn } from './virtual-list-types.js';
 
+/**
+ * The pressed look of a data row and of a sortable header cell: a tint, and under forced colors, which
+ * drop it, an inset outline. `:active` matches every ancestor of what is pressed, so the rule leaves out
+ * a press on a control inside (a role, a tab stop or a native control; not the cell itself). Painted only
+ * with the `@statebloom/ui` stylesheet or a Tailwind build that reads this package.
+ */
+export const PRESSABLE_CLASS =
+  'sb:[&:active:not(:has(:is(a,button,input,select,textarea,label,summary,[role],[tabindex]):not([role=gridcell]):active))]:bg-[color:var(--sb-surface-muted)] sb:forced-colors:[&:active:not(:has(:is(a,button,input,select,textarea,label,summary,[role],[tabindex]):not([role=gridcell]):active))]:[outline:2px_solid_Highlight] sb:forced-colors:[&:active:not(:has(:is(a,button,input,select,textarea,label,summary,[role],[tabindex]):not([role=gridcell]):active))]:[outline-offset:-2px]';
+
 /** The key of the column `VirtualListOptions.selectionColumn` puts first, and the class of its cells. */
 export const SELECTION_COLUMN_KEY = 'sb-selection';
 

@@ -46,6 +46,7 @@ import { untrack } from './signals.js';
 import { addHeaderControl } from './virtual-list-header.js';
 import { awaitsSortedRows } from './virtual-list-rows.js';
 import { gridText } from './virtual-list-state.js';
+import { PRESSABLE_CLASS } from './virtual-list-scaffold.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 
 /** The text of the table, and of the list in it. */
@@ -335,6 +336,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     // never a Tab stop (the grid is one), and is reached with the grid's keys (virtual-list-header.ts).
     cell.id = `${headerIdPrefix}${i + 1}`;
     cell.dataset.sortable = '';
+    cell.classList.add(...PRESSABLE_CLASS.split(' '));
     addHeaderControl(state, { cell, press: () => cycle(col.key), target: cell });
     sortableCells.push({ cell, key: col.key });
   }

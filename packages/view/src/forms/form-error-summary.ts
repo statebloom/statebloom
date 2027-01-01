@@ -101,7 +101,7 @@ export function formErrorSummary(
           (entry) => html`
             <li>
               <a
-                class="sb:underline sb:underline-offset-2 sb:hover:no-underline"
+                class="sb:underline sb:underline-offset-2 sb:hover:no-underline sb:active:no-underline"
                 href=${`#${entry.fieldId}`}
                 @click=${(event: Event) => {
                   event.preventDefault();
