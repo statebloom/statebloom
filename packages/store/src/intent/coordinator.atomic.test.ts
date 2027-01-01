@@ -249,6 +249,12 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       },
       { ...create('i3', 'x'), change: { note: 'later' }, op: 'update', expectedRevision: 1 }
     ),
+    answered(
+      'a conflict of a create with an edit behind it',
+      CONFLICT,
+      create('i1', 'new'),
+      { ...create('i2', 'renamed'), op: 'update', expectedRevision: 1 }
+    ),
   ],
   claim: [
     {
@@ -323,6 +329,15 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       act: (store) => store.coordinator.emit(edit('i2', 'second')),
       arrange: (store) => store.coordinator.emit(edit('i1', 'first')),
       name: 'an edit that replaces an unsent one',
+    },
+    {
+      act: (store) =>
+        store.coordinator.emit({ ...create('i2', 'late'), op: 'update', expectedRevision: 1 }),
+      async arrange(store) {
+        await settle(store, create('i1', 'new'), REFUSED);
+        await store.sink.applyChanges('tasks', [row('9', 1, 'theirs')]);
+      },
+      name: 'an edit that is a conflict from the start',
     },
   ],
   revoke: [

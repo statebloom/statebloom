@@ -150,6 +150,9 @@ const statement = (pattern: string): number => {
 const DELETES_TASK = statement('^DELETE FROM "tasks" WHERE "id"');
 const COLLECTS = statement('^DELETE FROM statebloom_intents WHERE id');
 const DROPS = statement(String.raw`^WITH change0 AS \(UPDATE .* DELETE FROM statebloom_intents`);
+const REFUSES = statement(
+  String.raw`^WITH change0 AS \(UPDATE statebloom_intents SET status = \$ WHERE`
+);
 const project = fc.constantFrom(1 as const, 2 as const);
 const other = (it: 1 | 2): 1 | 2 => (it === 1 ? 2 : 1);
 
@@ -171,7 +174,7 @@ const unansweredCreate = (task: Extract<Action, { kind: 'write' }>): Action[] =>
   return [...first, other, judge, { isUp: true, kind: 'connection' }, busy];
 };
 
-/** What was behind the defects of #1102 to #1109, #1121 and #1122. */
+/** What was behind the defects of #1102 to #1109, #1121 and #1122, and the choice of #1128. */
 const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
   // Another client deletes the row of a confirmed write and makes it again, and changes it once more before
   // the next write of the page.
@@ -196,7 +199,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
           verdict,
         ];
       }),
-    weight: 10,
+    weight: 13,
   },
   // A port that resolves without a verdict.
   {
@@ -223,7 +226,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         ...(n !== 1 ? [{ during: COLLECTS, kind: 'revoke' as const, scope }] : []),
         { ...batch, isSplit: false, pick: -1, table: 'tasks', what: 'changes' },
       ]),
-    weight: 10,
+    weight: 13,
   },
   // Two flushes: one repeats the create of a task whose id another client took, and one has reached the
   // comment on it. The server refuses the create while the feed's delete of the other task is stored.
@@ -256,7 +259,7 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
           { ...feed, foreign: 'delete' },
         ];
       }),
-    weight: 8,
+    weight: 12,
   },
   // Another client takes the id of a refused create, for a task of another project, and its comment arrives.
   {
@@ -328,8 +331,9 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         ...(isFaulty ? [{ after: 0, at: DROPS, isLasting: false, kind: 'fault' as const }] : []),
         { choice: 'drop', kind: 'settle', pick: 0 },
         ...(isFaulty ? [{ choice: 'drop' as const, kind: 'settle' as const, pick: 0 }] : []),
+        { choice: 'again', kind: 'settle', pick: 0 },
       ]),
-    weight: 6,
+    weight: 10,
   },
   // The server refuses a create whose id another client took, and the page has not heard of it when it edits
   // the row or comments on it.
@@ -339,22 +343,35 @@ const scenario: fc.Arbitrary<ReadonlyArray<Action>> = fc.oneof(
         write(sent, fc.constant('create' as const)),
         write(fc.boolean(), fc.constantFrom('update', 'update', 'delete', 'create')),
         sync(fc.constant('claim')),
-        fc.constantFrom('comments', 'comments', 'tasks'),
-        answer('judge', 'refuse')
+        fc.constantFrom('comments', 'tasks', 'tasks'),
+        answer('judge', 'refuse'),
+        fc.array(fc.tuple(settle, fc.boolean()), { maxLength: 2, minLength: 1 }),
+        fc.nat({ max: 3 }).map((n) => n === 3)
       )
-      .map(([task, it, batch, of, verdict]): Action[] => [
-        { ...task, table: 'tasks' },
-        { ...batch, isSplit: false, table: of, what: 'changes' },
-        {
-          ...it,
-          isLate: true,
-          isStale: false,
-          pick: -1,
-          table: it.op === 'create' ? 'comments' : 'tasks',
-        },
-        verdict,
-      ]),
-    weight: 4,
+      .map(([task, it, batch, of, verdict, choices, isFaulty]): Action[] => {
+        const isChild = it.op === 'create';
+        const late = { ...it, isStale: false, pick: -1, table: isChild ? 'comments' : 'tasks' } as const;
+        return [
+          { ...task, table: 'tasks' },
+          { ...batch, isSplit: false, table: of, what: 'changes' },
+          // Before two choices, one waits when the refusal comes and one arrives after it.
+          ...(choices.length > 1 ? [late] : []),
+          ...(isFaulty
+            ? [
+                { after: 0, at: REFUSES, isLasting: false, kind: 'fault' as const },
+                verdict,
+                { isUp: true, kind: 'connection' as const },
+              ]
+            : []),
+          { ...late, isLate: true },
+          verdict,
+          ...choices.flatMap(([choice, isAnswered]): Action[] => [
+            { ...choice, pick: 0 },
+            ...(isAnswered ? [{ kind: 'answer', verdict: 'judge' } as const] : []),
+          ]),
+        ];
+      }),
+    weight: 14,
   },
   // An answer, a write or a revocation in the middle of a step.
   {

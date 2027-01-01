@@ -929,12 +929,15 @@ name of a table or an index twice (`schema-loader.test.ts`).
   A write whose `change` holds `task_id` then waits while the create of that task has no answer, so a
   comment made offline is not refused because its task had to be sent twice. When the server refuses
   the create, the comment is refused with it, in the same atomic write, and has its own entry on
-  `listRejects`. So is every unsent edit of the task. This holds although the feed has a row with the id of the
-  task: another client may have made it, and none of these writes is sent to that row.
+  `listRejects`, also when the feed has a row with the id of the task: another client may have made it. The
+  same goes for the rows under that comment, if their table names it as parent. An unsent edit or delete of
+  the task is refused too when there is no row with its id. When there is one, it is listed on `listConflicts`
+  with that row, and is not sent until the user chooses.
   A write that reaches the store after the refusal, from a page that has not heard of it or a form left open,
-  is stored as refused in the same way: an edit of the task at revision 1, or a comment on it. That ends once
-  the notice of the create is dismissed and a row with the id has arrived, or the task is created again.
-  The same goes for the rows under that comment, if their table names it as parent.
+  is treated in the same way: an edit or a delete of the task at revision 1, or a comment on it. That ends once
+  the notice of the create is dismissed and a row with the id has arrived, or the task is created again. An edit
+  that keeps the user's change over the listed row names the conflict, and is sent: see
+  [Conflict policy](#conflict-policy-the-server-decides-the-client-never-merges).
   When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
   each other. The parent table must be in `entities` too, and may be the same table
@@ -945,7 +948,9 @@ name of a table or an index twice (`schema-loader.test.ts`).
   store without the type argument accepts no write.
 - **Your id column decides the id scheme.** `statebloom_intents` holds ids as text. An entity id is read as the
   type of the id column of its table and stored as that column prints it, so `uuid`, `integer` and
-  `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. So `08` names
+  `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. Use a UUID
+  (`crypto.randomUUID()`) as the id of a row that a page creates, so that two clients never choose the same one.
+  So `08` names
   row 8 of a table with an `integer` id, and the server gets `8` (`intent/table.test.ts`). A
   workspace id is text of any form. Two spellings of one UUID are the same workspace.
   A coordinator built with `createWritePathCoordinator` rather than `bootCoordinator` reads no column types:
@@ -979,7 +984,13 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   server's, the whole change and the revision gap. What happens next is the application's choice: the coordinator keeps
   the conflict until `clearConflict(intentId)` clears it, and an overwrite is a new intent emitted
   at the server's revision (`intent/coordinator.test.ts`, "exposes surfaced conflicts and resolves
-  them").
+  them"). It names the conflict it answers in `conflictIntentId`.
+- An edit or a delete of a row whose create was refused or dropped is never sent by itself to a row that
+  another client made with the same id. It is listed as a conflict with that row, whether it waited for the create
+  or reached the store later. Without `conflictIntentId` the store cannot tell the user's choice from a second
+  save of the same form, and lists the write again. An id that is not that of a listed conflict of the row, at the
+  revision the write expects, changes nothing (`intent/coordinator.parent.test.ts`, suite "a write that
+  arrives after its create was refused").
 - An answer takes effect once it is stored. Until then the write counts as pending and keeps
   showing. The answer and what it does to other writes (the revision it rebases them onto, or the
   refusal of the edits that waited for a refused create) are one atomic write. When that write
@@ -1023,8 +1034,8 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   overlay stays, the later writes to its entity wait behind it (it was sent, so even a write over
   every field it wrote does not replace it), and no flush sends it until the user chooses: `retryUnanswered` sends it again with its attempts reset, `discardUnanswered` drops
   it and reverts its overlay. A dropped create takes down the edits made on it at revision 1 and the writes that
-  name its row as parent, each listed as refused: the server may never have made the row, and one with its id may
-  be another client's. An edit made on a later revision stays, and so does one made once the create is dropped and
+  name its row as parent: the server may never have made the row, and one with its id may be another client's. The
+  edits are listed as conflicts when a row with the id is there, and everything else as refused. An edit made on a later revision stays, and so does one made once the create is dropped and
   a row is there (`intent/coordinator.parent.test.ts`, suite "an unanswered create the user drops"). `acknowledgeReject` does not drop it. In a worker, the store handle's
   `retryUnanswered` and `discardUnanswered` send requests of those kinds, which the store core
   passes to its coordinator, and the handle's `subscribeSyncState` lists the write (see "Showing it
@@ -1147,12 +1158,13 @@ A write with `op` `'delete'` goes through the same states as any other (`intent/
   deleted column sends that version, and your query filters it out as before.
 - When the server refuses the delete, or answers with a conflict, the row shows again as the store holds it.
   The entry on `listRejects` or `listConflicts` has `op: 'delete'` and an empty `change`, so your `reapply`
-  and `keepMine` have to read `op`: `store.emit({ …, change, op, expectedRevision: serverRevision })`
-  deletes the row again. `conflictNotice` has no fields to compare for a delete, so say in `describe` what
+  and `keepMine` have to read `op`:
+  `store.emit({ …, change, op, conflictIntentId: intentId, expectedRevision: serverRevision })` deletes the row
+  again. `conflictNotice` has no fields to compare for a delete, so say in `describe` what
   the user deleted.
 - Edits of the row that were made before the delete and not sent yet are sent first. A refused delete
   therefore costs none of them. A delete of a row whose create has no answer waits for that answer, and is
-  refused with the create.
+  refused with the create, or a conflict when another row has the id.
 - While a delete hides a row, `emit` rejects any other write to it. Give a new row an id of its own.
   The deletes of a parent and of its children are writes of their own: deleting a task hides no comment.
 - Revoking the workspace or the project removes the delete with the row, and an answer that arrives later
@@ -1443,10 +1455,11 @@ feed.close();
   again; Discard calls `acknowledgeReject`. For an unanswered write they call `retryUnanswered` and
   `discardUnanswered`. New rejects are announced politely, and focus moves to the next notice when
   one is resolved (`packages/ui/src/reject-notice.a11y.test.ts`, `reject-notice.browser.test.ts`).
-- `conflictNotice` lists every write the server answered with a conflict: `state.conflicts`, or a local
+- `conflictNotice` lists every write in conflict with a row of the server: `state.conflicts`, or a local
   store's `log.conflicts`, each through `describeConflict`. It shows the fields that differ with both
   values. "Keep mine" calls the application's `keepMine`, which emits `conflict.change` again at
-  `conflict.serverRevision`, and clears the conflict once that is stored. "Use theirs" clears it, and the
+  `conflict.serverRevision` with `conflict.intentId` as its `conflictIntentId`, and clears the conflict once
+  that is stored. "Use theirs" clears it, and the
   server's row comes with the feed; a local store takes the row with `adoptConflict`
   (`packages/ui/src/conflict-notice.element.test.ts`, and the browser test of
   `examples/reference-consumer`).

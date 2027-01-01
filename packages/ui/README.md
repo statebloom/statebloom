@@ -2249,7 +2249,8 @@ returnFocus? })` lists every write that lost against a newer version on the serv
 that differ, with the user's value and the server's, and two buttons:
 
 - **Keep mine** calls `keepMine(conflict)`, which writes the change again with the conflict's `op` and the
-  server's revision as `expectedRevision`. It waits for a promise that returns, then clears the conflict and calls
+  server's revision as `expectedRevision`. For the synced store the write also names the conflict, with its
+  `intentId` as `conflictIntentId`. The notice waits for a promise that returns, then clears the conflict and calls
   `store.flush()` when the store has one. When `keepMine` throws or its promise rejects, the conflict
   stays listed. When the new write loses too, it is listed as a conflict of its own.
 - **Use theirs** writes nothing. A local store takes the server's row (`adoptConflict`); the synced store
@@ -2318,7 +2319,11 @@ const stop = store.subscribeSyncState<Task>((state) =>
     ${conflictNotice({
       conflicts: state.conflicts.map(describeConflict),
       store,
-      keepMine: (c) => store.emit(editOf(c.entityId, c.op, c.change, c.serverRevision)),
+      keepMine: (c) =>
+        store.emit({
+          ...editOf(c.entityId, c.op, c.change, c.serverRevision),
+          conflictIntentId: c.intentId,
+        }),
       describe: (c) =>
         t(c.op === 'delete' ? 'task.deleteConflict' : 'task.conflict', {
           task: titleOf(c.entityId),

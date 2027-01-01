@@ -22,4 +22,7 @@ Object.assign(document.querySelector('sb-conflict-notice')!, {
 });
 ```
 
+This is a local store. With the synced store, `keepMine` calls `store.emit` and also passes
+`conflictIntentId: conflict.intentId`, which tells the store that the user chose this.
+
 ## Framework

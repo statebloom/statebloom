@@ -103,10 +103,14 @@ function harness() {
           }
           if (coordinator === undefined || feed === undefined) return;
           if (req.kind === 'emit') {
+            const { conflictIntentId, ...spec } = req.spec;
             await coordinator.emit({
-              ...req.spec,
-              id: asIntentId(req.spec.id),
-              entityId: asEntityId(req.spec.entityId),
+              ...spec,
+              id: asIntentId(spec.id),
+              entityId: asEntityId(spec.entityId),
+              ...(conflictIntentId !== undefined && {
+                conflictIntentId: asIntentId(conflictIntentId),
+              }),
             });
             emit({ kind: 'emitted', intentId: req.spec.id });
           } else if (req.kind === 'flush') await coordinator.flush();
@@ -270,9 +274,14 @@ describe('StoreHandle sync state', () => {
     const [lost] = seen.states.at(-1)?.conflicts ?? [];
     if (lost === undefined) throw new Error('no conflict was listed');
     // All that keeping the change over the server's row takes.
-    const { change, fields, serverRevision } = describeConflict(lost);
+    const { change, fields, intentId, serverRevision } = describeConflict(lost);
     expect(fields).toEqual([{ attempted: 'typed', current: 'theirs', field: 'title' }]);
-    await store.emit({ ...note(W2), change, expectedRevision: serverRevision });
+    await store.emit({
+      ...note(W2),
+      change,
+      conflictIntentId: intentId,
+      expectedRevision: serverRevision,
+    });
     store.clearConflict(W1);
     await vi.waitFor(() => expect(seen.latest()).toEqual(listed(1)));
 

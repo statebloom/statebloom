@@ -150,6 +150,7 @@ export const emptyCoverage = (): Coverage => ({
     during: 0,
     failedEmit: 0,
     fault: 0,
+    heldConflict: 0,
     late: 0,
     refusedParent: 0,
     remake: 0,
@@ -221,6 +222,8 @@ interface Feed {
 
 /** A write the page made. */
 interface Written {
+  /** The conflict whose own change the user kept with it. */
+  readonly answers: IntentId | undefined;
   readonly change: Fields;
   readonly entity: Entity;
   readonly id: IntentId;
@@ -330,6 +333,19 @@ const shapeOf = (sql: string): string =>
       /, change\d+ AS \(UPDATE statebloom_intents SET expected_revision = \$, op = \$ WHERE id = ANY\(\$\)\)/g,
       ''
     )
+    // The writes refused with a create, with or without a row to list them with.
+    .replaceAll(
+      /, change\d+ AS \(UPDATE statebloom_intents SET status = \$(?:, conflict_snapshot = \$::jsonb)? WHERE id = ANY\(\$\)\)/g,
+      ''
+    )
+    .replace(
+      /^(WITH .*\) UPDATE statebloom_intents SET status = \$), conflict_snapshot = \$::jsonb/,
+      '$1'
+    )
+    .replace(
+      /^(WITH change0 AS \(UPDATE statebloom_intents SET status = \$), conflict_snapshot = \$::jsonb(.* DELETE FROM)/,
+      '$1$2'
+    )
     .trim();
 
 function schemaOf(ids: IdScheme, isCrossed: boolean) {
@@ -378,6 +394,8 @@ class Run {
   private readonly applied = new Map<string, number>();
   /** Conflicts and refusals the server has returned, by the write. */
   private readonly answered = new Map<IntentId, 'conflict' | 'reject'>();
+  /** The writes the page was told of as conflicts, with those that were not sent. */
+  private readonly conflicted = new Set<IntentId>();
   private chores = 0;
   private coordinator!: WritePathCoordinator<Fields, Table>;
   private readonly due: (() => void)[] = [];
@@ -651,7 +669,10 @@ class Run {
         for (const { pos, row } of delta.changes) if (row !== null) window[pos] = row as Shown;
       }
     }
-    if (event.kind === 'syncState') this.pendingAtPage = event.state.pending;
+    if (event.kind === 'syncState') {
+      this.pendingAtPage = event.state.pending;
+      for (const { intentId } of event.state.conflicts) this.conflicted.add(intentId);
+    }
     const { requestId } = event;
     if (event.kind === 'error' && event.context?.['failure'] === 'projection') {
       this.behind.add(String(event.context['projection']));
@@ -811,12 +832,31 @@ class Run {
       const found = `${id} overwrote a change of another client that the page had not seen`;
       this.found ??= ['no silent overwrite', found];
     }
+    if (this.lacksChoice(written)) {
+      const found = `${id} changed a row of another client that the user had not chosen to`;
+      this.found ??= ['no silent overwrite', found];
+    }
     if (op === 'delete') this.erase(row);
     else {
       const { note = row.note, title = row.title } = change;
       this.save({ ...row, note, revision: row.revision + 1, title });
     }
     return accept(expectedRevision + 1);
+  }
+
+  /**
+   * Whether a write the server accepts was made on the row of a create that the server refused, while the
+   * refusal is still listed, and answers no conflict. The row it changes is then another client's.
+   */
+  private lacksChoice({ answers, entity, madeOn, op }: Written): boolean {
+    if (op === 'create' || madeOn !== 1 || answers !== undefined) return false;
+    const creates = [...this.writes.values()].filter(
+      (it) => it.op === 'create' && keyOf(it.entity) === keyOf(entity)
+    );
+    return (
+      creates.some((it) => this.answered.has(it.id) && it.removed === undefined) &&
+      creates.every((it) => !this.applied.has(it.id))
+    );
   }
 
   /** What the page can know of the last change of another client to a row. */
@@ -853,6 +893,9 @@ class Run {
       .some((it) => it.reason === 'refused' && it.intentId === write.id);
     if (isRefused) {
       this.found = ['one answer everywhere', `${write.id} is listed as refused, and was sent`];
+    }
+    if (this.coordinator.listConflicts().some((it) => it.intentId === write.id)) {
+      this.found = ['no silent overwrite', `${write.id} is listed as a conflict, and was sent`];
     }
     if (!this.isUp) return Promise.reject(new Error('no connection'));
     const { promise, reject, resolve } = Promise.withResolvers<ServerResult<Fields>>();
@@ -1178,13 +1221,14 @@ class Run {
     op: Written['op'],
     change: Fields,
     expectedRevision: number,
-    seen = this.seen.get(keyOf(entity)) ?? 0
+    { answers, seen = this.seen.get(keyOf(entity)) ?? 0 }: Partial<Pick<Written, 'answers' | 'seen'>> = {}
   ): Promise<boolean> {
     const id = asIntentId(`w${(this.nextId += 1)}`);
     // Every other integer id is spelled in a way that the id column reads and does not print.
     const isRespelled = this.ids === 'integer' && this.nextId % 2 === 0;
     const isInWindow = this.isInWindow;
     const written: Written = {
+      answers,
       change,
       entity,
       id,
@@ -1206,6 +1250,7 @@ class Run {
         id,
         op,
         createdAt: this.nextId,
+        ...(answers !== undefined && { conflictIntentId: answers }),
       },
     });
     if (isInWindow && !written.isStored) this.coverage.actions.failedEmit += 1;
@@ -1246,9 +1291,9 @@ class Run {
       if (op === 'delete') change = {};
     }
     const target = entity;
-    const seen = this.seen.get(keyOf(target));
+    const seen = this.seen.get(keyOf(target)) ?? 0;
     const send = (): void => {
-      this.chore(async () => void (await this.emit(target, op, change, expectedRevision, seen)));
+      this.chore(async () => void (await this.emit(target, op, change, expectedRevision, { seen })));
       if (isSent) void this.ask({ kind: 'flush' });
     };
     if (isLate !== true) send();
@@ -1285,6 +1330,7 @@ class Run {
       });
       if (isNeeded) this.coverage.actions.droppedCreate += 1;
     }
+    if (conflict !== undefined && !written.isSent) this.coverage.actions.heldConflict += 1;
     this.chore(async () => {
       if (isUnanswered && choice === 'again') {
         await this.ask({ intentId, kind: 'retryUnanswered' });
@@ -1296,7 +1342,10 @@ class Run {
         if (!isRight || this.revoking.has(entity.project)) return;
         const held = this.coordinator.project(entity.table, this.entityId(entity));
         const revision = conflict?.serverRevision ?? held?.revision ?? 1;
-        if (!(await this.emit(entity, op, change, op === 'create' ? 0 : revision))) return;
+        const isStored = await this.emit(entity, op, change, op === 'create' ? 0 : revision, {
+          answers: conflict?.intentId,
+        });
+        if (!isStored) return;
       }
       const kind = isUnanswered
         ? 'discardUnanswered'
@@ -1337,7 +1386,7 @@ class Run {
       for (const it of projects) this.revoked.add(it);
       const taken = new Set<Home>(projects);
       for (const it of this.writes.values()) {
-        const isConflict = this.answered.get(it.id) === 'conflict';
+        const isConflict = this.answered.get(it.id) === 'conflict' || this.conflicted.has(it.id);
         // What cannot be attributed to any project goes with every one, as the README says.
         const isLoose =
           this.hasLostRow(it.entity) && (it.entity.table === 'comments' || isConflict);

@@ -72,10 +72,11 @@ function showConflicts(listed: ReadonlyArray<IntentConflict<BookmarkValue>>): vo
       conflicts: listed.map((it) => describeConflict(it)),
       describe: ({ fields }) =>
         `The ${fields.map(({ field }) => field).join(' and ')} of a bookmark was changed by somebody else.`,
-      keepMine: ({ change, entityId, serverRevision }) =>
+      keepMine: ({ change, entityId, intentId, serverRevision }) =>
         opened().emit({
           auditLabel: BOOKMARK_RENAME_LABEL,
           change,
+          conflictIntentId: intentId,
           entityId,
           entityTable: 'bookmarks',
           expectedRevision: serverRevision,
