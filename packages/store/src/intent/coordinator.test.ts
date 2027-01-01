@@ -3282,7 +3282,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     expect(statusOf(c, asIntentId('rename'))).toBe('confirmed');
   });
 
-  it('keeps an edit the store has when its create was not stored and is made again', async () => {
+  it('refuses an edit made on a create that was not stored, also when it is made again', async () => {
     type Row = { note?: string; title?: string };
     const sent: string[] = [];
     const { persistence } = fakePersistence();
@@ -3316,10 +3316,12 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     });
     await make('create again', 3);
 
-    expect(c.project('tasks', NOTE)?.value).toEqual({ note: 'kept', title: 'mine' });
+    expect(c.project('tasks', NOTE)?.value).toEqual({ title: 'mine' });
     await c.flush();
-    expect(sent).toEqual(['create again', 'note']);
-    expect(c.listRejects()).toEqual([]);
+    expect(sent).toEqual(['create again']);
+    expect(c.listRejects().map((it) => [it.intentId, it.change])).toEqual([
+      ['note', { note: 'kept' }],
+    ]);
   });
 
   it('sends an edit first that comes back because its replacement was not stored', async () => {

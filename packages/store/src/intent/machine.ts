@@ -501,7 +501,7 @@ export function rowInstead<V extends object>(
  * Whether `it` may have been made on the row of an unanswered insert: an edit or a delete at the revision
  * `project` reports for one. At a later revision it was made on a row the server had.
  */
-export function isOnFirstRevision(it: Pick<Intent<unknown>, 'expectedRevision' | 'op'>): boolean {
+function isOnFirstRevision(it: Pick<Intent<unknown>, 'expectedRevision' | 'op'>): boolean {
   return it.op !== 'create' && it.expectedRevision === FIRST_STORED_REVISION;
 }
 
