@@ -106,7 +106,7 @@ const handleClasses =
   "sb:inline-flex sb:size-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:shrink-0 sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:hover:text-app-fg sb:active:translate-y-px sb:active:bg-surface-muted sb:data-[state=open]:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden sb:before:box-border sb:before:block sb:before:h-4 sb:before:w-2.5 sb:before:border-0 sb:before:border-x-3 sb:before:border-dotted sb:before:border-current sb:before:content-['']".split(
     ' '
   );
-const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0'];
+const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0', 'sb:my-auto'];
 
 // The item makes room for a handle of ours and keeps its `display`, which draws the number of an `<ol>`. One
 // line of text is at the middle of the handle.
