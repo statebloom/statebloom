@@ -1,6 +1,6 @@
 # ADR-0049: Overlays leave after they have closed, and reduced motion keeps a short fade
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-01
 - Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, and what
   stays of any animation under `prefers-reduced-motion: reduce`.
