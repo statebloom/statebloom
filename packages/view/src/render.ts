@@ -224,6 +224,8 @@ function walkTemplate(result: TemplateResultLike, host: unknown): TemplateResult
     const slot = slots[i];
     let next: unknown;
     if (slot === undefined || slot === CHILD) {
+      // Most values are text, and `walk` returns what is no object as it is.
+      if (typeof value !== 'object' || value === null) continue;
       next = walk(value, host, slot === CHILD);
     } else if (slot === EVENT) {
       next = settleHandler(value, host);
