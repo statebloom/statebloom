@@ -277,7 +277,7 @@ pnpm bench:ab --self-test --metrics update           # proves the tool, see belo
 Both builds run in turn in one Chromium without a window, in a random order within each pair, so that what
 slows the machine down for a while meets both. Another program may run beside it: the interval gets
 wider, and the run prints what it noticed. It refuses to run in CI. Run one at a time. The base commit is
-checked out, installed and built once under `benchmarks/.work/ab/`.
+checked out, installed and built once under `benchmarks/.work/build/`.
 
 | Metric        | What is compared                                                                                                                             |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
