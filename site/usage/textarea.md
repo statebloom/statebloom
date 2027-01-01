@@ -6,7 +6,7 @@ Write the `<textarea>` yourself. It owns its value, and it works before scripts 
 </sb-textarea>
 ```
 
-Or write attributes, and the element renders the field.
+Or write attributes, and the element renders the field. Nothing shows before scripts load.
 
 ```html
 <sb-textarea label="Note" name="note" rows="4"></sb-textarea>

@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/styles.css" />
     <!--
       Before the element is defined, and if its script never loads: this sheet keeps the room the
-      attribute form will take, so the page below does not jump.
+      fields will take, so the page below does not jump.
     -->
     <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/pre-upgrade.css" />
     <!--
@@ -68,22 +68,28 @@
       The whole page is what a Django, Rails or HTMX template would render. No script configures a
       field: the options are attributes, and the script below only registers the element.
 
-      The first field wraps the page's own <input>, so it works, validates and submits before the
-      module loads or when it fails. The second is written as attributes alone, in the state a
-      server renders after it has refused a value.
+      Each field wraps the page's own <input>, so it works, validates and submits with JavaScript
+      off, before the module loads or when it fails. The second is in the state a server renders
+      after it has refused a value: its message is the page's own text, tied to the input. The form
+      posts, so what was typed stays out of the URL.
     -->
-    <form id="profile" method="get">
+    <form id="profile" method="post">
       <sb-input>
         <label>Full name <input name="full_name" value="Ada Lovelace" required /></label>
       </sb-input>
-      <sb-input
-        label="Email"
-        name="email"
-        type="email"
-        value="ada@example"
-        invalid
-        error-message="Enter a full email address."
-      ></sb-input>
+      <sb-input invalid>
+        <label>
+          Email
+          <input
+            name="email"
+            type="email"
+            value="ada@example"
+            aria-invalid="true"
+            aria-describedby="email-error"
+          />
+        </label>
+        <p id="email-error">Enter a full email address.</p>
+      </sb-input>
       <button>Save</button>
     </form>
 

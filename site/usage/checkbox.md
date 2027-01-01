@@ -6,7 +6,7 @@ Write the checkbox yourself. It submits and validates itself, and it works befor
 </sb-checkbox>
 ```
 
-Or write attributes, and the element renders the box.
+Or write attributes, and the element renders the box. Nothing shows before scripts load.
 
 ```html
 <sb-checkbox label="I accept the terms" name="terms" required></sb-checkbox>

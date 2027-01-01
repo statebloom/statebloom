@@ -2,6 +2,8 @@
 <sb-error-state message="Members did not load." action-label="Retry"></sb-error-state>
 ```
 
+Nothing shows before scripts load.
+
 ```ts
 import { defineErrorState } from '@statebloom/ui/error-state';
 

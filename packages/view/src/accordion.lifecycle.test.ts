@@ -15,8 +15,8 @@ beforeAll(() => {
 });
 afterEach(() => document.body.replaceChildren());
 
-const item = (value: string): string =>
-  `<zy-accordion-item value="${value}"><zy-accordion-trigger>${value}</zy-accordion-trigger><zy-accordion-panel>${value}</zy-accordion-panel></zy-accordion-item>`;
+const item = (value: string, open = false): string =>
+  `<zy-accordion-item value="${value}"${open ? ' open' : ''}><zy-accordion-trigger>${value}</zy-accordion-trigger><zy-accordion-panel>${value}</zy-accordion-panel></zy-accordion-item>`;
 
 function mount(attrs: Record<string, string>): AccordionElement {
   const el = document.createElement('zy-accordion') as AccordionElement;
@@ -155,5 +155,52 @@ describe('a property assigned before the tag is defined', () => {
     expect(expanded(el, prefix)).toEqual(['false', 'true']);
     el.value = 'a';
     expect(expanded(el, prefix)).toEqual(['true', 'false']);
+  });
+});
+
+describe('an item written `open`', () => {
+  function write(attrs: string, open: readonly string[]): AccordionElement {
+    const items = ['a', 'b'].map((value) => item(value, open.includes(value))).join('');
+    document.body.innerHTML = `<zy-accordion ${attrs}>${items}</zy-accordion>`;
+    return document.querySelector<AccordionElement>('zy-accordion')!;
+  }
+
+  it('starts open, without an `open-change` event', () => {
+    const onChange = vi.fn();
+    document.addEventListener('open-change', onChange);
+    const el = write('', ['b']);
+    document.removeEventListener('open-change', onChange);
+    expect(el.value).toBe('b');
+    expect(el.querySelectorAll('zy-accordion-panel')[1]!.hasAttribute('hidden')).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('loses to a `value` on the accordion, an empty one too', () => {
+    expect(write('value="a"', ['b']).values).toEqual(['a']);
+    expect(write('value=""', ['b']).values).toEqual([]);
+  });
+
+  it('is the first of several in a single accordion, and each of them in a `multiple` one', () => {
+    expect(write('', ['a', 'b']).values).toEqual(['a']);
+    expect(write('multiple', ['a', 'b']).values).toEqual(['a', 'b']);
+  });
+
+  it('stays closed after the user closed it and the accordion moved', () => {
+    const el = write('collapsible', ['a']);
+    el.querySelector<HTMLElement>('zy-accordion-trigger')!.click();
+    const other = document.createElement('div');
+    document.body.append(other);
+    other.append(el);
+    expect(el.value).toBe('');
+  });
+});
+
+describe('`defaultOpen`', () => {
+  it('opens the item when set before the accordion joins the document', () => {
+    const el = document.createElement('zy-accordion') as AccordionElement;
+    el.innerHTML = item('a') + item('b');
+    (el.children[1] as AccordionItemElement).defaultOpen = true;
+    document.body.append(el);
+    expect(el.value).toBe('b');
   });
 });

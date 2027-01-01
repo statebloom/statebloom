@@ -24,6 +24,21 @@ const PROJECTS = {
   },
 };
 
+describe.each([chromium, firefox, webkit])('the no-build page in a browser', (type) => {
+  it(`asks for JavaScript where it is off in ${type.name()}`, async () => {
+    const server = await servePolicyPage({ '/': read('template/no-build.html') });
+    const browser = await type.launch();
+    try {
+      const page = await browser.newPage({ javaScriptEnabled: false });
+      await page.goto(server.url);
+      expect(await page.locator('noscript p').isVisible()).toBe(true);
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+});
+
 describe.each(Object.entries(PROJECTS))('the %s that cannot start', (_project, files) => {
   let mounts: PolicyPage;
   let throws: PolicyPage;

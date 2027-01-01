@@ -393,6 +393,7 @@ function formatDiagnostics({ pageErrors, consoleErrors, failedRequests }) {
 }
 
 const INITIAL_VALUE = 'Ada Lovelace';
+const SERVER_ERROR = 'Enter a full email address.';
 
 /**
  * The full conformance proof: the page loads with zero console errors, the server-rendered fields
@@ -418,6 +419,26 @@ async function runBrowserCheck(baseUrl) {
     page.on('response', (response) => {
       if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`);
     });
+
+    // With JavaScript off the page is its HTML: both fields, their values and the server's message.
+    const plain = await browser.newPage({ javaScriptEnabled: false });
+    await plain.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+    for (const label of ['Full name', 'Email']) {
+      if (!(await plain.getByLabel(label).isVisible())) {
+        throw new Error(`with JavaScript off, no visible field is labelled ${label}`);
+      }
+    }
+    if (!(await plain.getByText(SERVER_ERROR).isVisible())) {
+      throw new Error("with JavaScript off, the server's error is not visible");
+    }
+    const plainEntries = await plain.$eval('#profile', (form) =>
+      // oxlint-disable-next-line no-undef -- runs in the page
+      Object.keys(Object.fromEntries(new FormData(/** @type {HTMLFormElement} */ (form))))
+    );
+    if (plainEntries.toSorted().join() !== 'email,full_name') {
+      throw new Error(`with JavaScript off, the form holds ${plainEntries.join() || 'nothing'}`);
+    }
+    await plain.close();
 
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
     // The classes are the element's: the first `<input>` is in the page before the module runs.
@@ -509,6 +530,16 @@ async function runBrowserCheck(baseUrl) {
       throw new Error(
         `expected aria-invalid="true" on the field the page marked invalid, got ${JSON.stringify(ariaInvalid)}`
       );
+    }
+
+    // The element adds no second label, field or message to what the page wrote.
+    const counts = [
+      await page.locator('#profile label').count(),
+      await page.locator('#profile input').count(),
+      await page.getByText(SERVER_ERROR).count(),
+    ];
+    if (counts.join() !== '2,2,1') {
+      throw new Error(`expected 2 labels, 2 inputs and 1 error, got ${counts.join()}`);
     }
 
     // 4. The plain form validates the empty required field and submits both fields once.

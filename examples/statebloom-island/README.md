@@ -7,10 +7,11 @@ that wants a few dynamic elements without adopting a build toolchain.
 ## What this demonstrates
 
 - **Fields configured in HTML.** The page's one script imports `defineInput` and calls it. Everything
-  about a field is an attribute a server template can write.
-- **Server-rendered state.** The first field wraps the template's own `<input value="…">`, so it works
-  and submits before the script loads. The second is the attribute form with `invalid` and
-  `error-message`, as a server renders it after it has refused a value.
+  about a field is HTML a server template can write.
+- **Server-rendered state.** Each field wraps the template's own `<input value="…">`, so it is shown
+  and submitted with JavaScript off and before the script loads. The second is as a server renders it
+  after it has refused a value: `invalid` on the tag, and the message as a `<p>` that the input names
+  in `aria-describedby`. The `error-message` attribute is not used, because only the script draws it.
 - **Real styling with one `<link>`.** `@statebloom/ui/styles.css` (see the package's own README
   for how it is built) ships every utility class this element needs, pre-resolved, so the
   consumer needs no Tailwind pipeline.
@@ -25,7 +26,7 @@ that wants a few dynamic elements without adopting a build toolchain.
   CSS against the components' hooks is how a page restyles them; `packages/ui/README.md`,
   "Overriding the island with plain CSS", lists the hooks.
 - **The browser's own form behavior.** `required`, `type="email"`, submission and reset work with no
-  script of the page's own.
+  script at all, since the inputs are the page's own.
 
 ## What it does not ship
 

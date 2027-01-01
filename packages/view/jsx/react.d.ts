@@ -56,6 +56,9 @@ export interface ReactViewElements {
       'value'?: HTMLElementTagNameMap['sb-accordion-item']['value'] | undefined;
       /** Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`. */
       'disabled'?: HTMLElementTagNameMap['sb-accordion-item']['disabled'] | undefined;
+      /** Whether the item starts open: mirrors the `open` attribute, as `defaultChecked` mirrors `checked`. Not the current state, which `:state(open)` and the Root's `values` give. */
+      'defaultOpen'?: HTMLElementTagNameMap['sb-accordion-item']['defaultOpen'] | undefined;
+      'open'?: boolean | undefined;
     }
   >;
   'sb-accordion-panel': Tag<

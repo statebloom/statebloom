@@ -654,14 +654,16 @@ value gives the default, with no message.
 
 ```html
 <main class="sb-page">
-  <form class="sb-stack" data-gap="sm">
+  <form class="sb-stack" data-gap="sm" method="post">
     <h2 class="sb-heading" data-size="lg">Profile</h2>
     <p class="sb-text" data-size="sm">Everyone in your workspace sees this.</p>
-    <sb-input label="Name" name="name"></sb-input>
+    <sb-input>
+      <label>Name <input name="name" /></label>
+    </sb-input>
     <hr class="sb-divider" />
     <div class="sb-cluster">
-      <sb-button type="submit">Save</sb-button>
-      <sb-button type="reset" variant="outline">Reset</sb-button>
+      <sb-button><button type="submit">Save</button></sb-button>
+      <sb-button variant="outline"><button type="reset">Reset</button></sb-button>
     </div>
   </form>
 </main>
@@ -836,9 +838,9 @@ JavaScript, such as a `<link>` in the page.
 - It gives `sb-app-shell` its column where there is room. In a narrow one the links are out of sight
   behind the room of the button.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
-  `sb-tooltip` and `sb-select`, the panels of an `sb-accordion` with no `value`, and any accordion panel
-  marked `hidden`. CSS cannot compare `value` with an item's `value`, so in an accordion that has one,
-  write `hidden` on each closed panel. It hides nothing else. If the element is still not defined after
+  `sb-tooltip` and `sb-select`, and the panels of an `sb-accordion-item` without `open`. CSS cannot
+  compare the accordion's `value` with an item's, so mark each item that starts open with `open`. It
+  hides nothing else. If the element is still not defined after
   ten seconds, the content shows again.
 - It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
   `sb-command`, `sb-conflict-notice`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`,
@@ -1965,9 +1967,10 @@ no field is invalid (a failed save with no field issue from `commitError`).
 
 ## Attributes, properties and events
 
-The button and every form control work from HTML alone. Define them once. `sb-button`, `sb-input`,
-`sb-textarea`, `sb-checkbox`, `sb-switch` and `sb-slider` take your own control or attributes. The others
-take attributes only:
+The button and every form control can be written in HTML. Define them once. `sb-button`, `sb-input`,
+`sb-textarea`, `sb-checkbox`, `sb-switch`, a one-thumb `sb-slider` and `sb-file-input` take your own
+control or attributes. The other controls take attributes and properties only. Only your own control
+works before scripts load: the attribute form shows nothing until its element is defined.
 
 ```html
 <!-- You write the native control. The element gives it its look and what is missing around it. -->

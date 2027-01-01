@@ -48,14 +48,13 @@ const HANDLE_ROOM: readonly string[] = [
 /** The elements of `@statebloom/view`. */
 export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   // The accordion, select, radio group and toggle parts are tags the author styles; being defined
-  // adds nothing that changes their size. A panel is closed once the accordion is defined. With no
-  // `value` all of them are, so they are out of sight. CSS cannot compare `value` with an item's, so
-  // with a `value` the author marks the closed panels `hidden`.
-  accordion: [{ at: ':not([value])', hide: '{prefix}-accordion-panel' }],
+  // adds nothing that changes their size. A panel is closed once the accordion is defined, unless its
+  // item is written `open`.
+  accordion: [{ hide: '{prefix}-accordion-item:not([open]) {prefix}-accordion-panel' }],
   'accordion-item': [],
   'accordion-trigger': [],
-  // A panel the author marked `hidden` stays out of sight, also under a class that sets `display`.
-  'accordion-panel': [{ at: '[hidden]', hide: '' }],
+  // The rule of the accordion hides it.
+  'accordion-panel': [],
   combobox: [
     {
       at: ':not(:has(> *))',

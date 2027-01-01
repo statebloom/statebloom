@@ -441,8 +441,9 @@ only that package, are optional stylesheets for this state. They follow these ru
   the reservation too.
 - What the element will not show is hidden so that it does not flash: the content of a popup the author
   wrote (menu, menubar, context menu, popover, tooltip or select), the links of a narrow app shell, the
-  panels of an accordion with no `value`, and an accordion panel the author marked `hidden` (CSS cannot
-  compare an accordion's `value` with an item's, so the author marks the closed panels). No other
+  panels of an accordion item written without `open` (CSS cannot compare an accordion's `value` with an
+  item's, so the item says that it starts open; a panel authored `hidden` would stay unreadable with
+  JavaScript off, #1174). No other
   authored control or text is hidden. It is hidden by a CSS animation that ends after ten seconds, so a
   page whose module never arrives shows the content again instead of losing it.
 - There is no inline style, so the sheet works under `style-src 'self'`.

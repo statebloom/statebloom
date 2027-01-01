@@ -76,9 +76,13 @@ export interface SolidViewElements {
       'prop:value'?: HTMLElementTagNameMap['sb-accordion-item']['value'] | undefined;
       /** Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`. */
       'prop:disabled'?: HTMLElementTagNameMap['sb-accordion-item']['disabled'] | undefined;
+      /** Whether the item starts open: mirrors the `open` attribute, as `defaultChecked` mirrors `checked`. Not the current state, which `:state(open)` and the Root's `values` give. */
+      'prop:defaultOpen'?: HTMLElementTagNameMap['sb-accordion-item']['defaultOpen'] | undefined;
       'attr:disabled'?: '' | undefined;
       'bool:disabled'?: boolean | undefined;
       'attr:value'?: string | undefined;
+      'attr:open'?: '' | undefined;
+      'bool:open'?: boolean | undefined;
     }
   >;
   'sb-accordion-panel': Tag<

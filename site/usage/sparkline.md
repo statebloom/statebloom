@@ -2,6 +2,8 @@
 <sb-sparkline label="Tasks, last 30 days" color="var(--sb-accent-strong)"></sb-sparkline>
 ```
 
+Nothing shows before scripts load.
+
 `data` is a property.
 
 ```ts

@@ -23,6 +23,10 @@ under any tag prefix.
 A part that joined before its item's tag was defined re-resolves it when the item connects, so the
 order in which the four tags are defined does not matter.
 
+`open` on an item is the authored starting state (#1174). CSS cannot compare the Root's `value` with an
+item's, so without it a page could hide a closed panel before upgrade only with `hidden`, which also
+hides it with JavaScript off. A `value` or a write on the Root, and any change by the user, wins.
+
 The Root carries no role. The APG accordion pattern places no role requirement on the outer
 container; the heading, button and region structure is the semantics. APG asks for each trigger to
 sit inside a heading so the document outline stays sane. Parts here render nothing beyond attribute

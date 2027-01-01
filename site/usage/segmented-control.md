@@ -5,6 +5,8 @@
 </sb-toggle-group>
 ```
 
+Before scripts load, the options show as plain text and none can be chosen or submitted.
+
 ```ts
 import { defineToggleGroup } from '@statebloom/view/primitives';
 

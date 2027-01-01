@@ -531,6 +531,12 @@
   },
   "exceptions": [
     {
+      "element": "sb-accordion-item",
+      "rule": "property",
+      "name": "open",
+      "reason": "The attribute is where the item starts, so its property is `defaultOpen` (ADR-0041 §3). What is open now is the accordion's `value` or `values`."
+    },
+    {
       "element": "sb-button",
       "rule": "property",
       "name": "form",

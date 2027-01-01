@@ -58,8 +58,7 @@
     }
   }
 
-  sb-accordion:not([value]):not(:defined) sb-accordion-panel,
-  sb-accordion-panel[hidden]:not(:defined),
+  sb-accordion:not(:defined) sb-accordion-item:not([open]) sb-accordion-panel,
   sb-context-menu:not(:defined) [data-context-menu-content],
   sb-context-menu:not(:defined) [data-menu-content],
   sb-menu:not(:defined) [data-menu-content],

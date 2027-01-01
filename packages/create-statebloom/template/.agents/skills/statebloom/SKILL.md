@@ -46,7 +46,7 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
 
 Use a component of `@statebloom/ui`, or a `@statebloom/view` element, before writing your own. Write
 HTML first. Where an element takes a native control (button, input, textarea, checkbox, switch,
-single-value slider), put your own inside it. It works before scripts load:
+single-value slider, file input), put your own inside it. It works before scripts load:
 
 ```html
 <sb-input hint="We never share it">
@@ -56,7 +56,8 @@ single-value slider), put your own inside it. It works before scripts load:
 ```
 
 Register each element once (`defineInput()`, `defineButton()`). Without a control of your own, write
-attributes (`<sb-input label="Email" name="email">`); lists and functions are properties. In a lit
+attributes (`<sb-input label="Email" name="email">`), which shows nothing until the script runs. Put a
+fallback in a `<noscript>` next to the tag: the element keeps what is inside it. Lists and functions are properties. In a lit
 template use the typed function, with a callback per event:
 
 ```ts
@@ -87,7 +88,8 @@ An element is a tag in any framework. Add it to an existing application in four 
 
 Pass lists, objects and functions as properties, and listen for the element's DOM events: elements
 have no `on…` properties. Each form below starts a field from `defaultValue`, drives another from
-`value` and hears `change`, `input` and `page-change`.
+`value` and hears `change`, `input` and `page-change`. They are written as attributes, for a page
+rendered in the browser.
 
 <!-- generated:host-examples -->
 
