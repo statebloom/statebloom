@@ -633,6 +633,12 @@ const repositoryName = new URL(PUBLIC_REPO).pathname.slice(1);
         border: 1px solid var(--docs-border);
         border-radius: 8px;
       }
+      /* The demo is drawn by script: without it the frame is empty, and a <noscript> says why. */
+      @media (scripting: none) {
+        :global(iframe.component-demo) {
+          display: none;
+        }
+      }
     </style>
   </body>
 </html>

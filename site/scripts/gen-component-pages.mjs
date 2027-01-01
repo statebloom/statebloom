@@ -325,6 +325,8 @@ function renderPage(section) {
     '',
     '## Demo',
     '',
+    '<noscript>The live demo needs JavaScript.</noscript>',
+    '',
     `<iframe class="component-demo" title="${section.title} demo" src="/gallery/?section=${id}" width="100%" height="${height}" loading="lazy"></iframe>`,
     '',
     `The demo is the [${section.title} section of the component gallery](/gallery/#${id}) (\`${sectionFile}\`).`,
