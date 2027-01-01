@@ -301,6 +301,20 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       },
       name: 'an unanswered write is discarded',
     },
+    {
+      act: (store) => store.coordinator.discardUnanswered(asIntentId('i1')),
+      async arrange(store) {
+        await store.coordinator.emit(edit(BESIDE, 'refused', { entityId: asEntityId('8') }));
+        await settle(store, create('i1', 'new'), { retryAfterMs: 1, kind: 'retry' });
+        await store.coordinator.acknowledgeReject(BESIDE);
+        await store.coordinator.emit({
+          ...create('i2', 'renamed'),
+          op: 'update',
+          expectedRevision: 1,
+        });
+      },
+      name: 'an unanswered create is discarded with an edit of it',
+    },
   ],
   emit: [
     { act: (store) => store.coordinator.emit(edit('i1', 'mine')), name: 'an edit' },

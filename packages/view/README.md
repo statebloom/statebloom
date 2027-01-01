@@ -68,7 +68,8 @@ start with `sb:`, which `@statebloom/ui/variants.css` declares; without that pac
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
 code. `ContextMenuElement`'s `show(point)` takes viewport coordinates; without one it opens at its
 trigger. Whichever control called, focus returns to
-the element's trigger.
+the element's trigger. After Escape in the content of a `PopoverElement`, the trigger says collapsed at once;
+the focus returns and the content closes two frames later, so a test waits for that.
 
 This package has no separate API-inventory doc: the files that `exports` in `package.json` points at are
 the inventory, `src/index.ts` for the core, and each says in its header what belongs in it.

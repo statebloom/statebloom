@@ -97,6 +97,11 @@ export type Action = { readonly during?: number; readonly overlaps?: boolean } &
     }
   | {
       readonly field: 'both' | 'note' | 'title';
+      /**
+       * The page makes it on what it shows now, and the store receives it after the next action, of which the
+       * page has not heard.
+       */
+      readonly isLate?: boolean;
       readonly isSent: boolean;
       /** Made on the revision before the one the page shows. */
       readonly isStale: boolean;
@@ -141,9 +146,11 @@ export const emptyCoverage = (): Coverage => ({
     claim: 0,
     connection: 0,
     crossed: 0,
+    droppedCreate: 0,
     during: 0,
     failedEmit: 0,
     fault: 0,
+    late: 0,
     refusedParent: 0,
     remake: 0,
     restart: 0,
@@ -294,6 +301,8 @@ export const STATEMENTS: ReadonlyArray<RegExp> = [
   // The queries of the page.
   /^select .* from \(select t\./,
   /^SELECT count\(/,
+  // A dropped create, and the writes that need its row.
+  /^WITH change0 AS \(UPDATE .* DELETE FROM statebloom_intents/,
 ];
 
 /**
@@ -405,6 +414,8 @@ class Run {
     tasks: { events: [], hasUnanswered: false, isBroken: false, rest: [], seen: new Set() },
   };
   private readonly handle: (req: StoreRequest) => void;
+  /** The writes of the page that the store receives after the next action: see `isLate`. */
+  private late: (() => void)[] = [];
   private isClosed = false;
   private isUp = true;
   private nextId = 0;
@@ -934,7 +945,8 @@ class Run {
   private mayRestart(entity: Entity): boolean {
     const feed = this.feeds[entity.table];
     return (
-      this.chores + this.requests.size + this.faults.length + this.waiting.length === 0 &&
+      this.chores + this.requests.size + this.faults.length === 0 &&
+      this.waiting.length + this.late.length === 0 &&
       !feed.isBroken &&
       feed.rest.length === 0 &&
       !this.lacksComments &&
@@ -1165,7 +1177,8 @@ class Run {
     entity: Entity,
     op: Written['op'],
     change: Fields,
-    expectedRevision: number
+    expectedRevision: number,
+    seen = this.seen.get(keyOf(entity)) ?? 0
   ): Promise<boolean> {
     const id = asIntentId(`w${(this.nextId += 1)}`);
     // Every other integer id is spelled in a way that the id column reads and does not print.
@@ -1179,7 +1192,7 @@ class Run {
       isStored: false,
       madeOn: expectedRevision,
       op,
-      seen: this.seen.get(keyOf(entity)) ?? 0,
+      seen,
     };
     this.writes.set(id, written);
     written.isStored = await this.ask({
@@ -1205,7 +1218,7 @@ class Run {
   }
 
   private write(action: Extract<Action, { kind: 'write' }>): boolean {
-    const { field, isSent, isStale, op, pick, table } = action;
+    const { field, isLate, isSent, isStale, op, pick, table } = action;
     const text = `mine ${(this.nextId += 1)}`;
     let change: Fields = {
       ...(field !== 'note' && { title: text }),
@@ -1233,8 +1246,21 @@ class Run {
       if (op === 'delete') change = {};
     }
     const target = entity;
-    this.chore(async () => void (await this.emit(target, op, change, expectedRevision)));
-    if (isSent) void this.ask({ kind: 'flush' });
+    const seen = this.seen.get(keyOf(target));
+    const send = (): void => {
+      this.chore(async () => void (await this.emit(target, op, change, expectedRevision, seen)));
+      if (isSent) void this.ask({ kind: 'flush' });
+    };
+    if (isLate !== true) send();
+    else {
+      this.late.push(() => {
+        // The page asked for the revocation itself.
+        const homes = [target.project, this.current(target).project];
+        if (homes.some((it) => this.revoking.has(it))) return;
+        this.coverage.actions.late += 1;
+        send();
+      });
+    }
     return true;
   }
 
@@ -1251,6 +1277,14 @@ class Run {
     // A create made again names the project it named before.
     const entity = op === 'create' ? written.entity : this.current(written.entity);
     const isUnanswered = 'reason' in notice && notice.reason === 'unanswered';
+    if (isUnanswered && choice === 'drop' && op === 'create') {
+      const isNeeded = this.coordinator.snapshot().intents.some(({ id, status }) => {
+        const it = this.writeOf(id).entity;
+        const isChild = entity.table === 'tasks' && it.task === entity.n;
+        return status === 'queued' && id !== intentId && (isChild || keyOf(it) === keyOf(entity));
+      });
+      if (isNeeded) this.coverage.actions.droppedCreate += 1;
+    }
     this.chore(async () => {
       if (isUnanswered && choice === 'again') {
         await this.ask({ intentId, kind: 'retryUnanswered' });
@@ -1636,12 +1670,18 @@ class Run {
         isAtRest &&
         action.overlaps !== true &&
         action.kind === 'revoke' &&
-        this.waiting.length === 0;
+        this.waiting.length + this.late.length === 0;
       const without =
         action.kind === 'revoke' && action.scope !== 'workspace' ? [action.scope] : this.homes;
       const before = isAlone ? await this.others(without) : '';
+      const late = [...this.late];
       this.count(action);
       isAtRest = action.overlaps !== true;
+      if (late.length > 0) {
+        if (isAtRest) await this.rest();
+        this.late = this.late.filter((it) => !late.includes(it));
+        for (const send of late) send();
+      }
       if (!isAtRest) continue;
       await this.rest();
       this.waiting = [];
@@ -1659,6 +1699,7 @@ class Run {
     await this.rest();
     this.faults = [];
     this.waiting = [];
+    for (const send of this.late.splice(0)) send();
     const isOpen = (): boolean =>
       this.coordinator.syncState().pending > 0 || this.refusedRevocations.size > 0;
     for (let round = 0; round < 40 && (round === 0 || isOpen()); round += 1) {

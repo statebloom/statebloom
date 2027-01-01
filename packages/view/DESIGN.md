@@ -1542,6 +1542,8 @@ Exit-animation seam. With the `[open]` gating, a synchronous close leaves no pai
 
 Scrolling by keyboard. Popover content may hold only text, or text after its last control, so while it scrolls the content is a Tab stop. It already has the `dialog` role and a name, so the stop is announced. The `tabindex` is absent while nothing scrolls, where it would be an extra stop that does nothing, and an author's own `tabindex` is left alone. Content with a `menu`, `listbox`, `grid` or `tree` role gets none: its items take focus and scroll it.
 
+Escape in the content. The trigger gives up `popovertarget` and says collapsed, takes the focus two frames later, and then the content closes, as in `sb-app-shell` (#1038). With the focus moved in the same task, NVDA with Firefox said "expanded" for the closed popover and did not correct it in 19 of 20 tries; in this order it said "collapsed" in 40 of 40 (#1043). NVDA with Chrome and VoiceOver said "collapsed" either way. When the focus is on the trigger already, there is none to move, and the content closes at once.
+
 ## overlays/select.ts
 
 Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from its own properties, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design-system-authoring.md §5d.
