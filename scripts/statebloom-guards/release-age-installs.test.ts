@@ -161,14 +161,25 @@ describe('the versions a package-lock.json locks', () => {
     ).toHaveLength(1);
   });
 
-  it('cannot be matched to an exclusion that names a version', () => {
-    const yaml = WORKSPACE_YAML.replace(
-      'minimumReleaseAgeExclude: []',
-      'minimumReleaseAgeExclude:\n  - real@3.0.0'
-    );
-    expect(() =>
-      tooFreshLockedVersions({ packages, publishTimes: times, workspaceYaml: yaml, now: NOW })
-    ).toThrow(/real@3\.0\.0/);
+  it('skip only the versions an exclusion names', () => {
+    const versions = (entry: string) =>
+      tooFreshLockedVersions({
+        packages,
+        publishTimes: times,
+        workspaceYaml: WORKSPACE_YAML.replace(
+          'minimumReleaseAgeExclude: []',
+          `minimumReleaseAgeExclude:\n  - ${entry}`
+        ),
+        now: NOW,
+      }).map(({ name, version }) => `${name}@${version}`);
+    const both = ['@scope/dep@2.0.0', 'real@3.0.0'];
+    expect(versions('real@3.0.0')).toEqual(['@scope/dep@2.0.0']);
+    expect(versions("'@scope/dep@2.0.0'")).toEqual(['real@3.0.0']);
+    expect(versions('real@2.9.0 || 3.0.0')).toEqual(['@scope/dep@2.0.0']);
+    // Another version of the package, or a version that only starts the same, is not exempt.
+    expect(versions('real@2.9.0')).toEqual(both);
+    expect(versions('real@3.0.01')).toEqual(both);
+    expect(versions("'@scope/dep@1.2.3'")).toEqual(both);
   });
 
   it('are reported with each package, its version and the way out', () => {

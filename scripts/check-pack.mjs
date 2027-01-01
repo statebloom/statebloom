@@ -33,7 +33,7 @@
 //     `@statebloom/*` deps, so npm satisfies them from the sibling tarballs.
 //   - The install honours the workspace's release-age cooldown (`minimumReleaseAge` in
 //     `pnpm-workspace.yaml`) through `npm install --before` (`readPackCheckInstall`): a registry
-//     version younger than the cooldown is never installed, and the install fails when a range has
+//     version younger than the cooldown is never installed, exempted or not, and the install fails when a range has
 //     nothing older.
 import { readdirSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
