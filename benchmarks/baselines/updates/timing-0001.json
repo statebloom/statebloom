@@ -1,0 +1,9 @@
+{
+  "baseline": "timing",
+  "sequence": 1,
+  "previous": null,
+  "sha256": "2e51f4dc15acb3905c6eb60cf0b6a7f4a8322ac567ac22b2dbb5a588c84ef4c8",
+  "date": "2027-01-01",
+  "version": "0.1.0",
+  "reason": "first measured run"
+}

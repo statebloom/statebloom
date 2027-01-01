@@ -1,0 +1,1822 @@
+{
+  "schema": 1,
+  "suite": "timing",
+  "kind": "measured",
+  "seed": 3492757236,
+  "startedAt": "2027-01-01T07:38:06.964Z",
+  "preflight": [
+    {
+      "round": 1,
+      "at": "2027-01-01T07:38:10.259Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.642578125,
+      "load5": 2.44384765625,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 2,
+      "at": "2027-01-01T07:39:49.376Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 3.48974609375,
+      "load5": 2.6552734375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 3,
+      "at": "2027-01-01T07:41:28.855Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 3.08251953125,
+      "load5": 2.69482421875,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 4,
+      "at": "2027-01-01T07:43:01.713Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 5.24609375,
+      "load5": 3.51171875,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 5,
+      "at": "2027-01-01T07:44:40.870Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.75146484375,
+      "load5": 3.15380859375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 6,
+      "at": "2027-01-01T07:46:12.607Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.69921875,
+      "load5": 2.97802734375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 7,
+      "at": "2027-01-01T07:47:55.555Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 1.85595703125,
+      "load5": 2.59521484375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 8,
+      "at": "2027-01-01T07:49:35.254Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 3.57763671875,
+      "load5": 2.8974609375,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 9,
+      "at": "2027-01-01T07:51:08.929Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.30810546875,
+      "load5": 2.623046875,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    },
+    {
+      "round": 10,
+      "at": "2027-01-01T07:52:50.466Z",
+      "platform": "darwin",
+      "ci": false,
+      "cores": 16,
+      "load1": 2.2431640625,
+      "load5": 2.4658203125,
+      "browsers": [],
+      "onMainsPower": true,
+      "lowPowerMode": false,
+      "throttled": false,
+      "uncommitted": false
+    }
+  ],
+  "finishedAt": "2027-01-01T07:54:20.906Z",
+  "git": {
+    "sha": "ccc7015af8c4762c330227d09a0edce1f18e9b33"
+  },
+  "upstream": {
+    "url": "https://github.com/krausest/js-framework-benchmark",
+    "tag": "chrome158",
+    "commit": "e18468299ade0fee7724ca2bc807faf7a191084e"
+  },
+  "settings": {
+    "rounds": 10,
+    "cpuIterations": 3,
+    "pageLoads": 3
+  },
+  "libraries": {
+    "statebloom": {
+      "directory": "keyed/statebloom",
+      "version": "0.1.0"
+    }
+  },
+  "environment": {
+    "hardware": "Mac16,9",
+    "cpu": "Apple M4 Max",
+    "cores": 16,
+    "memoryGiB": 64,
+    "os": "macOS 27.3.1",
+    "osBuild": "26C91",
+    "node": "v26.15.1",
+    "chrome": "158.0.8127.107",
+    "headless": false
+  },
+  "samples": [
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        99.3
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8556861877441406
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.916,
+        7.592,
+        7.741,
+        7.163,
+        7.726
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        16.954,
+        16.751,
+        16.184
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.992,
+        28.057,
+        28.681
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        22.628,
+        21.267,
+        20.355
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.611,
+        19.589,
+        18.914
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        245.843,
+        255.835,
+        268.206
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        30.458,
+        30.422,
+        28.325
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.1
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.098319053649902
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.563,
+        12.695,
+        13.084
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1955547332763672
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.7
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 1,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.919,
+        23.893,
+        23.709
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.815,
+        14.528,
+        14.709
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        24.063,
+        20.959,
+        19.743
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        244.292,
+        264.016,
+        268.208
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.926,
+        28.169,
+        28.58
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8554229736328125
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1981983184814453
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.15,
+        21.328,
+        19.59
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.774,
+        23.868,
+        23.812
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.302,
+        12.232,
+        12.819
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        86.4
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.123,
+        10.636,
+        7.15,
+        9.234,
+        8.392
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.991,
+        27.769,
+        28.027
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        85
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.9
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 2,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.102105140686035
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.294,
+        28.542,
+        28.428
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1881446838378906
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.75,
+        21.254,
+        20.51
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.099684715270996
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.6
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.743,
+        7.118,
+        7.726,
+        7.699,
+        7.226
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.823,
+        23.956,
+        23.93
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.85,
+        12.513,
+        12.826
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        244.7,
+        260.012,
+        270.459
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        94.8
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.804,
+        28.091,
+        27.964
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        99.5
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.924,
+        15.294,
+        14.888
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.404,
+        18.743,
+        19.342
+      ]
+    },
+    {
+      "round": 3,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.863429069519043
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        242.573,
+        265.161,
+        268.619
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.10704231262207
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.381,
+        27.753,
+        28.493
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.253,
+        12.781,
+        12.754
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        23.337,
+        20.132,
+        20.574
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        9.812,
+        11.1,
+        6.921,
+        11.043,
+        7.813
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        103.1
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.5
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.895,
+        23.841,
+        24.138
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.033,
+        27.734,
+        29.024
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1874275207519531
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.172,
+        19.61,
+        19.526
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8635663986206055
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        87.8
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 4,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.444,
+        14.836,
+        14.401
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        101.2
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.314,
+        15.304,
+        15.871
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        23.698,
+        20.55,
+        20.442
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.575,
+        28.212,
+        28.216
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.7
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.253,
+        12.465,
+        12.286
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.102574348449707
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.183,
+        19.172,
+        19.444
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.549,
+        23.865,
+        23.91
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.200601577758789
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.168,
+        7.569,
+        8.308,
+        7.786,
+        7.805
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        97.8
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        28.116,
+        27.913,
+        28.205
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        251.063,
+        263.14,
+        267.745
+      ]
+    },
+    {
+      "round": 5,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8529520034790039
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.545,
+        15.376,
+        15.591
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.8
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        248.686,
+        260.943,
+        270.411
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        13.024,
+        12.227,
+        12.919
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        102.8
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        24.196,
+        20.647,
+        21.032
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.6
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.102334976196289
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1926727294921875
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.925,
+        23.844,
+        23.951
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.784,
+        27.686,
+        27.909
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.845,
+        7.524,
+        7.255,
+        11.396,
+        8.101
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.998,
+        28.091,
+        28.18
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.802,
+        19.26,
+        18.765
+      ]
+    },
+    {
+      "round": 6,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8557395935058594
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        91
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.100188255310059
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        22.429,
+        20.756,
+        20.457
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.2006359100341797
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.337,
+        15.095,
+        14.635
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        27.78,
+        27.945,
+        27.873
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.341,
+        19.154,
+        21.862
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        8.355,
+        11.389,
+        6.923,
+        7.197,
+        7.723
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.225,
+        13.121,
+        12.884
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        242.412,
+        253.638,
+        270.173
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8556861877441406
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.816,
+        28.069,
+        27.987
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.639,
+        24.41,
+        23.842
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        103.3
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.2
+      ]
+    },
+    {
+      "round": 7,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.8516359329223633
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.068,
+        14.71,
+        14.943
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.538,
+        20.674,
+        20.218
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.822,
+        12.841,
+        12.512
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.809,
+        28.355,
+        28.391
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        90.6
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.6
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        243.973,
+        255.813,
+        279.815
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.689,
+        7.241,
+        7.113,
+        7.074,
+        7.931
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.316,
+        19.2,
+        19.349
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1925163269042969
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.522,
+        23.824,
+        23.823
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        96
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.689,
+        28.317,
+        28.111
+      ]
+    },
+    {
+      "round": 8,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.097108840942383
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.188079833984375
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        243.959,
+        255.424,
+        268.547
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.507,
+        13.024,
+        12.39
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        10.159,
+        10.997,
+        7.466,
+        8.128,
+        11.677
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        92
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.333,
+        21.28,
+        19.948
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        91.5
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        14.63,
+        14.969,
+        15.702
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        93.3
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7914886474609375
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        19.711,
+        19.524,
+        19.425
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.744,
+        23.916,
+        23.765
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        28.828,
+        28.052,
+        27.901
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.096897125244141
+      ]
+    },
+    {
+      "round": 9,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.343,
+        28.344,
+        27.634
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "03_update10th1k_x16",
+      "values": [
+        13.785,
+        14.215,
+        16.398
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "02_replace1k",
+      "values": [
+        29.004,
+        27.981,
+        28.963
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "04_select1k",
+      "values": [
+        7.472,
+        13.205,
+        11.006,
+        7.612,
+        7.495
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "08_create1k-after1k_x2",
+      "values": [
+        27.99,
+        27.645,
+        28.053
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "01_run1k",
+      "values": [
+        23.771,
+        23.571,
+        24.125
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "22_run-memory",
+      "values": [
+        4.109316825866699
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "25_run-clear-memory",
+      "values": [
+        1.1871318817138672
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "06_remove-one-1k",
+      "values": [
+        12.368,
+        12.521,
+        12.786
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "21_ready-memory",
+      "values": [
+        0.7990503311157227
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        100.9
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "07_create10k",
+      "values": [
+        245.724,
+        260.089,
+        280.657
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        100.9
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "43_first-paint",
+      "values": [
+        97.1
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "42_size-compressed",
+      "values": [
+        14344
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "05_swap1k",
+      "values": [
+        18.935,
+        18.694,
+        19.828
+      ]
+    },
+    {
+      "round": 10,
+      "library": "statebloom",
+      "benchmark": "09_clear1k_x8",
+      "values": [
+        21.533,
+        20.723,
+        20.504
+      ]
+    }
+  ]
+}
