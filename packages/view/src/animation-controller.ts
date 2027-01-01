@@ -21,7 +21,7 @@
 // `AnimationEngine` (constructor option) is the second seam: a test injects a deterministic engine to
 // drive the `finished` promise on command, like `AnchorController`'s injectable `AnchorEngine`.
 
-import { animate, hover, press } from 'motion';
+import { animate, hover, press } from './animation-engine.js';
 import { prefersReducedMotion } from './environment.js';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
