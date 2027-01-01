@@ -521,7 +521,8 @@ No `transform` outlives a slide. A transformed element is the containing block o
 instead of the viewport. The slide uses the default `fill: 'none'`, so its effect ends with it and
 nothing is written to the `<dialog>`'s style. The resting position is the untransformed one, so the
 exit starts where the enter ended. Enter and exit share one slide state: a close during the
-slide-in cancels the enter, and `dispose()` cancels whichever slide is running. A cancelled
+slide-in reads the computed `transform` (or `opacity`) showing then, cancels the enter and starts the
+exit from that value, and `dispose()` cancels whichever slide is running. A cancelled
 animation's `finished` rejects, so `slide()` resolves on both outcomes and a close never waits on
 a frame, which a hidden tab does not deliver.
 

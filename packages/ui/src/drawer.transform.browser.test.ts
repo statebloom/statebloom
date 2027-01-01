@@ -90,6 +90,31 @@ window.closeDrawer = async () => {
   while (!window.drawerClosed) await frame();
   return { before, first, slid };
 };
+// Holds the slide-in half way, presses close, then holds the exit at its first frame. Reports the
+// corner and opacity the dialog showed before the press, that first frame, and where it rests.
+window.closeMidEnter = async () => {
+  const dialog = document.querySelector('dialog');
+  const shown = () => ({ ...corner(), opacity: Number(getComputedStyle(dialog).opacity) });
+  const enter = dialog.getAnimations();
+  enter.forEach((animation) => animation.cancel());
+  const rest = shown();
+  enter.forEach((animation) => {
+    animation.pause();
+    animation.currentTime = animation.effect.getComputedTiming().duration / 2;
+  });
+  const before = shown();
+  document.querySelector('[data-dialog-close]').click();
+  for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+  const exit = dialog.getAnimations();
+  exit.forEach((animation) => {
+    animation.pause();
+    animation.currentTime = 0;
+  });
+  const first = shown();
+  exit.forEach((animation) => animation.finish());
+  while (!window.drawerClosed) await frame();
+  return { rest, before, first };
+};
 window.snapshotDrawer = () => {
   const dialog = document.querySelector('dialog');
   const probe = document.getElementById('probe').getBoundingClientRect();
@@ -144,14 +169,23 @@ const motions = [
 type Placement = 'block-end' | 'inline-end' | 'inline-start';
 type Direction = 'ltr' | 'rtl';
 
-// One placement and direction: `slide()` is the only code under test here and it never reads either.
-// They only choose the keyframes, which `drawer.a11y.test.ts` pins for every combination. The right-to-left
-// inline end exercises the direction-aware path too.
+const everyEdge = (['block-end', 'inline-end', 'inline-start'] as const).flatMap((edge) =>
+  (['ltr', 'rtl'] as const).map((textDirection) => [edge, textDirection] as const)
+);
+
+// The other cases need one placement and direction: they only choose the keyframes, which
+// `drawer.a11y.test.ts` pins for every combination. The right-to-left inline end exercises the
+// direction-aware path too.
 const placement: Placement = 'inline-end';
 const direction: Direction = 'rtl';
 
+interface Shown extends Corner {
+  readonly opacity: number;
+}
+
 interface DrawerPage {
   closeDrawer: () => Promise<CloseRun>;
+  closeMidEnter: () => Promise<{ before: Shown; first: Shown; rest: Shown }>;
   drawerClosed: boolean;
   handle?: { dispose: () => void };
   openDrawer: (placement: string, direction: string) => void;
@@ -209,15 +243,6 @@ const openAndSettle = (
       return { slid, settled: await g.settledSnapshot() };
     },
     [placement, direction] as const
-  );
-
-const waitClosed = (page: Page): Promise<unknown> =>
-  page.waitForFunction(
-    () => (globalThis as unknown as DrawerPage).drawerClosed === true,
-    undefined,
-    {
-      timeout: scaled(10_000),
-    }
   );
 
 const settledSnapshot = (page: Page): Promise<Snapshot> =>
@@ -285,21 +310,27 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
       expect(closed.inlineTransform).toBe('');
     });
 
-    it('leaves no transform when it is closed while the open animation is still running', async () => {
-      await page.evaluate(
-        async ([where, dir]) => {
-          const g = globalThis as unknown as DrawerPage;
-          g.openDrawer(where, dir);
-          await new Promise((ok) => requestAnimationFrame(ok));
-          await g.closeDrawer();
-        },
-        [placement, direction] as const
-      );
-      await waitClosed(page);
-      const closed = await settledSnapshot(page);
-      expect(closed.open).toBe(false);
-      expect(closed.transform).toBe('none');
-      expect(closed.inlineTransform).toBe('');
-    });
+    it.each(everyEdge)(
+      'closed half way through opening (%s, %s), exits from what shows and leaves no transform',
+      async (where, dir) => {
+        const run = await page.evaluate(
+          async ([edge, textDirection]) => {
+            const g = globalThis as unknown as DrawerPage;
+            g.openDrawer(edge, textDirection);
+            return g.closeMidEnter();
+          },
+          [where, dir] as const
+        );
+        // The slide-in must really be half way, or an exit from rest would look the same.
+        expect(run.before).not.toEqual(run.rest);
+        expect(run.first.left).toBeCloseTo(run.before.left, 0);
+        expect(run.first.top).toBeCloseTo(run.before.top, 0);
+        expect(run.first.opacity).toBeCloseTo(run.before.opacity, 2);
+        const closed = await settledSnapshot(page);
+        expect(closed.open).toBe(false);
+        expect(closed.transform).toBe('none');
+        expect(closed.inlineTransform).toBe('');
+      }
+    );
   });
 });
