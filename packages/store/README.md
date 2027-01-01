@@ -934,10 +934,16 @@ name of a table or an index twice (`schema-loader.test.ts`).
   the task is refused too when there is no row with its id. When there is one, it is listed on `listConflicts`
   with that row, and is not sent until the user chooses.
   A write that reaches the store after the refusal, from a page that has not heard of it or a form left open,
-  is treated in the same way: an edit or a delete of the task at revision 1, or a comment on it. That ends once
-  the notice of the create is dismissed and a row with the id has arrived, or the task is created again. An edit
-  that keeps the user's change over the listed row names the conflict, and is sent: see
+  is treated in the same way: an edit or a delete of the task at revision 1, or a comment on it. When the row of
+  another client was under the create at a later revision, so is an edit or a delete up to that revision.
+  For a comment this ends once the notice of the create is dismissed and a row with the id has arrived. For an
+  edit or a delete of the task it ends once that row has moved past the revision, or the user keeps a change over
+  it: until then the store cannot tell an edit of that row from a form saved on the refused one, and lists it as
+  a conflict. Both end when the task is created again. An edit that keeps the user's change over the listed row
+  names the conflict, and is sent: see
   [Conflict policy](#conflict-policy-the-server-decides-the-client-never-merges).
+  A create that `emit` could not store is treated as a refused one: the writes that wait for it are refused,
+  and so are those that arrive later.
   When two creates name each other as parent, each would wait for the other, so `emit` rejects the second.
   Writes to other rows are still sent. Without `parent`, writes to different tables do not wait for
   each other. The parent table must be in `entities` too, and may be the same table
@@ -1035,8 +1041,9 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   every field it wrote does not replace it), and no flush sends it until the user chooses: `retryUnanswered` sends it again with its attempts reset, `discardUnanswered` drops
   it and reverts its overlay. A dropped create takes down the edits made on it at revision 1 and the writes that
   name its row as parent: the server may never have made the row, and one with its id may be another client's. The
-  edits are listed as conflicts when a row with the id is there, and everything else as refused. An edit made on a later revision stays, and so does one made once the create is dropped and
-  a row is there (`intent/coordinator.parent.test.ts`, suite "an unanswered create the user drops"). `acknowledgeReject` does not drop it. In a worker, the store handle's
+  edits are listed as conflicts when a row with the id is there, and everything else as refused. An edit made on a later revision stays. One made at revision 1 once the create is dropped is held
+  in the same way while the row with the id is at revision 1 (`intent/coordinator.parent.test.ts`, suite "an
+  unanswered create the user drops"). `acknowledgeReject` does not drop it. In a worker, the store handle's
   `retryUnanswered` and `discardUnanswered` send requests of those kinds, which the store core
   passes to its coordinator, and the handle's `subscribeSyncState` lists the write (see "Showing it
   to the user") (`intent/coordinator.test.ts`, suite "a write that keeps failing").
@@ -1049,9 +1056,9 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/sync-policy/
   stored and queued, and a rejected `emit` never costs a write saved before it
   (`intent/bindings.test.ts`, suite "replacing an unsent write"). When a write made meanwhile replaces them as
   well, they are given up with that one's own save. A create also replaces an unsent create of its
-  row, whatever that one writes. An edit that stays beside a later create is sent after it
-  (`intent/coordinator.test.ts`, "keeps an edit the store has when its create was not stored and is made
-  again").
+  row, whatever that one writes. An edit made on a create that could not be stored is refused: a later create
+  does not take it up (`intent/coordinator.test.ts`, "refuses an edit made on a create that was not stored, also when it
+  is made again").
 - The coordinator deletes the writes that will never be sent or shown again, from the log and from
   `statebloom_intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`. A write replaced by an emit that is still being stored

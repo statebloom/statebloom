@@ -8,7 +8,8 @@
   so the removal needs no deprecation).
 - Amended: 2026-12-29. Points 7 and 8 are new: the store sends deletes (#1024), and what counts as a failed
   attempt at a write (#715, #1025). Point 5 says what a revocation does with a comment of an unknown task (#691).
-  2026-12-31: point 5 says what happens to an edit of a row whose create was refused (#1128).
+  2026-12-31: point 5 says what happens to an edit of a row whose create was refused (#1128), and of one
+  whose create was not stored (#1125).
 - Implementation: #1006 asks before the page unloads. #1007 removed the code this record takes out. The
   tag `last-disk-store` names the last commit that has it.
 
@@ -48,7 +49,10 @@ a format on disk.
    `warnBeforeUnload: false` turns it off.
 5. **Conflicts and revocation stay.** A stale write is reported and never overwrites a newer one. An edit or a
    delete of a row whose create was refused or dropped is a conflict when another client's row has its id, and is
-   not sent until the user chooses. The write that carries the choice names the conflict, because nothing else
+   not sent until the user chooses. A create that could not be stored counts as refused. After the notice is
+   dismissed an edit at a revision the create's write could have had stays a conflict until the other row has
+   moved past it or the user keeps a change over it, also when it was made on that row: the two cannot be told
+   apart (owner, 2026-12-31, #1125). The write that carries the choice names the conflict, because nothing else
    tells it from a second save of the same form (owner, 2026-12-31, #1128). Losing
    access to a workspace or a project removes its data from the open store. A comment whose task the store does
    not know may be of the revoked project, so it goes with every write to it, whichever project it is of (owner,

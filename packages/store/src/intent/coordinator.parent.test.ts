@@ -475,17 +475,61 @@ describe('a write that arrives after its create was refused', () => {
     expect(statuses(c)).toMatchObject({ late: 'rejected' });
   });
 
-  it('is refused after the notice was dismissed until a row with the id arrives', async () => {
+  // A form saved on the old create cannot be told from an edit of the row that arrived at revision 1.
+  it('is refused after the notice was dismissed, and a conflict once a row with the id is at revision 1', async () => {
     const { c, sent } = await refused();
     await c.acknowledgeReject(asIntentId('tasks 1'));
     await c.emit(edit('late', 'tasks', '1', { title: 'mine' }));
     await c.applySync('tasks', T1, { title: 'theirs' }, 1);
-    await c.emit(edit('on their row', 'tasks', '1', { title: 'mine' }));
+    await c.emit(edit('old form', 'tasks', '1', { title: 'mine' }));
     await c.emit(create('comments', '1', { task_id: '1' }));
     await c.flush();
-    expect(sent).toEqual(['tasks 1', 'on their row', 'comments 1']);
+    expect(sent).toEqual(['tasks 1', 'comments 1']);
     expect(listed(c)).toEqual([['late', 'refused']]);
+    expect(conflicted(c)).toEqual([['old form', 1, 'theirs']]);
   });
+
+  it('is sent once the row with the id has moved past revision 1', async () => {
+    const { c, sent } = await refused();
+    await c.acknowledgeReject(asIntentId('tasks 1'));
+    await c.applySync('tasks', T1, { title: 'theirs' }, 2);
+    await c.emit({ ...edit('on their row', 'tasks', '1', { title: 'mine' }), expectedRevision: 2 });
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'on their row']);
+  });
+
+  it('sends the edits made after the user kept a change over the other row', async () => {
+    const { c, sent } = await refused();
+    await c.acknowledgeReject(asIntentId('tasks 1'));
+    await c.applySync('tasks', T1, { title: 'theirs' }, 1);
+    await c.emit(edit('old form', 'tasks', '1', { title: 'mine' }));
+    const conflictIntentId = asIntentId('old form');
+    await c.emit({ ...edit('keep mine', 'tasks', '1', { title: 'mine' }), conflictIntentId });
+    await c.clearConflict(conflictIntentId);
+    await c.flush();
+    await c.emit(edit('next', 'tasks', '1', { title: 'more' }));
+    await c.flush();
+    expect(sent).toEqual(['tasks 1', 'keep mine', 'next']);
+  });
+
+  // The row of another client arrived under the create, so the page showed its own values at that revision.
+  it.each([
+    ['while the notice is listed', false],
+    ['after the notice was dismissed', true],
+  ])(
+    'is a conflict when the other row was at a later revision under the create, %s',
+    async (_name, isDismissed) => {
+      const { c, sent } = setup(() => REFUSED);
+      await c.emit(create('tasks', '1'));
+      await c.applySync('tasks', T1, { title: 'theirs' }, 3);
+      await c.flush();
+      if (isDismissed) await c.acknowledgeReject(asIntentId('tasks 1'));
+      await c.emit({ ...edit('late', 'tasks', '1', { title: 'mine' }), expectedRevision: 3 });
+      await c.flush();
+      expect(sent).toEqual(['tasks 1']);
+      expect(conflicted(c)).toEqual([['late', 3, 'theirs']]);
+    }
+  );
 
   it('is sent when the row was created again', async () => {
     const { c, sent } = await refused();
@@ -616,6 +660,68 @@ describe('a write that arrives after its create was refused', () => {
     );
     expect(c.listConflicts()).toEqual([]);
     expect(statuses(c)).toEqual({ 'tasks 1': 'rejected' });
+  });
+});
+
+describe('a create that is not stored', () => {
+  const T1 = asEntityId('1');
+
+  /** The store takes every step but the insert of `tasks 1`, which waits for `failing`. */
+  function unstored() {
+    const failing = Promise.withResolvers<void>();
+    const stored: Array<IntentChange<Row>> = [];
+    const store = setup(() => CREATED, {
+      async write(changes) {
+        if (changes.some((it) => it.op === 'insert' && it.intent.id === 'tasks 1')) {
+          await failing.promise;
+          throw new Error('not stored');
+        }
+        stored.push(...changes);
+      },
+    });
+    return { ...store, failing, stored };
+  }
+
+  it('refuses the edit made on it and the child that names it, stored before or after', async () => {
+    const { c, sent, stored, failing } = unstored();
+    await c.emit(create('comments', '1', { task_id: '1' }));
+    const made = c.emit(create('tasks', '1'));
+    const edited = c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    failing.resolve();
+    await expect(made).rejects.toThrow('not stored');
+    await edited;
+    await c.flush();
+    await c.emit(edit('late', 'tasks', '1', { title: 'late' }));
+    await c.flush();
+
+    expect(sent).toEqual([]);
+    expect(c.listRejects().map((it) => it.intentId)).toEqual(['comments 1', 'edit', 'late']);
+    const rows = stored.flatMap((it) =>
+      it.op === 'insert'
+        ? [[it.intent.id, it.intent.status]]
+        : it.op === 'update'
+          ? it.ids.map((id) => [id, it.set.status])
+          : []
+    );
+    expect(Object.fromEntries(rows)).toEqual({
+      'comments 1': 'rejected',
+      edit: 'rejected',
+      late: 'rejected',
+    });
+  });
+
+  it('lists the edit as a conflict with the row that has its id', async () => {
+    const { c, sent, failing } = unstored();
+    // The row is stored ahead of the create, which the page made before it arrived.
+    const synced = c.applySync('tasks', T1, { title: 'theirs' }, 1);
+    const made = c.emit(create('tasks', '1'));
+    const edited = c.emit(edit('edit', 'tasks', '1', { title: 'mine' }));
+    failing.resolve();
+    await expect(made).rejects.toThrow('not stored');
+    await Promise.all([synced, edited]);
+    await c.flush();
+    expect(sent).toEqual([]);
+    expect(conflicted(c)).toEqual([['edit', 1, 'theirs']]);
   });
 });
 
