@@ -1,5 +1,5 @@
-// benchmarks/ab/driver.mjs — builds the two variants of the benchmark implementation, serves both from
-// this process, and measures them in turn in one browser.
+// benchmarks/ab/driver.mjs — builds the two variants of a page, `benchmarks/statebloom` or
+// `benchmarks/element-cost`, serves both from this process, and measures them in turn in one browser.
 
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -8,9 +8,16 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { build } from 'vite';
+import { memoryPerElement } from '../element-cost/driver.mjs';
 import { BENCHMARKS_DIR, MEMORY, REPO_ROOT, WORK_DIR } from '../harness/config.mjs';
 import { generator, shuffle } from '../harness/schedule.mjs';
-import { MEMORY_ROUNDS, STARTUP_ROUNDS, UPDATE } from './config.mjs';
+import {
+  ELEMENT_COST,
+  ELEMENT_MEMORY_ROUNDS,
+  MEMORY_ROUNDS,
+  STARTUP_ROUNDS,
+  UPDATE,
+} from './config.mjs';
 
 /** Upstream's server sends a smaller file as it is. */
 const COMPRESSED_FROM = 1024;
@@ -68,12 +75,16 @@ function checkoutOf(sha) {
   return dir;
 }
 
-/** Builds `benchmarks/statebloom` under `root` as an application would, and returns its files by name. */
-export async function bundle(root = REPO_ROOT, plugins = []) {
+/**
+ * Builds `benchmarks/<name>` under `root` as an application would, and returns its files by name.
+ * @param {string} name
+ * @param {{ root?: string, plugins?: any[] }} [options]
+ */
+export async function bundle(name, { root = REPO_ROOT, plugins = [] } = {}) {
   const { output } = /** @type {any} */ (
     await build({
       configFile: false,
-      root: join(root, 'benchmarks/statebloom'),
+      root: join(root, 'benchmarks', name),
       base: './',
       logLevel: 'error',
       plugins,
@@ -88,13 +99,13 @@ export async function bundle(root = REPO_ROOT, plugins = []) {
   );
 }
 
-/** The benchmark as it is at commit `sha`. */
-export const bundleCommit = (sha) => bundle(checkoutOf(sha));
+/** The page `name` as it is at commit `sha`. */
+export const bundleCommit = (name, sha) => bundle(name, { root: checkoutOf(sha) });
 
-/** The benchmark as it is in the working tree. */
-export function bundleWorkingTree() {
+/** The page `name` as it is in the working tree. */
+export function bundleWorkingTree(name) {
   buildPackages(REPO_ROOT);
-  return bundle(REPO_ROOT);
+  return bundle(name);
 }
 
 /** @param {Buffer} body */
@@ -117,7 +128,8 @@ export async function serve(variants) {
       responses.set(`/${index}/${name}`, encode(body));
     }
   }
-  const server = createServer(({ url = '/' }, response) => {
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost').pathname;
     const found = responses.get(url);
     if (found === undefined) return response.writeHead(404).end();
     return response
@@ -150,15 +162,18 @@ export const launch = () =>
     ],
   });
 
-/** Opens `url` with an empty cache, which also gives the page a process of its own. */
-async function open(browser, url, { instrumented = true } = {}) {
+/**
+ * Opens `url` with an empty cache, which also gives the page a process of its own, and waits until
+ * `ready` holds in it.
+ */
+async function openPage(browser, url, { script, ready }) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  if (instrumented) await page.addInitScript({ path: join(BENCHMARKS_DIR, 'ab/page.js') });
+  if (script !== undefined) await page.addInitScript({ path: script });
   await page.goto(url);
-  await page.locator('#run').waitFor();
+  await page.waitForFunction(ready);
   return {
     page,
     async close() {
@@ -168,6 +183,20 @@ async function open(browser, url, { instrumented = true } = {}) {
   };
 }
 
+/** Opens `benchmarks/statebloom`, with the operations of `page.js` unless it is not `instrumented`. */
+const openBenchmark = (browser, url, { instrumented = true } = {}) =>
+  openPage(browser, url, {
+    script: instrumented ? join(BENCHMARKS_DIR, 'ab/page.js') : undefined,
+    ready: () => document.querySelector('#run') !== null,
+  });
+
+/** Opens `benchmarks/element-cost` with the variant that is compared. */
+const openElementCost = (browser, url) =>
+  openPage(browser, `${url}?variant=${ELEMENT_COST.variant}`, {
+    script: undefined,
+    ready: () => 'elementCost' in globalThis,
+  });
+
 /** Takes one value of A (0) and one of B (1) with `take`, in a random order. */
 async function pair(random, take) {
   const taken = [];
@@ -175,9 +204,9 @@ async function pair(random, take) {
   return taken;
 }
 
-/** Opens both pages in a random order, calls `take` with them, and closes them. */
-async function withBoth(browser, urls, random, take) {
-  const pages = await pair(random, (variant) => open(browser, urls[variant]));
+/** Opens both pages with `open` in a random order, calls `take` with them, and closes them. */
+async function withBoth(random, open, take) {
+  const pages = await pair(random, open);
   const result = await take(pages.map(({ page }) => page));
   for (const opened of pages) await opened.close();
   return result;
@@ -188,8 +217,9 @@ export async function measureUpdate(browser, urls, { seed, operations, rounds = 
   const random = generator(seed);
   /** @type {Record<'script' | 'total', Record<string, [number, number][]>[]>} */
   const taken = { script: [], total: [] };
+  const open = (variant) => openBenchmark(browser, urls[variant]);
   for (let round = 0; round < rounds; round += 1) {
-    const [script, total] = await withBoth(browser, urls, random, async (pages) => {
+    const [script, total] = await withBoth(random, open, async (pages) => {
       const samples = [{}, {}];
       for (const name of shuffle(operations, random)) {
         const { pairs, repeats } = UPDATE.operations[name];
@@ -243,7 +273,7 @@ export async function measureMemory(browser, urls, { seed, rounds = MEMORY_ROUND
   const taken = [];
   for (let round = 0; round < rounds; round += 1) {
     const [a, b] = await pair(random, async (variant) => {
-      const { page, close } = await open(browser, urls[variant]);
+      const { page, close } = await openBenchmark(browser, urls[variant]);
       const held = await memoryOf(page);
       await close();
       return held;
@@ -257,7 +287,7 @@ export async function measureMemory(browser, urls, { seed, rounds = MEMORY_ROUND
 export async function measureStartup(browser, urls, { seed, rounds = STARTUP_ROUNDS.rounds }) {
   const random = generator(seed);
   const load = async (variant) => {
-    const { page, close } = await open(browser, urls[variant], { instrumented: false });
+    const { page, close } = await openBenchmark(browser, urls[variant], { instrumented: false });
     const handle = await page.waitForFunction(
       () => performance.getEntriesByName('first-paint')[0]?.startTime
     );
@@ -272,6 +302,68 @@ export async function measureStartup(browser, urls, { seed, rounds = STARTUP_ROU
     const pairs = [];
     for (let at = 0; at < STARTUP_ROUNDS.pairs; at += 1) pairs.push(await pair(random, load));
     taken.push({ startup: pairs });
+  }
+  return taken;
+}
+
+/** Per round and element count its pairs of mounts and of removals, in ms per element. */
+export async function measureElementTimes(browser, urls, { seed, rounds = ELEMENT_COST.rounds }) {
+  const { counts, elements, pairs, warmups } = ELEMENT_COST;
+  const random = generator(seed);
+  const open = (variant) => openElementCost(browser, urls[variant]);
+  /** @type {Record<'mount' | 'remove', Record<string, [number, number][]>[]>} */
+  const taken = { mount: [], remove: [] };
+  for (let round = 0; round < rounds; round += 1) {
+    const [mount, remove] = await withBoth(random, open, async (pages) => {
+      const samples = [{}, {}];
+      for (const count of shuffle(counts, random)) {
+        const options = { count, cycles: elements / count, updateMs: 0 };
+        const measured = [];
+        for (let at = -warmups; at < pairs; at += 1) {
+          const both = await pair(random, (variant) =>
+            pages[variant].evaluate((o) => globalThis.elementCost.sample(o), options)
+          );
+          if (at >= 0) measured.push(both);
+        }
+        samples[0][`mount ${count}`] = measured.map(([a, b]) => [
+          a.mountMs / elements,
+          b.mountMs / elements,
+        ]);
+        samples[1][`remove ${count}`] = measured.map(([a, b]) => [
+          a.removeMs / elements,
+          b.removeMs / elements,
+        ]);
+      }
+      return samples;
+    });
+    taken.mount.push(mount);
+    taken.remove.push(remove);
+  }
+  return taken;
+}
+
+/** Per round and element count one pair, in bytes per element, each from a page of its own. */
+export async function measureElementMemory(
+  browser,
+  urls,
+  { seed, rounds = ELEMENT_MEMORY_ROUNDS }
+) {
+  const random = generator(seed);
+  const taken = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const held = {};
+    for (const count of shuffle(ELEMENT_COST.counts, random)) {
+      held[`memory ${count}`] = [
+        await pair(random, async (variant) => {
+          const { page, close } = await openElementCost(browser, urls[variant]);
+          const devtools = await page.context().newCDPSession(page);
+          const bytes = await memoryPerElement(page, devtools, count);
+          await close();
+          return bytes;
+        }),
+      ];
+    }
+    taken.push(held);
   }
   return taken;
 }
