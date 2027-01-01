@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 13,
+  "previous": "80fe6665bf2f740469942ab8b3d5eca140792753186d51c2180388694f8edefb",
+  "sha256": "81588e996fe53bfde79242c9fa5a87fb82a48b4c772d7160880f11dc8fc76bf0",
+  "date": "2027-01-01",
+  "version": "0.1.0",
+  "reason": "The gate now counts item templates and has a page whose rows change through watch(), where selecting a row and updating every tenth evaluate none (#702). The bundle grew by what an element keeps for watch()."
+}
