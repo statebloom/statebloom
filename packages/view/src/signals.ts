@@ -70,7 +70,7 @@ export interface ReadonlySignal<T> {
 export function readonly<T>(sig: Signal<T>): ReadonlySignal<T> {
   const view = (() => sig()) as ReadonlySignal<T>;
   view.get = view; // the accessor itself, not one more closure per view
-  view.peek = () => sig.peek();
+  view.peek = sig.peek;
   const guarded = guardAccessor === undefined ? view : guardAccessor(view, sig);
   devNodes?.alias(guarded, sig);
   return guarded;
