@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-26
+- Amended: 2027-01-01 (#1179: §4 says which elements take a form in native HTML)
 - Scope: the public interface of every element published by `@statebloom/ui`, and of `sb-combobox`,
   `sb-command`, `sb-dialog`, `sb-reorder-list`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
   properties, events, children, factories and manifest.
@@ -274,6 +275,37 @@ and turning it into a text field would change what the author wrote. The number 
 locale's writing. An `<input type="number">` cannot show it, and in Chromium and WebKit it turns a typed
 `1,5` into 15 without an error. An `<input type="text">` would submit `1.234,5` in place of the number.
 
+#### Which elements take a form in native HTML
+
+Decided on #1179 (owner, 2027-01-01), for every element either package publishes, the compound elements
+included.
+
+> An element takes a form written in native HTML when native HTML can hold the same content or value, and
+> the element can decorate that HTML without replacing it. Otherwise the documentation gives a
+> `<noscript>` fallback outside the tag, or says that there is none.
+
+A fallback cannot be written inside the tag, because the element keeps its children and they would show
+twice.
+
+| Element                                                                | Native HTML                                                | Decision                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
+| `sb-select`                                                            | `<select>`, which stays a native select without our popup  | Form, #1180                                  |
+| `sb-radio-group`                                                       | Radios                                                     | Form, #1180                                  |
+| `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
+| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, later, #1194                           |
+| `sb-breadcrumb`                                                        | A list of links                                            | Form, later, #1195                           |
+| `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
+| `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
+| `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
+| `sb-number-input`, `sb-otp-input`, `sb-date-picker`, range `sb-slider` | None holds the same value (below)                          | Fallback, #1182                              |
+| `sb-combobox`                                                          | `<datalist>` takes any text, so not the same value         | Fallback, #1182                              |
+| `sb-table`, `sb-virtual-list`, `sb-data-list`, `sb-declarative-form`   | Their content comes from script                            | Fallback, #1182                              |
+| `sb-dialog`, `openDialog()`, `openDrawer()`                            | `<dialog>` would replace the element's own                 | Fallback, #1182                              |
+| `sb-progress`                                                          | `<progress>` would replace the element's bar               | Fallback, #1182                              |
+
+The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
+second form breaks nobody.
+
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
 authored control works as plain HTML. In React, a component renders
@@ -533,7 +565,9 @@ Costs:
 - A host that rewrites `class` on an authored control removes the element's classes until the observer
   runs, which is before the next paint.
 - Rendering in a microtask means code that measures the DOM after a write has to wait.
-- The controls limited to the attribute form show nothing before scripts load. #568 covers that gap.
+- The controls limited to the attribute form show nothing before scripts load. #568 covers the layout
+  until they are defined and the scaffold's `<noscript>`. Using them without script takes the fallback
+  that #1182 documents for each.
 
 ## Rejected alternatives
 
@@ -555,5 +589,6 @@ Costs:
   keyboard handling and form submission, which `<button>` has.
 - **Change the UI package only.** The combobox would differ from every other field, and changing it
   after the first publish would break adopters.
-- **Attributes for every option of `sb-select` and other compounds.** Out of scope: they already work
-  from HTML.
+- **Attributes for every option of `sb-select` and other compounds.** Out of scope: they are already
+  written in HTML, which leaves them unusable without script; see §4, "Which elements
+  take a form in native HTML".
