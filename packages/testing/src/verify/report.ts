@@ -39,7 +39,7 @@ export type HelpLookup = (code: string) => string | undefined;
 const SB_CODE = /\[(SB\d{3})\]/;
 
 /** The fix for a coded diagnostic: its registered rewrite, then where the full entry is. */
-export function fixForCode(code: string, lookup: HelpLookup): string {
+function fixForCode(code: string, lookup: HelpLookup): string {
   const rewrite = lookup(code);
   const details = `\`npx --no statebloom-help ${code}\` prints the details.`;
   return rewrite === undefined ? details : `${rewrite} ${details}`;

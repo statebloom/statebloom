@@ -45,7 +45,7 @@ let inside = false;
 const warnedSites = new Set<string>();
 
 /** The top-level read warning text for element `tag`, naming the signal or prop when it has a debug name. */
-export function topLevelReadMessage(tag: string, nodeName: string | undefined): string {
+function topLevelReadMessage(tag: string, nodeName: string | undefined): string {
   const subject = nodeName === undefined ? 'A signal or prop' : `The signal or prop "${nodeName}"`;
   return (
     `<${tag}>: ${subject} was read at the top level of state(), which runs once per element — ` +

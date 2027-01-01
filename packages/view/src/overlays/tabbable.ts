@@ -40,7 +40,7 @@ export function isTabbable(element: HTMLElement): boolean {
 }
 
 /** The Tab stops inside `root`, in document order. Positive `tabindex` values are not reordered. */
-export function tabbableElements(root: ParentNode): HTMLElement[] {
+function tabbableElements(root: ParentNode): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(CANDIDATES)).filter(isTabbable);
 }
 

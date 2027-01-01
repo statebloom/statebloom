@@ -70,7 +70,7 @@ function dueAtOf(state: RetryState<unknown> | undefined): number {
 }
 
 /** A `retry` verdict arrived: no flush sends the write before the one that got the verdict has ended. */
-export function onVerdict<V>(state: RetryState<V> | undefined): RetryState<V> {
+function onVerdict<V>(state: RetryState<V> | undefined): RetryState<V> {
   const dueAt = Number.POSITIVE_INFINITY;
   switch (state?.kind) {
     case 'waiting':
@@ -84,7 +84,7 @@ export function onVerdict<V>(state: RetryState<V> | undefined): RetryState<V> {
 }
 
 /** A flush sends the write: it waits for no delay any more. */
-export function onSent<V>(state: RetryState<V> | undefined): RetryState<V> | undefined {
+function onSent<V>(state: RetryState<V> | undefined): RetryState<V> | undefined {
   switch (state?.kind) {
     case 'unlisted':
       return { ...state, dueAt: 0 };
@@ -106,7 +106,7 @@ export function onSent<V>(state: RetryState<V> | undefined): RetryState<V> | und
  *
  * A throw that does not count takes the write off the list, since nothing but the application sends it again.
  */
-export function onFailed<V extends object>(
+function onFailed<V extends object>(
   state: RetryState<V> | undefined,
   { it, rateLimited, retryAfterMs }: FailedAttempt<V>,
   { at, cap, decided, decisions }: FailedRound

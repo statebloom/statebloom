@@ -16,7 +16,7 @@
 //
 // What is measured, defined here once (the view README and DESIGN.md say the same): the file the
 // package's `exports` map resolves the subpath to (its `default` condition) is bundled by esbuild for
-// the browser as one ES module with nothing external (so `lit-html`, `motion` and the
+// the browser as one ES module with nothing external (so `lit-html` and the
 // `@statebloom/view` entries a `@statebloom/ui` module imports are counted), minified,
 // `import.meta.env.DEV` false and `PROD` true as in a production build; the size is that output
 // gzipped at level 9. For a key that names an export, the bundled module is only

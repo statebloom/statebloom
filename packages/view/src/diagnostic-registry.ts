@@ -654,16 +654,6 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
 ];
 
 /**
- * Lint rules of `@statebloom/lint-preset` that have no code: they advise, and no check of the runtime
- * reports what they find. The id of every other rule is the anchor of its diagnostic.
- */
-export const ADVISORY_LINT_RULES: readonly string[] = [
-  'bare-custom-element-define',
-  'click-on-non-interactive',
-  'custom-element-registration',
-];
-
-/**
  * The entry for a code (`SB201`), an anchor (`bare-signal-read`) or its constant
  * (`BARE_SIGNAL_READ`), compared case-insensitively.
  */

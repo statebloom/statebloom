@@ -1,7 +1,7 @@
 // `fromObject`: turn a plain object into a bag of per-key signals so per-field UI bindings get
-// fine-grained updates without one hand-written `signal(...)` per field (the helper recommended by
-// `reactivity_api_gap_analysis.md` §3 item 4). It is built entirely on `signal()` and adds no new
-// reactive primitive, which is why it lives in its own sibling module rather than in `signals.ts`.
+// fine-grained updates without one hand-written `signal(...)` per field. It is built entirely on
+// `signal()` and adds no new reactive primitive, which is why it lives in its own sibling module
+// rather than in `signals.ts`.
 //
 // Scope: local view state only, not a store.
 // This is `fromObject`, not `createStore`. It does not do any of:
@@ -9,7 +9,7 @@
 //   - deep/nested reactivity (a nested object value becomes one `Signal<NestedObject>`, replaced
 //     wholesale on write; see "Shallow by design" below)
 //   - `produce()` (Immer-style draft mutation) or `reconcile()` (diff-and-patch an incoming object)
-// `reactivity_api_gap_analysis.md` §3 item 4 rejects a general, Solid-style `createStore` here:
+// A general, Solid-style `createStore` is rejected here:
 // reactive structured data that is synced, durable, or shared already has a purpose-built home in
 // `@statebloom/store`'s projection/intent-log/optimism-as-join layer. A second, parallel
 // deep-reactivity mechanism that is not wired to sync or persistence would fragment that model.

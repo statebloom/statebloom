@@ -1070,7 +1070,7 @@ function runDisposers(disposers: Dispose[]): void {
  * Dispatch one of the definition's declared events. See `DefineViewHost.emit`.
  *
  * The undeclared-name branch is the JS-consumer safety net (a TS caller cannot reach it). It
- * follows this package's fail-loud-dev / fail-soft-prod policy, the same split `handleInvalidAttr`
+ * follows this package's fail-loud-dev / fail-soft-prod policy, the same split `rejectViewAttr`
  * applies to a malformed attribute, because a dispatch that silently does nothing in production is
  * worse than one that logs, and a throw in production would take down a page over a listener that
  * may have no subscribers anyway.

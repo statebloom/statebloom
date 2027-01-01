@@ -127,7 +127,7 @@ function patchMovesRows(
 
 /**
  * Per-instance sequence for row DOM ids, the same module-counter idiom this package uses for other
- * generated ids (`comboboxSeq`, `commandSeq`, `menuSeq`, …).
+ * generated ids (`comboboxSeq`, `commandSeq`, …).
  */
 let virtualListSeq = 0;
 
