@@ -36,7 +36,7 @@ export type RenderCause =
 interface ObservedView {
   /** The disposer of the reaction that tracks the last deferred commit, if there is one. */
   commitTracker(): Dispose | undefined;
-  readonly propSignals: ReadonlyMap<string, Signal<unknown>>;
+  readonly propSignals: Readonly<Record<string, Signal<unknown>>>;
 }
 
 const idOf = (handle: object): number | undefined => inspectNode(handle)?.id;
@@ -90,7 +90,9 @@ export class RenderCauseController implements ReactiveController {
   }
 
   #describe(written: ReturnType<NonNullable<ReturnType<typeof watchRun>>>): RenderCause[] {
-    const inputs = new Map([...this.#view.propSignals].map(([name, input]) => [idOf(input), name]));
+    const inputs = new Map(
+      Object.entries(this.#view.propSignals).map(([name, input]) => [idOf(input), name])
+    );
     const describeSignal = ({ context, createdAt, id, name }: WrittenSignal): RenderCause => {
       const input = inputs.get(id);
       if (input !== undefined) return { kind: 'input', name: input };
