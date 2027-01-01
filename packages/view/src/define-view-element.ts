@@ -425,7 +425,7 @@ function connectView<
       // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
       // every commit of `inputs.content` re-inserts them. They leave the element after `state()`: when
       // that throws and there is no `fallback`, they are still on the page, with the focus.
-      el.capturedContent = [...el.childNodes];
+      el.capturedContent = childrenOf(el);
       (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
     }
     // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
@@ -567,6 +567,13 @@ function containRenderError<
   if (fallbackFailure !== undefined) {
     reportRenderError(fallbackFailure.error, el, 'its fallback', shown);
   }
+}
+
+/** The child nodes of `el`. Not read from `childNodes`, whose list the browser keeps with the element. */
+function childrenOf(el: HTMLElement): readonly Node[] {
+  const nodes: Node[] = [];
+  for (let node = el.firstChild; node !== null; node = node.nextSibling) nodes.push(node);
+  return nodes;
 }
 
 /**
