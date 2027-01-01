@@ -1431,7 +1431,22 @@ document.querySelector('sb-reorder-list').addEventListener('item-move', (event) 
 
 The element reports a move and changes no order itself. `previousId` and `nextId` are the items the moved one
 comes between, `null` at an end. Cancel the event to refuse the move. The property `commit`,
-`(move) => Promise<void> | void`, stores it: when it throws or rejects, the move is undone. `itemLabel` is a function
+`(move) => Promise<void> | void`, stores it. When it throws or rejects, the element forgets the move and announces
+that it failed. It moves no node, so your code puts the saved order back and shows the error, in `commit`:
+
+```js
+list.commit = async (move) => {
+  try {
+    await save(move);
+  } catch (error) {
+    renderSavedOrder(); // from your stored data, not from a copy taken before this move
+    showError(error);
+    throw error; // tells the element
+  }
+};
+```
+
+`itemLabel` is a function
 that names an item where its text is too long. Without JavaScript the list is a plain list with no handles. A handle
 that you write yourself needs `hidden` for that, which the element takes off. The
 [component page](https://docs.statebloom.dev/components/reorder-list/) has the rest, and
