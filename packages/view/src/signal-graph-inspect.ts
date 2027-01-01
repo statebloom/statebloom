@@ -103,6 +103,8 @@ export interface NodeRegistry {
   inspect(handle: object): NodeInspection | undefined;
   /** Live nodes that were given a name, in creation order. */
   named(): NodeRef[];
+  /** `node`, an effect, was told to run again. */
+  noteRerun(node: GraphNode): void;
   /** Ids of the signals that the node of `handle` reads, directly or through computeds. */
   readSignals(handle: object): ReadonlySet<number>;
   /** Say that the signal `handle` holds the value of the context `key`. */
@@ -118,6 +120,8 @@ export interface NodeRegistry {
   watchRun(node: GraphNode): () => {
     readonly all: readonly WrittenSignal[];
     readonly read: readonly WrittenSignal[];
+    /** The effect was told to run again (`RenderEffect.rerun`). */
+    readonly rerun: boolean;
   };
 }
 
@@ -173,6 +177,8 @@ export function createNodeRegistry(): NodeRegistry {
   // last write. A write that changed nothing stays in, and its version tells.
   const written = new Map<Entry, { before: number | undefined; order: number }>();
   let writes = 0;
+  /** Effects that were told to run again since {@link NodeRegistry.watchRun} last saw them run. */
+  const rerun = new WeakSet<GraphNode>();
 
   const describe = (entry: Entry): WrittenSignal => ({
     context: entry.context,
@@ -329,8 +335,13 @@ export function createNodeRegistry(): NodeRegistry {
       if (entry !== undefined) entry.context = { name: contextName(key) };
     },
 
+    noteRerun(node) {
+      rerun.add(node);
+    },
+
     watchRun(node) {
       const start = writes;
+      rerun.delete(node);
       return () => {
         const since = [...written]
           .filter(([entry, { before, order }]) => order > start && entry.node.version !== before)
@@ -339,6 +350,7 @@ export function createNodeRegistry(): NodeRegistry {
         return {
           all: since.map(describe),
           read: since.filter((entry) => sources.has(entry)).map(describe),
+          rerun: rerun.has(node),
         };
       };
     },
