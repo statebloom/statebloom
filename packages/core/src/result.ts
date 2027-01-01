@@ -23,16 +23,6 @@ export function err<E>(error: E): Err<E> {
   return { error, ok: false };
 }
 
-/** Type-guard narrowing a {@link Result} to {@link Ok}. */
-export function isOk<T, E>(result: Result<T, E>): result is Ok<T> {
-  return result.ok;
-}
-
-/** Type-guard narrowing a {@link Result} to {@link Err}. */
-export function isErr<T, E>(result: Result<T, E>): result is Err<E> {
-  return !result.ok;
-}
-
 /** Transform an `Ok` value with `fn`; an `Err` passes through unchanged. */
 export function map<T, E, U>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> {
   if (result.ok) {

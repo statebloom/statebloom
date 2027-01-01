@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Amended: 2026-12-29 (#1026: §4 says that an application needs no `/internal` entry, since a store worker has one
-  of its own); 2026-12-31 (#1081: §4 says that `devtools` imports `store/internal/inspect` across a version range)
+  of its own); 2026-12-31 (#1081: §4 says that `devtools` imports `store/internal/inspect` across a version range); 2027-01-01 (#1146: six
+  helpers with no known user read again)
 - Scope: every name a published package offers: exports and entry points, element tags, attributes,
   properties, events, `:state()` and `data-*` hooks, design tokens, commands and lint rules.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (how a name changes after
@@ -98,6 +99,8 @@ and have no known user are read again, and each is kept for a stated reason or r
 | `on`                                                                                     | No use outside its own tests. `effect` and `untrack` do the same in one line.                                                                                                                                                | Removed (#1012)         |
 | `reducerSignal`                                                                          | No use outside its own tests, and no peer ships one.                                                                                                                                                                         | Removed (#1012)         |
 | `keyedMap`                                                                               | No application uses it. It keeps one scope per row when a list changes, which is hard to write correctly.                                                                                                                    | Stays, marked unproven  |
+| `isOk`, `isErr`, `unwrapOrThrow`, `listRoutePaths`                                       | No application uses them. The first two only repeat `result.ok`.                                                                                                                                                             | Removed (#1146)         |
+| `syncError`, `permissionError`                                                           | A published contract needs them (§2.3): each member of `DomainError` has a constructor.                                                                                                                                      | Stay                    |
 | `createDebouncedCallback`                                                                | An application uses it.                                                                                                                                                                                                      | Stays on `/async`       |
 | `fromObject`                                                                             | The documentation teaches it as the way to make several signals, and it is in the core set approved in #622.                                                                                                                 | Stays in the root entry |
 | The command types of `@statebloom/boundaries`                                            | No use outside their own test. An application that began from them ended with another shape.                                                                                                                                 | Removed (#1014)         |

@@ -47,7 +47,7 @@ the closure builds on.
 ## What this package does _not_ do
 
 - **No concrete Zod schemas.** `parse.ts` supplies parsing _machinery_ (`Parser`, `safeParse`,
-  `ZodParser`/`zodParser`, `parseEnv`, `parseRows`, `unwrapOrThrow`) — the schemas themselves are
+  `ZodParser`/`zodParser`, `parseEnv`, `parseRows`) — the schemas themselves are
   consumer-supplied.
 - **No I/O, network, or persistence.** Every export is pure, synchronous domain logic — `async.ts`'s
   `AsyncState` models the _state_ of an async operation (`idle`, `loading`, `refreshing`, `success`,
