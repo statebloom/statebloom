@@ -1466,6 +1466,11 @@ The dialog shows once `open` is set and it has a `heading` and a `body`. Closing
 again. In a framework, bind `open` and set it to false on `dialog-close`:
 `<sb-dialog heading="Filters" body="…" open={filtering} ondialog-close={close} />` in React 19.
 
+A centred dialog fades in from a slightly smaller size and fades out the same way, without the change of size under
+`prefers-reduced-motion: reduce`. It has closed before it fades out, so the page has its focus and input back at
+once. To see the fade, close it with `open = false` and leave the element in the page: one you remove is gone at
+once. With a `beforeClose` of your own the dialog plays neither, and stays open until your function settles.
+
 ## Combobox, select and command keyboard
 
 A click or tap on a combobox's field, or on its label, opens the list. The button at the end of the
@@ -1907,7 +1912,11 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
 - **Announcements.** Each toast is spoken once, when it becomes visible, through the live regions of
   `announce()`: an `error` toast assertively, a success politely, with an action's label after the
   message. The toast itself is `role="status"` with `aria-live="off"`; select one by
-  `data-toast-type`.
+  `[data-toast-id][data-toast-type]`.
+- **Motion.** A toast fades in from the edge the stack is at and out the same way, and the others slide to their
+  new place. Under `prefers-reduced-motion: reduce` it only fades. A dismissed toast is gone for the
+  queue, the keyboard and the pointer at once; its element fades out for 120ms more, `inert` and without
+  `data-toast-id`. It keeps `data-toast-type`, for your styles.
 - **Keyboard.** F6 moves focus to the newest toast, and F6 or Escape inside the stack moves it back to
   the element that had focus. Dismissing or actioning a toast that has focus moves focus to the next
   toast, then back to that element (the `main` landmark when it is gone). While a modal dialog is

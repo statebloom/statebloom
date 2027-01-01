@@ -246,13 +246,14 @@ describe('dialog() a11y', () => {
   });
 
   describe('the handle', () => {
-    it('dispose() removes the element without firing onClose, and is idempotent', () => {
+    it('dispose() removes the element without firing onClose, and is idempotent', async () => {
       const onClose = vi.fn();
       const handle = openDialog({ onClose, heading: 'Disposable' });
       expect(document.body.querySelector('sb-dialog')).not.toBeNull();
       handle.dispose();
       handle.dispose();
-      expect(document.body.querySelector('sb-dialog')).toBeNull();
+      expect(dialogOf().open).toBe(false);
+      await expect.poll(() => document.body.querySelector('sb-dialog')).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -297,7 +298,8 @@ describe('dialog() a11y', () => {
       handle.dispose();
       handle.update({ heading: 'Still gone' });
       await taskEnd();
-      expect(document.body.querySelector('sb-dialog')).toBeNull();
+      expect(document.body.querySelector('h2')?.textContent ?? '').not.toContain('Still');
+      await expect.poll(() => document.body.querySelector('sb-dialog')).toBeNull();
     });
   });
 });
@@ -365,7 +367,7 @@ describe('dialog() action onSelect rejection', () => {
   });
 
   // `openConfirmDialog`'s confirm action runs `close(); return onConfirm();` inside `onSelect`, and
-  // the destroy must happen synchronously on the click's own tick, not deferred into the microtask
+  // the close must happen synchronously on the click's own tick, not deferred into the microtask
   // the `.catch` safety net adds. Wrapping the call (`.then(onSelect)`) instead of its result
   // (`Promise.resolve(onSelect())`) would fail this.
   it('calls onSelect synchronously while catching its rejection', () => {
@@ -382,8 +384,8 @@ describe('dialog() action onSelect rejection', () => {
     });
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     expect(onSelect).toHaveBeenCalledTimes(1);
-    // Destroyed synchronously, before this line runs: no await needed to observe it.
-    expect(document.body.querySelector('sb-dialog')).toBeNull();
+    // Closed synchronously, before this line runs: no await needed to observe it.
+    expect(document.body.querySelector('dialog[open]')).toBeNull();
     consoleError.mockRestore();
   });
 });

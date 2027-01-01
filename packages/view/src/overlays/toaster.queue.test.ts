@@ -22,7 +22,7 @@ function mount(): ToasterElement {
 const toastsOf = (el: ToasterElement): NodeListOf<HTMLElement> =>
   el.querySelectorAll('[data-testid="toast"]');
 const statusOf = (el: ToasterElement): HTMLElement | null =>
-  el.querySelector('[data-toast-type="success"]');
+  el.querySelector('[data-toast-id][data-toast-type="success"]');
 const dismissFrontOf = (el: ToasterElement): void =>
   el.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!.click();
 const assertiveRegion = (): HTMLElement | null =>
@@ -103,7 +103,7 @@ describe('ToasterElement — capped visible stack, FIFO queue', () => {
     toast.success('Waits behind it');
 
     expect(toastsOf(el)).toHaveLength(2);
-    expect(el.querySelector('[data-toast-type="error"]')!.textContent).toContain(
+    expect(el.querySelector('[data-toast-id][data-toast-type="error"]')!.textContent).toContain(
       'Persistent blocker'
     );
     expect(statusOf(el)!.textContent).toContain('Waits behind it');

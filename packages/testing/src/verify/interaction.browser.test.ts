@@ -112,6 +112,20 @@ describe('exercisePage', () => {
     ]);
   });
 
+  it('scans an overlay that fades in once it shows in full', async () => {
+    const { findings } = await exercise(
+      dialogPage(
+        `${GOOD.replace(
+          'box.hidden = false;',
+          'box.hidden = false; box.animate({ opacity: [0.1, 0.1] }, 600);'
+        )}`,
+        '<p>Name the file</p><button>Close</button>'
+      ),
+      { axe: AXE }
+    );
+    expect(findings).toEqual([]);
+  });
+
   it('accepts a listbox that leaves focus on its combobox', async () => {
     const result = await exercise(`
       <input role="combobox" aria-label="Fruit" aria-expanded="false" aria-controls="list" />

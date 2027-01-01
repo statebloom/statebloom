@@ -21,9 +21,9 @@ function mount(): ToasterElement {
 }
 
 const alertOf = (el: ToasterElement): HTMLElement | null =>
-  el.querySelector('[data-toast-type="error"]');
+  el.querySelector('[data-toast-id][data-toast-type="error"]');
 const statusOf = (el: ToasterElement): HTMLElement | null =>
-  el.querySelector('[data-toast-type="success"]');
+  el.querySelector('[data-toast-id][data-toast-type="success"]');
 const undoButtonOf = (scope: HTMLElement): HTMLButtonElement | undefined =>
   Array.from(scope.querySelectorAll('button')).find(
     (button) => button.textContent?.trim() === 'Undo'
@@ -581,10 +581,11 @@ describe('ToasterElement — inside an open modal dialog', () => {
       const shown: Element[] = [];
       const hidden: Element[] = [];
       const hide = function (this: HTMLElement): void {
-        hidden.push(this);
+        if (this.localName !== 'dialog') hidden.push(this);
       };
       const show = function (this: HTMLElement): void {
-        shown.push(this);
+        // A dialog that fades out is a popover too.
+        if (this.localName !== 'dialog') shown.push(this);
       };
       withPopoverMethods(show, hide, () => {
         const el = mount();

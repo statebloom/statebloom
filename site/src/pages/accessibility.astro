@@ -192,12 +192,17 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
   <h2 id="reduced-motion">Reduced motion</h2>
 
   <p>
-    Users who set "reduce motion" in their operating system should not get animation they did not
-    ask for. Write animations and transitions so they only run under
+    Users who set "reduce motion" in their operating system ask for less movement. Drop what slides,
+    scales or turns, and keep a short fade, which moves nothing and makes an appearing surface easier to
+    follow. StateBloom's dialog, drawer and toast do this.
+    Write a movement so that it only runs under
     <code>prefers-reduced-motion: no-preference</code>:
   </p>
 
   <CodeBlock lang="css" code={`@media (prefers-reduced-motion: no-preference) {
+  .panel { transition: opacity 150ms ease-out, translate 150ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
   .panel { transition: opacity 150ms ease-out; }
 }`} />
 
