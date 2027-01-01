@@ -30,13 +30,16 @@ export const section: GallerySection = {
   group: 'Data display',
   module: '@statebloom/view/reorder-list',
   summary:
-    'Your own list, with items the user can move: by a menu on each item, and with Alt and an arrow key.',
+    'Your own list, with items the user can move: by dragging, by a menu on each item, and with Alt and an arrow key.',
   keys: [
     { keys: 'Alt + Arrow Up / Alt + Arrow Down (on a handle)', action: 'Move the item one place.' },
     { keys: 'Enter, Space or Arrow Down (on a handle)', action: 'Open the menu of the item.' },
     { keys: 'Arrow Down / Arrow Up (in the menu)', action: 'Move to the next or previous choice.' },
     { keys: 'Enter or Space (in the menu)', action: 'Move the item, and return to its handle.' },
-    { keys: 'Escape', action: 'Close the menu and return to the handle.' },
+    {
+      keys: 'Escape',
+      action: 'Close the menu and return to the handle. During a drag, put the item back.',
+    },
   ],
   render: () => {
     defineReorderList(); // registers <sb-reorder-list>

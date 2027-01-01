@@ -2,7 +2,7 @@
 // the author's own `<ul>` or `<ol>`. Entry point `@statebloom/view/reorder-list`.
 //
 // Each item gets a button, its handle, that opens a menu: move up, down, to the top, to the bottom. Alt with
-// the up or down arrow does the same on the handle. The element reports a move and never moves a node: the
+// the up or down arrow does the same on the handle, and a pointer drags the item by it. The element reports a move and never moves a node: the
 // application shows its items in the new order (ADR-0041 §4).
 //
 // Rules:
@@ -14,7 +14,8 @@
 //     `<li>` drops the focus, and one that rewrites the `<li>`s in place leaves it on another item.
 //   - One menu for the whole list, built when it is first opened. Its behavior is `menu-tree.ts`, the one of
 //     `<sb-menu>`.
-//   - There is no mode in which an item is lifted: every key press is a complete move.
+//   - There is no mode in which the keyboard lifts an item: every key press is a complete move.
+//   - Dragging is `reorder-pointer.ts`. A drop is a move like any other.
 //
 // Reasoning: packages/view/DESIGN.md, `reorder-list.ts`.
 import { AnchorController } from './anchor-controller.js';
@@ -34,6 +35,7 @@ import {
   nameFromTrigger,
   setPopoverVisible,
 } from './overlays/popover-visibility.js';
+import { ReorderPointer } from './reorder-pointer.js';
 import {
   dropEarlierMove,
   moveItem,
@@ -103,9 +105,16 @@ const DOWN = 'alt+ArrowDown';
 
 // Two columns of dots, drawn with borders, which forced colors keep.
 const handleClasses =
-  "sb:inline-flex sb:size-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:shrink-0 sb:cursor-pointer sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:hover:text-app-fg sb:active:translate-y-px sb:active:bg-surface-muted sb:data-[state=open]:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden sb:before:box-border sb:before:block sb:before:h-4 sb:before:w-2.5 sb:before:border-0 sb:before:border-x-3 sb:before:border-dotted sb:before:border-current sb:before:content-['']".split(
+  "sb:inline-flex sb:size-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:shrink-0 sb:cursor-grab sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:hover:text-app-fg sb:active:translate-y-px sb:active:bg-surface-muted sb:data-[state=open]:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden sb:before:box-border sb:before:block sb:before:h-4 sb:before:w-2.5 sb:before:border-0 sb:before:border-x-3 sb:before:border-dotted sb:before:border-current sb:before:content-['']".split(
     ' '
   );
+/** What a drag depends on. It is no class, since a handle with content of the author's gets none. */
+const handleStyle = [
+  ['touch-action', 'none'],
+  ['user-select', 'none'],
+  ['-webkit-user-select', 'none'],
+  ['-webkit-touch-callout', 'none'],
+] as const;
 const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0', 'sb:my-auto'];
 
 // The item makes room for a handle of ours and keeps its `display`, which draws the number of an `<ol>`. One
@@ -157,7 +166,7 @@ function handleIn(item: Element): HTMLElement | null {
 }
 
 /**
- * `<sb-reorder-list>`: your own list, with items the user can move by a menu and by the keyboard. Give each
+ * `<sb-reorder-list>`: your own list, with items the user can drag, or move by a menu and by the keyboard. Give each
  * `<li>` its id in `data-reorder-list-item`:
  *
  * ```html
@@ -200,11 +209,25 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     placement: () => (this.#own ? 'bottom-end' : 'bottom-start'),
     reference: () => this.#handle(this.#opened),
   });
+  readonly #pointer = new ReorderPointer(this, {
+    catchUp: () => this.#catchUp(),
+    dropped: (id, beside, isAfter) => this.#drop(id, beside, isAfter),
+    idOf: (row) => row.getAttribute(ITEM) ?? undefined,
+    list: () => this.#list,
+    toggled: (isDragging) => {
+      if (isDragging) {
+        this.#close(true);
+        mountAnnouncer();
+      }
+      this.requestUpdate();
+    },
+  });
 
   public constructor() {
     super();
     this.addEventListener('click', this.#clicked);
     this.addEventListener('keydown', this.#pressed);
+    this.addEventListener('pointerdown', this.#grabbed);
     this.addEventListener('focusin', this.#focusCame);
     this.addEventListener('focusout', this.#focusWent);
   }
@@ -212,7 +235,8 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   protected override decorateTag(): Additions {
     return {
       attributes: { 'data-testid': this.testId },
-      class: this.#own ? ownLayoutClass : undefined,
+      // The element has the pointer during a drag, and so its cursor.
+      class: `${this.#own ? ownLayoutClass : ''} ${this.#pointer.isDragging ? 'sb:cursor-grabbing' : ''}`,
     };
   }
 
@@ -272,6 +296,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#observer?.disconnect();
+    this.#pointer.stop();
     this.#close(false);
     this.#tree?.dispose();
     this.#tree = undefined;
@@ -355,6 +380,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
       this.requestUpdate();
     }
     this.#keepFocus(previous.shown);
+    this.#pointer.refresh(this.#order.held);
     // What was written here is no news.
     this.#observer?.takeRecords();
   }
@@ -384,6 +410,8 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     if (!handle.hasAttribute('aria-haspopup')) {
       // How the author keeps a button that does nothing yet off the page.
       handle.hidden = false;
+      // A finger on it drags, and scrolls the page from anywhere else. A long press selects nothing.
+      for (const [property, value] of handleStyle) handle.style.setProperty(property, value);
       handle.setAttribute('aria-haspopup', 'menu');
       handle.setAttribute('aria-keyshortcuts', `${shortcutAria(UP)} ${shortcutAria(DOWN)}`);
       setOpenerState(handle, false);
@@ -471,25 +499,44 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
 
   #move(id: string, direction: MoveDirection, isHeld = false): void {
     this.#catchUp();
-    const before = this.#order;
-    const { projected } = before;
+    const { projected } = this.#order;
     const from = projected.indexOf(id);
     if (from < 0) return;
-    const moved = moveItem(before, id, positionAfter(from, direction, projected.length));
-    if (moved === undefined) {
-      if (!isHeld) this.#announce(id, 'position');
-      return;
-    }
+    const to = positionAfter(from, direction, projected.length);
+    if (to !== from) this.#moveTo(id, to, { follows: true, isHeld });
+    else if (!isHeld) this.#announce(id, 'position');
+  }
+
+  /** The user dropped `id` before or after `beside`, where it also goes among moves not shown yet. */
+  #drop(id: string, beside: string, isAfter: boolean): boolean {
+    const { held, projected } = this.#order;
+    const at = projected.filter((other) => other !== id).indexOf(beside);
+    if (at < 0) return false;
+    const to = isAfter ? at + 1 : at;
+    // An earlier move that is not shown yet takes it there.
+    if (projected[to] === id) return held.has(id);
+    return this.#moveTo(id, to, { follows: false, isHeld: false });
+  }
+
+  /** Report the move of `id` to the position `to`. `false` when it was refused at once. `follows`: scroll to
+   * the item when it is there. */
+  #moveTo(
+    id: string,
+    to: number,
+    { follows, isHeld }: { readonly follows: boolean; readonly isHeld: boolean }
+  ): boolean {
+    const before = this.#order;
+    const { move, state } = moveItem(before, id, to)!;
     // First, so that a handler that shows the move at once finds it.
-    this.#order = moved.state;
-    this.#followed = id;
-    if (!this.emit('item-move', moved.move) || !this.#commit(moved.move)) {
+    this.#order = state;
+    this.#followed = follows ? id : null;
+    const isTaken = this.emit('item-move', move) && this.#commit(move);
+    if (!isTaken) {
       this.#order = before;
       this.#followed = null;
-      this.#announce(id, 'notMoved');
-      return;
     }
-    this.#announce(id, 'moved', isHeld);
+    this.#announce(id, isTaken ? 'moved' : 'notMoved', isHeld && isTaken);
+    return isTaken;
   }
 
   /** Hand `move` to the application. `false` when `commit` threw. */
@@ -525,6 +572,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#last.delete(id);
     // Other moves that are held were counted from this one.
     this.#order = showing(this.#order.shown);
+    this.#pointer.putBack();
     if (this.#followed === id) this.#followed = null;
     if (this.isConnected) this.#announce(id, 'notMoved');
   }
@@ -540,8 +588,15 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     else announce(text);
   }
 
+  /** The first pointer, with its main button. On a Mac, a click with Control is one of the second button. */
+  readonly #grabbed = (event: PointerEvent): void => {
+    if (event.defaultPrevented || event.button !== 0 || !event.isPrimary || event.ctrlKey) return;
+    const id = this.#itemOf(event.target);
+    if (id !== undefined) this.#pointer.press(event, id);
+  };
+
   readonly #pressed = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || this.#pointer.isDragging) return;
     const id = this.#itemOf(event.target);
     if (id === undefined) return;
     const { key } = event;

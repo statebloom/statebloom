@@ -624,6 +624,9 @@
   :where(.sb\:cursor-grab) {
     cursor: grab;
   }
+  :where(.sb\:cursor-grabbing) {
+    cursor: grabbing;
+  }
   :where(.sb\:cursor-not-allowed) {
     cursor: not-allowed;
   }
@@ -1322,10 +1325,22 @@
       var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
       var(--tw-ring-shadow), var(--tw-shadow);
   }
+  :where(.sb\:outline-1) {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+  :where(.sb\:outline-border) {
+    outline-color: var(--sb-border);
+  }
   :where(.sb\:transition-colors) {
     transition-property:
       color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
       --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  :where(.sb\:transition-shadow) {
+    transition-property: box-shadow;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
@@ -1348,6 +1363,10 @@
   :where(.sb\:outline-none) {
     --tw-outline-style: none;
     outline-style: none;
+  }
+  :where(.sb\:outline-solid) {
+    --tw-outline-style: solid;
+    outline-style: solid;
   }
   :where(.sb\:select-none) {
     -webkit-user-select: none;
@@ -4252,6 +4271,11 @@
   inherits: false;
   initial-value: 0 0 #0000;
 }
+@property --tw-outline-style {
+  syntax: '*';
+  inherits: false;
+  initial-value: solid;
+}
 @property --tw-duration {
   syntax: '*';
   inherits: false;
@@ -4259,11 +4283,6 @@
 @property --tw-ease {
   syntax: '*';
   inherits: false;
-}
-@property --tw-outline-style {
-  syntax: '*';
-  inherits: false;
-  initial-value: solid;
 }
 @property --tw-content {
   syntax: '*';
@@ -4334,9 +4353,9 @@
       --tw-ring-offset-width: 0px;
       --tw-ring-offset-color: #fff;
       --tw-ring-offset-shadow: 0 0 #0000;
+      --tw-outline-style: solid;
       --tw-duration: initial;
       --tw-ease: initial;
-      --tw-outline-style: solid;
       --tw-content: '';
       --tw-scale-x: 1;
       --tw-scale-y: 1;
