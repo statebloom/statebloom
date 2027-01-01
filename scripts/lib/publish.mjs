@@ -684,30 +684,6 @@ export function releaseCutoff(workspaceYaml, now) {
 }
 
 /**
- * The publish-date cutoff of a check:pack install: `now` minus the workspace cooldown, as an ISO
- * timestamp. Throws when the workspace exempts packages from the cooldown, because the install
- * has no per-package cutoff and an exemption it silently dropped would be a different policy from
- * the one the workspace states.
- *
- * @param {string} workspaceYaml the text of `pnpm-workspace.yaml`
- * @param {Date} now the clock
- * @returns {string}
- */
-export function packCheckCutoff(workspaceYaml, now) {
-  const cutoff = releaseCutoff(workspaceYaml, now);
-  const excluded = releaseCooldownExclusions(workspaceYaml);
-  if (excluded.length > 0) {
-    throw new Error(
-      `${WORKSPACE_FILE} lists \`minimumReleaseAgeExclude\` entries (${excluded.join(', ')}); the ` +
-        'check:pack install cannot honour them, since `npm install --before` has one cutoff for ' +
-        'every package. Remove the entries for the pack check, or teach packCheckInstallArgs ' +
-        '(scripts/lib/publish.mjs) to carry them.'
-    );
-  }
-  return cutoff;
-}
-
-/**
  * The `npm install` arguments both pack checks use in their scratch projects. `--ignore-scripts`
  * keeps a dependency's install script from running on the maintainer's machine at release time,
  * when publish credentials may be present; nothing in the install closure needs one (esbuild
@@ -715,6 +691,8 @@ export function packCheckCutoff(workspaceYaml, now) {
  * registry version npm considers, the tarballs' own dependencies and peers and everything below
  * them included: a version published after the cutoff is never installed, and a range with no
  * version old enough fails the install (`ENOVERSIONS`, or `ETARGET` naming the package).
+ * `minimumReleaseAgeExclude` is not applied: `--before` is one cutoff for every package, so an
+ * exempted package is held to the cooldown here too, which is stricter than the workspace.
  *
  * @param {string} workspaceYaml the text of `pnpm-workspace.yaml`
  * @param {Date} now the clock
@@ -726,7 +704,7 @@ export function packCheckInstallArgs(workspaceYaml, now) {
     '--ignore-scripts',
     '--no-audit',
     '--no-fund',
-    `--before=${packCheckCutoff(workspaceYaml, now)}`,
+    `--before=${releaseCutoff(workspaceYaml, now)}`,
   ];
 }
 
@@ -740,12 +718,13 @@ export function packCheckInstallArgs(workspaceYaml, now) {
 export function packCheckInstallHint(workspaceYaml, now) {
   return (
     'The scratch install refuses every registry version published after ' +
-    `${packCheckCutoff(workspaceYaml, now)} (the workspace's \`minimumReleaseAge\`, ` +
+    `${releaseCutoff(workspaceYaml, now)} (the workspace's \`minimumReleaseAge\`, ` +
     `${releaseCooldownMinutes(workspaceYaml)} minutes, in ${WORKSPACE_FILE}). If npm reports that ` +
     'no version matches or is available, a dependency range the packages declare has no release ' +
     'older than that: wait until the newest matching release is old enough and run the check ' +
     'again, or narrow the range in the package.json that declares it to a release that is. Do ' +
-    'not lower `minimumReleaseAge` to get past it.'
+    'not lower `minimumReleaseAge` to get past it. `minimumReleaseAgeExclude` does not apply ' +
+    'to this install.'
   );
 }
 
@@ -796,16 +775,24 @@ export function lockedRegistryPackages(lock) {
   }));
 }
 
-/** Whether `name` matches an exclusion entry: the exact name, or a pattern where `*` is any run. */
-function excludedByName(name, entry) {
-  if (/.@/.test(entry)) {
-    throw new Error(
-      `${WORKSPACE_FILE} \`minimumReleaseAgeExclude\` entry ${JSON.stringify(entry)} names a ` +
-        'version; the lockfile check matches package names and `*` patterns only. Teach ' +
-        'tooFreshLockedVersions (scripts/lib/publish.mjs) to carry versions.'
-    );
+/**
+ * Whether an exclusion entry exempts `name` at `version`. An entry is a name, or a pattern where `*`
+ * is any run, and exempts every version; or `name@1.0.0`, or `name@1.0.0 || 1.0.1`, as pnpm reads
+ * them, and exempts those versions only.
+ */
+function isExempt(name, version, entry) {
+  // A scoped name starts with `@`, so the one before the versions is any later one.
+  const at = entry.indexOf('@', 1);
+  if (
+    at !== -1 &&
+    !entry
+      .slice(at + 1)
+      .split('||')
+      .some((listed) => listed.trim() === version)
+  ) {
+    return false;
   }
-  const pattern = entry
+  const pattern = (at === -1 ? entry : entry.slice(0, at))
     .split('*')
     .map((part) => part.replaceAll(/[$()+.?[\\\]^{|}]/g, String.raw`\$&`))
     .join('.*');
@@ -814,7 +801,7 @@ function excludedByName(name, entry) {
 
 /**
  * The locked versions that are too fresh to install: published after the workspace's cutoff, or
- * with no publish time in the registry's metadata. Packages the workspace excludes are exempt.
+ * with no publish time in the registry's metadata. What the workspace excludes is exempt.
  * `publishTimes` maps each package's `packument` URL to the registry's `time` object
  * (version to ISO timestamp).
  *
@@ -831,9 +818,9 @@ export function tooFreshLockedVersions({ packages, publishTimes, workspaceYaml, 
   const excluded = releaseCooldownExclusions(workspaceYaml);
   const fresh = [];
   for (const { name, packument, versions } of packages) {
-    if (excluded.some((entry) => excludedByName(name, entry))) continue;
     const times = publishTimes.get(packument) ?? {};
     for (const version of versions) {
+      if (excluded.some((entry) => isExempt(name, version, entry))) continue;
       const published = times[version];
       if (published === undefined || new Date(published).toISOString() > cutoff) {
         fresh.push({ name, version, published });

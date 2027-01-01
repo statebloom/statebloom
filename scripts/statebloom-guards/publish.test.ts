@@ -16,7 +16,6 @@ import {
   generatedDocsFor,
   githubOwnerRepo,
   missingTarballFiles,
-  packCheckCutoff,
   packCheckInstallArgs,
   packCheckInstallHint,
   packedReleases,
@@ -29,6 +28,7 @@ import {
   releaseArguments,
   releaseCheck,
   releaseCooldownMinutes,
+  releaseCutoff,
   releaseFindings,
   REPOSITORY_URL,
   repositoryFinding,
@@ -553,19 +553,19 @@ describe('check:pack installs', () => {
     const workspace = readFileSync(resolve(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf8');
     expect(releaseCooldownMinutes(workspace)).toBeGreaterThan(0);
     expect(readPackCheckInstall(REPO_ROOT, NOW).args).toContain(
-      `--before=${packCheckCutoff(workspace, NOW)}`
+      `--before=${releaseCutoff(workspace, NOW)}`
     );
   });
 
   it('refuse versions published after exactly the configured number of minutes before now', () => {
-    expect(packCheckCutoff(WORKSPACE_YAML, NOW)).toBe('2026-03-03T12:00:00.000Z');
+    expect(releaseCutoff(WORKSPACE_YAML, NOW)).toBe('2026-03-03T12:00:00.000Z');
     expect(packCheckInstallArgs(WORKSPACE_YAML, NOW)).toContain(
       '--before=2026-03-03T12:00:00.000Z'
     );
     const ninety = WORKSPACE_YAML.replace('10080', '90');
-    expect(packCheckCutoff(ninety, NOW)).toBe('2026-03-10T10:30:00.000Z');
+    expect(releaseCutoff(ninety, NOW)).toBe('2026-03-10T10:30:00.000Z');
     // The clock is the only other input: a later now moves the cutoff by the same amount.
-    expect(packCheckCutoff(ninety, new Date(NOW.getTime() + 60_000))).toBe(
+    expect(releaseCutoff(ninety, new Date(NOW.getTime() + 60_000))).toBe(
       '2026-03-10T10:31:00.000Z'
     );
   });
@@ -598,30 +598,13 @@ describe('check:pack installs', () => {
     expect(() => packCheckInstallArgs(WORKSPACE_YAML, new Date('nope'))).toThrow(/clock/);
   });
 
-  it('fail loudly when the workspace exempts a package from the cooldown', () => {
-    const withExclusion = (list: string) =>
-      WORKSPACE_YAML.replace('minimumReleaseAgeExclude: []', list);
-    for (const list of [
-      'minimumReleaseAgeExclude: [vite]',
-      'minimumReleaseAgeExclude:\n  - vite',
-      "minimumReleaseAgeExclude:\n  - '@scope/pkg'",
-    ]) {
-      expect(() => packCheckInstallArgs(withExclusion(list), NOW), list).toThrow(
-        /minimumReleaseAgeExclude.*cannot honour/s
-      );
-    }
-    // An empty list, or none, is the steady state.
-    expect(() => packCheckInstallArgs(withExclusion(''), NOW)).not.toThrow();
-    expect(() =>
-      packCheckInstallArgs(WORKSPACE_YAML.replace('minimumReleaseAgeExclude: []\n', ''), NOW)
-    ).not.toThrow();
-    // A key after the list is not part of it.
-    expect(() =>
-      packCheckInstallArgs(
-        withExclusion('minimumReleaseAgeExclude:\nminimumReleaseAgeIgnoreMissingTime: false'),
-        NOW
-      )
-    ).not.toThrow();
+  it('hold a package the workspace exempts to the cooldown too', () => {
+    const yaml = WORKSPACE_YAML.replace(
+      'minimumReleaseAgeExclude: []',
+      'minimumReleaseAgeExclude:\n  - vite@8.3.9'
+    );
+    expect(packCheckInstallArgs(yaml, NOW)).toEqual(packCheckInstallArgs(WORKSPACE_YAML, NOW));
+    expect(packCheckInstallHint(yaml, NOW)).toMatch(/minimumReleaseAgeExclude.*does not apply/);
   });
 
   it('tell a maintainer what to do when no version is old enough', () => {
