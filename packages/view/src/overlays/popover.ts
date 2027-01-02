@@ -66,8 +66,9 @@ const PLACEMENTS = ['bottom', 'bottom-end', 'bottom-start'] as const;
  * (`tabindex="0"`, unless it has a `tabindex` of its own), so the keyboard can scroll it.
  *
  * {@link show} and {@link close} do the same from code. Focus returns to this element's
- * `[data-popover-trigger]`, never to whatever control called them. After Escape in the content the
- * trigger says collapsed at once; the focus returns and the content closes two frames later.
+ * `[data-popover-trigger]`, never to whatever control called them. After Escape or {@link close} with
+ * the focus in the content the trigger says collapsed at once; the focus returns and the content
+ * closes two frames later.
  *
  * Consumers render the children declaratively; this element wires the behavior on connect. With the
  * browser's own `popover` and `popovertarget` the popover opens before the element is defined too, and
@@ -87,7 +88,7 @@ export class PopoverElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;
-  /** Escape was pressed in the content, which stays until the focus is on the trigger. */
+  /** Escape or `close()` came from the content, which stays until the focus is on the trigger. */
   private closing = false;
   private disposeOutside: Dispose | null = null;
   private disposeLayer: Dispose | null = null;
@@ -208,12 +209,14 @@ export class PopoverElement extends HTMLElementBase {
 
   /**
    * Dismiss the popover as an outside press does; a no-op when it is closed. Focus inside the content
-   * moves to this element's trigger, whichever control called `close()`.
+   * moves to this element's trigger, whichever control called `close()`: the trigger says collapsed at
+   * once, and the focus returns and the content closes two frames later.
    */
   public close(): void {
-    const focused = this.content?.contains(document.activeElement);
-    this.setOpen(false);
-    if (focused) this.trigger?.focus();
+    const { content, trigger } = this;
+    const { activeElement } = this.getRootNode() as Document | ShadowRoot;
+    if (trigger && content?.contains(activeElement)) this.closeToTrigger(trigger);
+    else this.setOpen(false);
   }
 
   private nameDialog(content: HTMLElement, trigger: HTMLElement): void {
@@ -259,7 +262,7 @@ export class PopoverElement extends HTMLElementBase {
   // union in the DOM types), hence the string comparison rather than a switch.
   private readonly onContentToggle = (event: ToggleEvent): void => {
     this.applyOpenState(event.newState === 'open');
-    // Escape took it away (`onEscape`).
+    // `closeToTrigger` took it away.
     if (!this.closing) this.trigger?.setAttribute('popovertarget', this.content!.id);
   };
 
@@ -276,7 +279,7 @@ export class PopoverElement extends HTMLElementBase {
     if (!content || !trigger) return;
     if (next === this.open) {
       if (next && this.closing) {
-        // `show()` in the frames in which Escape is closing it: it stays open.
+        // `show()` in the frames in which it is closing: it stays open.
         this.closing = false;
         trigger.setAttribute('aria-expanded', 'true');
         if (supportsInvokerCommands()) trigger.setAttribute('popovertarget', content.id);
@@ -352,24 +355,29 @@ export class PopoverElement extends HTMLElementBase {
   // is on the trigger, inside the content, or on nothing (a click on the content's text, or a browser
   // that does not focus a clicked button), so a modal dialog on top, or an unrelated field (clearing a
   // search box), keeps its Escape. Focus returns to the trigger.
-  //
-  // A browser tells a screen reader of the focus at once and of a new state with the next frame, so with
-  // both together the reader says "expanded" for the trigger. And it takes the state of a button with
-  // `popovertarget` from the popover, whatever `aria-expanded` is. So the trigger first gives up the
-  // attribute and says collapsed, two frames later it takes the focus, and then the content goes.
   private readonly onEscape = (): boolean => {
     const { content, trigger } = this;
     if (!content || !trigger) return false;
     // An app's `beforetoggle` handler can cancel the open: that Escape is not ours to claim.
     if (!this.open && !content.matches(':popover-open')) return false;
     if (!hasFocusIn(this, trigger, content)) return false;
-    if (this.closing) return true;
+    this.closeToTrigger(trigger);
+    return true;
+  };
+
+  // Closes and returns the focus to the trigger. A browser tells a screen reader of the focus at once
+  // and of a new state with the next frame, so with both together the reader says "expanded" for the
+  // trigger. And it takes the state of a button with `popovertarget` from the popover, whatever
+  // `aria-expanded` is. So the trigger first gives up the attribute and says collapsed, two frames
+  // later it takes the focus, and then the content goes.
+  private closeToTrigger(trigger: HTMLElement): void {
+    if (this.closing) return;
     const { activeElement } = this.getRootNode() as Document | ShadowRoot;
     // Before `toggle` arrived the trigger does not say expanded yet.
     if (!this.open || trigger.contains(activeElement)) {
       this.setOpen(false);
       trigger.focus();
-      return true;
+      return;
     }
     this.closing = true;
     trigger.removeAttribute('popovertarget');
@@ -382,8 +390,7 @@ export class PopoverElement extends HTMLElementBase {
         this.setOpen(false);
       })
     );
-    return true;
-  };
+  }
 }
 
 /** StateBloom's default tag for the popover (the `sb-*` prefix, ADR-0006 §2). A host registers under
