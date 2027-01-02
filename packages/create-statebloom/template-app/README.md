@@ -141,7 +141,17 @@ the report is in the summary of the run. Leave `--fail-on-removed` out if a remo
 ## When you deploy
 
 `/summary` is a page of the app and no file, so the host has to answer an address it does not know with
-`index.html`. Hosts call this a single-page application fallback or a rewrite.
+`index.html` and status 200. Hosts call this a single-page application fallback or a rewrite.
+
+- **Cloudflare Pages** does it without a rule, as long as `dist/` has no top-level `404.html`.
+- **Netlify** needs a rule, which this project does not ship. Add the file `public/_redirects` with the
+  line `/*  /index.html  200`.
+
+`npm run dev` and `npm run preview` answer these addresses by themselves, so they do not show a missing
+rule.
+
+Every address gets the same `index.html`, and script draws the page. A visitor without JavaScript sees
+the links of the header and the message that asks for it, at every address.
 
 ## Where to next
 
