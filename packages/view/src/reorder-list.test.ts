@@ -255,6 +255,17 @@ describe('the menu', () => {
     expect(document.activeElement).toBe(handleOf(list, 'a'));
   });
 
+  it('has the name of each handle it is opened from', async () => {
+    const { list } = mount();
+    for (const id of ['a', 'c', 'b', 'a']) {
+      await userEvent.click(handleOf(list, id));
+      expect(page.getByRole('menu').element()).toHaveAccessibleName(`Reorder ${NAMES[id]}`);
+      await userEvent.keyboard('{Escape}');
+    }
+    const ids = [...list.querySelectorAll('button')].map((button) => button.id);
+    expect(new Set(ids).size).toBe(3);
+  });
+
   it('follows its item when the others change, and closes when the item goes', async () => {
     const { list } = mount();
     await userEvent.click(handleOf(list, 'b'));

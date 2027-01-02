@@ -92,6 +92,9 @@ export interface ReorderMenuHost {
   readonly text: () => ReorderListMessages;
 }
 
+/** How many handles got an id here. */
+let handles = 0;
+
 export class ReorderMenu {
   readonly #anchor: AnchorController;
   #disposeOutside: Dispose | undefined;
@@ -170,6 +173,8 @@ export class ReorderMenu {
     this.#host.changed();
     const menu = this.#build();
     handle.setAttribute('aria-controls', menu.id);
+    // `nameFromTrigger` has one id for the trigger of a menu, and this menu has many.
+    handle.id ||= `${menu.id}-${(handles += 1)}`;
     nameFromTrigger(menu, handle);
     setOpenerState(handle, true);
     setPopoverVisible(menu, true);
