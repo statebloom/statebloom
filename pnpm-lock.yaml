@@ -722,6 +722,9 @@ importers:
       '@statebloom/view':
         specifier: workspace:^0.1.0
         version: link:../view
+      magic-string:
+        specifier: ^1.5.2
+        version: 1.5.2
     devDependencies:
       '@types/node':
         specifier: ^26.6.5
