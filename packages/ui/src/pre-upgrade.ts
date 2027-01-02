@@ -410,7 +410,31 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   ],
   'number-input': field(row(5), controlOf),
   // One row of small buttons: where it is narrow it shows the previous and next page only.
-  pagination: [{ style: block(controlHeight('sm', 8)) }],
+  // Links the author wrote are a row of the same height, which wraps.
+  pagination: [
+    { style: block(controlHeight('sm', 8)) },
+    {
+      part: ':is(ul, ol)',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'gap: var(--sb-unit)',
+        'margin: 0',
+        'padding: 0',
+        'list-style: none',
+        ...SMALL_TEXT,
+      ],
+    },
+    {
+      part: 'a',
+      style: [
+        'display: flex',
+        'align-items: center',
+        `min-height: ${controlHeight('sm', 8)}`,
+        'padding-inline: calc(var(--sb-unit) * 3)',
+      ],
+    },
+  ],
   progress: [
     { at: ':not([root-class])', style: ['display: block', ...height(2)] },
     { at: "[size='sm']:not([root-class])", style: height(1) },

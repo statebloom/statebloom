@@ -871,6 +871,12 @@ hide one with `display: none`. `visibility: hidden` is not used because `display
 the hidden group from the accessibility tree, so what is announced always matches what can be
 operated.
 
+**Links the author wrote.** The element styles them from classes on its tag, as `side-nav.ts` does, because a
+host owns the `class` of its links and may write it at any render. The look is that of the buttons. The compact
+label has no place here: it would have to hide the author's links. The list wraps, which also meets SC 1.4.10.
+`aria-current` is the host's statement of the page, and the element only repeats it as `data-current`
+(ADR-0008 §9).
+
 ## popover.ts
 
 `popover.ts` in `@statebloom/view` renders nothing and emits no classes: the trigger button

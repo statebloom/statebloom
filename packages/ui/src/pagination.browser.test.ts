@@ -4,8 +4,9 @@
 // the template removes or re-creates, and never drops it when a button becomes natively `disabled`,
 // so only a real engine shows where focus lands after a page change. The template source is bundled
 // by Vite and served from a loopback origin with a small fixture page; each fixture re-renders on
-// `onPageChange` the way an application would.
-import { mkdtempSync, writeFileSync } from 'node:fs';
+// `onPageChange` the way an application would. The links an author writes in `<sb-pagination>` are
+// followed on a page of their own, with scripts and without.
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,9 +63,26 @@ const fixture = `<!doctype html><meta charset="utf-8"><title>pagination fixture<
 <div id="few"></div><div id="middle"></div>
 <script type="module" src="/bundle.js"></script>`;
 
-async function bundle(): Promise<string> {
+const writtenEntry = `
+import { definePagination } from ${JSON.stringify(paginationPath)};
+definePagination();
+`;
+
+const written = `<!doctype html><meta charset="utf-8"><title>written links</title>
+<link rel="stylesheet" href="/styles.css">
+<body>
+<sb-pagination><nav aria-label="Results pages"><ul>
+<li><a rel="prev">Previous</a></li>
+<li><a href="?page=1" aria-current="page">1</a></li>
+<li><a href="?page=2">2</a></li>
+<li><a href="?page=3">3</a></li>
+<li><a rel="next" href="?page=2">Next</a></li>
+</ul></nav></sb-pagination>
+<script type="module" src="/written.js"></script>`;
+
+async function bundle(source: string): Promise<string> {
   const entryFile = join(mkdtempSync(join(tmpdir(), 'sb-pagination-')), 'entry.ts');
-  writeFileSync(entryFile, entry);
+  writeFileSync(entryFile, source);
   const result = await build({
     configFile: false,
     envFile: false,
@@ -89,8 +107,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
 let server: PolicyPage;
 
 beforeAll(async () => {
-  const code = await bundle();
-  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/fixture.css': css });
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': await bundle(entry),
+    '/fixture.css': css,
+    '/styles.css': readFileSync(resolve(here, '../styles.css')),
+    '/written.html': written,
+    '/written.js': await bundle(writtenEntry),
+  });
 }, scaled(60_000));
 
 afterAll(() => server?.close());
@@ -160,5 +184,31 @@ describe.each(engines)('pagination focus in %s', (_name, type) => {
     expect(await focused()).toEqual({ current: 'page', disabled: null, name: 'Page 7' });
     await page.keyboard.press('Enter');
     expect((await focused()).name).toBe('Page 7');
+  });
+
+  it.each([
+    ['without JavaScript', false],
+    ['with the element defined', true],
+  ])('follows the links the author wrote %s, each page once', async (_state, javaScriptEnabled) => {
+    const visit = await browser!.newContext({ javaScriptEnabled });
+    const tab = await visit.newPage();
+    await tab.goto(`${server.url}written.html`);
+    if (javaScriptEnabled) await tab.locator('sb-pagination a[data-current]').waitFor();
+    const pagination = tab.locator('sb-pagination');
+    expect(await pagination.locator('a, button').allTextContents()).toEqual([
+      'Previous',
+      '1',
+      '2',
+      '3',
+      'Next',
+    ]);
+    const opened = visit.waitForEvent('page');
+    await tab.getByRole('link', { name: '3' }).click({ modifiers: ['ControlOrMeta'] });
+    const other = await opened;
+    await other.waitForURL('**/written.html?page=3');
+    expect(new URL(tab.url()).search).toBe('');
+    await tab.getByRole('link', { name: '2' }).click();
+    await tab.waitForURL('**/written.html?page=2');
+    await visit.close();
   });
 });

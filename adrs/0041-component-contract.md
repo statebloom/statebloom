@@ -294,7 +294,7 @@ twice.
 | `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
 | `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, #1194                                  |
 | `sb-breadcrumb`                                                        | A list of links                                            | Form, #1195                                  |
-| `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
+| `sb-pagination`                                                        | Links                                                      | Form, #1196                                  |
 | `sb-avatar`                                                            | `<img alt>`                                                | Form, #1197                                  |
 | `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
 | `sb-number-input`, `sb-otp-input`, `sb-date-picker`, range `sb-slider` | None holds the same value (below)                          | Fallback, #1182                              |
@@ -331,8 +331,13 @@ author's, so `items` has no effect and `item-activate` does not fire.
 fails to load stays in the tag, hidden: the element draws the initials or the icon after it and takes the
 image's `alt` as its own name.
 
-The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
-second form breaks nobody.
+**Pagination** takes a list of links, in the author's `<nav>`. The browser or the router follows them, so the
+element renders nothing, its options have no effect and `page-change` does not fire. It styles the links from
+the tag and writes only `data-current`, on the one that has `aria-current="page"`, and it follows a host that
+moves that attribute. `rel="prev"` and `rel="next"` tell Previous and Next from the pages, and a link without
+`href` shows as unavailable. A narrow list wraps, since the element hides none of the author's links.
+
+The seven controls above have the form already.
 
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
@@ -491,7 +496,7 @@ it would serve dialogs only.
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 | `[data-item-heading]` and other lines            | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                           | `input`, `change`                               |                                                  | `numberInput()`     |
 | `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                           | `input`, `change`                               |                                                  | `otpInput()`        |
-| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
+| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   | `<a>` in a list                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                           |                                                 |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                      |                                                 |                                                  | `rejectNotice()`    |
 | `sb-side-nav`         |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `sideNav()`         |

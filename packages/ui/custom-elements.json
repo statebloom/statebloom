@@ -5372,7 +5372,14 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-control-sm"
+            },
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],

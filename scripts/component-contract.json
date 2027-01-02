@@ -280,6 +280,7 @@
       "events": ["input", "change"]
     },
     "sb-pagination": {
+      "authored": true,
       "attributes": ["page", "page-count", "sibling-count", "label", "silent"],
       "properties": ["pageLabel", "compactPageLabel"],
       "events": ["page-change"]

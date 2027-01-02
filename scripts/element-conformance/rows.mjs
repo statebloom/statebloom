@@ -157,6 +157,13 @@ export const ROWS = [
       ['button', 'Page 2'],
     ],
   }),
+  authored('sb-pagination', {
+    roles: [
+      ['navigation', 'Archive pages'],
+      ['link', '2'],
+      ['link', 'Next'],
+    ],
+  }),
   row('sb-popover', {
     roles: [
       ['button', 'Share'],

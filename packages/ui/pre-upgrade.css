@@ -650,6 +650,26 @@
       min-height: max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px));
     }
 
+    :where(sb-pagination:not(:defined) :is(ul, ol):not([hidden])) {
+      box-sizing: border-box;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sb-unit);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    :where(sb-pagination:not(:defined) a:not([hidden])) {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      min-height: max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px));
+      padding-inline: calc(var(--sb-unit) * 3);
+    }
+
     :where(sb-progress:not([root-class]):not(:defined):not([hidden])) {
       display: block;
       height: calc(var(--sb-unit) * 2);

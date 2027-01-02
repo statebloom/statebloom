@@ -3262,6 +3262,27 @@
     font-size: var(--text-sm);
     line-height: var(--tw-leading, var(--text-sm--line-height));
   }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:m-0) :is(ul, ol) {
+    margin: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:flex) :is(ul, ol) {
+    display: flex;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:list-none) :is(ul, ol) {
+    list-style-type: none;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:flex-wrap) :is(ul, ol) {
+    flex-wrap: wrap;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:items-center) :is(ul, ol) {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:gap-1) :is(ul, ol) {
+    gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:p-0) :is(ul, ol) {
+    padding: 0px;
+  }
   :where(.sb\:\[\&_\[aria-current\=page\]\]\:font-medium) [aria-current='page'] {
     --tw-font-weight: var(--font-weight-medium);
     font-weight: var(--font-weight-medium);
@@ -3281,6 +3302,10 @@
   :where(.sb\:\[\&_a\]\:min-h-\[24px\]) a {
     min-height: 24px;
   }
+  :where(.sb\:\[\&_a\]\:min-h-\[max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\])
+    a {
+    min-height: max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px));
+  }
   :where(.sb\:\[\&_a\]\:items-center) a {
     align-items: center;
   }
@@ -3289,6 +3314,23 @@
   }
   :where(.sb\:\[\&_a\]\:rounded-control) a {
     border-radius: var(--sb-radius-md);
+  }
+  :where(.sb\:\[\&_a\]\:border) a {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  :where(.sb\:\[\&_a\]\:border-border-strong) a {
+    border-color: var(--sb-border-strong);
+  }
+  :where(.sb\:\[\&_a\]\:px-3) a {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+  :where(.sb\:\[\&_a\]\:py-0\.5) a {
+    padding-block: calc(var(--spacing) * 0.5);
+  }
+  :where(.sb\:\[\&_a\]\:font-medium) a {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
   }
   :where(.sb\:\[\&_a\]\:text-app-fg) a {
     color: var(--sb-app-fg);
@@ -3342,6 +3384,15 @@
   :where(.sb\:\[\&_a\:hover\]\:text-app-fg) a:hover {
     color: var(--sb-app-fg);
   }
+  :where(.sb\:\[\&_a\:is\(\[rel\~\=prev\]\,\[rel\~\=next\]\)\]\:border-0)
+    a:is([rel~='prev'], [rel~='next']) {
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+  }
+  :where(.sb\:\[\&_a\:not\(\[href\]\,\[data-current\]\)\]\:opacity-50)
+    a:not([href], [data-current]) {
+    opacity: 50%;
+  }
   :where(.sb\:\[\&_a\[data-current\]\]\:border-s-4) a[data-current] {
     border-inline-start-style: var(--tw-border-style);
     border-inline-start-width: 4px;
@@ -3349,8 +3400,14 @@
   :where(.sb\:\[\&_a\[data-current\]\]\:border-current) a[data-current] {
     border-color: currentcolor;
   }
+  :where(.sb\:\[\&_a\[data-current\]\]\:border-transparent) a[data-current] {
+    border-color: transparent;
+  }
   :where(.sb\:\[\&_a\[data-current\]\]\:bg-accent-soft) a[data-current] {
     background-color: var(--sb-accent-soft);
+  }
+  :where(.sb\:\[\&_a\[data-current\]\]\:bg-accent-strong) a[data-current] {
+    background-color: var(--sb-accent-strong);
   }
   :where(.sb\:\[\&_a\[data-current\]\]\:ps-2) a[data-current] {
     padding-inline-start: calc(var(--spacing) * 2);
@@ -3359,8 +3416,32 @@
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
   }
+  :where(.sb\:\[\&_a\[data-current\]\]\:text-accent-contrast) a[data-current] {
+    color: var(--sb-accent-contrast);
+  }
   :where(.sb\:\[\&_a\[data-current\]\]\:text-accent-soft-text) a[data-current] {
     color: var(--sb-accent-soft-text);
+  }
+  @media (forced-colors: active) {
+    :where(.sb\:forced-colors\:\[\&_a\[data-current\]\]\:border-2) a[data-current] {
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    :where(.sb\:forced-colors\:\[\&_a\[data-current\]\]\:border-\[Highlight\]) a[data-current] {
+      border-color: Highlight;
+    }
+  }
+  :where(.sb\:\[\&_a\[data-current\]\[href\]\:is\(\:hover\,\:active\)\]\:bg-accent-strong-hover)
+    a[data-current][href]:is(:hover, :active) {
+    background-color: var(--sb-accent-strong-hover);
+  }
+  :where(.sb\:\[\&_a\[href\]\:active\]\:translate-y-px) a[href]:active {
+    --tw-translate-y: 1px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:\[\&_a\[href\]\:not\(\[data-current\]\)\:is\(\:hover\,\:active\)\]\:bg-surface-muted)
+    a[href]:not([data-current]):is(:hover, :active) {
+    background-color: var(--sb-surface-muted);
   }
   :where(.sb\:\[\&_details\>ul\]\:mt-1) details > ul {
     margin-top: var(--spacing);

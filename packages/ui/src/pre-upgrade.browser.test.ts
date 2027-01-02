@@ -184,6 +184,10 @@ const AUTHORED: Record<string, string> = {
   'written avatar': `<sb-avatar initials="AL"><img alt="Ada Lovelace"
     src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></sb-avatar>`,
   pagination: '<sb-pagination page="3" page-count="20" label="Results"></sb-pagination>',
+  'written pagination': `<sb-pagination><nav aria-label="Written results"><ul>
+    <li><a rel="prev" href="?page=1">Previous</a></li><li><a href="?page=1">1</a></li>
+    <li><a href="?page=2" aria-current="page">2</a></li><li><a href="?page=3">3</a></li>
+    <li><a rel="next" href="?page=3">Next</a></li></ul></nav></sb-pagination>`,
   skeleton: '<sb-skeleton root-class="w-1/2"></sb-skeleton>',
   'sync status': '<sb-sync-status></sb-sync-status><sb-sync-status pending="2"></sb-sync-status>',
   'textarea with rows': '<sb-textarea label="Release notes" rows="8"></sb-textarea>',
