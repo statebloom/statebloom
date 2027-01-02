@@ -10,7 +10,7 @@ export const section: GallerySection = {
   group: 'Selection',
   module: '@statebloom/ui/radio-card',
   summary:
-    'Class strings that turn the headless radio group into a grid of selectable cards; the module adds no behavior.',
+    'Class strings that turn the headless radio group into a grid of selectable cards; the module adds no behavior. Also around the radios the page wrote.',
   keys: [
     {
       keys: 'Arrow Down / Arrow Right',
@@ -29,6 +29,7 @@ export const section: GallerySection = {
   render: () => {
     defineRadioGroup(); // registers <sb-radio-group> and <sb-radio>
     const conflict = signal('ask');
+    const plan = signal('monthly');
     const whole = signal('');
     return html`<div class="sb-stack">
       <div class="sb-stack">
@@ -71,6 +72,29 @@ export const section: GallerySection = {
           <sb-radio class=${radioCardClass()} value="monthly">Monthly</sb-radio>
           <sb-radio class=${radioCardClass()} value="yearly">Yearly</sb-radio>
         </sb-radio-group>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written radios</h3>
+        <sb-radio-group
+          aria-label="Plan"
+          class=${radioGroupCardClass()}
+          @change=${(event: Event) => plan.set((event.currentTarget as RadioGroupElement).value)}
+        >
+          <sb-radio class=${radioCardClass()}
+            ><label
+              ><input type="radio" name="plan" value="monthly" checked /> Monthly</label
+            ></sb-radio
+          >
+          <sb-radio class=${radioCardClass()}
+            ><label><input type="radio" name="plan" value="quarterly" /> Quarterly</label></sb-radio
+          >
+          <sb-radio class=${radioCardClass()}
+            ><label
+              ><input type="radio" name="plan" value="lifetime" disabled /> Lifetime</label
+            ></sb-radio
+          >
+        </sb-radio-group>
+        ${readout('Current value', () => plan())}
       </div>
     </div>`;
   },

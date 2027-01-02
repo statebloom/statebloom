@@ -86,8 +86,9 @@ function judge(expected, observed, reader) {
   const last = observed.actions.at(-1);
   const action = expected.at === undefined ? last : observed.actions[expected.at];
   const heard = spoken(timed(action.heard ?? []));
-  const required = expected.hear || expected.once ? [...heard] : [];
   const unsaid = expected.unsaid?.[reader]?.tokens ?? [];
+  const once = unsaid.includes(expected.once) ? undefined : expected.once;
+  const required = expected.hear || once ? [...heard] : [];
   const missing = (text, tokens, parts = ['all', 'heard']) =>
     tokens.filter(
       (token) => !unsaid.includes(token) && !parts.every((part) => says(text, part, token, reader))
@@ -123,16 +124,15 @@ function judge(expected, observed, reader) {
       }
     }
   }
-  if (expected.once) {
+  if (once) {
     // Begun once and heard once: a second start is a repetition even when it is cut off.
     const said = heard.map((phrase) => texts([phrase]));
-    const count = (part) =>
-      said.filter((text) => text[part].includes(normalise(expected.once))).length;
+    const count = (part) => said.filter((text) => text[part].includes(normalise(once))).length;
     if (count('all') !== 1 || count('heard') !== 1) {
       problems.push({
         cut: count('heard') < count('all'),
         kind: 'speech',
-        text: `expected "${expected.once}" once, heard it ${count('heard')} times in ${quote(heard)}`,
+        text: `expected "${once}" once, heard it ${count('heard')} times in ${quote(heard)}`,
       });
     }
   }

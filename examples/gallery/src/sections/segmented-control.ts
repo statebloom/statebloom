@@ -10,7 +10,7 @@ export const section: GallerySection = {
   group: 'Selection',
   module: '@statebloom/ui/segmented-control',
   summary:
-    'Class strings that style the headless toggle group as one strip of segments; the module adds no behavior.',
+    'Class strings that style the headless toggle group as one strip of segments; the module adds no behavior. Also around the checkboxes or radios the page wrote.',
   keys: [
     {
       keys: 'Arrow Right / Arrow Left',
@@ -26,9 +26,19 @@ export const section: GallerySection = {
       action:
         'Move into the strip on the pressed segment, and out of it; the strip is one tab stop.',
     },
+    {
+      keys: 'Tab and Space (on written checkboxes)',
+      action: 'Move to the next checkbox; check or clear it. Each is a tab stop.',
+    },
+    {
+      keys: 'Arrow keys (on written radios)',
+      action: 'Choose the next or previous radio, wrapping. The strip is one tab stop.',
+    },
   ],
   render: () => {
     defineToggleGroup(); // registers <sb-toggle-group> and <sb-toggle>
+    const channels = signal<readonly string[]>(['email']);
+    const density = signal('comfortable');
     const range = signal('week');
     const layout = signal<readonly string[]>(['bold']);
     return html`<div class="sb-stack">
@@ -70,6 +80,48 @@ export const section: GallerySection = {
           <sb-toggle class=${segmentedItemClass()} value="list">List</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="grid">Grid</sb-toggle>
         </sb-toggle-group>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written checkboxes</h3>
+        <sb-toggle-group
+          aria-label="Channels"
+          class=${segmentedControlClass()}
+          @change=${(event: Event) =>
+            channels.set((event.currentTarget as ToggleGroupElement).values)}
+        >
+          <sb-toggle class=${segmentedItemClass()}
+            ><label
+              ><input type="checkbox" name="channels" value="email" checked /> Email</label
+            ></sb-toggle
+          >
+          <sb-toggle class=${segmentedItemClass()}
+            ><label><input type="checkbox" name="channels" value="chat" /> Chat</label></sb-toggle
+          >
+          <sb-toggle class=${segmentedItemClass()}
+            ><label
+              ><input type="checkbox" name="channels" value="phone" disabled /> Phone</label
+            ></sb-toggle
+          >
+        </sb-toggle-group>
+        ${readout('Chosen', () => channels().join(', ') || '(none)')}
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written radios</h3>
+        <sb-toggle-group
+          aria-label="Density"
+          class=${segmentedControlClass()}
+          @change=${(event: Event) => density.set((event.currentTarget as ToggleGroupElement).value)}
+        >
+          <sb-toggle class=${segmentedItemClass()}
+            ><label
+              ><input type="radio" name="density" value="comfortable" checked /> Comfortable</label
+            ></sb-toggle
+          >
+          <sb-toggle class=${segmentedItemClass()}
+            ><label><input type="radio" name="density" value="compact" /> Compact</label></sb-toggle
+          >
+        </sb-toggle-group>
+        ${readout('Current value', () => density())}
       </div>
     </div>`;
   },

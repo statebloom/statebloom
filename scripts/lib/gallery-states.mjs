@@ -27,8 +27,8 @@ const MIDDLE_DAY =
  *     its children's kept, or `'::before'` for that box of the element. An element with no box (a
  *     progress bar at 0) is passed over;
  *   - `attribute` and `to`: set the attribute to `to`, or remove it for `null`, or, when the element
- *     lacks it, `to: ''` adds it. `inherited` does the same to every ancestor that has it, for a
- *     state that a host or a fieldset gives its controls;
+ *     lacks it, `to: ''` adds it. `of` names the element inside that has it. `inherited` does the
+ *     same to every ancestor that has it, for a state that a host or a fieldset gives its controls;
  *   - `host` and `options`: set options of the closest `host`, for a state only its script draws;
  *   - `host` and `values`: set the `value`/`values` property of the closest `host`, for a state the
  *     element keeps in its internals (`:state()`), where no attribute can take it away;
@@ -62,6 +62,22 @@ export const STATES = [
     state: 'the checked state',
     on: 'sb-radio[aria-checked="true"]',
     change: { host: 'sb-radio-group' },
+  },
+  // The radio or checkbox the author wrote, out of sight in an item that shows its state.
+  {
+    state: 'the checked state',
+    on: 'sb-radio:has(input:checked)',
+    change: { host: 'sb-radio-group' },
+  },
+  {
+    state: 'the pressed state',
+    on: 'sb-toggle:has(input:checked)',
+    change: { host: 'sb-toggle-group', values: true },
+  },
+  {
+    state: 'the disabled state',
+    on: ':is(sb-radio, sb-toggle):has(input:disabled)',
+    change: { attribute: 'disabled', of: 'input', to: null },
   },
   {
     state: 'the selected state',
@@ -190,7 +206,7 @@ export const STATES = [
   },
   {
     state: 'the disabled state',
-    on: ':is(button, input, textarea):disabled:not(sb-otp-input *), :is(sb-radio, sb-toggle, sb-select-trigger, sb-select-item)[aria-disabled="true"], sb-accordion-item[disabled] sb-accordion-trigger',
+    on: ':is(button, input, textarea):disabled:not(:is(sb-otp-input, sb-radio, sb-toggle) *), :is(sb-radio, sb-toggle, sb-select-trigger, sb-select-item)[aria-disabled="true"], sb-accordion-item[disabled] sb-accordion-trigger',
     change: { attribute: 'disabled', to: null, inherited: true },
   },
   {
@@ -381,8 +397,8 @@ const inPage = {
         for (const node of [target, ...children]) node.style.removeProperty('visibility');
       };
     } else if (change.attribute !== undefined) {
-      const { attribute, inherited, to } = change;
-      const holders = inherited ? [] : [el];
+      const { attribute, inherited, of, to } = change;
+      const holders = inherited ? [] : [of === undefined ? el : el.querySelector(of)];
       for (let at = el; inherited && at; at = at.parentElement) {
         if (at.hasAttribute(attribute)) holders.push(at);
       }

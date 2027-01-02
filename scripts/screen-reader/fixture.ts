@@ -2,9 +2,10 @@
 // `/fixture.html?case=<name>`. Built beside the gallery by build-fixture.mjs.
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
-import { callout } from '@statebloom/ui/callout';
+import { callout, defineCallout } from '@statebloom/ui/callout';
 import { openDialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/empty-state';
+import { defineErrorState } from '@statebloom/ui/error-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { popoverContentClass, popoverTriggerClass } from '@statebloom/ui/popover';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
@@ -18,13 +19,18 @@ import {
   type PopoverElement,
 } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
-import { effect, html, render, signal, type TemplateResult } from '@statebloom/view';
+import { effect, html, nothing, render, signal, type TemplateResult } from '@statebloom/view';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>
     <button type="button" data-context-menu-item class=${menuItemClass()}>Open</button>
     <button type="button" data-context-menu-item class=${menuItemClass()}>Rename</button>
   </div>`;
+
+const WRITTEN_ERROR_STATE = `<sb-error-state>
+    <p data-error-state-message>Members did not load.</p>
+    <div data-error-state-actions><a href="#members">Retry</a></div>
+  </sb-error-state>`;
 
 const CASES: Record<string, () => TemplateResult> = {
   // A popover that a control inside it closes with `close()`.
@@ -83,6 +89,47 @@ const CASES: Record<string, () => TemplateResult> = {
     });
     return html`${button({ onClick: () => saved.set(true) }, 'Save')}
     ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
+  },
+  // The same callout with its lines written inside the tag.
+  'written-callout': () => {
+    defineCallout();
+    const saved = signal(false);
+    const renders = signal(0);
+    const host = document.createElement('div');
+    effect(() => {
+      const count = renders();
+      render(
+        html`<p>Renders: ${count}</p>
+          ${
+            saved()
+              ? html`<sb-callout announce tone="success">
+                  <h2 data-callout-heading>Invitation sent</h2>
+                  <p data-callout-description>They have seven days to accept.</p>
+                </sb-callout>`
+              : nothing
+          }`,
+        host
+      );
+    });
+    return html`${button({ onClick: () => saved.set(true) }, 'Save')}
+    ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
+  },
+  // An error state with written lines that a script adds to the page.
+  'written-error-state': () => {
+    defineErrorState();
+    const host = document.createElement('div');
+    const load = (): void => {
+      host.innerHTML = WRITTEN_ERROR_STATE;
+    };
+    return html`${button({ onClick: load }, 'Load members')} ${host}`;
+  },
+  // One that came with the page: it turns into an alert when the element is registered.
+  'written-error-state-upgrade': () => {
+    // Parsed, as in a page from a server: WebKit never upgrades a tag that lit-html cloned before its
+    // element was defined.
+    const host = document.createElement('div');
+    host.innerHTML = WRITTEN_ERROR_STATE;
+    return html`${button({ onClick: () => defineErrorState() }, 'Run the scripts')} ${host}`;
   },
   // One click shows a spinner and raises a toast; both are heard.
   'spinner-and-toast': () => {
@@ -308,6 +355,27 @@ CASES['reference-states'] = () => {
       </tr>
     </table>`;
 };
+
+/** Text that a script turns into an alert, as a written error state is when its element is registered. */
+CASES['reference-alert'] = () =>
+  html`<button
+      type="button"
+      @click=${(event: Event) =>
+        (event.currentTarget as HTMLElement).nextElementSibling!.setAttribute('role', 'alert')}
+    >
+      Reference alert
+    </button>
+    <div><p>Reference alert text.</p></div>`;
+
+/** A select with none of the package's code around it. */
+CASES['reference-select'] = () =>
+  html`<label>
+    Reference city
+    <select>
+      <option value="">Choose a city</option>
+      <option value="bgo">Bergen</option>
+    </select>
+  </label>`;
 
 /** A group of links as the side navigation's, written with `<details>` alone and no styles. */
 CASES['reference-details'] = () =>
