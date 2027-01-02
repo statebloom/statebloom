@@ -256,6 +256,31 @@ describe('the menu', () => {
     expect(document.activeElement).toBe(handleOf(list, 'a'));
   });
 
+  it('has the name of each handle it is opened from', async () => {
+    const { list } = mount();
+    for (const id of ['a', 'c', 'b', 'a']) {
+      await userEvent.click(handleOf(list, id));
+      expect(page.getByRole('menu').element()).toHaveAccessibleName(`Reorder ${NAMES[id]}`);
+      await userEvent.keyboard('{Escape}');
+    }
+    const ids = [...list.querySelectorAll('button')].map((button) => button.id);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('shows the keys beside its choices, and leaves it to the handle to say them', async () => {
+    const { list } = mount();
+    await userEvent.click(handleOf(list, 'b'));
+    const choices = page.getByRole('menuitem').elements();
+    expect(choices.map((choice) => choice.hasAttribute('aria-keyshortcuts'))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(choices[0]!.querySelector('[aria-hidden="true"]')!.textContent).not.toBe('');
+    expect(handleOf(list, 'b')).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+  });
+
   it('follows its item when the others change, and closes when the item goes', async () => {
     const { list } = mount();
     await userEvent.click(handleOf(list, 'b'));

@@ -118,6 +118,19 @@ it('shows no handles and says why, until the application turns them on', async (
 describe.each(TAGS)('%s', (tag) => {
   beforeAll(() => enableReorderableRows());
 
+  it('names the menu after its row, and no choice says keys that work on the grid alone', async () => {
+    const { element, grid } = await mount({}, { tag });
+    for (const title of ['Task 1', 'Task 3', 'Task 2']) {
+      await userEvent.click(handle(element, title));
+      expect(page.getByRole('menu').element()).toHaveAccessibleName(`Reorder ${title}`);
+      const choices = page.getByRole('menuitem').elements();
+      expect(choices).toHaveLength(4);
+      for (const item of choices) expect(item).not.toHaveAttribute('aria-keyshortcuts');
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(grid).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+  });
+
   it('moves the cursor row with Alt and an arrow, with the focus on the grid', async () => {
     const { element, grid, moves } = await mount({}, { tag });
     expect(grid).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
