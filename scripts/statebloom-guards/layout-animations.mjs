@@ -21,6 +21,9 @@
 // `grid-template` with its longhands. `min-` sizes are not flagged, and neither is
 // `transition-all`, which cannot be told apart statically from a safe use (documented as
 // discouraged, not blocked).
+//
+// ALLOWED lists the exceptions, each one file and one declaration as it is reported. An entry whose
+// file no longer holds the declaration fails.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +32,18 @@ import { isTestFile, lineOf, listFiles, parseOptions, rootFrom, runGuard } from 
 
 const ROOTS = ['packages/ui', 'packages/view'];
 const GENERATED = new Set(['packages/ui/styles.css']);
+/**
+ * `{ file, snippet, reason }`. Only for an element that is out of flow and has no content, whose
+ * layout moves nothing else.
+ */
+const ALLOWED = [
+  {
+    file: 'packages/ui/variants.css',
+    snippet: 'transition-property: top, left, width, height',
+    reason:
+      'The pill of `sliding-selection` (ADR-0049 §8): `anchor()` is only valid in these properties, and the pill is an empty absolute box.',
+  },
+];
 /** A layout property name, kebab-case. See the header for the list. */
 const LAYOUT_PROPERTY =
   /^(?:(?:max-)?(?:width|height|inline-size|block-size)|top|left|right|bottom|(?:inset|margin|padding)(?:-[a-z]+)*|grid-template(?:-[a-z]+)?)$/;
@@ -181,10 +196,20 @@ function main(argv) {
   }
   let count = 0;
   for (const rel of files) {
+    const unused = new Set(ALLOWED.filter((entry) => entry.file === rel));
     for (const hit of findViolations(rel, readFileSync(join(root, rel), 'utf8'))) {
+      const allowed = ALLOWED.find((entry) => entry.file === rel && entry.snippet === hit.snippet);
+      if (allowed) {
+        unused.delete(allowed);
+        continue;
+      }
       console.log(
         `FAIL layout-triggering animation in ${rel}:${hit.line}\n     ${hit.snippet.slice(0, 200)}`
       );
+      count += 1;
+    }
+    for (const entry of unused) {
+      console.log(`FAIL unused layout-animation exception for ${rel}: ${entry.snippet}`);
       count += 1;
     }
   }

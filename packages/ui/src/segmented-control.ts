@@ -16,6 +16,8 @@
 //     the track in every theme, and `state-on:font-semibold`. The line is an inset shadow: it moves nothing,
 //     and the focus ring, an outer shadow, leaves it there. Forced colors take shadows away, so there it is
 //     `forced-colors:state-on:border-2` with `[border-color:Highlight]`.
+//   - Motion: `sliding-selection` (variants.css) draws the fill and the line as one pill that slides to the
+//     pressed segment; the segment draws them itself only where there is no pill (`segment-static:`).
 //   - Disabled: `state-disabled:text-text-muted` (never opacity) plus
 //     `forced-colors:state-disabled:line-through`. Both are required.
 //   - Fixed height and reflow: no `h-*`. The Root uses `flex-wrap` and items omit
@@ -52,7 +54,7 @@ export interface SegmentedItemClassOptions {
  */
 export function segmentedControlClass(options: SegmentedControlClassOptions = {}): string {
   return cn(
-    'sb:inline-flex sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface-muted sb:p-1',
+    'sb:sliding-selection sb:inline-flex sb:flex-wrap sb:items-center sb:gap-1 sb:rounded-control sb:border sb:border-border sb:bg-surface-muted sb:p-1',
     options.class
   );
 }
@@ -72,10 +74,10 @@ export function segmentedControlClass(options: SegmentedControlClassOptions = {}
  */
 export function segmentedItemClass(options: SegmentedItemClassOptions = {}): string {
   return cn(
-    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:bg-surface sb:state-on:font-semibold sb:state-on:inset-ring sb:state-on:inset-ring-border-control sb:active:translate-y-px sb:state-disabled:cursor-not-allowed sb:state-disabled:active:translate-y-0 sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
+    `sb:inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-pointer sb:items-center sb:justify-center sb:gap-1 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:px-3 sb:py-1.5 sb:text-sm sb:text-app-fg ${TRANSITION_IN_USE_CLASS} sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:focus-visible:ring-offset-2 sb:focus-visible:ring-offset-surface sb:state-on:segment-static:bg-surface sb:state-on:font-semibold sb:state-on:segment-static:inset-ring sb:state-on:segment-static:inset-ring-border-control sb:active:translate-y-px sb:state-disabled:cursor-not-allowed sb:state-disabled:active:translate-y-0 sb:state-disabled:text-text-muted sb:forced-colors:state-on:border-2 sb:forced-colors:state-on:[border-color:Highlight] sb:forced-colors:state-disabled:[color:GrayText] sb:forced-colors:state-disabled:line-through`,
     // The author's own control inside, in its `<label>` (ADR-0041 §4): the item looks as it does without one,
     // also before scripts load. The label takes the padding, so all of the item answers a press.
-    `sb:has-[>label>input:focus-visible]:outline-hidden sb:has-[>label>input:focus-visible]:ring-focus sb:has-[>label>input:focus-visible]:ring-focus-ring sb:has-[>label>input:focus-visible]:ring-offset-2 sb:has-[>label>input:focus-visible]:ring-offset-surface sb:has-[>label>input:checked]:bg-surface sb:has-[>label>input:checked]:font-semibold sb:has-[>label>input:checked]:inset-ring sb:has-[>label>input:checked]:inset-ring-border-control sb:has-[>label>input:disabled]:cursor-not-allowed sb:has-[>label>input:disabled]:active:translate-y-0 sb:has-[>label>input:disabled]:text-text-muted sb:forced-colors:has-[>label>input:checked]:border-2 sb:forced-colors:has-[>label>input:checked]:[border-color:Highlight] sb:forced-colors:has-[>label>input:disabled]:[color:GrayText] sb:forced-colors:has-[>label>input:disabled]:line-through sb:has-[>label>input]:relative sb:has-[>label>input]:p-0 sb:[&>label:has(>input)]:flex sb:[&>label:has(>input)]:flex-1 sb:[&>label:has(>input)]:self-stretch sb:[&>label:has(>input)]:cursor-[inherit] sb:[&>label>input]:sr-only sb:[&>label:has(>input)]:items-center sb:[&>label:has(>input)]:justify-center sb:[&>label:has(>input)]:gap-1 sb:[&>label:has(>input)]:px-3 sb:[&>label:has(>input)]:py-1.5`,
+    `sb:has-[>label>input:focus-visible]:outline-hidden sb:has-[>label>input:focus-visible]:ring-focus sb:has-[>label>input:focus-visible]:ring-focus-ring sb:has-[>label>input:focus-visible]:ring-offset-2 sb:has-[>label>input:focus-visible]:ring-offset-surface sb:has-[>label>input:checked]:segment-static:bg-surface sb:has-[>label>input:checked]:font-semibold sb:has-[>label>input:checked]:segment-static:inset-ring sb:has-[>label>input:checked]:segment-static:inset-ring-border-control sb:has-[>label>input:disabled]:cursor-not-allowed sb:has-[>label>input:disabled]:active:translate-y-0 sb:has-[>label>input:disabled]:text-text-muted sb:forced-colors:has-[>label>input:checked]:border-2 sb:forced-colors:has-[>label>input:checked]:[border-color:Highlight] sb:forced-colors:has-[>label>input:disabled]:[color:GrayText] sb:forced-colors:has-[>label>input:disabled]:line-through sb:has-[>label>input]:relative sb:has-[>label>input]:p-0 sb:[&>label:has(>input)]:flex sb:[&>label:has(>input)]:flex-1 sb:[&>label:has(>input)]:self-stretch sb:[&>label:has(>input)]:cursor-[inherit] sb:[&>label>input]:sr-only sb:[&>label:has(>input)]:items-center sb:[&>label:has(>input)]:justify-center sb:[&>label:has(>input)]:gap-1 sb:[&>label:has(>input)]:px-3 sb:[&>label:has(>input)]:py-1.5`,
     options.class
   );
 }

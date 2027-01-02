@@ -1008,6 +1008,11 @@ least 3:1 against every surface in every theme (WCAG 1.4.11). `segmented-control
 in all eight. It is an inset shadow and not a border, so pressing a segment moves nothing, and the focus ring
 does not replace it.
 
+The fill and the line are one pill that slides to the pressed segment (ADR-0049 §8): `sliding-selection` on the
+track draws it as `::before`, anchored to the segment with `:state(on)`, and the `segment-static:` variant lets a
+segment draw both itself wherever the track draws none. Both are in `variants.css`, since the conditions of the two have to
+match. The pill needs one anchor, so a `multiple` group has none.
+
 Under forced colors the background swap and the line disappear. `state-on:font-semibold` applies
 unconditionally, since it also helps low-vision users who keep their own colours (as `radio-card.ts`'s
 `state-checked:font-medium` does), and `forced-colors:state-on:border-2` with the `Highlight` keyword

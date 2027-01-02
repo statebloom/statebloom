@@ -45,6 +45,7 @@
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --transition-duration-fast: 120ms;
+    --transition-duration-base: 200ms;
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --z-index-raised: 10;
     --z-index-overlay: 50;
@@ -153,6 +154,42 @@
   }
   :where(.sb\:invisible) {
     visibility: hidden;
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:sliding-selection) {
+      position: relative;
+      anchor-scope: --sb-selected;
+    }
+    :where(.sb\:sliding-selection) > :where(*) {
+      position: relative;
+    }
+    :where(.sb\:sliding-selection):where(
+        :not([multiple], :has(input[type='checkbox']), :has(> :state(on) ~ :state(on)))
+      )
+      > :where(:state(on)),
+    :where(.sb\:sliding-selection):where(
+        :not([multiple], :has(input[type='checkbox']), :has(> :state(on) ~ :state(on)))
+      )
+      > :where(:has(> label > input:checked)) {
+      anchor-name: --sb-selected;
+    }
+    :where(.sb\:sliding-selection)::before {
+      content: '';
+      position: absolute;
+      position-anchor: --sb-selected;
+      top: anchor(top);
+      left: anchor(left);
+      width: anchor-size(width);
+      height: anchor-size(height);
+      border-radius: calc(var(--sb-radius-md) - 4px);
+      background-color: var(--sb-surface);
+      box-shadow: inset 0 0 0 1px var(--sb-border-control);
+      @media (prefers-reduced-motion: no-preference) {
+        transition-property: top, left, width, height;
+        transition-duration: var(--transition-duration-base);
+        transition-timing-function: var(--ease-standard);
+      }
+    }
   }
   :where(.sb\:sr-only) {
     position: absolute;
@@ -2172,9 +2209,6 @@
   :where(.sb\:has-\[\>label\>input\:checked\]\:bg-accent-soft):has(> label > input:checked) {
     background-color: var(--sb-accent-soft);
   }
-  :where(.sb\:has-\[\>label\>input\:checked\]\:bg-surface):has(> label > input:checked) {
-    background-color: var(--sb-surface);
-  }
   :where(.sb\:has-\[\>label\>input\:checked\]\:font-medium):has(> label > input:checked) {
     --tw-font-weight: var(--font-weight-medium);
     font-weight: var(--font-weight-medium);
@@ -2193,11 +2227,6 @@
     > label > input:checked
   ) {
     --tw-inset-ring-color: var(--sb-accent-strong);
-  }
-  :where(.sb\:has-\[\>label\>input\:checked\]\:inset-ring-border-control):has(
-    > label > input:checked
-  ) {
-    --tw-inset-ring-color: var(--sb-border-control);
   }
   :where(.sb\:has-\[\>label\>input\:disabled\]\:cursor-not-allowed):has(> label > input:disabled) {
     cursor: not-allowed;
@@ -3187,21 +3216,9 @@
     content: var(--tw-content);
     rotate: 225deg;
   }
-  :where(.sb\:state-on\:bg-surface):state(on) {
-    background-color: var(--sb-surface);
-  }
   :where(.sb\:state-on\:font-semibold):state(on) {
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
-  }
-  :where(.sb\:state-on\:inset-ring):state(on) {
-    --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
-    box-shadow:
-      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
-      var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  :where(.sb\:state-on\:inset-ring-border-control):state(on) {
-    --tw-inset-ring-color: var(--sb-border-control);
   }
   @media (forced-colors: active) {
     :where(.sb\:forced-colors\:state-on\:border-2):state(on) {
@@ -3296,6 +3313,144 @@
     }
     :where(.sb\:forced-colors\:state-disabled\:line-through):state(disabled) {
       text-decoration-line: line-through;
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:bg-surface):has(
+        > label > input:checked
+      ):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      background-color: var(--sb-surface);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:bg-surface):has(
+      > label > input:checked
+    ) {
+      background-color: var(--sb-surface);
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:inset-ring):has(
+        > label > input:checked
+      ):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+      box-shadow:
+        var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+        var(--tw-ring-shadow), var(--tw-shadow);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:inset-ring):has(
+      > label > input:checked
+    ) {
+      --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+      box-shadow:
+        var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+        var(--tw-ring-shadow), var(--tw-shadow);
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:inset-ring-border-control):has(
+        > label > input:checked
+      ):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      --tw-inset-ring-color: var(--sb-border-control);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:has-\[\>label\>input\:checked\]\:segment-static\:inset-ring-border-control):has(
+      > label > input:checked
+    ) {
+      --tw-inset-ring-color: var(--sb-border-control);
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:bg-surface):state(on):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      background-color: var(--sb-surface);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:bg-surface):state(on) {
+      background-color: var(--sb-surface);
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:inset-ring):state(on):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+      box-shadow:
+        var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+        var(--tw-ring-shadow), var(--tw-shadow);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:inset-ring):state(on) {
+      --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+      box-shadow:
+        var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+        var(--tw-ring-shadow), var(--tw-shadow);
+    }
+  }
+  @supports (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:inset-ring-border-control):state(on):not(
+        :where(
+            .sb\:sliding-selection:not(
+              [multiple],
+              :has(input[type='checkbox']),
+              :has(> :state(on) ~ :state(on))
+            )
+          )
+          > *
+      ) {
+      --tw-inset-ring-color: var(--sb-border-control);
+    }
+  }
+  @supports not (anchor-scope: --sb-selected) {
+    :where(.sb\:state-on\:segment-static\:inset-ring-border-control):state(on) {
+      --tw-inset-ring-color: var(--sb-border-control);
     }
   }
   :where(.sb\:\[\&_\:is\(a\,summary\)\]\:min-h-\[var\(--sb-target-min\,24px\)\]) :is(a, summary) {

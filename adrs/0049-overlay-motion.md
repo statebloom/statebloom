@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2027-01-01
+- Amended: 2027-01-01 (#1159: §8, the sliding selection)
 - Amended: 2027-01-01 (#1160, #1164: §1 says what a drag keeps under reduced motion, and §6 how a dropped item
   settles; #1198: §7 marks a move that was not saved)
 - Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, what
@@ -100,6 +101,24 @@ reduced motion, where the item jumps back. Forced colors drop the background and
 announced as well, so the tint is never the only signal. A move that the application refuses by cancelling the event
 is not marked.
 
+### 8. The mark of a selection slides
+
+In a segmented control the fill and the line of the pressed segment are one pill, drawn by the track with CSS
+anchor positioning and moved to the new segment with the `base` token. It is CSS alone. The selection, its state
+for assistive technology and the weight of its text change in the same frame as the key or the press; only the
+pill follows. Under reduced motion it jumps.
+
+The pill is anchored, so it is where its segment is when the segments wrap, scroll, run right to left or are
+resized. An engine without anchor positioning draws the mark on the segment itself, as does a group with several
+pressed segments. One that positions but does not animate `anchor()` moves the pill at once.
+
+The pill's transition names `top`, `left`, `width` and `height`, since `anchor()` is valid only in such
+properties. It is the one exception of `pnpm run check:layout-animations`: the pill is an empty box out of flow,
+so its layout moves nothing else.
+
+`sb-tabs` ships no look, so it gets no pill from the library. The gallery's tab strip and the recipe of
+`guides/design-system-authoring.md` show the same CSS.
+
 ## Consequences
 
 - Code that looks for a dialog or a toast in the document right after it closed still finds its element for
@@ -110,6 +129,9 @@ is not marked.
 
 ## Rejected alternatives
 
+- **A script that measures both positions and animates a transform (FLIP) for the pill.** A pressed segment turns
+  semibold, so the widths differ and a scale would distort the corners and the line, and it needs script where
+  the CSS transition needs none.
 - **No animation at all under reduced motion.** What the drawer did. It removes the fade, which nobody asked to
   have removed.
 - **`beforeClose` for every dialog.** Simple, since the drawer has it. Every close would then keep the page inert

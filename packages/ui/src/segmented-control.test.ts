@@ -72,7 +72,7 @@ describe('segmentedItemClass', () => {
     const cls = segmentedItemClass();
     for (const utility of [
       'sb:text-app-fg',
-      'sb:state-on:bg-surface',
+      'sb:state-on:segment-static:bg-surface',
       'sb:state-disabled:text-text-muted',
       'sb:focus-visible:ring-offset-surface',
     ]) {

@@ -306,9 +306,10 @@ describe('design-tokens', () => {
 });
 
 describe('layout-animations', () => {
+  /** The one declaration the guard allows, in the one file. */
+  const pill = '.p::before {\n  transition-property: top, left, width, height;\n}\n';
   const ok = {
-    'packages/ui/variants.css':
-      '.a {\n  transition: opacity 150ms,\n    transform 150ms;\n  min-width: 0;\n}\n',
+    'packages/ui/variants.css': `.a {\n  transition: opacity 150ms,\n    transform 150ms;\n  min-width: 0;\n}\n${pill}`,
     'packages/view/src/a.ts': "export const c = 'transition-[opacity] transition-[min-height]';\n",
     // `inset` as a box-shadow value, not a property; `background-size` is paint-only.
     'packages/ui/paint.css':
@@ -337,6 +338,21 @@ describe('layout-animations', () => {
 
   it('passes composited transitions and keyframes, min sizes and the generated stylesheet', () => {
     expect(guard('layout-animations', ['--root', fixture(ok)]).status).toBe(0);
+  });
+
+  it('allows the excepted declaration in its file alone, and fails once it is gone', () => {
+    const copied = guard('layout-animations', [
+      '--root',
+      fixture({ ...ok, 'packages/ui/x.css': pill }),
+    ]);
+    expect(copied.status).toBe(1);
+    expect(copied.out).toContain('packages/ui/x.css:2');
+    const gone = guard('layout-animations', [
+      '--root',
+      fixture({ ...ok, 'packages/ui/variants.css': '.a { color: red; }\n' }),
+    ]);
+    expect(gone.status).toBe(1);
+    expect(gone.out).toContain('unused layout-animation exception');
   });
 
   it.each([
