@@ -3,10 +3,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  componentTestsAffected,
   galleryAffected,
   storeAffected,
   macosAffected,
@@ -29,6 +30,40 @@ describe('change scope', () => {
     ]) {
       expect(galleryAffected(['README.md', file]), file).toBe(true);
     }
+  });
+
+  it('starts the gallery and the smokes for the brand guide, which the smokes load', () => {
+    expect(galleryAffected(['README.md', 'site/brand-guide/brand.json'])).toBe(true);
+  });
+
+  it('skips the component tests only for documentation', () => {
+    expect(
+      componentTestsAffected(['README.md', 'site/src/pages/index.astro', 'adrs/README.md'])
+    ).toBe(false);
+    for (const file of ['packages/view/README.md', 'pnpm-lock.yaml', 'a-file-nobody-listed']) {
+      expect(componentTestsAffected(['README.md', file]), file).toBe(true);
+    }
+  });
+
+  // A test that starts to read a page or a guide has to add it to the list in change-scope.mjs.
+  it('runs the component tests for the documentation they read', () => {
+    const tests = execFileSync('git', ['ls-files', '--', 'packages/view', 'packages/ui'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter((file) => file.endsWith('.test.ts'));
+    const read = tests.flatMap((file) =>
+      [
+        ...readFileSync(join(ROOT, file), 'utf8').matchAll(
+          /['"`](?:\.\.\/)+((?:adrs|guides|site)\/[^'"`]+|[^/'"`]+\.md)['"`]/g
+        ),
+      ]
+        .map(([quoted]) => relative(ROOT, resolve(ROOT, dirname(file), quoted.slice(1, -1))))
+        .filter((path) => !path.startsWith('packages/'))
+    );
+    expect(read).toContain('site/src/pages/components.astro');
+    for (const file of read) expect(componentTestsAffected([file]), file).toBe(true);
   });
 
   it('starts no macOS job for what those jobs never load', () => {

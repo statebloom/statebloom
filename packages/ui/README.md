@@ -2556,7 +2556,8 @@ markup.
   panel on Escape, on a press outside it, when focus moves from the trigger or the panel to anything
   outside both (Tab past the panel's last control), and on a second click of the trigger. From code,
   `show()` opens it and `close()` closes it, which moves focus from inside the panel to the trigger: a
-  close button inside the panel calls `closest('sb-popover').close()`. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
+  close button inside the panel calls its own `focus()`, since Safari does not focus a clicked button, and then
+  `closest('sb-popover').close()`. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
   puts the panel below the trigger. The trigger has `data-state="open"` or `"closed"`, which
   `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps

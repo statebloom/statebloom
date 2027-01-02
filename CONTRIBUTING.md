@@ -112,8 +112,11 @@ not merge while that job is red.
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
-(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-test-changed` tests only `create-statebloom`.
+(`scripts/lib/change-scope.mjs`). For such a pull request CI skips the gallery jobs, the scaffold
+smokes, the tests of `view` and `ui` and, except for the usage samples, the runtime checks in real
+browsers. Two kinds of documentation still start some of these: a file under `site/brand-guide/`, which
+the smokes load, starts all but the tests of `view` and `ui`, and a file that those tests read starts
+them. `just test-changed` tests only `create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
@@ -126,11 +129,12 @@ changes `store`, a workspace package it depends on, directly or through others, 
 package shares: the lockfile, a root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
 dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
 does a change set that cannot be read. A push to `main` and a manual run always start it. The job
-`unit-tests-packages` runs on every pull request, in four parts at once: `view`, the two halves of
-`ui`, and every other package and example but `store`, so a new package needs no change there. The
-required check "Unit tests" passes when all of them passed, or when only the `store` job was skipped for
-this reason. Locally, `pnpm test` runs everything, and `pnpm --filter @statebloom/store test` runs
-the `store` part once `pnpm build` has built the packages.
+`unit-tests-components` runs the tests of `view` and the two halves of `ui` at once, except when a pull
+request changes only documentation that they do not read. The job `unit-tests-packages` runs on every pull
+request and tests every other package and example but `store`, so a new package needs no change there. The
+required check "Unit tests" passes when all of them passed, or when only the `store` job or the component
+tests were skipped for these reasons. Locally, `pnpm test` runs everything, and `pnpm --filter
+@statebloom/store test` runs the `store` part once `pnpm build` has built the packages.
 
 A Linux job that drives a browser installs it with `.github/actions/playwright`, which keeps the
 Ubuntu packages the browsers need in the Actions cache, since Ubuntu's mirror is at times too slow for
@@ -318,7 +322,7 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
 (`vitest.browser-mode.ts`):
 
 - `*.test.ts` runs in Vitest Browser Mode, in Chromium, Firefox and WebKit. CI runs Chromium and
-  Firefox in the `unit-tests-packages` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
+  Firefox in the `unit-tests-components` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
   for example `STATEBLOOM_ENGINES=chromium pnpm --filter @statebloom/view test`. These files take
   no `@vitest-environment` line.
 - `*.node.test.ts` runs in Node, for a test that needs `process`, `node:*` or a production bundle.
@@ -335,6 +339,21 @@ In a browser test, drive interactions through `userEvent` from `vitest/browser`,
 input; `el.click()` and `dispatchEvent` skip the engine's own handling. An exception from
 `connectedCallback`, `disconnectedCallback` or `attributeChangedCallback` is reported to `window`;
 assert it with `surfaceReactionErrors` (`packages/view/src/reaction-errors.test.support.ts`).
+
+A test waits for a settled state. A sleep, or a count of frames or round trips that happens to
+be enough on your machine, fails on a busy CI runner, where one `userEvent` call can take over 300 ms.
+
+- Wait for the state the next step needs, with `expect.poll`, `expect.element` or `vi.waitFor`.
+- Before you measure where something is or what is painted (`getBoundingClientRect`,
+  `elementFromPoint`, a screenshot), wait for what moves it: `await updateComplete`, the frames an
+  observer needs, then `finished` of each of `getAnimations()`. An element that fades or slides in is not
+  yet in its place.
+- Do not read a short animation or timer that may already be over. Note that it started, as
+  `watchTints` (`packages/view/src/reorder-tint.test.support.ts`) does, or hold it still
+  (`pause()` with `currentTime`). An assertion that nothing plays passes for the wrong reason once the
+  time is up.
+- On a Mac with keyboard navigation off, Tab in WebKit passes over buttons and links: press
+  `Alt+Tab` or `Alt+Shift+Tab` there.
 
 In every other package a file runs under Vitest's `node` environment unless its first line says
 otherwise, so a test that needs a DOM opts in per file: `// @vitest-environment happy-dom` or
