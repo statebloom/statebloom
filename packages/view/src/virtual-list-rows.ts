@@ -170,7 +170,7 @@ function rowTemplate<Row>(
   // By column, so that a cell that stays while others come and go keeps its element and its focus.
   return html`${repeat(
     columns,
-    (colIndex) => colIndex,
+    (colIndex) => s.columns[colIndex]!.key,
     (_, i) => cells[i]
   )}`;
 }
@@ -213,14 +213,14 @@ const placeOf = <Row>(s: VirtualListState<Row>, rank: number): string =>
 export function placeHosts<Row>(s: VirtualListState<Row>): void {
   finishReorderAnimations(s);
   placeHeader(s);
-  for (const { host, pos } of s.pool) {
+  for (const { host, pos } of s.lifted ? [...s.pool, s.lifted] : s.pool) {
     const rank = pos.peek();
     if (!s.growth) sizeHost(s, host, Math.max(0, rank));
     if (rank >= 0) host.style.transform = placeOf(s, rank);
   }
 }
 
-function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
+export function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
   const { options } = s;
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
@@ -342,6 +342,7 @@ function makeEntry<Row>(s: VirtualListState<Row>): PoolEntry<Row> {
       );
       render(rowTemplate(s, row, pos, editing, columns, view.styles), host);
       s.selectionColumn?.updateRow(host, row, pos, selected);
+      s.reorder?.updateRow(host, row, pos);
       markActiveCell(s, host, pos, active);
       // When this row just entered edit mode, move focus to its <select> editor (keyboard
       // activation). Guarded so subsequent re-renders during an edit don't steal focus back.
@@ -500,6 +501,7 @@ export function renderRows<Row>(s: VirtualListState<Row>, view?: Viewport): void
   } else bindRows(s, range);
   syncCursorReference(s);
   s.growth?.rendered();
+  s.reorder?.rendered();
 }
 
 /**
@@ -543,12 +545,13 @@ function bindRows<Row>(s: VirtualListState<Row>, range: VisibleRange): void {
   // would flush twice, once with its new position and stale data and again with the new data, a
   // torn intermediate render. batch() coalesces every entry's writes below into a single flush, so
   // each row renders once, already at its new position with its new data and columns.
+  const lifted = s.lifted?.pos.peek();
   batch(() => {
     followColumns(s);
     for (let rank = start; rank < end; rank++) {
       const slot = rank % size;
       const entry = s.pool[slot];
-      if (!entry) continue;
+      if (!entry || rank === lifted) continue;
       bound[slot] = true;
       moved[slot] = entry.pos.peek() !== rank;
       entry.pos.set(rank);
@@ -568,7 +571,7 @@ function bindRows<Row>(s: VirtualListState<Row>, range: VisibleRange): void {
   for (let rank = start; rank < end; rank++) {
     const slot = rank % size;
     const host = s.pool[slot]?.host;
-    if (!host) continue;
+    if (!host || rank === lifted) continue;
     if (moved[slot]) {
       if (previous === null) {
         if (s.layer.firstElementChild !== host) s.layer.prepend(host);

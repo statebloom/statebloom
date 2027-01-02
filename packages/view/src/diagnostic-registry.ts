@@ -573,6 +573,17 @@ export const MISSING_STYLESHEET = {
   url: 'https://docs.statebloom.dev/diagnostics/#missing-stylesheet',
 } as const satisfies DiagnosticEntry;
 
+/** SB416: `reorderColumn` in a grid whose rows cannot be moved. */
+export const REORDER_COLUMN_SETUP = {
+  anchor: 'reorder-column-setup',
+  code: 'SB416',
+  rewrite:
+    "For reorderColumn, call enableReorderableRows() from '@statebloom/view/reorderable-rows' before the grid is created, and pass rowId.",
+  sources: ['packages/view/src/virtual-list-reorder.ts'],
+  title: 'Rows that cannot be moved',
+  url: 'https://docs.statebloom.dev/diagnostics/#reorder-column-setup',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a data store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -649,6 +660,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   PINNED_COLUMN_ORDER,
   SHORTCUT_SETUP,
   MISSING_STYLESHEET,
+  REORDER_COLUMN_SETUP,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

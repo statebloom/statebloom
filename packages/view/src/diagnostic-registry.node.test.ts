@@ -87,6 +87,7 @@ const FROZEN: Readonly<Record<string, string>> = {
   SB413: 'pinned-column-order',
   SB414: 'shortcut-setup',
   SB415: 'missing-stylesheet',
+  SB416: 'reorder-column-setup',
   SB501: 'store-data-any-cast',
   SB601: 'latency-budget-exceeded',
 };

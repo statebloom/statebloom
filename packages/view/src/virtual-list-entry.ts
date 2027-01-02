@@ -8,6 +8,7 @@ export {
   type CellEditor,
   type VirtualListColumn,
   type EditCommit,
+  type ItemMoveDetail,
   type SelectedRange,
   type VirtualList,
   type VirtualListKeymap,

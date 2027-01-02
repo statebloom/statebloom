@@ -8,6 +8,7 @@
 // Row hosts are recycled, so a control that has focus must never end up in another row: `renderRows`
 // calls `releaseCell`, which gives focus back to the grid, before it puts another row in that host.
 import { resolveTextDirection } from './text-direction.js';
+import { hasHandleLast } from './virtual-list-scaffold.js';
 import { columnOf, isShown } from './virtual-list-shown.js';
 import { syncCursorReference, type VirtualListState } from './virtual-list-state.js';
 
@@ -142,19 +143,23 @@ function flushMutations<Row>(s: VirtualListState<Row>): void {
 const isPinned = (cell: Element): boolean => (cell as HTMLElement).style.position === 'sticky';
 
 /**
- * Tell the browser that the pinned columns cover `covered` pixels, so that what it scrolls into view by itself,
+ * Tell the browser that the pinned columns cover `covered` pixels, and `coveredEnd` at the end edge, so that what it scrolls into view by itself,
  * as a control that gets focus or a character, is clear of them. Not while a pinned cell has focus in it: that
  * lies there, and the browser would scroll to get it out.
  */
 export function reserveEdge<Row>(
   s: VirtualListState<Row>,
-  covered = s.columnEdges?.covered ?? 0
+  covered = s.columnEdges?.covered ?? 0,
+  coveredEnd = s.columnEdges?.coveredEnd ?? 0
 ): void {
-  if (s.pinnable === 0) return;
+  if (s.pinnable === 0 && !hasHandleLast(s.columns)) return;
   const edited = s.editing.peek()?.columnKey;
   const used = s.entered ?? s.header.children[s.columns.findIndex(({ key }) => key === edited)];
-  const reserved = covered > 0 && !(used && isPinned(used));
-  s.container.style.scrollPaddingInlineStart = reserved ? `${covered}px` : '';
+  const reserve = (width: number): string =>
+    width > 0 && !(used && isPinned(used)) ? `${width}px` : '';
+  const { style } = s.container;
+  style.scrollPaddingInlineStart = reserve(covered);
+  style.scrollPaddingInlineEnd = reserve(coveredEnd);
 }
 
 function openCell<Row>(s: VirtualListState<Row>, cell: HTMLElement): void {
@@ -282,10 +287,12 @@ export function focusControl(
   const control = cell?.getElementsByTagName(tag)[index];
   if (!cell || !control) return;
   const { style } = container;
-  const reserved = style.scrollPaddingInlineStart;
+  const { scrollPaddingInlineEnd, scrollPaddingInlineStart } = style;
   // As `reserveEdge` does once the cell has focus: Chromium scrolls before that.
-  if (isPinned(cell)) style.scrollPaddingInlineStart = '';
-  if (!focusStop(control as HTMLElement)) style.scrollPaddingInlineStart = reserved;
+  if (isPinned(cell)) style.scrollPaddingInlineStart = style.scrollPaddingInlineEnd = '';
+  if (!focusStop(control as HTMLElement)) {
+    Object.assign(style, { scrollPaddingInlineEnd, scrollPaddingInlineStart });
+  }
 }
 
 /** Leave the entered cell: its controls go back out of the Tab order and focus to the grid. */
@@ -302,12 +309,16 @@ export function releaseCell<Row>(s: VirtualListState<Row>): void {
 export function scrollCellIntoView(container: HTMLElement, cell: Element): void {
   if (container.scrollWidth <= container.clientWidth) return;
   if (isPinned(cell)) return;
-  const covered = Number.parseFloat(container.style.scrollPaddingInlineStart) || 0;
+  const { scrollPaddingInlineEnd, scrollPaddingInlineStart } = container.style;
   const rtl = resolveTextDirection(container) === 'rtl';
+  const sides = [scrollPaddingInlineStart, scrollPaddingInlineEnd].map(
+    (px) => Number.parseFloat(px) || 0
+  );
+  const [coveredLeft, coveredRight] = (rtl ? sides.reverse() : sides) as [number, number];
   const { left, right } = cell.getBoundingClientRect();
   const edge = container.getBoundingClientRect().left + container.clientLeft;
-  const beforeLeft = left - edge - (rtl ? 0 : covered);
-  const pastRight = right - edge - container.clientWidth + (rtl ? covered : 0);
+  const beforeLeft = left - edge - coveredLeft;
+  const pastRight = right - edge - container.clientWidth + coveredRight;
   if (rtl) {
     if (pastRight > 0) container.scrollLeft += pastRight;
     else if (beforeLeft < 0) container.scrollLeft += Math.max(beforeLeft, pastRight);

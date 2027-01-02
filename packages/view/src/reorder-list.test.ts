@@ -8,12 +8,8 @@ import { html } from './index.js';
 import { messageLocale, provideMessages } from './messages.js';
 import { defineToaster, toast } from './overlays/index.js';
 import { render } from './render.js';
-import {
-  defineReorderList,
-  reorderList,
-  type ReorderListElement,
-  type ReorderListItemMoveDetail,
-} from './reorder-list.js';
+import { defineReorderList, reorderList, type ReorderListElement } from './reorder-list.js';
+import type { ItemMoveDetail } from './reorder-window.js';
 
 beforeAll(() => {
   defineReorderList();
@@ -34,7 +30,7 @@ const NAMES: Readonly<Record<string, string>> = {
 interface Mounted {
   readonly element: ReorderListElement;
   readonly list: HTMLElement;
-  readonly moves: ReorderListItemMoveDetail[];
+  readonly moves: ItemMoveDetail[];
 }
 
 /** A plain page: markup, one listener, and the nodes moved by hand. */
@@ -45,7 +41,7 @@ function mount(ids = ['a', 'b', 'c'], answer: 'later' | 'now' = 'now'): Mounted 
   document.body.append(host);
   const element = host.querySelector('sb-reorder-list')!;
   const list = element.querySelector('ul')!;
-  const moves: ReorderListItemMoveDetail[] = [];
+  const moves: ItemMoveDetail[] = [];
   element.addEventListener('item-move', ({ detail }) => {
     moves.push(detail);
     if (answer === 'now') show(list, detail);
@@ -61,8 +57,8 @@ const orderOf = (list: Element): string =>
   [...list.children].map((item) => item.getAttribute('data-reorder-list-item')).join('');
 
 /** What a page does with a move. */
-function show(list: Element, { id, nextId }: ReorderListItemMoveDetail): void {
-  list.insertBefore(itemOf(list, id), nextId === null ? null : itemOf(list, nextId));
+function show(list: Element, { id, nextId }: ItemMoveDetail): void {
+  list.insertBefore(itemOf(list, id), nextId == null ? null : itemOf(list, nextId));
 }
 
 const spoken = (): string =>
@@ -463,6 +459,7 @@ describe('the built-in text', () => {
               moved: (name, position) => `${name} op plaats ${position}`,
               notMoved: (name) => `${name} niet verplaatst`,
               position: (name, position) => `${name} op plaats ${position}`,
+              sorted: 'Hef de sortering op',
             },
           }
         : undefined

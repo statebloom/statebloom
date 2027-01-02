@@ -23,6 +23,7 @@ import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command.js';
 import type { ReorderListItemMoveDetail } from '../dist/reorder-list.js';
+import type { ItemMoveDetail } from '../dist/reorder-window.js';
 import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
@@ -576,6 +577,8 @@ export interface SolidViewElements {
       'multiselectable'?: HTMLElementTagNameMap['sb-table']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selection-column'?: HTMLElementTagNameMap['sb-table']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorder-column'?: HTMLElementTagNameMap['sb-table']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'count'?: HTMLElementTagNameMap['sb-table']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -612,6 +615,8 @@ export interface SolidViewElements {
       'prop:multiselectable'?: HTMLElementTagNameMap['sb-table']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'prop:selectionColumn'?: HTMLElementTagNameMap['sb-table']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'prop:reorderColumn'?: HTMLElementTagNameMap['sb-table']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'prop:count'?: HTMLElementTagNameMap['sb-table']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -624,8 +629,10 @@ export interface SolidViewElements {
       'prop:rows'?: HTMLElementTagNameMap['sb-table']['rows'] | undefined;
       /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next. */
       'prop:rowId'?: HTMLElementTagNameMap['sb-table']['rowId'] | undefined;
-      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column. */
+      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column. */
       'prop:rowLabel'?: HTMLElementTagNameMap['sb-table']['rowLabel'] | undefined;
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      'prop:commitMove'?: HTMLElementTagNameMap['sb-table']['commitMove'] | undefined;
       /** Attributes for a row, such as `data-task-id`. */
       'prop:rowAttrs'?: HTMLElementTagNameMap['sb-table']['rowAttrs'] | undefined;
       /** The `data-testid` of a row. */
@@ -662,6 +669,10 @@ export interface SolidViewElements {
       'attr:selection-column'?: '' | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'bool:selection-column'?: boolean | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'attr:reorder-column'?: '' | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'bool:reorder-column'?: boolean | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'attr:count'?: number | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -678,6 +689,7 @@ export interface SolidViewElements {
       'on:cursor-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<CursorChangeDetail>> | undefined;
       'on:selection-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<SelectionChangeDetail>> | undefined;
       'on:edit-commit'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<EditCommitDetail>> | undefined;
+      'on:item-move'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<ItemMoveDetail>> | undefined;
       'on:window-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<WindowChangeDetail>> | undefined;
       'on:row-preview'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<RowPreviewDetail>> | undefined;
       'on:sort-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<SortChangeDetail>> | undefined;
@@ -779,6 +791,8 @@ export interface SolidViewElements {
       'multiselectable'?: HTMLElementTagNameMap['sb-virtual-list']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selection-column'?: HTMLElementTagNameMap['sb-virtual-list']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorder-column'?: HTMLElementTagNameMap['sb-virtual-list']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'count'?: HTMLElementTagNameMap['sb-virtual-list']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -809,6 +823,8 @@ export interface SolidViewElements {
       'prop:multiselectable'?: HTMLElementTagNameMap['sb-virtual-list']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'prop:selectionColumn'?: HTMLElementTagNameMap['sb-virtual-list']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'prop:reorderColumn'?: HTMLElementTagNameMap['sb-virtual-list']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'prop:count'?: HTMLElementTagNameMap['sb-virtual-list']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -819,8 +835,10 @@ export interface SolidViewElements {
       'prop:rows'?: HTMLElementTagNameMap['sb-virtual-list']['rows'] | undefined;
       /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next. */
       'prop:rowId'?: HTMLElementTagNameMap['sb-virtual-list']['rowId'] | undefined;
-      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column. */
+      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column. */
       'prop:rowLabel'?: HTMLElementTagNameMap['sb-virtual-list']['rowLabel'] | undefined;
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      'prop:commitMove'?: HTMLElementTagNameMap['sb-virtual-list']['commitMove'] | undefined;
       /** Attributes for a row, such as `data-task-id`. */
       'prop:rowAttrs'?: HTMLElementTagNameMap['sb-virtual-list']['rowAttrs'] | undefined;
       /** The `data-testid` of a row. */
@@ -853,6 +871,10 @@ export interface SolidViewElements {
       'attr:selection-column'?: '' | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'bool:selection-column'?: boolean | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'attr:reorder-column'?: '' | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'bool:reorder-column'?: boolean | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'attr:count'?: number | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -867,6 +889,7 @@ export interface SolidViewElements {
       'on:cursor-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<CursorChangeDetail>> | undefined;
       'on:selection-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<SelectionChangeDetail>> | undefined;
       'on:edit-commit'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<EditCommitDetail>> | undefined;
+      'on:item-move'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<ItemMoveDetail>> | undefined;
       'on:window-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<WindowChangeDetail>> | undefined;
       'on:row-preview'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<RowPreviewDetail>> | undefined;
     }

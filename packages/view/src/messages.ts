@@ -128,7 +128,7 @@ export interface TableMessages {
   readonly sort: string;
 }
 
-/** Text of `<sb-reorder-list>`. An `item` is what `itemLabel` returns for it, its text, or its position when it
+/** Text of `<sb-reorder-list>`, and of the handles in `<sb-table>` and `<sb-virtual-list>`. An `item` is what `itemLabel` returns for it, its text, or its position when it
  * has neither. Positions count from 1. */
 export interface ReorderListMessages {
   /** Accessible name of the button that opens the menu of `item`. */
@@ -144,6 +144,8 @@ export interface ReorderListMessages {
   readonly notMoved: (item: string, position: number, count: number) => string;
   /** Spoken when a key asks for a move past the first or the last place. */
   readonly position: (item: string, position: number, count: number) => string;
+  /** Shown on a handle of a table that is sorted by a column, and spoken when it is used: no row can be moved. */
+  readonly sorted: string;
 }
 
 /** Text of `<sb-resizable>`. */

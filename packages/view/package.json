@@ -100,6 +100,10 @@
       "types": "./dist/growing-rows.d.ts",
       "default": "./dist/growing-rows.js"
     },
+    "./reorderable-rows": {
+      "types": "./dist/reorderable-rows.d.ts",
+      "default": "./dist/reorderable-rows.js"
+    },
     "./reorder-list": {
       "types": "./dist/reorder-list.d.ts",
       "default": "./dist/reorder-list.js"

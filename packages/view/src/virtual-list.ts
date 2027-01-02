@@ -13,6 +13,7 @@
 // the columns in view and the pinned ones (virtual-list-columns.ts), the row height (virtual-list-row-height.ts, and growing-rows.ts for
 // rows that grow), the scroll position (virtual-list-scroll.ts), keyboard/pointer input (virtual-list-input.ts), the
 // header row's keys (virtual-list-header.ts), the opt-in checkbox column (virtual-list-selection-column.ts), the
+// opt-in handles by which rows are moved (virtual-list-reorder.ts, and reorderable-rows.ts for the rest), the
 // opt-in keymap and row preview (virtual-list-keymap.ts), plus
 // the pure layout (virtual-list-layout.ts) and identity-remap (virtual-list-identity.ts) cores.
 
@@ -72,6 +73,7 @@ import {
   remeasureRowHeight,
   setRowHeight,
 } from './virtual-list-row-height.js';
+import { rowReorderFor } from './virtual-list-reorder.js';
 import { mountVirtualListScaffold } from './virtual-list-scaffold.js';
 import { createScrollPosition } from './virtual-list-scroll.js';
 import {
@@ -108,6 +110,7 @@ export type {
   VirtualListSelection,
   VirtualListSnapshot,
 } from './virtual-list-types.js';
+export type { ItemMoveDetail } from './reorder-window.js';
 
 /**
  * True when a patch put a different row identity at any rank it changed (a re-rank, an insert, a
@@ -185,7 +188,11 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   const selectable = options.multiselectable === true;
   const hasSelectionColumn = selectable && options.selectionColumn === true;
   if (options.selectionColumn && !selectable) selectionColumnReport?.(container, 'multiselectable');
-  const columns = hasSelectionColumn ? [SELECTION_COLUMN, ...options.columns] : options.columns;
+  const reorder = rowReorderFor(options);
+  const selectableColumns = hasSelectionColumn
+    ? [SELECTION_COLUMN, ...options.columns]
+    : options.columns;
+  const columns = reorder?.withHandles(selectableColumns) ?? selectableColumns;
   const scaffold = mountVirtualListScaffold(container, columns, selectable, options.label);
   const { restore } = options;
   const activeColumn = restore?.activeColumn ?? null;
@@ -214,6 +221,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     restoresScroll: restore?.place ?? null,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
+    lifted: null,
     live: scaffold.live,
     rowDomId: (pos) => `${rowIdPrefix}-row-${pos}`,
     rowIdPrefix: `${rowIdPrefix}-row-`,
@@ -235,6 +243,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     entered: null,
     cellObserver: new MutationObserver((records) => handleCellMutations(s, records)),
     pool: [],
+    reorder: null,
     reorderAnimations: [],
     disposers: [],
     lastWindow: null,
@@ -248,6 +257,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   pinnedOrderReport?.(s);
   mountRowHeight(s);
   if (hasSelectionColumn) s.selectionColumn = mountSelectionColumn(s);
+  if (reorder) s.reorder = reorder.mount(s, options.rowId!);
 
   const onScroll = (): void => {
     if (!followPushedPosition(s)) followViewport(s);
@@ -358,6 +368,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       return selectedRanks(s);
     },
     dispose() {
+      s.reorder?.dispose();
       finishReorderAnimations(s);
       s.growth?.dispose();
       s.scroll.dispose();
@@ -431,11 +442,13 @@ function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>):
     followGrowth(s, prev, next);
     if (reports) emitSelection(s); // last, since the host may apply another delta from it
   } else if (!rowId && clipSelection(s)) emitSelection(s);
+  s.reorder?.follow();
   // Also closes the editor if its row is no longer rendered (see virtual-list-rows.ts `renderRows`).
   renderWindow(s);
   // The delta is already committed; the slide only animates it, so input is never held back. Another window
   // is a scroll: its hosts show other ranks, which slides would carry away.
-  if (sorted || s.windowStart !== prevStart) finishReorderAnimations(s);
+  // While the user has a row in hand, reorder-pointer.ts moves the rows.
+  if (sorted || s.lifted || s.windowStart !== prevStart) finishReorderAnimations(s);
   else if (movesRows && rowId) {
     slideReorderedRows(
       s,
@@ -446,4 +459,5 @@ function applyDelta<Row>(s: VirtualListState<Row>, delta: ProjectionDelta<Row>):
   followPreview(s);
   s.selectionColumn?.sync();
   s.headerRow?.refresh();
+  s.reorder?.followed();
 }

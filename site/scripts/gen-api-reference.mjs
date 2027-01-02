@@ -101,6 +101,7 @@ const SUBPATHS = {
     { entryRelative: 'src/virtual-list-entry.ts', slug: 'virtual-list', summary: 'The `createVirtualList` renderer, the `<sb-virtual-list>` element over it, and `bindProjection`, which feeds either from a live query.' },
     { entryRelative: 'src/table-entry.ts', slug: 'table', summary: 'The headless `createTable`, the `<sb-table>` element over it and the opt-in `applyTableQuery` row model.' },
     { entryRelative: 'src/growing-rows.ts', slug: 'growing-rows', summary: '`enableGrowingRows`, for lists and tables whose rows are as high as their text (`rowHeight: \'auto\'`).' },
+    { entryRelative: 'src/reorderable-rows.ts', slug: 'reorderable-rows', summary: '`enableReorderableRows`, for lists and tables whose rows the user moves (`reorderColumn`). Loads `@floating-ui/dom`.' },
     { entryRelative: 'src/reorder-list.ts', slug: 'reorder-list', summary: 'The `<sb-reorder-list>` element: your own `<ul>` or `<ol>`, with items the user can move by a menu and by the keyboard. Loads `@floating-ui/dom`.' },
     { entryRelative: 'src/shadow.ts', slug: 'shadow', summary: '`shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.' },
     { entryRelative: 'src/shortcuts.ts', slug: 'shortcuts', summary: 'Keyboard shortcuts of an application: `bindShortcuts`, and `shortcutText` and `shortcutAria` for the text to show.' },

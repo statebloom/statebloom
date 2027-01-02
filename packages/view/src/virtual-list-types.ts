@@ -2,6 +2,7 @@
 // one) so the `virtual-list-*` implementation modules can use them without an import cycle.
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import type { GridMessages } from './messages.js';
+import type { ItemMoveDetail } from './reorder-window.js';
 import type { SelectionModel } from './virtual-list-identity.js';
 import type { RowPlace } from './virtual-list-layout.js';
 
@@ -169,6 +170,12 @@ export interface VirtualListOptions<Row> {
    */
   onEditCommit?: (commit: EditCommit<Row>) => void;
   /**
+   * The user moved a row ({@link VirtualListOptions.reorderColumn}). Apply the rows in the new order, now or
+   * later. Return `false`, throw or reject to refuse the move: the row goes back and the user is told. A promise
+   * that resolves does not end the move; the new order does.
+   */
+  onItemMove?: (move: ItemMoveDetail) => Promise<void> | boolean | void;
+  /**
    * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
    * editor, has focus; or a pointer press); the host opens its detail. A press activates on
    * `pointerup`. A mouse press must be released over the row it went down on. A touch or pen tap
@@ -235,6 +242,16 @@ export interface VirtualListOptions<Row> {
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
   /**
+   * Adds a column of handles, by which the user drags a row or opens a menu that moves it. Alt with the up or
+   * down arrow moves the cursor row. The list reports a move with {@link VirtualListOptions.onItemMove} and
+   * changes no order itself. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows` and a
+   * {@link VirtualListOptions.rowId}; without one of these there is no column, and a development build says so
+   * (SB416). Pass {@link VirtualListOptions.rowLabel} to name the handles. The column is the first where the
+   * main pointer is a mouse, and the last on a touch screen. Its cells have the class `sb-reorder`, and the widths
+   * of `columns` leave it out. Default false.
+   */
+  reorderColumn?: boolean;
+  /**
    * Start with the cursor, active cell, selection and scroll position of an earlier list, from its
    * `snapshot()`: for a list that has to be created again, because its columns changed or its container
    * left the page. It scrolls when the first rows are applied.
@@ -297,7 +314,8 @@ export interface VirtualListOptions<Row> {
   rowId?: (row: Row) => string;
   /**
    * What the user calls a row, such as its title: the name of its checkbox in the
-   * {@link VirtualListOptions.selectionColumn}. Without it a box is named by the number of its row, and
+   * {@link VirtualListOptions.selectionColumn} and of its handle in the
+   * {@link VirtualListOptions.reorderColumn}. Without it a box is named by the number of its row, and
    * a development build says so (SB409).
    */
   rowLabel?: (row: Row) => string;

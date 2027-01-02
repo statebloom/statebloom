@@ -81,6 +81,7 @@ const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonl
   ['./virtual-list', []],
   ['./table', []],
   ['./growing-rows', []],
+  ['./reorderable-rows', ['@floating-ui/dom']],
   ['./reorder-list', ['@floating-ui/dom']],
   ['./shadow', []],
   ['./shortcuts', []],
@@ -143,6 +144,17 @@ describe('the graph of the root entry', () => {
     expect(
       modules.filter((module) => advanced.has(module) || /^src\/(forms|overlays)\//.test(module))
     ).toEqual([]);
+  });
+});
+
+// Few grids have rows that the user moves, and the menu of a handle brings `@floating-ui/dom`.
+describe('the code of rows that the user moves', () => {
+  const isReorder = (module: string): boolean => /^src\/(reorder|overlays\/)/.test(module);
+
+  it.each(['./virtual-list', './table'])('is not in the graph of %s', async (subpath) => {
+    const { modules } = await graphOf(sourceOf(subpath));
+    expect(modules).toContain('src/virtual-list-reorder.ts');
+    expect(modules.filter(isReorder)).toEqual([]);
   });
 });
 

@@ -12,15 +12,13 @@
 //     those in it, which is also what is announced.
 //   - Focus stays on the handle of its item, whatever the framework does to the nodes: one that moves the
 //     `<li>` drops the focus, and one that rewrites the `<li>`s in place leaves it on another item.
-//   - One menu for the whole list, built when it is first opened. Its behavior is `menu-tree.ts`, the one of
-//     `<sb-menu>`.
+//   - One menu for the whole list, `reorder-menu.ts`.
 //   - A move that `commit` could not store is marked once the page does not show it: the item slides back
 //     and is tinted (`reorder-pointer.ts`). A cancelled `item-move` is a refusal, not a failed save.
 //   - There is no mode in which the keyboard lifts an item: every key press is a complete move.
 //   - Dragging is `reorder-pointer.ts`. A drop is a move like any other.
 //
 // Reasoning: packages/view/DESIGN.md, `reorder-list.ts`.
-import { AnchorController } from './anchor-controller.js';
 import { announce, mountAnnouncer } from './announcer.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { eventType } from './define-view.js';
@@ -28,16 +26,18 @@ import { declaredElement } from './declared-element.js';
 import { declareElement, type FactoryOptions } from './element-declaration.js';
 import type { Additions } from './element-additions.js';
 import { elementFactory } from './element-factory.js';
-import { messageSource, type MessageSource, type ReorderListMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
-import { MenuTree, setOpenerState } from './overlays/menu-tree.js';
+import { setOpenerState } from './overlays/menu-tree.js';
 import {
-  initPopoverContent,
-  listenOutsidePointer,
-  nameFromTrigger,
-  setPopoverVisible,
-} from './overlays/popover-visibility.js';
-import { ReorderPointer } from './reorder-pointer.js';
+  handleClasses,
+  handleStyle,
+  KEY_REST_MS,
+  moveShortcuts,
+  movesToward,
+  ReorderMenu,
+  reorderListText,
+} from './reorder-menu.js';
+import { listSurface, ReorderPointer } from './reorder-pointer.js';
 import {
   dropEarlierMove,
   moveItem,
@@ -47,23 +47,8 @@ import {
   type Move,
   type MoveDirection,
 } from './reorder.js';
-import { shortcutAria, shortcutText } from './shortcuts.js';
-import type { Dispose } from './signals.js';
-import { html, nothing, type TemplateResult } from 'lit-html';
-
-const reorderListText: MessageSource<ReorderListMessages> = /* @__PURE__ */ messageSource({
-  reorderList: {
-    handle: (item) => `Reorder ${item}`,
-    moveDown: 'Move down',
-    moveToBottom: 'Move to bottom',
-    moveToTop: 'Move to top',
-    moveUp: 'Move up',
-    moved: (item, position, count) => `${item}, moved to position ${position} of ${count}`,
-    notMoved: (item, position, count) =>
-      `${item} could not be moved. It is at position ${position} of ${count}`,
-    position: (item, position, count) => `${item}, position ${position} of ${count}`,
-  },
-});
+import type { ItemMoveDetail } from './reorder-window.js';
+import type { TemplateResult } from 'lit-html';
 
 /**
  * Detail of the `item-move` event of `<sb-reorder-list>`: the item `id` goes from position `from` to
@@ -102,21 +87,7 @@ export type ReorderListOptions = FactoryOptions<typeof reorderListDeclaration>;
 
 const ITEM = 'data-reorder-list-item';
 const HANDLE = 'data-reorder-list-handle';
-const UP = 'alt+ArrowUp';
-const DOWN = 'alt+ArrowDown';
 
-// Two columns of dots, drawn with borders, which forced colors keep.
-const handleClasses =
-  "sb:inline-flex sb:size-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:shrink-0 sb:cursor-grab sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:hover:text-app-fg sb:active:translate-y-px sb:active:bg-surface-muted sb:data-[state=open]:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden sb:before:box-border sb:before:block sb:before:h-4 sb:before:w-2.5 sb:before:border-0 sb:before:border-x-3 sb:before:border-dotted sb:before:border-current sb:before:content-['']".split(
-    ' '
-  );
-/** What a drag depends on. It is no class, since a handle with content of the author's gets none. */
-const handleStyle = [
-  ['touch-action', 'none'],
-  ['user-select', 'none'],
-  ['-webkit-user-select', 'none'],
-  ['-webkit-touch-callout', 'none'],
-] as const;
 const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0', 'sb:my-auto'];
 
 // The item makes room for a handle of ours and keeps its `display`, which draws the number of an `<ol>`. One
@@ -124,17 +95,9 @@ const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0', 'sb:my-auto
 const ownLayoutClass =
   'sb:[&>*>[data-reorder-list-item]]:relative sb:[&>*>[data-reorder-list-item]]:pe-[calc(max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))+var(--spacing,0.25rem)*2)] sb:[&>*>[data-reorder-list-item]]:py-[calc((max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))-1lh)/2)]';
 
-const menuClass =
-  'sb:m-0 sb:min-w-40 sb:rounded-control sb:border sb:border-border sb:bg-surface sb:p-1 sb:text-sm sb:font-normal sb:text-app-fg sb:shadow-overlay';
-const menuItemClass =
-  'sb:flex sb:w-full sb:min-w-0 sb:min-h-[var(--sb-target-min,24px)] sb:cursor-default sb:items-center sb:gap-2 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border-0 sb:bg-transparent sb:px-2 sb:py-1.5 sb:text-start sb:font-[family-name:inherit] sb:text-sm sb:font-normal sb:text-app-fg sb:outline-none sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:text-text-muted sb:data-[disabled]:data-[highlighted]:bg-surface-muted sb:data-[disabled]:data-[highlighted]:text-text-muted sb:forced-colors:data-[disabled]:[color:GrayText] sb:forced-colors:data-[disabled]:line-through';
-
 /** What of an item is not its name: its controls and what is hidden. */
 const NOT_NAME =
   'button, input, select, textarea, script, style, template, [hidden], [aria-hidden="true"]';
-
-/** While a key is held, how long it has to rest before the position is announced, in ms. */
-const KEY_REST_MS = 150;
 
 /** The handles made here, also one in an item that came from another list. */
 const made = new WeakSet<Element>();
@@ -212,24 +175,30 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   #followed: string | null = null;
   #blurred: ReturnType<typeof setTimeout> | undefined;
   #spoken: ReturnType<typeof setTimeout> | undefined;
-  /** The item whose menu is open. */
-  #opened: string | null = null;
-  #menu: HTMLElement | null = null;
-  #tree: MenuTree | undefined;
-  #disposeOutside: Dispose | undefined;
-  readonly #anchor = new AnchorController(null, {
-    floating: () => this.#menu,
+  readonly #menu = new ReorderMenu({
+    changed: () => {
+      this.requestUpdate();
+      this.flushUpdate();
+    },
+    element: this,
+    focusBack: (handle) => handle?.focus({ preventScroll: true }),
+    handle: (id) => this.#handle(id),
+    move: (id, direction) => this.#move(id, direction),
     placement: () => (this.#own ? 'bottom-end' : 'bottom-start'),
-    reference: () => this.#handle(this.#opened),
+    position: (id) => [this.#order.projected.indexOf(id), this.#order.projected.length],
+    scope: this,
+    text: () => this.text,
   });
   readonly #pointer = new ReorderPointer(this, {
     catchUp: () => this.#catchUp(),
     dropped: (id, beside, isAfter) => this.#drop(id, beside, isAfter),
-    idOf: (row) => row.getAttribute(ITEM) ?? undefined,
-    list: () => this.#list,
+    surface: () => {
+      const list = this.#list;
+      return list && listSurface(list, (row) => row.getAttribute(ITEM) ?? undefined);
+    },
     toggled: (isDragging) => {
       if (isDragging) {
-        this.#close(true);
+        this.#menu.close(true);
         mountAnnouncer();
       }
       this.requestUpdate();
@@ -254,42 +223,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   }
 
   protected override template(): unknown {
-    const id = this.#opened;
-    // The menu stays once it was open: its listeners are on it.
-    if (id === null && this.#menu === null) return nothing;
-    const { text } = this;
-    const { projected } = this.#order;
-    const position = id === null ? 0 : projected.indexOf(id);
-    const isFirst = position <= 0;
-    const isLast = position === projected.length - 1;
-    const choice = (
-      direction: MoveDirection,
-      label: string,
-      disabled: boolean,
-      keys?: string
-    ): TemplateResult =>
-      html`<button
-        type="button"
-        class=${menuItemClass}
-        aria-disabled=${disabled ? 'true' : nothing}
-        aria-keyshortcuts=${(keys === undefined ? undefined : shortcutAria(keys)) ?? nothing}
-        ?data-disabled=${disabled}
-        data-menu-item
-        @click=${() => this.#move(this.#opened!, direction)}
-      >
-        <span class="sb:grow">${label}</span>
-        ${
-          keys === undefined
-            ? nothing
-            : html`<span class="sb:text-xs sb:text-text-muted" aria-hidden="true" dir="ltr"
-                >${shortcutText(keys)}</span
-              >`
-        }
-      </button>`;
-    return html`<div class=${menuClass} data-menu-content data-reorder-list-menu>
-      ${choice('up', text.moveUp, isFirst, UP)} ${choice('down', text.moveDown, isLast, DOWN)}
-      ${choice('top', text.moveToTop, isFirst)} ${choice('bottom', text.moveToBottom, isLast)}
-    </div>`;
+    return this.#menu.template();
   }
 
   protected override updated(): void {
@@ -310,10 +244,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     super.disconnectedCallback();
     this.#observer?.disconnect();
     this.#pointer.stop();
-    this.#close(false);
-    this.#tree?.dispose();
-    this.#tree = undefined;
-    this.#menu = null;
+    this.#menu.dispose();
     this.#rows.clear();
     this.#failed.clear();
     clearTimeout(this.#spoken);
@@ -348,7 +279,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     for (const { attributeName, target } of records) {
       // Classes are watched for the handles alone.
       if (attributeName === 'class' && !(target as Element).hasAttribute(HANDLE)) continue;
-      if (this.#menu?.contains(target) === true) continue;
+      if (this.#menu.contains(target)) continue;
       relevant = true;
       let node: Node | null = target;
       while (node !== null && node.parentNode !== list) node = node.parentNode;
@@ -428,7 +359,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
       // A finger on it drags, and scrolls the page from anywhere else. A long press selects nothing.
       for (const [property, value] of handleStyle) handle.style.setProperty(property, value);
       handle.setAttribute('aria-haspopup', 'menu');
-      handle.setAttribute('aria-keyshortcuts', `${shortcutAria(UP)} ${shortcutAria(DOWN)}`);
+      handle.setAttribute('aria-keyshortcuts', moveShortcuts());
       setOpenerState(handle, false);
     }
     const isEmpty = handle.textContent.trim() === '' && handle.childElementCount === 0;
@@ -457,16 +388,16 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   /** After a change of the nodes: the focus and the menu follow their item, and go to the item that took its
    * place when it is gone. */
   #keepFocus(previous: readonly string[]): void {
-    const opened = this.#opened;
+    const { opened } = this.#menu;
     const active = this.#active;
     // An item of a menu that closes keeps the focus until the next frame.
     let isLost = active === null || active === this.ownerDocument.body;
     if (opened !== null && !this.#rows.has(opened)) {
-      if (this.#menu?.contains(active) === true) {
+      if (this.#menu.contains(active)) {
         this.#focused = opened;
         isLost = true;
       }
-      this.#close(false);
+      this.#menu.close(false);
     }
     if (this.#focused !== null) {
       const id = this.#heirOf(this.#focused, previous);
@@ -645,13 +576,14 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     if (event.defaultPrevented || this.#pointer.isDragging) return;
     const id = this.#itemOf(event.target);
     if (id === undefined) return;
-    const { key } = event;
-    const isArrow = key === 'ArrowUp' || key === 'ArrowDown';
-    if (event.altKey && isArrow && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const direction = movesToward(event);
+    if (direction !== undefined) {
       event.preventDefault();
-      this.#move(id, key === 'ArrowUp' ? 'up' : 'down', event.repeat);
+      this.#move(id, direction, event.repeat);
       return;
     }
+    const { key } = event;
+    const isArrow = key === 'ArrowUp' || key === 'ArrowDown';
     if (hasCommandModifier(event) || !(isArrow || key === 'Enter' || key === ' ')) return;
     event.preventDefault();
     // The press that chose a move is still held when the focus comes back here.
@@ -663,62 +595,13 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   readonly #clicked = (event: MouseEvent): void => {
     const id = this.#itemOf(event.target);
     if (id === undefined) return;
-    if (this.#opened === id) this.#close(true);
+    if (this.#menu.opened === id) this.#menu.close(true);
     else this.#openMenu(id, false);
   };
 
   #openMenu(id: string, atEnd: boolean): void {
     this.#catchUp();
-    this.#close(false);
-    const handle = this.#handle(id);
-    if (handle === null) return;
-    this.#opened = id;
-    this.requestUpdate();
-    this.flushUpdate();
-    const menu = this.#buildMenu();
-    handle.setAttribute('aria-controls', menu.id);
-    nameFromTrigger(menu, handle);
-    setOpenerState(handle, true);
-    setPopoverVisible(menu, true);
-    this.#anchor.start();
-    this.#disposeOutside = listenOutsidePointer(
-      (target) => menu.contains(target) || this.#handle(this.#opened)?.contains(target) === true,
-      () => this.#close(false)
-    );
-    const isEnabled = (item: HTMLElement): boolean => !item.hasAttribute('aria-disabled');
-    const items = this.#tree!.items(menu);
-    this.#tree!.openRoot(atEnd ? items.findLastIndex(isEnabled) : items.findIndex(isEnabled));
-  }
-
-  #buildMenu(): HTMLElement {
-    if (this.#menu !== null) return this.#menu;
-    const menu = this.querySelector<HTMLElement>(':scope > [data-reorder-list-menu]')!;
-    this.#menu = menu;
-    initPopoverContent(menu, 'sb-reorder-list-menu', { role: 'menu' });
-    this.#tree = new MenuTree({
-      close: (restoreFocus) => this.#close(restoreFocus),
-      contentSelector: '[data-menu-content]',
-      focusRoot: () => this.#handle(this.#opened)?.focus({ preventScroll: true }),
-      host: this,
-      idPrefix: 'sb-reorder-list-menu',
-      itemSelector: '[data-menu-item]',
-      root: menu,
-    });
-    return menu;
-  }
-
-  #close(restoreFocus: boolean): void {
-    const handle = this.#handle(this.#opened);
-    if (this.#opened === null) return;
-    this.#opened = null;
-    this.#tree?.closeFrom(0);
-    if (this.#menu !== null) setPopoverVisible(this.#menu, false);
-    this.#anchor.stop();
-    this.#disposeOutside?.();
-    this.#disposeOutside = undefined;
-    if (handle === null) return;
-    setOpenerState(handle, false);
-    if (restoreFocus) handle.focus({ preventScroll: true });
+    this.#menu.open(id, atEnd);
   }
 }
 
@@ -754,7 +637,7 @@ export function defineReorderList(tag: `${string}-${string}` = resolveTag('reord
 // The default-prefix tag (see `accordion.ts`).
 declare global {
   interface HTMLElementEventMap {
-    'item-move': CustomEvent<ReorderListItemMoveDetail>;
+    'item-move': CustomEvent<ItemMoveDetail>;
   }
   interface HTMLElementTagNameMap {
     'sb-reorder-list': ReorderListElement;

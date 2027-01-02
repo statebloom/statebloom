@@ -41,6 +41,7 @@ import * as overlays from '@statebloom/view/overlays';
 import * as preUpgrade from '@statebloom/view/pre-upgrade';
 import * as primitives from '@statebloom/view/primitives';
 import * as reorderList from '@statebloom/view/reorder-list';
+import * as reorderableRows from '@statebloom/view/reorderable-rows';
 import * as shadow from '@statebloom/view/shadow';
 import * as signals from '@statebloom/view/signals';
 import * as table from '@statebloom/view/table';

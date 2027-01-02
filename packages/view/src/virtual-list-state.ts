@@ -11,6 +11,7 @@ import {
 import type { ColumnEdges, ColumnView } from './virtual-list-columns.js';
 import type { HeaderRow } from './virtual-list-header.js';
 import type { RowGrowth } from './virtual-list-row-height.js';
+import type { RowReorder } from './virtual-list-reorder.js';
 import type { ScrollPosition } from './virtual-list-scroll.js';
 import type { SelectionModel } from './virtual-list-identity.js';
 import type { SelectionColumn } from './virtual-list-selection-column.js';
@@ -64,8 +65,8 @@ export interface VirtualListState<Row> {
   readonly cellObserver: MutationObserver;
   /** Where the columns are: null while they fit the grid, undefined until they are first measured. */
   columnEdges: ColumnEdges | null | undefined;
-  /** All columns: the selection column, when there is one, and those of the options. */
-  readonly columns: ReadonlyArray<VirtualListColumn<Row>>;
+  /** All columns: those of the options and the list's own. Another array when the handles change sides. */
+  columns: ReadonlyArray<VirtualListColumn<Row>>;
   /** The columns every row renders (virtual-list-columns.ts). */
   readonly columnView: Signal<ColumnView>;
   readonly container: HTMLElement;
@@ -117,6 +118,8 @@ export interface VirtualListState<Row> {
   readonly layer: HTMLElement;
   /** Where the rows are. Replaced as a whole when their height changes (virtual-list-row-height.ts). */
   layout: RowModel;
+  /** The row in the user's hand, whose host is not in the pool (reorderable-rows.ts); else null. */
+  lifted: PoolEntry<Row> | null;
   /** The visually-hidden `aria-live` announcer (a sibling of the grid). */
   readonly live: HTMLElement;
   /** The host of the row that has focus as a whole, which {@link nameRow} gave a name; else null. */
@@ -129,7 +132,7 @@ export interface VirtualListState<Row> {
   readonly options: VirtualListOptions<Row>;
   readonly overscan: number;
   /** How many columns, from the first, stick to the start edge when there is room (virtual-list-columns.ts). */
-  readonly pinnable: number;
+  pinnable: number;
   readonly pool: PoolEntry<Row>[];
   /** What the open preview shows, or null while none is open (see virtual-list-keymap.ts). */
   preview: PreviewedRow<Row> | null;
@@ -137,6 +140,8 @@ export interface VirtualListState<Row> {
   /** The window as the deltas made it. A count below it leaves its rows here, so that a count that comes back
    * shows them, as it does when both arrive as one coalesced delta. */
   received: WindowState<Row>;
+  /** What lets the user move rows, or null while nothing does (reorderable-rows.ts). */
+  reorder: RowReorder<Row> | null;
   /**
    * The row slides the last re-rank started. Each is keyed to its host's layout slot,
    * so it is finished early when a newer re-rank replaces it, when the window moves, and on dispose.
@@ -190,19 +195,23 @@ export function rowAt<Row>(s: VirtualListState<Row>, rank: number): Row | null {
   return s.rows[rank - s.windowStart] ?? null;
 }
 
+/** The entry that shows the row at `rank`, if {@link isRendered} says that one does. */
+export const entryAt = <Row>(s: VirtualListState<Row>, rank: number): PoolEntry<Row> | undefined =>
+  s.lifted?.pos.peek() === rank ? s.lifted : s.pool[rank % s.pool.length];
+
 /**
  * Whether `rank` has a shown row host. The list renders only the viewport's slice of a large data
  * window, so a rank can be in the window (`rowAt` non-null) without being rendered.
  */
 export function isRendered<Row>(s: VirtualListState<Row>, rank: number): boolean {
-  const entry = s.pool[rank % s.pool.length];
+  const entry = entryAt(s, rank);
   return entry !== undefined && entry.pos.peek() === rank && entry.data.peek() !== null;
 }
 
 /** The cells of the row at `rank`, one for each column; the header's for those that are not rendered. */
 export function rowCells<Row>(s: VirtualListState<Row>, rank: number): ArrayLike<Element> {
   const header = s.header.children;
-  const own = isRendered(s, rank) ? s.pool[rank % s.pool.length]?.host.children : undefined;
+  const own = isRendered(s, rank) ? entryAt(s, rank)?.host.children : undefined;
   if (own === undefined || own.length === header.length) return own ?? header;
   const cells = [...header];
   for (const cell of own) cells[columnOf(cell)] = cell;
@@ -324,7 +333,7 @@ export function nameCursor<Row>(s: VirtualListState<Row>): void {
   }
   const key = s.activeColumn.peek();
   const colIndex = key === null ? -1 : s.columns.findIndex((c) => c.key === key);
-  nameRow(s, colIndex < 0 ? (s.pool[rank % s.pool.length]?.host ?? null) : null);
+  nameRow(s, colIndex < 0 ? (entryAt(s, rank)?.host ?? null) : null);
   setReference(
     s.container,
     'aria-activedescendant',

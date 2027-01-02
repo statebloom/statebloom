@@ -51,6 +51,7 @@
     "events": [
       "cursor-change",
       "edit-commit",
+      "item-move",
       "row-activate",
       "row-preview",
       "selection-change",
@@ -68,6 +69,7 @@
     "events": [
       "cursor-change",
       "edit-commit",
+      "item-move",
       "row-activate",
       "row-preview",
       "selection-change",

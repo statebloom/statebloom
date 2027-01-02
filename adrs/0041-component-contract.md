@@ -516,14 +516,14 @@ except as the default.
 
 ### `@statebloom/view`
 
-| Element           | Attributes                                                                                                                               | Properties only                                                                                                                                          | Events                          | Factory                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
-| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                                   |
-| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                                    |
-| `sb-dialog`       | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `dialog-close`                  | `openDialog()` and `openDrawer()` in `ui` stay |
-| `sb-reorder-list` |                                                                                                                                          | `commit`, `itemLabel`                                                                                                                                    | `item-move`                     | `reorderList()`                                |
-| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                                      |
-| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                                |
+| Element           | Attributes                                                                                                                                                 | Properties only                                                                                                                                                        | Events                          | Factory                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
+| `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                                  | **`options`**                                                                                                                                                          | `input`, `change`               | `combobox()`                                   |
+| `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                                  | **`items`**, `filter`                                                                                                                                                  | `query-change`, `item-activate` | `command()`                                    |
+| `sb-dialog`       | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                                           | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                                   | `dialog-close`                  | `openDialog()` and `openDrawer()` in `ui` stay |
+| `sb-reorder-list` |                                                                                                                                                            | `commit`, `itemLabel`                                                                                                                                                  | `item-move`                     | `reorderList()`                                |
+| `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `reorder-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `commitMove`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the eight it declares today     | `table()`                                      |
+| `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                                              | the grid properties of `sb-table`                                                                                                                                      | the seven it declares today     | `virtualList()`                                |
 
 The elements above are the ones that took options. Of the others, `sb-accordion` and `sb-toggle-group`
 have the boolean attribute `multiple`, and `sb-popover` has `placement` (#836, ADR-0048 §1).
@@ -535,7 +535,17 @@ rows, the rows have the height of `calc(1lh + 0.75rem)`. `viewport-height` stays
 
 `multiselectable` is false unless it is set, in every case. Today a grid without a `keymap` always
 allows several rows, and one with a `keymap` follows `onSelectionChange`. `selection-column` puts a
-column of checkboxes first, named by `rowLabel`, and has an effect only with `multiselectable`. In `sb-virtual-list`, `label`
+column of checkboxes first, named by `rowLabel`, and has an effect only with `multiselectable`.
+
+`reorder-column` puts a column of handles in the grid, by which the user moves a row (#1160), once the page has called
+`enableReorderableRows()` from `@statebloom/view/reorderable-rows`. It reports a move with `item-move` and stores it with
+`commitMove`, as `sb-reorder-list` does with `commit`. The name differs because these two elements also commit the edit of
+a cell. In a window of a larger result a neighbour that is not loaded is `undefined` in the event, and `null` stays "there
+is none". The column is the first where the main pointer is fine and the last where it is coarse, and its place in the
+document and in `aria-colindex` is the one on the screen. While `sort` is set no row can be moved. With a filter the event
+counts the rows shown.
+
+In `sb-virtual-list`, `label`
 takes the place of `caption` as the required name.
 
 ## What breaks

@@ -29,4 +29,28 @@ Without scripts, a server that has the rows can write a plain table in a `<noscr
 </noscript>
 ```
 
+**Rows the user can move.** With `reorder-column` each row has a handle. The user drags the row by it or opens its menu,
+and <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves the cursor row. Switch it on once, before the first grid:
+
+```ts
+import { enableReorderableRows } from '@statebloom/view/reorderable-rows';
+
+enableReorderableRows();
+
+table.reorderColumn = true;
+table.rowLabel = (task) => task.title; // names the handles
+table.addEventListener('item-move', ({ detail: { id, previousId } }) => {
+  const others = tasks.filter((task) => task.id !== id);
+  const at = others.findIndex((task) => task.id === previousId) + 1; // 0 when previousId is null
+  tasks = others.toSpliced(at, 0, tasks.find((task) => task.id === id)!);
+  table.rows = tasks;
+});
+table.commitMove = (move) => save(move);
+```
+
+The element reports the move and your page shows the new order. When `commitMove` throws or rejects, the row goes back
+and a screen reader user is told. [Recipes](/recipes/#order-that-the-user-sets) says how to store the order. If you load a
+part of the rows, `previousId` or `nextId` is `undefined` for a neighbour that is not loaded, and `null` when there is
+none. While the table is sorted, no row can be moved. The handles are the first column for a mouse, and the last on a touch screen.
+
 ## Framework

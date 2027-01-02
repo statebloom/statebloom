@@ -6,6 +6,7 @@ import {
   type TableColumn,
 } from '@statebloom/view/table';
 import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { enableReorderableRows } from '@statebloom/view/reorderable-rows';
 import { html, signal } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
@@ -113,6 +114,35 @@ function growingDemo(): HTMLElement {
   return element;
 }
 
+/** `<sb-table>` whose rows the user moves, in a host that shows each move. */
+function reorderDemo(): HTMLElement {
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-virtual-list';
+  let tasks = makeTasks(200);
+  Object.assign(element, {
+    caption: 'Tasks in your order',
+    columns: ELEMENT_COLUMNS.map((column) => ({ ...column, sortable: false })),
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+    overscan: 0,
+    reorderColumn: true,
+    rowHeight: 'calc(1lh + 0.75rem)',
+    rowId: (row: Task) => row.id,
+    rowLabel: (row: Task) => row.title,
+    rows: tasks,
+  });
+  element.addEventListener('item-move', ({ detail: { id, previousId } }) => {
+    const others = tasks.filter((task) => task.id !== id);
+    const at = others.findIndex((task) => task.id === previousId) + 1;
+    tasks = others.toSpliced(
+      at,
+      0,
+      tasks.find((task) => task.id === id)!
+    );
+    element.rows = tasks;
+  });
+  return element;
+}
+
 export const section: GallerySection = {
   id: 'table',
   title: 'Table',
@@ -166,9 +196,15 @@ export const section: GallerySection = {
     { keys: 'Ctrl/Cmd+A', action: 'Select every row.' },
     { keys: 'Escape', action: 'Clear the selection.' },
     { keys: 'Enter (on a row or cell)', action: 'Open the row.' },
+    {
+      keys: 'Alt+Arrow Up / Arrow Down',
+      action: 'With handles: move the cursor row by one place.',
+    },
+    { keys: 'Enter (on the cell of a handle)', action: 'Open the menu that moves the row.' },
   ],
   render: () => {
     enableGrowingRows(); // for the grid with `rowHeight: 'auto'`
+    enableReorderableRows(); // for the grid with `reorderColumn`
     defineTable(); // registers <sb-table>
     const original = makeTasks(500);
     const opened = signal('none');
@@ -216,6 +252,10 @@ export const section: GallerySection = {
       ${pinnedDemo()}
       <h3 class="sb-heading sb:text-sm sb:text-text-muted">Rows as high as their text</h3>
       ${growingDemo()}
+      <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+        Drag a row by its handle, or use its menu
+      </h3>
+      ${reorderDemo()}
     </div>`;
   },
 };
