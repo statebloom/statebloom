@@ -4,7 +4,7 @@
 //   - the rendered sections are exactly the files in examples/gallery/src/sections/, and none
 //     shows the shell's "failed to render" state or an empty demo,
 //   - the page has no page error, no console error, no failed request and no request to another
-//     origin,
+//     origin, and no iframe, which `runAxe` may not scan,
 //   - axe-core finds no WCAG 2.0, 2.1 or 2.2 A/AA violation on the page, and again with each
 //     overlay open that a `data-gallery-open` trigger opens, scanning the trigger's section and the
 //     elements the overlay added: the trigger is operated, a new overlay must appear, and Escape
@@ -32,9 +32,15 @@ import { OPEN_ACTIONS, visitOverlays } from './overlays.mjs';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** Runs axe over `include` (selectors) or the whole page and folds new violations into `state`. */
+/**
+ * Runs axe over `include` (selectors) or the whole page and folds new violations into `state`.
+ *
+ * Legacy mode runs axe in the page alone. The default mode opens a blank page for every scan and loads
+ * axe there again, to merge the results of iframes, which took about a quarter of a theme's time. Legacy
+ * mode does not scan a cross-origin iframe, so `checkTheme` fails when the gallery holds any iframe.
+ */
 async function runAxe(page, state, include, fallbackSection) {
-  let builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
+  let builder = new AxeBuilder({ page }).withTags(AXE_TAGS).setLegacyMode(true);
   if (include) for (const selector of include) builder = builder.include(selector);
   const results = await builder.analyze();
   for (const violation of results.violations) {
@@ -92,6 +98,7 @@ export async function checkTheme(browser, baseUrl, theme, options) {
   const consoleErrors = [];
   const failedRequests = [];
   const foreignRequests = [];
+  let iframes = 0;
   // `system` follows the OS preference; emulate a light one so the result does not depend on the machine.
   const context = await browser.newContext({
     colorScheme: 'light',
@@ -103,6 +110,9 @@ export async function checkTheme(browser, baseUrl, theme, options) {
     page.on('pageerror', (error) => pageErrors.push(String(error)));
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('frameattached', () => {
+      iframes += 1;
     });
     page.on('requestfailed', (request) =>
       failedRequests.push(`${request.url()} (${request.failure()?.errorText ?? 'failed'})`)
@@ -213,6 +223,11 @@ export async function checkTheme(browser, baseUrl, theme, options) {
       failures.push(`console errors:\n      ${consoleErrors.join('\n      ')}`);
     if (failedRequests.length > 0)
       failures.push(`failed requests:\n      ${failedRequests.join('\n      ')}`);
+    if (iframes > 0) {
+      failures.push(
+        `${iframes} iframe(s) attached: axe does not scan a cross-origin one in legacy mode (runAxe in scripts/lib/gallery/theme.mjs)`
+      );
+    }
     if (foreignRequests.length > 0) {
       failures.push(`requests to another origin:\n      ${foreignRequests.join('\n      ')}`);
     }
