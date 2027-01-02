@@ -20,8 +20,7 @@ const menu = (): TemplateResult =>
     <button type="button" data-context-menu-item class=${menuItemClass()}>Rename</button>
   </div>`;
 
-const writtenErrorState = (): TemplateResult =>
-  html`<sb-error-state>
+const WRITTEN_ERROR_STATE = `<sb-error-state>
     <p data-error-state-message>Members did not load.</p>
     <div data-error-state-actions><a href="#members">Retry</a></div>
   </sb-error-state>`;
@@ -93,16 +92,20 @@ const CASES: Record<string, () => TemplateResult> = {
   // An error state with written lines that a script adds to the page.
   'written-error-state': () => {
     defineErrorState();
-    const failed = signal(false);
     const host = document.createElement('div');
-    effect(() => {
-      render(failed() ? writtenErrorState() : nothing, host);
-    });
-    return html`${button({ onClick: () => failed.set(true) }, 'Load members')} ${host}`;
+    const load = (): void => {
+      host.innerHTML = WRITTEN_ERROR_STATE;
+    };
+    return html`${button({ onClick: load }, 'Load members')} ${host}`;
   },
   // One that came with the page: it turns into an alert when the element is registered.
-  'written-error-state-upgrade': () =>
-    html`${button({ onClick: () => defineErrorState() }, 'Run the scripts')} ${writtenErrorState()}`,
+  'written-error-state-upgrade': () => {
+    // Parsed, as in a page from a server: WebKit never upgrades a tag that lit-html cloned before its
+    // element was defined.
+    const host = document.createElement('div');
+    host.innerHTML = WRITTEN_ERROR_STATE;
+    return html`${button({ onClick: () => defineErrorState() }, 'Run the scripts')} ${host}`;
+  },
   // One click shows a spinner and raises a toast; both are heard.
   'spinner-and-toast': () => {
     defineToaster();
@@ -338,6 +341,16 @@ CASES['reference-alert'] = () =>
       Reference alert
     </button>
     <div><p>Reference alert text.</p></div>`;
+
+/** A select with none of the package's code around it. */
+CASES['reference-select'] = () =>
+  html`<label>
+    Reference city
+    <select>
+      <option value="">Choose a city</option>
+      <option value="bgo">Bergen</option>
+    </select>
+  </label>`;
 
 /** A group of links as the side navigation's, written with `<details>` alone and no styles. */
 CASES['reference-details'] = () =>

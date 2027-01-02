@@ -1378,14 +1378,19 @@ export const SCENARIOS = {
     operation('focus reads a written select', [focus('select|City')], {
       hear: ['City', say.combobox, 'Choose a city'],
     }),
-    operation('a letter chooses an option of a written select', [press('b')], {
-      dom: `document.activeElement.value === 'bgo'`,
-      hear: ['Bergen'],
-    }),
+    operation(
+      'a letter chooses an option of a written select, which then reads it',
+      [press('b'), ...reread],
+      { dom: `document.activeElement.value === 'bgo'`, hear: ['Bergen'] }
+    ),
     reading('a disabled select is read as unavailable', [read()], {
       lines: [['Plan', say.combobox, say.disabled]],
     }),
-    // No expectation: it shows how the reader treats a listbox that is not ours, for comparison.
+    // No expectation: these show how the reader treats controls that are not ours, for comparison.
+    operation('for comparison, a letter in a plain select', [focus('select'), press('b')], {
+      comparison: true,
+      page: '/fixture.html?case=reference-select',
+    }),
     overlay(
       'for comparison, a listbox written straight from the ARIA pattern',
       [

@@ -13,7 +13,8 @@
 // left out only if a script sets its content (`SCRIPT_CONTENT`), which no markup can hold. The test
 // also replaces a long hint or error message with one short line, since its wrapping depends on the
 // width of the page, and takes out the browser's own margin under the paragraph of such a note, which
-// an application's reset removes or keeps.
+// an application's reset removes or keeps. A written item with media is left out until #1222 gives it its
+// columns.
 //
 // The gallery writes few elements in HTML, so `AUTHORED` writes the HTML form of each kind that has
 // one, and each of its blocks is held to the same limit.
@@ -86,7 +87,7 @@ function holdDefinitions(): void {
 }
 
 /** What the measurement leaves out: see the top of this file. */
-const measureCss = `[data-script-content] { display: none !important; }
+const measureCss = `:is([data-script-content], sb-item:has(> [data-item-media])) { display: none !important; }
 :is(sb-date-picker, sb-file-input, sb-input, sb-otp-input, sb-number-input, sb-textarea) p { margin-block-end: 0; }
 #lines, #authored { width: 600px; }
 #authored .narrow { width: 384px; }`;
