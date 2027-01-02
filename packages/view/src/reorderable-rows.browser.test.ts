@@ -418,7 +418,20 @@ describe.each([
         await touch('touchEnd');
         await expect.poll(() => page.evaluate(() => fixture.drawn()[0]!.id)).not.toBe('r0');
         expect(await moves(page)).toHaveLength(1);
-        await page.touchscreen.tap(x, 150);
+        // A tap that meets a list still in motion only stops it.
+        const place = (): Promise<{ id: string; top: number }> =>
+          page.evaluate(() => fixture.drawn()[2]!);
+        let before: unknown;
+        await expect
+          .poll(async () => {
+            const last = before;
+            before = JSON.stringify(await place());
+            await page.waitForTimeout(150);
+            return last === before;
+          })
+          .toBe(true);
+        const shown = await page.evaluate((id) => fixture.handle(id), (await place()).id);
+        await page.touchscreen.tap(shown.x, shown.y);
         await expect.poll(() => page.getByRole('menu').count()).toBe(1);
         await page.keyboard.press('Escape');
       },
