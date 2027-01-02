@@ -584,7 +584,8 @@ jobs:
     # The docs-build job builds the gallery as part of the site, so it is not built again here;
     # only @statebloom/testing, whose Tab-walk helpers check:gallery imports, is built. The runs
     # with keyboard navigation off are in the macos-webkit-keyboard-off job, so the two run at once.
-    # A macOS runner has three processors, so both check two themes at once.
+    # A macOS runner has three processors, and each of both jobs runs three checks at once: measured on
+    # the same runners, that takes 15 to 20% less time than two at once (#1202).
     name: Gallery in macOS WebKit, keyboard navigation on
     needs: [changes, docs-build]
     if: ${{ needs.changes.outputs.webkit_gallery == 'true' }}
@@ -604,7 +605,7 @@ jobs:
       - name: check:gallery in WebKit, keyboard navigation on
         run: |
           defaults write -g AppleKeyboardUIMode -int 2
-          pnpm run check:gallery --skip-build --browser webkit --jobs 2
+          pnpm run check:gallery --skip-build --browser webkit --jobs 3
 
   macos-webkit-keyboard-off:
     # The macOS WebKit checks under Safari's default Tab, against the site and gallery the docs-build
@@ -635,7 +636,7 @@ jobs:
       - name: check:gallery in WebKit, light theme, keyboard navigation off (the macOS default)
         run: |
           defaults write -g AppleKeyboardUIMode -int 0
-          pnpm run check:gallery --skip-build --browser webkit --theme light --jobs 2
+          pnpm run check:gallery --skip-build --browser webkit --theme light --jobs 3
       - if: ${{ !cancelled() }}
         run: pnpm run check:docs-search
       - name: view component tests in WebKit
