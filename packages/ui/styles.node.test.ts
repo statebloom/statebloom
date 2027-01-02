@@ -82,6 +82,8 @@ describe('styles.css (no-build island stylesheet)', () => {
       .filter(
         ({ selector }) =>
           selector !== '' &&
+          // A nested rule selects under its parent, which this list judges.
+          !selector.startsWith('&') &&
           !/^(?:to|from|[\d.]+%)$/.test(selector) &&
           !/sb|:root|:host|\[data-theme|\[data-density/.test(selector)
       );

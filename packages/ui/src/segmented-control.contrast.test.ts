@@ -69,25 +69,47 @@ function contrast(x: string, y: string): number {
   return (lighter! + 0.05) / (darker! + 0.05);
 }
 
-/** The color of the line inside the edge of `segment`, or `undefined` without one. */
-const lineOf = (segment: Element): string | undefined =>
-  /([a-z]+\([^()]*\)) 0px 0px 0px 1px inset/.exec(getComputedStyle(segment).boxShadow)?.[1];
+/** The color of the line inside the edge that `style` draws, or `undefined` without one. */
+const lineIn = (style: CSSStyleDeclaration): string | undefined =>
+  /([a-z]+\([^()]*\)) 0px 0px 0px 1px inset/.exec(style.boxShadow)?.[1];
 
-it.each(THEMES)('the pressed segment has a line of 3:1 against what is beside it, %s', (theme) => {
-  const { segments, track } = mount(theme);
-  const [day, week, month] = segments;
-  const line = lineOf(week!);
-  expect(line).toBeDefined();
-  expect(contrast(line!, getComputedStyle(week!).backgroundColor)).toBeGreaterThanOrEqual(3);
-  expect(contrast(line!, getComputedStyle(track).backgroundColor)).toBeGreaterThanOrEqual(3);
-  // The others are bare track.
-  for (const other of [day!, month!]) {
-    expect(lineOf(other)).toBeUndefined();
-    expect(getComputedStyle(other).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+const lineOf = (segment: Element): string | undefined => lineIn(getComputedStyle(segment));
+
+/** The pill of `track`, which draws the fill and the line of the one pressed segment. */
+const pillOf = (track: Element): CSSStyleDeclaration => getComputedStyle(track, '::before');
+
+/** Waits for the pill to be where `segment` is, since it slides there. */
+async function expectPillOn(track: Element, segment: HTMLElement): Promise<void> {
+  await expect
+    .poll(() => {
+      const { top, left, width, height } = pillOf(track);
+      return [top, left, width, height].map((length) => Math.round(Number.parseFloat(length)));
+    })
+    .toEqual(
+      [segment.offsetTop, segment.offsetLeft, segment.offsetWidth, segment.offsetHeight].map(
+        Math.round
+      )
+    );
+}
+
+it.each(THEMES)(
+  'the pressed segment has a line of 3:1 against what is beside it, %s',
+  async (theme) => {
+    const { segments, track } = mount(theme);
+    await expectPillOn(track, segments[1]!);
+    const line = lineIn(pillOf(track));
+    expect(line).toBeDefined();
+    expect(contrast(line!, pillOf(track).backgroundColor)).toBeGreaterThanOrEqual(3);
+    expect(contrast(line!, getComputedStyle(track).backgroundColor)).toBeGreaterThanOrEqual(3);
+    // The segments draw nothing of their own.
+    for (const segment of segments) {
+      expect(lineOf(segment)).toBeUndefined();
+      expect(getComputedStyle(segment).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    }
   }
-});
+);
 
-it('the line follows the choice, stays under the focus ring and moves nothing', async () => {
+it('the pill follows the choice, stays under the focus ring and moves nothing', async () => {
   const { segments, track } = mount('light');
   const [, week, month] = segments;
   const height = track.getBoundingClientRect().height;
@@ -96,7 +118,43 @@ it('the line follows the choice, stays under the focus ring and moves nothing', 
 
   await expect.element(page.getByRole('button', { name: 'month', pressed: true })).toHaveFocus();
   expect(getComputedStyle(month!).boxShadow).toMatch(/0px 0px 0px 4px/);
-  expect(lineOf(month!)).toBeDefined();
-  expect(lineOf(week!)).toBeUndefined();
+  await expectPillOn(track, month!);
   expect(track.getBoundingClientRect().height).toBe(height);
+});
+
+it('the pill is on the pressed segment right to left, wrapped and after a resize', async () => {
+  const { segments, track } = mount('light');
+  track.dir = 'rtl';
+  await expectPillOn(track, segments[1]!);
+  track.style.width = `${segments[0]!.offsetWidth + 12}px`;
+  expect(segments[1]!.offsetTop).toBeGreaterThan(segments[0]!.offsetTop);
+  await expectPillOn(track, segments[1]!);
+});
+
+// Firefox positions by an anchor and does not animate `anchor()`.
+it.skipIf(navigator.userAgent.includes('Firefox'))(
+  'the pill slides to the next choice',
+  async () => {
+    const { segments, track } = mount('light');
+    await expectPillOn(track, segments[1]!);
+    segments[2]!.click();
+    await expect
+      .poll(() =>
+        track
+          .getAnimations({ subtree: true })
+          .map((animation) => (animation as CSSTransition).transitionProperty)
+      )
+      .toContain('left');
+  }
+);
+
+it('two pressed segments each draw their own mark and there is no pill', () => {
+  const host = document.createElement('div');
+  host.innerHTML = `<sb-toggle-group multiple aria-label="Style" class="${segmentedControlClass()}" value="bold,italic">
+    ${['bold', 'italic'].map((value) => `<sb-toggle class="${segmentedItemClass()}" value="${value}">${value}</sb-toggle>`).join('')}
+  </sb-toggle-group>`;
+  document.body.append(host);
+  // Without an anchor the pill has no size, so it paints nothing.
+  expect(pillOf(host.firstElementChild!).width).toBe('0px');
+  for (const segment of host.querySelectorAll('sb-toggle')) expect(lineOf(segment)).toBeDefined();
 });

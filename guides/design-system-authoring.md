@@ -467,6 +467,55 @@ Uses only `@theme`-bridged tokens (`bg-surface-muted`, `bg-surface`, `shadow-rai
 `data-[selected]:`/`aria-selected` idiom above: no new tokens and no styling the primitive owns. A selected
 tab reads as a raised, surface-colored chip; an inactive tab is plain muted text that brightens on hover.
 
+To let that chip slide to the new tab, add this CSS and give the tablist the class `tab-track`. It needs no
+script. A browser without CSS anchor positioning keeps the chip on the tab, and one that cannot animate
+`anchor()` moves it at once.
+
+```css
+@supports (anchor-scope: --tab) {
+  .tab-track {
+    position: relative;
+    anchor-scope: --tab;
+  }
+
+  .tab-track::before {
+    content: '';
+    position: absolute;
+    position-anchor: --tab;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    border-radius: var(--sb-radius-md);
+    background: var(--sb-surface);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .tab-track > [role='tab'] {
+    position: relative;
+  }
+
+  .tab-track > [data-selected] {
+    anchor-name: --tab;
+    background: transparent;
+  }
+
+  /* A focus ring drawn as a shadow stays. */
+  .tab-track > [data-selected]:not(:focus-visible) {
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tab-track::before {
+      transition-property: top, left, width, height;
+      transition-duration: 200ms;
+    }
+  }
+}
+```
+
+The rules must beat the classes of `tabClass`: keep them outside any `@layer`.
+
 <!-- site:omit -->
 
 ---

@@ -409,15 +409,61 @@ html[data-view='section']
 }
 
 .gallery-tab[data-selected] {
-  background: var(--sb-accent-strong);
-  color: var(--sb-accent-contrast);
-  font-weight: 500;
+  background: var(--sb-surface);
+  box-shadow: inset 0 0 0 1px var(--sb-border-control);
+  font-weight: 600;
 }
 
 .gallery-tab:focus-visible {
   outline: 2px solid transparent;
   outline-offset: 2px;
   box-shadow: 0 0 0 var(--sb-focus-ring-width) var(--sb-focus-ring);
+}
+
+/* The mark of the selected tab slides: one pill on the tab list, anchored to the selected tab (ADR-0049
+   §8). Without anchor positioning the tab keeps the mark above. The tab is the text's, so it changes at
+   once and no text crosses a fill of another color. */
+@supports (anchor-scope: --gallery-tab) {
+  .gallery-tabs {
+    position: relative;
+    anchor-scope: --gallery-tab;
+  }
+
+  .gallery-tabs::before {
+    content: '';
+    position: absolute;
+    position-anchor: --gallery-tab;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    border-radius: var(--sb-radius-md);
+    background: var(--sb-surface);
+    box-shadow: inset 0 0 0 1px var(--sb-border-control);
+  }
+
+  /* Positioned, so that the text is painted above the pill. */
+  .gallery-tab {
+    position: relative;
+  }
+
+  .gallery-tab[data-selected] {
+    anchor-name: --gallery-tab;
+    background: transparent;
+  }
+
+  /* The focus ring is a shadow too, and stays. */
+  .gallery-tab[data-selected]:not(:focus-visible) {
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gallery-tabs::before {
+      transition-property: top, left, width, height;
+      transition-duration: var(--transition-duration-base, 200ms);
+      transition-timing-function: var(--ease-standard, ease);
+    }
+  }
 }
 
 /* The tab strip of src/sections/tabs.ts marks the selected tab with its background, which forced
