@@ -148,7 +148,7 @@ This table describes what is tested in the components. An app built with them mu
 | Screen magnifiers               | not tested                              | -                                        |
 | Captions and audio descriptions | not applicable                          | No media shipped                         |
 
-A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](https://docs.statebloom.dev/conformance/).
+A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on `main`; a release cannot be made with one that is, and only a prerelease of 0.1.0 can. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](https://docs.statebloom.dev/conformance/).
 
 <!-- /generated:accessibility-features -->
 
@@ -229,7 +229,8 @@ tarballs into a scratch consumer (it regenerates the docs it bundles first, so n
 
 Publishing: `pnpm release` stops while a changeset is pending, runs `pnpm check:pack`, stops while a package meant to publish is still
 private or depends on a workspace package that will not publish, and only then runs
-`pnpm changeset publish`. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
+`pnpm changeset publish`. A prerelease of 0.1.0 is packed with `--prerelease <n>` and published by the Publish
+workflow. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) describes each step.
 
 ## License
 

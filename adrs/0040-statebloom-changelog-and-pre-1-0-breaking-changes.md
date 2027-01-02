@@ -4,7 +4,8 @@
 - Date: 2026-12-04
 - Amended: 2026-12-29 (#694: `@statebloom/template-check` joins the packages with a peer on `view`; #1030:
   `pnpm release` refuses a pending changeset; #686: `statebloom-help` answers for a removed export);
-  2026-12-31 (#1081: `@statebloom/store` is a peer of `devtools`)
+  2026-12-31 (#1081: `@statebloom/store` is a peer of `devtools`); 2027-01-01 (#1045: what a prerelease of 0.1.0
+  promises)
 - Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
 - Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
   entry, including what counts as a breaking change.
@@ -165,6 +166,43 @@ Alternatives:
   repository has used them yet.
 - **Break freely without migration notes.** Cheapest, but neither an adopter nor an agent can find
   out what changed.
+
+## Decision 4: a prerelease of 0.1.0 promises nothing to the next one
+
+The owner decided on 2026-12-29 to publish prereleases before 0.1.0, so that an application can follow
+StateBloom through npm, and so that the registry, the trusted publishers, the provenance and an ordinary
+install are tested before 0.1.0 depends on them.
+
+- **Any prerelease may break the one before it.** It owes no changelog entry, no `Migration:` sentence and no
+  alias. A prerelease is not "the first publish" of this record: that is still `0.1.0`, which is also still the
+  first section of every changelog.
+- **The version is `0.1.0-next.<n>`,** the same for all published packages, with `n` counted from 0. Each package
+  names the others by that exact version, peers and the ranges of the starter included. A caret range such as
+  `^0.1.0-next.0` would accept the next prerelease, which may break this one.
+- **The npm tag is `next`.** `latest` is what `npm install` takes by default, so a prerelease never has it.
+  `pnpm release` refuses to publish one under another tag.
+- **The repository stays at `0.1.0`.** `pnpm release --prerelease <n>` writes the version into the checkout it
+  packs and takes it out again. The pending changesets are neither read into a changelog nor deleted. The
+  provenance attestation names the commit, whose manifests say `0.1.0`; packing that commit again with the
+  same `n` gives the published manifests.
+- **The gates of a release list, and stop nothing.** A prerelease can be published with conformance evidence that
+  is stale, missing or failed, without the accessibility report, and with changesets pending. In return it says so: the
+  README of every package names the prerelease and what it promises, and those of `ui` and `view` say for how
+  many components the evidence is incomplete. For `0.1.0` every gate holds as before.
+- **It is published by the Publish workflow or not at all,** since a publish from a machine carries no provenance.
+- There are no prereleases of a later version. That needs a decision of its own, since versions are independent
+  after `0.1.0`.
+
+Alternatives:
+
+- **The prerelease mode of Changesets** (`changeset pre enter next`). `changeset version` would take the packages
+  to `0.2.0-next.0`, past the first release, and write the pending changesets into the changelogs.
+- **Snapshot releases of Changesets** (`changeset version --snapshot`). They use up the changesets too, and with
+  the default template their version is `0.0.0-<tag>-<date>`, which does not say what it leads to.
+- **The prerelease version committed to `main`.** Every prerelease would take two pull requests, one to set the
+  version and one to go back, and `main` could not release `0.1.0` in between.
+- **The gates of 0.1.0 for a prerelease too.** The evidence goes stale with each change to a component, so an
+  application could follow StateBloom only after a full round of screen reader checks.
 
 ## Consequences
 

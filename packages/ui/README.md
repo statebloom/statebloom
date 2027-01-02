@@ -2647,13 +2647,13 @@ decides whether that matters to you.
 
 ## Maturity
 
-Pre-release. Version `0.1.0`. The package is exercised by a11y and unit test suites.
+Below 1.0: a breaking change ships in a minor version, without a deprecation window. The package is exercised by
+a11y and unit test suites.
 
 `tokens.css` is a **starting-point** theme that offers no stable design-token API. There is no external
-adopter yet and the shape has not been through a public breaking-change cycle: treat every export as
-subject to change without a deprecation window until the package is published under
-`@statebloom/*`. Token _names_ are the stable contract; token _values_ are illustrative and may
-change in any `0.x` release. How a release records and ships a breaking change is decided in
+adopter yet and the shape has not been through a public breaking-change cycle. Token _names_ are the
+stable contract; token _values_ are illustrative and may change in any `0.x` release. How a release
+records and ships a breaking change is decided in
 [ADR-0040, the StateBloom changelog and breaking-change policy](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md).
 The site's [API reference](https://docs.statebloom.dev/api/ui/) lists the exports of this package.
 

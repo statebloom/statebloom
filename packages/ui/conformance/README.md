@@ -102,6 +102,9 @@ A `--dry-run` lists them, and so do `node scripts/statebloom-guards/conformance-
 and, for the report, `node scripts/statebloom-guards/conformance-report.mjs --release true`. A stale, untested
 or failed entry does not block a pull request, and neither does a missing report.
 
+None of this blocks a prerelease of 0.1.0 (ADR-0040, Decision 4). `pnpm release` lists it, and the packed
+READMEs of `@statebloom/ui` and `@statebloom/view` say for how many components the evidence is incomplete.
+
 `check:conformance` fails when a section has no record, a record leaves a question open, or a `fail`
 names no issue.
 
