@@ -177,6 +177,8 @@ export const SCENARIOS = {
         ['Large avatar of Daniel Reyes', say.graphic],
         ['Medium avatar of a guest', say.graphic],
         ['Priya Nair'],
+        ['Elena Rossi, a generic silhouette', say.graphic],
+        ['Jonas Berg', say.graphic],
       ],
     }),
   ],
@@ -196,13 +198,16 @@ export const SCENARIOS = {
       lines: [
         ['Projects', say.link],
         ['Quarterly report', say.currentPage],
+        ['Reports', say.link],
+        ['Budget of last year', say.currentPage],
       ],
     }),
-    operation('Tab reaches each ancestor link', [tour(12)], {
+    operation('Tab reaches each ancestor link', [tour(14)], {
       stops: [
         ['Home', say.link],
         ['Projects', say.link],
         ['Calibration schedules', say.link],
+        ['Reports', say.link],
       ],
     }),
   ],
@@ -678,6 +683,9 @@ export const SCENARIOS = {
         ['Add a member', say.button],
         ['No matches', say.heading(5)],
         ['No projects found', h4],
+        ['No invoices yet', h4],
+        ['An invoice appears here when it is sent'],
+        ['Create an invoice', say.link],
       ],
     }),
     announcement(
@@ -697,6 +705,8 @@ export const SCENARIOS = {
         ['The member list could not be loaded'],
         ['Retry', say.button],
         ['Changes could not be saved Check your connection'],
+        ['The activity log could not be loaded'],
+        ['Load it again', say.link],
       ],
     }),
     operation('Tab reaches the recovery actions', [tour()], {
@@ -704,6 +714,7 @@ export const SCENARIOS = {
         ['Retry', say.button],
         ['Go back', say.button],
         ['Try again', say.button],
+        ['Load it again', say.link],
       ],
     }),
     operation('Retry keeps focus while it is pending', [focus('button|Retry'), press('Enter')], {
@@ -713,6 +724,26 @@ export const SCENARIOS = {
       'Retry of the element keeps focus while it is pending',
       [focus('sb-error-state button|Retry'), press('Enter')],
       { dom: activeIs('Retry') }
+    ),
+    announcement(
+      'a written error state that answers an action is heard once',
+      [focus('button|Load members'), press('Enter', LIVE)],
+      { once: 'Members did not load', page: '/fixture.html?case=written-error-state' }
+    ),
+    announcement(
+      'a written error state that was in the page is heard once when its script runs',
+      [focus('button|Run the scripts'), press('Enter', LIVE)],
+      {
+        dom: `document.querySelector('sb-error-state').getAttribute('role') === 'alert'`,
+        once: 'Members did not load',
+        page: '/fixture.html?case=written-error-state-upgrade',
+      }
+    ),
+    // Comparisons: how the reader treats an alert that is not ours. They decide nothing by themselves.
+    announcement(
+      'for comparison, plain text that becomes an alert',
+      [focus('button|Reference alert'), press('Enter', LIVE)],
+      { comparison: true, page: '/fixture.html?case=reference-alert' }
     ),
   ],
   'file-input': [
@@ -822,12 +853,16 @@ export const SCENARIOS = {
         ['Your trial ends in 3 days'],
         ['Payment needed', h4],
         ['Update payment', say.button],
+        ['Warning', 'Your storage is almost full', h4],
+        ['Uploads stop when no space is left'],
+        ['Manage storage', say.link],
       ],
     }),
     operation('Tab reaches the actions and each close button', [tour()], {
       stops: [
         ['Update payment', say.button],
         ['Remind me later', say.button],
+        ['Manage storage', say.link],
         ['Dismiss', say.button],
         ['Dismiss', say.button],
       ],
@@ -841,6 +876,16 @@ export const SCENARIOS = {
       'rendering it again says nothing',
       [focus('button|Render again'), press('Enter', LIVE)],
       { never: ['Invitation sent'], page: '/fixture.html?case=callout' }
+    ),
+    announcement(
+      'a written callout that answers an action is heard once, with its tone',
+      [focus('button|Save'), press('Enter', LIVE)],
+      { hear: ['Success'], once: 'Invitation sent', page: '/fixture.html?case=written-callout' }
+    ),
+    announcement(
+      'rendering the page around it again says nothing',
+      [focus('button|Render again'), press('Enter', LIVE)],
+      { never: ['Invitation sent'], page: '/fixture.html?case=written-callout' }
     ),
   ],
   'number-input': [
@@ -934,12 +979,16 @@ export const SCENARIOS = {
         ['Owns the release checklist'],
         ['Edit', say.button],
         ['Annual calibration summary for the northern facility', h4],
+        ['Weekly reconciliation of the regional accounts', h4],
+        ['Sent to the finance team every Friday'],
+        ['Open the report', say.link],
       ],
     }),
     operation('Tab reaches the actions', [tour()], {
       stops: [
         ['Edit', say.button],
         ['Open', say.button],
+        ['Open the report', say.link],
       ],
     }),
   ],
@@ -1177,8 +1226,18 @@ export const SCENARIOS = {
       dom: stateIs('aria-checked', 'true'),
       hear: [say.checked],
     }),
+    operation('Tab enters the written radios on the chosen card', [focus('input|Monthly')], {
+      hear: ['Plan', 'Monthly', say.radio, say.checked],
+    }),
+    operation('Arrow Down chooses the next written radio', [press('ArrowDown')], {
+      dom: `document.activeElement.value === 'quarterly' && document.activeElement.checked`,
+      hear: ['Quarterly', say.radio, say.checked],
+    }),
     reading('a disabled card is read as unavailable', [read()], {
-      lines: [['Merge fields', say.radio, say.disabled]],
+      lines: [
+        ['Merge fields', say.radio, say.disabled],
+        ['Lifetime', say.radio, say.disabled],
+      ],
     }),
   ],
   'reject-notice': [
@@ -1262,6 +1321,23 @@ export const SCENARIOS = {
       never: ['Weight toolbar', 'Weight tool bar'],
       page: '/fixture.html?case=toggle-group',
     }),
+    operation('focus reads a written checkbox with its group', [focus('input|Email')], {
+      hear: ['Channels', 'Email', say.checkbox, say.checked],
+    }),
+    operation('Space checks a written checkbox', [focus('input|Chat'), press('Space')], {
+      dom: `document.activeElement.value === 'chat' && document.activeElement.checked`,
+      hear: [say.checked],
+    }),
+    operation('focus reads the chosen written radio with its group', [focus('input|Comfortable')], {
+      hear: ['Density', 'Comfortable', say.radio, say.checked],
+    }),
+    operation('Arrow Right chooses the next written radio', [press('ArrowRight')], {
+      dom: `document.activeElement.value === 'compact' && document.activeElement.checked`,
+      hear: ['Compact', say.radio, say.checked],
+    }),
+    reading('a disabled written checkbox is read as unavailable', [read()], {
+      lines: [['Phone', say.checkbox, say.disabled]],
+    }),
     // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
     operation(
       'for comparison, a plain toggle button',
@@ -1298,6 +1374,13 @@ export const SCENARIOS = {
     ),
     overlay('Escape closes it', [escape()], {
       dom: `document.activeElement.getAttribute('aria-expanded') !== 'true'`,
+    }),
+    operation('focus reads a written select', [focus('select|City')], {
+      hear: ['City', say.combobox, 'Choose a city'],
+    }),
+    operation('a letter chooses an option of a written select', [press('b')], {
+      dom: `document.activeElement.value === 'bgo'`,
+      hear: ['Bergen'],
     }),
     reading('a disabled select is read as unavailable', [read()], {
       lines: [['Plan', say.combobox, say.disabled]],

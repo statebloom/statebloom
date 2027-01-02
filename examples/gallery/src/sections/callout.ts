@@ -1,4 +1,4 @@
-import { button } from '@statebloom/ui/button';
+import { button, buttonClass } from '@statebloom/ui/button';
 import { callout, type CalloutTone, defineCallout } from '@statebloom/ui/callout';
 import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
@@ -17,13 +17,17 @@ export const section: GallerySection = {
   group: 'Feedback',
   module: '@statebloom/ui/callout',
   summary:
-    'A message that stays in the page, in five tones, with an optional action and a close button. It is silent unless it is asked to announce.',
+    'A message that stays in the page, in five tones, with an optional action and a close button. It is silent unless it is asked to announce. Or a box around the lines the page wrote.',
   keys: [
-    { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous action or close button.' },
+    {
+      keys: 'Tab / Shift+Tab',
+      action: 'Move to the next or previous action, link or close button.',
+    },
     {
       keys: 'Enter or Space',
       action: 'On the close button, close the callout. Focus goes on to the next control.',
     },
+    { keys: 'Enter', action: 'On a written link, follow it.' },
   ],
   render: () => {
     defineCallout(); // registers <sb-callout>
@@ -54,6 +58,18 @@ export const section: GallerySection = {
           heading="You are offline"
           tone="info"
         ></sb-callout>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written lines</h3>
+        <sb-callout dismissible tone="warning">
+          <h4 data-callout-heading>Your storage is almost full</h4>
+          <p data-callout-description>Uploads stop when no space is left.</p>
+          <div data-callout-action>
+            <a class=${buttonClass({ size: 'sm', variant: 'outline' })} href="#callout"
+              >Manage storage</a
+            >
+          </div>
+        </sb-callout>
       </div>
     </div>`;
   },

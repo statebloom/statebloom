@@ -55,7 +55,7 @@ export const section: GallerySection = {
   group: 'Selection',
   module: '@statebloom/ui/select',
   summary:
-    'Class strings for the headless sb-select: a field-like trigger that opens a listbox of options, for one value or several.',
+    'Class strings for the headless sb-select: a field-like trigger that opens a listbox of options, for one value or several. Or the native select the page wrote.',
   keys: [
     {
       keys: 'Arrow Down / Arrow Up',
@@ -86,11 +86,16 @@ export const section: GallerySection = {
       action:
         'Choose the highlighted option, close the list and move on; a multiple select only closes.',
     },
+    {
+      keys: 'Arrow keys, letters, Enter and Space (on a written select)',
+      action: 'Work as the browser has them in its own select.',
+    },
   ],
   render: () => {
     // Registers <sb-select>, <sb-select-trigger>, <sb-select-content>, <sb-select-item>.
     defineSelect();
     const country = signal('fr');
+    const city = signal('');
     const topics = signal<readonly string[]>(['security']);
     return html`<div class="sb-grid">
       <p class="sb:mt-4 sb:mb-4">
@@ -199,6 +204,24 @@ export const section: GallerySection = {
             </sb-select>
           </div>`
       )}
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written select</h3>
+        <sb-select
+          class=${selectClass()}
+          @change=${(event: Event) => city.set((event.currentTarget as SelectElement).value)}
+        >
+          <label class="sb-stack">
+            City
+            <select name="city">
+              <option value="">Choose a city</option>
+              <option value="bgo">Bergen</option>
+              <option value="osl">Oslo</option>
+              <option value="trd" disabled>Trondheim</option>
+            </select>
+          </label>
+        </sb-select>
+        ${readout('Current value', () => city() || '(none)')}
+      </div>
     </div>`;
   },
 };

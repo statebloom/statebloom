@@ -217,6 +217,9 @@ describe('the verdict', () => {
                   'Owns the release checklist',
                   'Edit button',
                   'Annual calibration summary for the northern facility heading level 4',
+                  'Weekly reconciliation of the regional accounts heading level 4',
+                  'Sent to the finance team every Friday',
+                  'Open the report link',
                 ].map(phrase),
               },
             ],
@@ -226,9 +229,13 @@ describe('the verdict', () => {
             actions: [
               {
                 action: ['tour'],
-                stops: ['Edit', 'Open'].map((name) => ({
+                stops: [
+                  ['Edit', 'button'],
+                  ['Open', 'button'],
+                  ['Open the report', 'link'],
+                ].map(([name, role]) => ({
                   active: { name },
-                  heard: phrase(`${name} button`),
+                  heard: phrase(`${name} ${role}`),
                 })),
               },
             ],

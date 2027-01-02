@@ -110,6 +110,8 @@ describe('a page that stops answering', () => {
     const good = (attempt: number) => [
       heard('focus reads the label, role and value', 'Country combo box France', attempt),
       heard('the trigger then reads the chosen value', 'Country combo box Portugal', attempt),
+      heard('focus reads a written select', 'City combo box Choose a city', attempt),
+      heard('a letter chooses an option of a written select', 'Bergen', attempt),
     ];
     const operation = (steps: object[]) =>
       evaluateSection({ reader: 'nvda', section: 'select', steps }).find(

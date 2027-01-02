@@ -1,3 +1,4 @@
+import { buttonClass } from '@statebloom/ui/button';
 import { defineErrorState, errorState } from '@statebloom/ui/error-state';
 import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
@@ -31,7 +32,7 @@ export const section: GallerySection = {
   group: 'Feedback',
   module: '@statebloom/ui/error-state',
   summary:
-    'An alert for a failed load, as a centred page block or a compact banner, with up to two recovery actions.',
+    'An alert for a failed load, as a centred page block or a compact banner, with up to two recovery actions. Or an alert around the lines the page wrote.',
   render: () => {
     defineErrorState(); // registers <sb-error-state>
     const retried = elementDemo();
@@ -87,6 +88,17 @@ export const section: GallerySection = {
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         ${retried.element} ${readout('Last action', () => retried.action())}
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written lines</h3>
+        <sb-error-state layout="banner">
+          <p data-error-state-message>The activity log could not be loaded.</p>
+          <div data-error-state-actions>
+            <a class=${buttonClass({ size: 'sm', variant: 'outline' })} href="#error-state"
+              >Load it again</a
+            >
+          </div>
+        </sb-error-state>
       </div>
     </div>`;
   },

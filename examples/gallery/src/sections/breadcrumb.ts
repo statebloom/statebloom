@@ -24,7 +24,7 @@ export const section: GallerySection = {
   group: 'Navigation',
   module: '@statebloom/ui/breadcrumb',
   summary:
-    'A navigation trail where each ancestor is a link and the current page is plain text; a long trail wraps.',
+    'A navigation trail where each ancestor is a link and the current page is plain text; a long trail wraps. Or the list of links the page wrote.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous link.' },
     { keys: 'Enter', action: 'Follow the focused link.' },
@@ -49,6 +49,18 @@ export const section: GallerySection = {
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         <sb-breadcrumb label="Project location, element" .items=${SHORT}></sb-breadcrumb>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written list</h3>
+        <sb-breadcrumb>
+          <nav aria-label="Archive location">
+            <ol>
+              <li><a href="#breadcrumb">Archive</a></li>
+              <li><a href="#breadcrumb">Reports</a></li>
+              <li aria-current="page">Budget of last year</li>
+            </ol>
+          </nav>
+        </sb-breadcrumb>
       </div>
     </div>`;
   },
