@@ -574,14 +574,24 @@ jobs:
   browser-conformance:
     # The one check the repository's ruleset requires for the browser work. Its name is that
     # ruleset's status-check context, so it stays when the work behind it moves between jobs: it
-    # passes when every job above that makes up the conformance checks passed. `always()` runs it
-    # after a failure too, so the required check reports red instead of being skipped (a skipped
-    # required check counts as passing). The gallery jobs may be skipped only when the `changes`
-    # job said the gallery is unaffected. When a job joins or leaves the conformance checks, change
-    # `needs`. scripts/statebloom-guards/gallery-required.test.ts fails when the gallery scans are
-    # narrowed or stop being needed here.
+    # passes when every job in `needs`, the two macOS jobs below among them, passed. `always()` runs
+    # it after a failure too, so the required check reports red instead of being skipped (a skipped
+    # required check counts as passing). The gallery and macOS jobs may be skipped only when the
+    # `changes` job said they are unaffected. A macOS job that never got a runner fails the check
+    # until rerun-unacquired.yml, or a rerun by hand, gets it one. When a job joins or leaves the
+    # conformance checks, change `needs`. scripts/statebloom-guards/gallery-required.test.ts fails
+    # when the gallery scans are narrowed, or a gallery or macOS job stops being needed here.
     name: Browser conformance in real browsers
-    needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]
+    needs:
+      [
+        changes,
+        browser-checks,
+        gallery,
+        gallery-exceptions,
+        smoke,
+        macos-webkit-keyboard-on,
+        macos-webkit-keyboard-off,
+      ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -592,11 +602,16 @@ jobs:
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '
-            .changes.outputs.gallery as $gallery
+            .changes.outputs as $outputs
+            | {
+                "gallery": $outputs.gallery,
+                "gallery-exceptions": $outputs.gallery,
+                "macos-webkit-keyboard-on": $outputs.webkit_gallery,
+                "macos-webkit-keyboard-off": $outputs.webkit
+              } as $affected
             | to_entries
             | all(.value.result == "success"
-                or ($gallery == "false" and .value.result == "skipped"
-                    and (.key == "gallery" or .key == "gallery-exceptions")))
+                or (.value.result == "skipped" and $affected[.key] == "false"))
           ' > /dev/null
 
   macos-webkit-keyboard-on:

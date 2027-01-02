@@ -106,9 +106,8 @@ See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox a
 The maintainers' pre-push hook runs `just check`: lint and formatting, and no tests. `just
 test-changed` builds and tests what your changes since `origin/main` can affect, in all three
 browser engines. Run it before you push when you change a component: the required checks of `main`
-run the component tests in Chromium and Firefox, and their WebKit run is in the macOS job "Gallery,
-docs search and component tests in macOS WebKit, keyboard navigation off", which is not required. Do
-not merge while that job is red.
+run the component tests in Chromium and Firefox, and in WebKit in the macOS job "Gallery, docs search
+and component tests in macOS WebKit, keyboard navigation off".
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
@@ -185,9 +184,9 @@ that failed for a real reason, so decide what to do with any such job before you
 gh run rerun <run-id> --failed
 ```
 
-The macOS jobs are not among the required checks of `main` (#247). A pull request can therefore merge
-while they have not run, so a red CI run whose only problem is an unacquired macOS job reflects
-capacity, and says nothing about the change.
+The required check "Browser conformance in real browsers" needs both macOS jobs. A pull request that
+starts them cannot merge until both have passed: a job that got no runner turns the check red until a
+rerun gets it one. A pull request whose changes skip a macOS job is not held back by it.
 
 ## Dependency advisories
 
