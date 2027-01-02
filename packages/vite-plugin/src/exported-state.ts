@@ -8,12 +8,12 @@ type Binding =
   | { readonly kind: 'imported' }
   | { readonly init: ESTree.Expression | null; readonly kind: 'const' | 'reassignable' };
 
-function isNode(value: unknown): value is ESTree.Node {
+export function isNode(value: unknown): value is ESTree.Node {
   return typeof (value as { type?: unknown } | null)?.type === 'string';
 }
 
 /** Every binding name a declaration pattern introduces (`{ a, b: [c] }` gives `a` and `c`). */
-function patternNames(pattern: ESTree.Node): string[] {
+export function patternNames(pattern: ESTree.Node): string[] {
   switch (pattern.type) {
     case 'Identifier':
       return [pattern.name];

@@ -25,6 +25,7 @@ import {
 } from './dev-snapshot-endpoint.js';
 import { definesView, exportedState } from './exported-state.js';
 import { assertRuntimeCompatibility, isRuntimeLinked } from './runtime-compatibility.js';
+import { stripTableWhitespace } from './table-whitespace.js';
 
 // Two named runtime helpers the injected code references — imported under reserved `__statebloom*` aliases
 // so they never collide with anything the authored module already imports from `@statebloom/view`.
@@ -113,6 +114,36 @@ export function injectDefineViewHmr(code: string, id: string, projectDir?: strin
   return wrapModule(code, id, projectDir)?.code ?? null;
 }
 
+/** The options of `statebloom()`. */
+export interface StatebloomOptions {
+  /**
+   * Removes the whitespace between the parts of an HTML table, such as rows and cells, from the `html` templates
+   * under `src/`, in the dev server and in a build. It never shows, and without it each row has fewer nodes.
+   * Leave it off when your CSS gives a part of a table another `display`. Default: `false`.
+   */
+  readonly stripTableWhitespace?: boolean;
+}
+
+/** Runs in the dev server too, so that development and production have the same nodes. */
+function tableWhitespacePlugin(): Plugin {
+  let projectDir: string | undefined;
+  return {
+    name: 'statebloom:table-whitespace',
+    // The source as its author wrote it, which the source map then leads back to.
+    enforce: 'pre',
+    configResolved(config) {
+      projectDir = findProjectDir(config.root);
+    },
+    transform: {
+      filter: { code: '@statebloom/view' },
+      handler: (code, id) =>
+        isTransformableModule(id, projectDir)
+          ? stripTableWhitespace(code, id.split('?')[0] ?? id)
+          : null,
+    },
+  };
+}
+
 /**
  * Enable state-preserving `defineView` HMR in the dev server. Wired into `vite.config.ts`'s
  * `plugins: [...]` — by default in the `create-statebloom` scaffold, or directly in an existing Vite
@@ -125,8 +156,16 @@ export function injectDefineViewHmr(code: string, id: string, projectDir?: strin
  * On dev-server startup, `configResolved` resolves the consuming project's actually-installed
  * `@statebloom/view` and throws an actionable diagnostic if it is missing or version-incompatible
  * before any module transform runs, so detection does not wait for the first hot edit.
+ *
+ * Hot reload runs in the dev server only. `stripTableWhitespace` adds a second plugin, which also runs in a build.
  */
-export function statebloom(): Plugin {
+export function statebloom(options: StatebloomOptions = {}): Plugin[] {
+  return options.stripTableWhitespace === true
+    ? [hmrPlugin(), tableWhitespacePlugin()]
+    : [hmrPlugin()];
+}
+
+function hmrPlugin(): Plugin {
   /** Component modules that export module-scope state, by module id, with the exported names. */
   const stateful = new Map<string, readonly string[]>();
   let projectDir: string | undefined;

@@ -15,7 +15,7 @@
   "engines": {
     "node": "^22.18 || ^24 || >=26"
   },
-  "description": "State-preserving, custom-element-aware defineView HMR as a versioned, installable Vite plugin — the supported way to add StateBloom's HMR protocol to a Vite app, scaffolded via create-statebloom or adopted directly into an existing project. Dev-only (apply: 'serve'); zero production footprint.",
+  "description": "State-preserving, custom-element-aware defineView HMR as a versioned, installable Vite plugin — the supported way to add StateBloom's HMR protocol to a Vite app, scaffolded via create-statebloom or adopted directly into an existing project. Hot reload is dev-only (apply: 'serve'), with zero production footprint. An option removes the whitespace between the parts of a table from templates.",
   "keywords": [
     "vite-plugin"
   ],
@@ -34,6 +34,9 @@
     "prepack": "pnpm run clean-dist && pnpm run build",
     "dev": "tsc -w",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "magic-string": "^1.5.2"
   },
   "peerDependencies": {
     "@statebloom/view": "workspace:^0.1.0",

@@ -7,6 +7,7 @@
 // syntax-recovery semantics — those are `applyDefineViewHmrUpdate`'s contract, covered by
 // `packages/view/src/define-view-hmr.test.ts`. Duplicating that here would test the same logic
 // twice through two different seams for no added confidence.
+import type { Plugin } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { statebloom, injectDefineViewHmr } from './vite-statebloom-hmr.js';
 
@@ -115,7 +116,7 @@ defineView({ tag: 'widget-b', state: () => ({}), template: () => html\`b\` });`;
 
 describe('statebloom', () => {
   it('returns a dev-only plugin with no production apply and a stable name', () => {
-    const plugin = statebloom();
+    const [plugin] = statebloom() as [Plugin];
     // `apply: 'serve'` is the whole production-safety argument — a `vite build` never invokes
     // this plugin's transform, so no HMR/mutable-registration code reaches a production bundle. See
     // scripts/check-create-statebloom-smoke.mjs for the complementary end-to-end proof (grepping real built
