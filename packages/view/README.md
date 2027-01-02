@@ -68,8 +68,11 @@ start with `sb:`, which `@statebloom/ui/variants.css` declares; without that pac
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
 code. `ContextMenuElement`'s `show(point)` takes viewport coordinates; without one it opens at its
 trigger. Whichever control called, focus returns to
-the element's trigger. After Escape in the content of a `PopoverElement`, the trigger says collapsed at once;
-the focus returns and the content closes two frames later, so a test waits for that.
+the element's trigger. After Escape in the content of a `PopoverElement`, or `close()` while the focus is
+there, the trigger says collapsed at once; the focus returns and the content closes two frames later, so a
+test waits for that. `close()` of a `PopoverElement` returns a promise that resolves then, and at once where
+there is nothing to wait for. Await it before code that depends on the close, such as opening a dialog, which
+would else later return the focus to a control that is hidden by then: `await popover.close(); openDialog(…)`.
 
 This package has no separate API-inventory doc: the files that `exports` in `package.json` points at are
 the inventory, `src/index.ts` for the core, and each says in its header what belongs in it.
@@ -2156,9 +2159,7 @@ and [ADR-0006 §2](../../adrs/0006-reactive-controller-protocol-scoped-registry.
 
 ## Using StateBloom with a coding agent
 
-`@statebloom/view` is not published to any registry (the same "not yet published" caveat as the
-site's Getting Started page), so none of this works from a registry install. Once it is installed,
-the package carries an authoring guide for coding agents at
+The installed package carries an authoring guide for coding agents at
 `node_modules/@statebloom/view/AGENT_GUIDE.md`. It matches the installed version and covers the
 authoring rules TypeScript does not catch. Add this line to your own `AGENTS.md` or `CLAUDE.md`:
 
@@ -2197,8 +2198,9 @@ the guide in context, by the project's agent-guide evals.
 
 ## Maturity
 
-Pre-publish. Package name `@statebloom/view`, version `0.1.0`, `private: true`: it is not published to
-any registry. The package is covered by automated unit and a11y test
+Below 1.0: a breaking change ships in a minor version, without a deprecation window
+([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)).
+The package is covered by automated unit and a11y test
 suites (`pnpm -C packages/view run test`), including a11y-specific
 suites (`roving-tabindex-controller.a11y.test.ts`, `virtual-list.a11y.test.ts`), and latency-budget
 contract tests, but there is no external adopter and the API has not been through a public

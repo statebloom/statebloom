@@ -175,9 +175,8 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
 
 ## Maturity
 
-Pre-publish. Version `0.1.0` and `private: true`; it is not published to any npm registry under any
-name.
+Below 1.0: a breaking change ships in a minor version, without a deprecation window
+([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)).
 Exercised by the `src/*.test.ts` files beside each module. It is consumed by
 `@statebloom/store`'s `src/inspect.ts`, and the shape has not been
-through a public breaking-change cycle. Treat every export as subject to change without a
-deprecation window until the package is actually published under `@statebloom/*`.
+through a public breaking-change cycle.

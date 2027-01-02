@@ -456,6 +456,6 @@ export function featureSection(evidence, sources, { columns, results }) {
       ...featureRows(evidence, sources).map((row) => shown.map(([, key]) => row[key])),
     ]),
     '',
-    `A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](${results}).`,
+    `A review result, or one of NVDA or VoiceOver on macOS, can be older than the code on \`main\`; a release cannot be made with one that is, and only a prerelease of 0.1.0 can. A release is also blocked while one of these is missing or untested, and by any failed result, unless the owner has approved it. The other assistive technologies hold no release back until they fail. [Results for each component](${results}).`,
   ].join('\n');
 }

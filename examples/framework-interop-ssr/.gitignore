@@ -3,3 +3,5 @@
 out/
 dist/
 next-env.d.ts
+.nuxt/
+.output/

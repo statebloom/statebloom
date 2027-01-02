@@ -13,6 +13,7 @@ import {
   buildOrderFindings,
   closureFindings,
   declaresTypes,
+  FIRST_RELEASE,
   generatedDocsFor,
   githubOwnerRepo,
   missingTarballFiles,
@@ -20,6 +21,7 @@ import {
   packCheckInstallHint,
   packedReleases,
   prepackFinding,
+  prereleaseTagFindings,
   PUBLIC_PACKAGES,
   PUBLISH_REF,
   publishSourceFindings,
@@ -34,6 +36,7 @@ import {
   repositoryFinding,
   scaffoldDifferences,
   stampWebTypesVersion,
+  versionFindings,
 } from '../lib/publish.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -207,6 +210,54 @@ describe('release arguments', () => {
         'takes one other argument, a directory'
       );
     }
+  });
+});
+
+describe('prereleases', () => {
+  it('are made by a dry run or a pack, and never by a publish', () => {
+    expect(releaseArguments(['--dry-run', '--prerelease', '0'])).toEqual({
+      mode: 'dry-run',
+      prerelease: '0',
+    });
+    expect(releaseArguments(['--prerelease', '12', '--pack-only', 'out'])).toEqual({
+      mode: 'pack-only',
+      dir: 'out',
+      prerelease: '12',
+    });
+    for (const args of [[], ['--otp', '123456'], ['--publish-packed', 'out']]) {
+      expect(() => releaseArguments([...args, '--prerelease', '0']), args.join(' ')).toThrow(
+        'goes with `--dry-run` or `--pack-only <dir>` alone'
+      );
+    }
+    for (const number of [[], [''], ['01'], ['next.0'], ['0.1.0'], ['--otp']]) {
+      expect(() => releaseArguments(['--dry-run', '--prerelease', ...number])).toThrow(
+        'takes the number of the prerelease'
+      );
+    }
+  });
+
+  it('may only have the npm tag next', () => {
+    const release = (version: string, tag: string) => ({ name: '@x/core', version, tag });
+    expect(
+      prereleaseTagFindings([release('0.1.0-next.0', 'next'), release('0.1.0', 'latest')])
+    ).toEqual([]);
+    for (const tag of ['latest', 'beta']) {
+      expect(prereleaseTagFindings([release('0.1.0-next.0', tag)])).toEqual([
+        expect.stringContaining(`@x/core@0.1.0-next.0 is a prerelease with the npm tag \`${tag}\``),
+      ]);
+    }
+  });
+
+  it('start from the first release, and no other release starts from one', () => {
+    const findings = (version: string, prerelease: boolean) =>
+      versionFindings(workspaceOf({ name: '@x/core', version }), { prerelease }, ['@x/core']);
+    expect(findings(FIRST_RELEASE, true)).toEqual([]);
+    expect(findings(FIRST_RELEASE, false)).toEqual([]);
+    expect(findings('0.2.0', false)).toEqual([]);
+    expect(findings('0.2.0', true)).toEqual([expect.stringContaining('@x/core is at 0.2.0')]);
+    expect(findings('0.1.0-next.0', false)).toEqual([
+      expect.stringContaining('would be published as `latest`'),
+    ]);
   });
 });
 

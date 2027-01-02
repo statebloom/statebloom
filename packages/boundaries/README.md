@@ -55,13 +55,12 @@ Published `.d.ts`-only size figures are recorded when the package is first publi
 
 ## Maturity
 
-Pre-publish. Version `0.1.0` and `private: true`; it is not published to any npm registry under any
-name.
+Below 1.0: a breaking change ships in a minor version, without a deprecation window
+([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)).
 The interfaces are exercised by `boundary.test.ts` (an
 in-memory `ProjectionSource` implementation proving the contract is drivable with zero engine
 coupling) and by concrete projections in `@statebloom/store`, but there is no external adopter
-yet, and the shape has not been through a public breaking-change cycle. Treat every export as subject
-to change without a deprecation window until the package is actually published under `@statebloom/*`.
+yet, and the shape has not been through a public breaking-change cycle.
 
 ## What this package does _not_ do
 

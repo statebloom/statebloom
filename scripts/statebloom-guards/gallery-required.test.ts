@@ -43,7 +43,7 @@ const SCOPE = [
   'if [ "$EVENT" = pull_request ]; then',
   'node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
   'else',
-  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true >> "$GITHUB_OUTPUT"`,
+  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true component_tests=true >> "$GITHUB_OUTPUT"`,
   'fi',
 ];
 /** The only step of the required check. */
@@ -267,8 +267,8 @@ describe('the required accessibility checks of CI', () => {
     ],
     [
       'a push that skips the macOS jobs',
-      'webkit=true webkit_gallery=true store_tests=true >>',
-      'webkit=false webkit_gallery=false store_tests=true >>',
+      'webkit=true webkit_gallery=true store_tests=true component_tests=true >>',
+      'webkit=false webkit_gallery=false store_tests=true component_tests=true >>',
       'must take its outputs',
     ],
     [
@@ -393,8 +393,9 @@ describe('the required accessibility checks of CI', () => {
       const docs = commit('site/src/pages/index.astro');
       const record = commit('packages/ui/conformance/menu.json');
       const source = commit('packages/view/src/signals.ts');
+      // Here the gallery and the component tests are affected by the same changes.
       const lines = (gallery: boolean, webkit: boolean, storeTests: boolean) =>
-        `gallery=${gallery}\nwebkit=${webkit}\nwebkit_gallery=${webkit}\nstore_tests=${storeTests}\n`;
+        `gallery=${gallery}\nwebkit=${webkit}\nwebkit_gallery=${webkit}\nstore_tests=${storeTests}\ncomponent_tests=${gallery}\n`;
       expect(scope(base, docs)).toBe(lines(false, false, false));
       expect(scope(base, record)).toBe(lines(true, false, false));
       expect(scope(record, source)).toBe(lines(true, true, true));

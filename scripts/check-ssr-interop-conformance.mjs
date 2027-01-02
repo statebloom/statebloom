@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Shipped elements in pages a server renders: Next (App Router) and Astro, the hosts of
+// Shipped elements in pages a server renders: Next (App Router), Nuxt and Astro, the hosts of
 // examples/framework-interop-ssr. Each is built to static HTML, which its server renderer writes, and
 // loaded in Chromium, Firefox and WebKit. With the scripts held back, the check types into the
 // server's input; then it lets the framework hydrate and fails when
@@ -22,6 +22,7 @@ const EXAMPLE = join(dirname(fileURLToPath(import.meta.url)), '../examples/frame
 
 const HOSTS = {
   next: { build: ['next', 'build'], out: 'out' },
+  nuxt: { build: ['nuxt', 'generate'], out: '.output/public' },
   astro: { build: ['astro', 'build'], out: 'dist' },
 };
 
@@ -39,7 +40,12 @@ function build(host) {
   const result = spawnSync(join(EXAMPLE, 'node_modules/.bin', command), args, {
     cwd: join(EXAMPLE, host),
     shell: process.platform === 'win32',
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ASTRO_TELEMETRY_DISABLED: '1' },
+    env: {
+      ...process.env,
+      NEXT_TELEMETRY_DISABLED: '1',
+      NUXT_TELEMETRY_DISABLED: '1',
+      ASTRO_TELEMETRY_DISABLED: '1',
+    },
     stdio: 'inherit',
   });
   if (result.status !== 0) throw new Error(`${host}: the build failed`);

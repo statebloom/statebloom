@@ -7,10 +7,17 @@ import { openDialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/empty-state';
 import { defineErrorState } from '@statebloom/ui/error-state';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
+import { popoverContentClass, popoverTriggerClass } from '@statebloom/ui/popover';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view/primitives';
-import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import {
+  defineContextMenu,
+  definePopover,
+  defineToaster,
+  toast,
+  type PopoverElement,
+} from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, nothing, render, signal, type TemplateResult } from '@statebloom/view';
 
@@ -26,6 +33,24 @@ const WRITTEN_ERROR_STATE = `<sb-error-state>
   </sb-error-state>`;
 
 const CASES: Record<string, () => TemplateResult> = {
+  // A popover that a control inside it closes with `close()`.
+  'popover-close': () => {
+    definePopover();
+    const done = (event: Event): void =>
+      void (event.currentTarget as HTMLElement).closest<PopoverElement>('sb-popover')!.close();
+    return html`<sb-popover>
+      <button type="button" data-popover-trigger class=${popoverTriggerClass()}>Share</button>
+      <div
+        data-popover-content
+        role="dialog"
+        aria-label="Share this document"
+        class=${popoverContentClass()}
+      >
+        ${button({ size: 'sm' }, 'Copy link')}
+        ${button({ size: 'sm', variant: 'outline', onClick: done }, 'Done')}
+      </div>
+    </sb-popover>`;
+  },
   // An empty state that answers a filter is announced once, and not again by the next render.
   'empty-state': () => {
     const empty = signal(false);
