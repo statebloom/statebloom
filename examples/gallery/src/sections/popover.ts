@@ -7,9 +7,14 @@ import type { GallerySection } from '../section.js';
 
 type Placement = 'bottom' | 'bottom-end' | 'bottom-start';
 
-/** Closes the popover that holds `event`'s target. */
+/**
+ * Closes the popover that holds `event`'s target. Safari does not focus a button that is clicked, and
+ * `close()` moves focus to the trigger only from inside the panel, so the button takes it first.
+ */
 function closeFrom(event: Event): void {
-  (event.currentTarget as HTMLElement).closest('sb-popover')?.close();
+  const control = event.currentTarget as HTMLElement;
+  control.focus();
+  control.closest('sb-popover')?.close();
 }
 
 function placed(placement: Placement, label: string, text: string): TemplateResult {

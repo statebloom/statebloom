@@ -1197,6 +1197,16 @@ export const SCENARIOS = {
         hear: [say.popup],
       }
     ),
+    overlay(
+      'close() from a button in the popover returns to the button that opens it',
+      [focus('button|Share'), press('Enter'), press('Tab'), press('Enter', LIVE)],
+      {
+        dom: `${activeIs('Share')} && window.__sr.active()?.states['aria-expanded'] === 'false'`,
+        hear: ['Share', say.button, say.collapsed],
+        page: '/fixture.html?case=popover-close',
+        fresh: true,
+      }
+    ),
     operation(
       'for comparison, a plain popup that closes',
       [focus('button|Reference popup'), press('Enter'), escape()],

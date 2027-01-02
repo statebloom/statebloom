@@ -1525,8 +1525,8 @@ turns it off.
 
 ## Maturity
 
-Pre-publish. Package name `@statebloom/store`, version `0.1.0`, `private: true`: it is not published to any
-registry.
+Below 1.0, at version `0.1.0`: a breaking change ships in a minor version, without a deprecation window
+([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)).
 
 - **Tests.** `pnpm --filter @statebloom/store test` runs the suites of the package: the write path, sync,
   revocation and the store core over a real PGlite database, the history of `createLocalStore` under random

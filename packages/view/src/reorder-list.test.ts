@@ -10,6 +10,7 @@ import { defineToaster, toast } from './overlays/index.js';
 import { pointerKind } from './pointer-kind.test.support.js';
 import { render } from './render.js';
 import { defineReorderList, reorderList, type ReorderListElement } from './reorder-list.js';
+import { watchTints } from './reorder-tint.test.support.js';
 import type { ItemMoveDetail } from './reorder-window.js';
 
 beforeAll(() => {
@@ -253,6 +254,31 @@ describe('the menu', () => {
     expect(document.activeElement).toBe(item('Move to top').element());
     await userEvent.keyboard('{Escape}');
     expect(document.activeElement).toBe(handleOf(list, 'a'));
+  });
+
+  it('has the name of each handle it is opened from', async () => {
+    const { list } = mount();
+    for (const id of ['a', 'c', 'b', 'a']) {
+      await userEvent.click(handleOf(list, id));
+      expect(page.getByRole('menu').element()).toHaveAccessibleName(`Reorder ${NAMES[id]}`);
+      await userEvent.keyboard('{Escape}');
+    }
+    const ids = [...list.querySelectorAll('button')].map((button) => button.id);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('shows the keys beside its choices, and leaves it to the handle to say them', async () => {
+    const { list } = mount();
+    await userEvent.click(handleOf(list, 'b'));
+    const choices = page.getByRole('menuitem').elements();
+    expect(choices.map((choice) => choice.hasAttribute('aria-keyshortcuts'))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(choices[0]!.querySelector('[aria-hidden="true"]')!.textContent).not.toBe('');
+    expect(handleOf(list, 'b')).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
   });
 
   it('follows its item when the others change, and closes when the item goes', async () => {
@@ -607,10 +633,11 @@ describe('a move that could not be stored', () => {
     };
     element.addEventListener('item-move', (event) => event.preventDefault(), { once: true });
     handleOf(list, 'a').focus();
+    const tints = watchTints();
     await down();
-    expect(isTinted(itemOf(list, 'a'))).toBe(false);
+    expect(tints()).toEqual([]);
     await down();
-    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+    expect(tints()).toEqual([itemOf(list, 'a')]);
   });
 
   // The example of the component page.
@@ -641,13 +668,14 @@ describe('a move that could not be stored', () => {
     };
     element.commit = store;
     handleOf(list, 'a').focus();
+    const tints = watchTints();
     await down();
     // In the toast: the assertive live region says it as well.
     await expect
       .element(page.getByTestId('toast').getByText('You are offline.', { exact: false }))
       .toBeVisible();
     expect(orderOf(list)).toBe('abc');
-    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+    expect(tints()).toEqual([itemOf(list, 'a')]);
     await page.getByRole('button', { name: 'Try again' }).click();
     expect(orderOf(list)).toBe('bac');
     expect(save).toHaveBeenCalledTimes(2);

@@ -747,7 +747,8 @@ drag-and-drop libraries. It has to be explained, a screen reader in its reading 
 has to undo several moves. A move for each press needs none of this.
 
 **Why `aria-keyshortcuts` and no hidden instructions.** The attribute is made for this, and the menu shows the keys
-beside its choices. A description on every handle would be read for every item.
+beside its choices. A description on every handle would be read for every item. The choices themselves do not have the
+attribute: the keys work on the handle and not in the menu, and a phone would say "shortcuts available" for nothing.
 
 **The focus.** An engine drops the focus of a button whose `<li>` is taken out and put in again, and a framework
 that reuses nodes leaves it on the button of another item. The element remembers the id of the item whose handle
@@ -1762,7 +1763,7 @@ Before the element is defined. An author can write `popover` and `popovertarget`
 
 Scrolling by keyboard. Popover content may hold only text, or text after its last control, so while it scrolls the content is a Tab stop. It already has the `dialog` role and a name, so the stop is announced. The `tabindex` is absent while nothing scrolls, where it would be an extra stop that does nothing, and an author's own `tabindex` is left alone. Content with a `menu`, `listbox`, `grid` or `tree` role gets none: its items take focus and scroll it.
 
-Escape in the content. The trigger gives up `popovertarget` and says collapsed, takes the focus two frames later, and then the content closes, as in `sb-app-shell` (#1038). With the focus moved in the same task, NVDA with Firefox said "expanded" for the closed popover and did not correct it in 19 of 20 tries; in this order it said "collapsed" in 40 of 40 (#1043). NVDA with Chrome and VoiceOver said "collapsed" either way. When the focus is on the trigger already, there is none to move, and the content closes at once.
+Escape and `close()` in the content. The trigger gives up `popovertarget` and says collapsed, takes the focus two frames later, and then the content closes, as in `sb-app-shell` (#1038). With the focus moved in the same task, NVDA with Firefox said "expanded" for the closed popover and did not correct it in 19 of 20 tries after Escape (#1043) and in 20 of 20 after `close()` (#1129); in this order it said "collapsed" in 40 of 40 after Escape. NVDA with Chrome and VoiceOver said "collapsed" either way. When the focus is on the trigger already or outside the content, there is none to move, and the content closes at once. `close()` returns a promise for the end of the close, so that a caller need not count frames. It is no event: an element fires events for what the user does (ADR-0041), and the caller of `close()` is code.
 
 ## overlays/select.ts
 
