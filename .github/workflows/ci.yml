@@ -11,7 +11,7 @@
 #
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
 # as long as its slowest job. The gallery check is a matrix of two jobs per engine, and the unit tests
-# of the packages one of four; a pull request that changes only documentation skips the gallery, the
+# of view and ui one of three; a pull request that changes only documentation skips both, the
 # scaffold smokes and the runtime checks that read no documentation. The two macOS jobs run on a pull
 # request only when it can change what they find, since hosted macOS runners are scarce, and so do the
 # tests of packages/store.
@@ -157,14 +157,14 @@ jobs:
       - run: pnpm run check:starter-release
       - run: pnpm run test:guards
 
-  unit-tests-packages:
-    # `pnpm test` without packages/store, which has the next job: each part builds every package, then
-    # runs the test script of its packages and examples. `view` and `ui` take most of the time. The last
-    # part names the packages that it leaves out, so a new package is tested there without a change.
+  unit-tests-components:
+    # The tests of `@statebloom/view` and `@statebloom/ui`, which take most of the time of `pnpm test`: each
+    # part builds every package, then runs its package's test script. A pull request skips them when the
+    # `changes` job says that it changes only documentation that none of them reads.
     # The test scripts include the `*.browser.test.ts` files, which drive Chromium, Firefox and WebKit
     # through Playwright (a fixture page on a loopback origin), so the engines are installed first, as in the
-    # browser-checks job. `@statebloom/view`'s and `@statebloom/ui`'s `*.test.ts` files run in Vitest
-    # Browser Mode, here in the engines STATEBLOOM_ENGINES names; its WebKit run is in macos-webkit-keyboard-off, since
+    # browser-checks job. The `*.test.ts` files of both packages run in Vitest Browser Mode, here in the
+    # engines STATEBLOOM_ENGINES names; its WebKit run is in macos-webkit-keyboard-off, since
     # only the macOS port is Safari's engine. A hosted runner is a loaded machine, so the test deadlines are
     # stretched with STATEBLOOM_TIMEOUT_SCALE (vitest.config.ts: an integer 1-8, deadlines only,
     # never a timing assertion). No test reads CI, GITHUB_ACTIONS or the platform, and the browser
@@ -172,6 +172,8 @@ jobs:
     # packages/view/src/virtual-list-scroll.browser.test.ts drags the scrollbar of a Firefox window, for which
     # `xvfb-run` gives the job a display.
     name: Unit tests of ${{ matrix.part }}
+    needs: changes
+    if: ${{ needs.changes.outputs.component_tests == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -184,8 +186,6 @@ jobs:
             run: pnpm -r --no-bail --filter @statebloom/ui run test --shard=1/2
           - part: ui (2 of 2)
             run: pnpm -r --no-bail --filter @statebloom/ui run test --shard=2/2
-          - part: the other packages
-            run: pnpm -r --no-bail --filter '!@statebloom/store' --filter '!@statebloom/view' --filter '!@statebloom/ui' run test
     env:
       STATEBLOOM_ENGINES: chromium,firefox
       # The component tests of a package share one Firefox, where a real click has taken 10s here.
@@ -200,6 +200,27 @@ jobs:
           browsers: chromium firefox webkit
       - run: pnpm run build
       - run: xvfb-run -a ${{ matrix.run }}
+
+  unit-tests-packages:
+    # The tests of every other package and example, with the same settings as the job above. The
+    # command names the packages that it leaves out, so a new package is tested here without a change.
+    # It runs on every pull request: the tests of create-statebloom read the docs site.
+    name: Unit tests of the other packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STATEBLOOM_ENGINES: chromium,firefox
+      STATEBLOOM_TIMEOUT_SCALE: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
+      - run: pnpm run build
+      - run: xvfb-run -a pnpm -r --no-bail --filter '!@statebloom/store' --filter '!@statebloom/view' --filter '!@statebloom/ui' run test
 
   unit-tests-store:
     # The tests of packages/store, with the same settings as the job above. A pull request skips
@@ -226,12 +247,12 @@ jobs:
   unit-tests:
     # The one check the repository's ruleset requires for the unit tests, by this name. As in
     # `browser-conformance`, `always()` runs it after a failure too, since a skipped required check
-    # counts as passing. It passes when every job it needs passed; only the store job may be
-    # skipped instead, and only when the `changes` job said that nothing affects it. When a job with
-    # unit tests is added, add it to `needs`. scripts/statebloom-guards/unit-tests-required.test.ts
+    # counts as passing. It passes when every job it needs passed; only the component and store jobs
+    # may be skipped instead, and each only when the `changes` job said that nothing affects it. When a
+    # job with unit tests is added, add it to `needs`. scripts/statebloom-guards/unit-tests-required.test.ts
     # holds these jobs to that.
     name: Unit tests
-    needs: [changes, unit-tests-packages, unit-tests-store]
+    needs: [changes, unit-tests-components, unit-tests-packages, unit-tests-store]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -242,11 +263,14 @@ jobs:
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '
-            .changes.outputs.store_tests as $store_tests
+            .changes.outputs as $outputs
+            | {
+                "unit-tests-components": $outputs.component_tests,
+                "unit-tests-store": $outputs.store_tests
+              } as $affected
             | to_entries
             | all(.value.result == "success"
-                or ($store_tests == "false" and .value.result == "skipped"
-                    and .key == "unit-tests-store"))
+                or ($affected[.key] == "false" and .value.result == "skipped"))
           ' > /dev/null
 
   docs-build:
@@ -405,7 +429,8 @@ jobs:
     # `check:usage-samples` reads; `webkit` and `webkit_gallery`, which the macOS jobs read,
     # are true only for component, gallery, browser-test or CI code, and `webkit` for the docs site's
     # code too; `store_tests` is false when no changed file is in packages/store, in a workspace
-    # package it depends on, or in setup the packages share. A path nobody listed there counts. A change
+    # package it depends on, or in setup the packages share; `component_tests` is false when every
+    # changed file is documentation that no test of view or ui reads. A path nobody listed there counts. A change
     # set the script cannot read, and every other event, runs everything.
     name: What changed
     runs-on: ubuntu-latest
@@ -415,6 +440,7 @@ jobs:
       webkit: ${{ steps.scope.outputs.webkit }}
       webkit_gallery: ${{ steps.scope.outputs.webkit_gallery }}
       store_tests: ${{ steps.scope.outputs.store_tests }}
+      component_tests: ${{ steps.scope.outputs.component_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -432,7 +458,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
           else
-            printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true >> "$GITHUB_OUTPUT"
+            printf '%s\n' gallery=true webkit=true webkit_gallery=true store_tests=true component_tests=true >> "$GITHUB_OUTPUT"
           fi
 
   gallery:

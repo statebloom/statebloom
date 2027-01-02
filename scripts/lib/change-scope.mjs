@@ -1,5 +1,5 @@
 // change-scope.mjs: what a set of changed files can affect, for the two places that run less than
-// everything: CI's gallery, runtime, smoke, macOS and store jobs (scripts/ci-scope.mjs) and `just
+// everything: CI's gallery, runtime, smoke, macOS and unit test jobs (scripts/ci-scope.mjs) and `just
 // test-changed` (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
 // narrowly, so a path nobody listed runs everything.
 
@@ -22,6 +22,18 @@ const BRAND_GUIDE = /^site\/brand-guide\//;
  */
 export function galleryAffected(files) {
   return files.some((file) => !DOCS.test(file) || BRAND_GUIDE.test(file));
+}
+
+/** The documentation that tests of `@statebloom/view` or `@statebloom/ui` read. */
+const IN_COMPONENT_TESTS =
+  /^(?:site\/scripts\/lib\/tailwind-entry\.mjs|site\/src\/pages\/(?:brand-theme|components)\.astro|guides\/design-system-tokens\.md)$/;
+
+/**
+ * Whether the tests of `@statebloom/view` and `@statebloom/ui` can come out differently: false only when
+ * every file is documentation that none of them reads.
+ */
+export function componentTestsAffected(files) {
+  return files.some((file) => !DOCS.test(file) || IN_COMPONENT_TESTS.test(file));
 }
 
 /**

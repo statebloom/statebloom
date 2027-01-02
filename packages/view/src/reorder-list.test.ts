@@ -10,6 +10,7 @@ import { defineToaster, toast } from './overlays/index.js';
 import { pointerKind } from './pointer-kind.test.support.js';
 import { render } from './render.js';
 import { defineReorderList, reorderList, type ReorderListElement } from './reorder-list.js';
+import { watchTints } from './reorder-tint.test.support.js';
 import type { ItemMoveDetail } from './reorder-window.js';
 
 beforeAll(() => {
@@ -607,10 +608,11 @@ describe('a move that could not be stored', () => {
     };
     element.addEventListener('item-move', (event) => event.preventDefault(), { once: true });
     handleOf(list, 'a').focus();
+    const tints = watchTints();
     await down();
-    expect(isTinted(itemOf(list, 'a'))).toBe(false);
+    expect(tints()).toEqual([]);
     await down();
-    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+    expect(tints()).toEqual([itemOf(list, 'a')]);
   });
 
   // The example of the component page.
@@ -641,13 +643,14 @@ describe('a move that could not be stored', () => {
     };
     element.commit = store;
     handleOf(list, 'a').focus();
+    const tints = watchTints();
     await down();
     // In the toast: the assertive live region says it as well.
     await expect
       .element(page.getByTestId('toast').getByText('You are offline.', { exact: false }))
       .toBeVisible();
     expect(orderOf(list)).toBe('abc');
-    expect(isTinted(itemOf(list, 'a'))).toBe(true);
+    expect(tints()).toEqual([itemOf(list, 'a')]);
     await page.getByRole('button', { name: 'Try again' }).click();
     expect(orderOf(list)).toBe('bac');
     expect(save).toHaveBeenCalledTimes(2);
