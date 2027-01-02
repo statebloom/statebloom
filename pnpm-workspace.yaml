@@ -66,11 +66,7 @@ minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 # Exceptions to the cooldown. Empty is the steady state; add an entry only for an
 # actively exploited advisory whose fix exists solely in a release inside the window.
-# Temporary (owner, 2026-12-31): Dependabot alert 17, not actively exploited. Remove once both
-# are 7 days old, from 2027-01-02.
-minimumReleaseAgeExclude:
-  - '@isaacs/nonrecursive-glob-match@1.1.13'
-  - minimatch@11.0.25
+minimumReleaseAgeExclude: []
 
 # Dependencies allowed to run install scripts.
 allowBuilds:
