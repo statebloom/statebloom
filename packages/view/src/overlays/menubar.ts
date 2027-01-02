@@ -13,14 +13,14 @@
 //
 // ```html
 // <sb-menubar aria-label="Application menu">
-//   <button data-menubar-item>File</button>
+//   <button type="button" data-menubar-item>File</button>
 //   <div data-menu-content>
-//     <button data-menu-item>New</button>
-//     <button data-menu-item>Open Recent</button>
-//     <div data-menu-content><button data-menu-item>doc1.txt</button></div>
-//     <button data-menu-item aria-disabled="true">Print</button>
+//     <button type="button" data-menu-item>New</button>
+//     <button type="button" data-menu-item>Open Recent</button>
+//     <div data-menu-content><button type="button" data-menu-item>doc1.txt</button></div>
+//     <button type="button" data-menu-item aria-disabled="true">Print</button>
 //   </div>
-//   <button data-menubar-item>Edit</button>
+//   <button type="button" data-menubar-item>Edit</button>
 //   <div data-menu-content>…</div>
 // </sb-menubar>
 // ```
@@ -46,7 +46,7 @@ import { nameCheck } from '../name-check-gate.js';
 import type { Dispose } from '../signals.js';
 import { isMenuItemDisabled } from './menu-level.js';
 import { MenuTree } from './menu-tree.js';
-import { listenOutsidePointer } from './popover-visibility.js';
+import { listenOutsidePointer, openedNatively } from './popover-visibility.js';
 
 /**
  * Headless menubar element. A `[data-menubar-item]` owns the `[data-menu-content]` that immediately
@@ -54,14 +54,17 @@ import { listenOutsidePointer } from './popover-visibility.js';
  *
  * ```html
  * <sb-menubar aria-label="Document">
- *   <button data-menubar-item>File</button>
- *   <div data-menu-content>
- *     <button data-menu-item>New</button>
- *     <button data-menu-item>Open recent</button>
- *     <div data-menu-content><button data-menu-item>notes.txt</button></div>
+ *   <button type="button" data-menubar-item popovertarget="file-menu">File</button>
+ *   <div id="file-menu" data-menu-content popover>
+ *     <a href="/new" data-menu-item>New</a>
+ *     <button type="button" data-menu-item>Open recent</button>
+ *     <div data-menu-content><button type="button" data-menu-item>notes.txt</button></div>
  *   </div>
  * </sb-menubar>
  * ```
+ *
+ * `popovertarget` and `popover` are the browser's own, and optional: with them a menu opens before the
+ * element is defined too, and stays open when it is.
  *
  * An `<sb-menu>` inside a popup is not supported: use a submenu. Development builds warn about it
  * (SB404).
@@ -109,12 +112,18 @@ export class MenubarElement extends HTMLElementBase {
       itemSelector: '[data-menu-item]',
     });
 
+    // Before `wire` closes it.
+    const opened = topItems.find((item) => {
+      const content = this.#tree!.ownedContent(item);
+      return content !== null && openedNatively(this, content) !== null;
+    });
     for (const item of topItems) {
       item.setAttribute('role', 'menuitem');
       this.#tree.wire(item);
     }
     this.#setActiveTop(0);
     nameCheck?.(this, { targets: ':scope, [role^="menuitem"]' });
+    if (opened) this.#openTopItem(opened);
   }
 
   public disconnectedCallback(): void {

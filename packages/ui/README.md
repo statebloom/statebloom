@@ -46,6 +46,24 @@ look and what is missing around it:
 <sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
 ```
 
+**A hint or an error from the server** shows without scripts when you write it yourself: a `<p>` inside
+`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` or `sb-file-input`, outside the `<label>`, named by the
+control's `aria-describedby`. The element leaves it there and gives it the look of a hint. With `invalid` on the
+tag, the last `<p>` looks like the error; write `aria-invalid="true"` on the control too. `hint=` and
+`error-message=` are added by script, so do not give them the same text, or it shows twice. Your page owns
+what you wrote: remove the error and both attributes once the value is fixed.
+
+```html
+<sb-input invalid>
+  <label
+    >Email
+    <input name="email" type="email" aria-invalid="true" aria-describedby="email-hint email-error"
+  /></label>
+  <p id="email-hint">We never share it.</p>
+  <p id="email-error">Enter a full email address.</p>
+</sb-input>
+```
+
 Or write attributes, and the element renders the control. Nothing shows before scripts load:
 
 ```html
@@ -243,7 +261,7 @@ from the element sources (`node scripts/check-generated.mjs --write`), and
 | `sb-item`             | none                                                 | `data-item-heading` `data-item-actions` `data-item-media` `data-item-description`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | none           |
 | `sb-number-input`     | none                                                 | `data-invalid` `data-disabled` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-otp-input`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `--spacing` `--sb-target-min`                                                                                                                       | none           |
-| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                                                                | none           |
+| `sb-pagination`       | none                                                 | `data-current` `data-disabled` `data-pagination-range` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `--sb-control-sm` `--sb-target-min`                                                                                                                 | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                                                | none           |
 | `sb-side-nav`         | none                                                 | `data-current`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `--sb-target-min`                                                                                                                                   | none           |
@@ -838,11 +856,13 @@ JavaScript, such as a `<link>` in the page.
 - It gives `sb-app-shell` its column where there is room. In a narrow one the links are out of sight
   behind the room of the button.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
-  `sb-tooltip` and `sb-select`, and the panels of an `sb-accordion-item` without `open`. CSS cannot
+  `sb-tooltip` and `sb-select`, and the panels of an `sb-accordion-item` without `open`. A menu or popover
+  with a `popover` attribute is left to the browser, which can open it already. CSS cannot
   compare the accordion's `value` with an item's, so mark each item that starts open with `open`. It
   hides nothing else. If the element is still not defined after
   ten seconds, the content shows again.
-- It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
+- It draws the list you wrote in `sb-breadcrumb` and the image you wrote in `sb-avatar` as they will be.
+- It keeps no room for content that a script sets: a `sb-breadcrumb` with `items`, `sb-checkbox-group`,
   `sb-command`, `sb-conflict-notice`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`,
   `sb-sparkline`, `sb-table`,
   `sb-tabs` and `sb-virtual-list`, and on other elements the `action`, `actions`, `media`, `icon`, `marks`,
@@ -2073,6 +2093,22 @@ The page the user chose is announced politely, as "Page 3 of 8", in the words of
 since focus stays on the button. A page you set from code is not. Set `silent` when your application
 announces the change itself.
 
+For pages that work without scripts and open in a new tab, write a list of links inside the tag. The element
+styles them where they are. The browser or your router follows them, so the attributes of the tag have no effect
+and `page-change` does not fire:
+
+```html
+<sb-pagination>
+  <nav aria-label="Results pages">
+    <ul>
+      <li><a href="/results?page=1" aria-current="page">1</a></li>
+      <li><a href="/results?page=2">2</a></li>
+      <li><a rel="next" href="/results?page=2">Next</a></li>
+    </ul>
+  </nav>
+</sb-pagination>
+```
+
 | Element              | Attributes                                                                                                      | Properties only                                                                                      | Events                                                             |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `sb-app-shell`       |                                                                                                                 |                                                                                                      |                                                                    |
@@ -2391,7 +2427,8 @@ three.
   `contextMenuTriggerClass()` on the `[data-context-menu-trigger]` area of `<sb-context-menu>`, and
   `menubarClass()` on `<sb-menubar>` with `menubarTriggerClass()` on each `[data-menubar-item]`.
 - `menuContentClass()` on every popup (`[data-menu-content]`, `[data-context-menu-content]`) and
-  `menuItemClass()` on every item. Write items as `<button type="button">`. The popup of a menubar
+  `menuItemClass()` on every item. Write items as `<button type="button">`, or as `<a href>` where one goes to a
+  page. The popup of a menubar
   item, and a submenu in any of the three, is the element right after the item that opens it:
   `<button type="button" data-menu-item>Share</button><div data-menu-content>…</div>`
   (`data-context-menu-item` and `data-context-menu-content` in a context menu). An item that owns a
@@ -2406,6 +2443,9 @@ three.
 - Give a `<sb-context-menu>` area that holds links or buttons, or that is a row or a list item, a
   visible menu button that calls `show()` on the element: such an area keeps its own role, and nothing
   else announces its menu. See "Context menu triggers" in the `@statebloom/view` README.
+- For a menu that opens before your scripts load and without them, add the browser's own `popover` and
+  `popovertarget`: see "Popovers and menus without scripts" in the `@statebloom/view` README. Until the
+  element places it, a popup with these classes is in the top left corner of the window.
 - Mark a disabled item with `aria-disabled="true"` and omit `disabled`: the elements read the ARIA attribute to refuse
   activation, and `menuItemClass()` styles it.
 - Between items, a `<div role="separator">` with `menuSeparatorClass()`. You can wrap items in a
@@ -2523,6 +2563,9 @@ markup.
   its own look (a `button()` or `buttonClass()` button) and, when it shows only an icon, its own
   `aria-label`: the element points the trigger's `aria-describedby` at the bubble, so the bubble
   describes the trigger and does not name it. `placement` (`top` by default) picks the side.
+- For a panel that opens before your scripts load and without them, add the browser's own `popover` and
+  `popovertarget`: see "Popovers and menus without scripts" in the `@statebloom/view` README. Until the
+  element places it, a panel with these classes is in the top left corner of the window.
 - Neither class sets a `display`: the elements hide the panel and the bubble with `hidden` and the
   Popover API, which a `display` utility would override.
 

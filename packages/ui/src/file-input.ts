@@ -38,7 +38,7 @@ import { announce } from '@statebloom/view/announcer';
 import { composeDescribedBy } from './aria.js';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldNotes, ownFieldLabel, separateLabelClass } from './field-label.js';
+import { authoredFieldClass, fieldErrorMessage, fieldNotes, ownFieldLabel } from './field-label.js';
 import {
   acceptedTypes,
   brokenLimit,
@@ -427,7 +427,7 @@ export class FileInputElement
   }
 
   protected override decorateTag(): { readonly class: string } {
-    return { class: `${dropClass} ${separateLabelClass}` };
+    return { class: `${dropClass} ${authoredFieldClass}` };
   }
 
   protected override decorate(control: HTMLElement): ControlAdditions {

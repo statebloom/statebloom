@@ -31,10 +31,18 @@ export const ROWS = [
     ],
   }),
   row('sb-avatar', { roles: [['img', 'Ada Lovelace']] }),
+  authored('sb-avatar', { roles: [['img', 'Ada Lovelace']] }),
   row('sb-badge', { roles: [['img', '3 unread']] }),
   row('sb-breadcrumb', {
     roles: [
       ['navigation', 'Path'],
+      ['link', 'Home'],
+    ],
+    text: 'Reports',
+  }),
+  authored('sb-breadcrumb', {
+    roles: [
+      ['navigation', 'Trail'],
       ['link', 'Home'],
     ],
     text: 'Reports',
@@ -149,6 +157,13 @@ export const ROWS = [
       ['button', 'Page 2'],
     ],
   }),
+  authored('sb-pagination', {
+    roles: [
+      ['navigation', 'Archive pages'],
+      ['link', '2'],
+      ['link', 'Next'],
+    ],
+  }),
   row('sb-popover', {
     roles: [
       ['button', 'Share'],
@@ -203,11 +218,20 @@ export const ROWS = [
   // An open modal dialog takes the toasts in, so that they stay reachable: here the overlay's.
   row('sb-toaster', { roles: [['region', 'Notifications']], anywhere: true }),
   row('sb-toggle', { roles: [['button', 'Pin']] }),
+  authored('sb-toggle', { roles: [['checkbox', 'Pin']], entries: { pin: ['yes'] } }),
   row('sb-toggle-group', {
     roles: [
       ['toolbar', 'Text style'],
       ['button', 'Bold'],
     ],
+  }),
+  authored('sb-toggle-group', {
+    roles: [
+      ['group', 'Text style'],
+      ['checkbox', 'Bold'],
+      ['checkbox', 'Italic'],
+    ],
+    entries: { style: ['bold'] },
   }),
   row('sb-tooltip', {
     roles: [

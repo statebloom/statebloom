@@ -50,9 +50,10 @@
   ],
   "elements": {
     "sb-app-shell": {},
-    "sb-avatar": { "attributes": ["alt", "src", "initials", "size"] },
+    "sb-avatar": { "authored": true, "attributes": ["alt", "src", "initials", "size"] },
     "sb-badge": { "attributes": ["tone", "label"] },
     "sb-breadcrumb": {
+      "authored": true,
       "attributes": ["label"],
       "properties": ["items"],
       "events": ["item-activate"]
@@ -279,6 +280,7 @@
       "events": ["input", "change"]
     },
     "sb-pagination": {
+      "authored": true,
       "attributes": ["page", "page-count", "sibling-count", "label", "silent"],
       "properties": ["pageLabel", "compactPageLabel"],
       "events": ["page-change"]

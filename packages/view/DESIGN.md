@@ -1010,6 +1010,16 @@ underline, alignment) without acting as a form field. `attachInternals()` carrie
 requirement, so the Root still holds a handle through `ariaDefaults`, used only for the role and
 orientation defaults.
 
+A group that is a form field has the author's checkboxes or radios inside its toggles (ADR-0041 §4, #1194). The
+platform moves, checks and submits them, and a toggle around one only mirrors its state. Form association
+would not help there: a `<label>` around a form-associated toggle would label the toggle in place of the
+control. So each such toggle listens for `change` and `reset` on its root node, for `pageshow`, and for
+`disabled` on the control and the fieldsets around it. It listens there even in a group, because a toggle
+can stand alone and a radio is unchecked by another one without an event of its own. The mirror runs in a task
+after `reset`, since the form resets its controls after the event and, for a click, after its microtasks. The
+mirror does not see a script that writes `input.checked` itself. The group looks for controls only inside its toggles,
+because a checkbox beside them is a supported neighbour in a toolbar.
+
 ## safe-url.ts
 
 `safeUrl` refuses the schemes that can run script and passes every other one. A list of allowed
@@ -1689,6 +1699,8 @@ Motion of a centred dialog (ADR-0049). The element closes its `<dialog>` in full
 Exit-animation seam. With the `[open]` gating, a synchronous close leaves no paint window in which a closing overlay could animate its exit (the exit-before-unmount contract in design-system-authoring.md §5c). `beforeClose` is opaque because of layering: this package sits below `@statebloom/ui`, so a placement-aware exit animation cannot live here; `openDrawer()` owns its keyframes and its slide in its own layer and hands this element only a promise. The no-hook branch is explicit rather than an unconditional `await` so overlays that do not opt in keep their synchronous close.
 
 ## overlays/popover.ts
+
+Before the element is defined. An author can write `popover` and `popovertarget`, and the browser then opens and closes a popover or a menu without us (#1184). On connect the element takes over. It sets `popover="manual"` whatever the author wrote, since with `auto` the browser would close the popup without the menus knowing. Where a click listener opens the popup (the menus, and `sb-popover` in a browser without `command`), it removes `popovertarget`: the two together opened and closed the popup in one press in all three engines. A popup the user had opened stays open, with the focus where it was in it, unless the focus has gone to something outside the element, where it must not be taken from. Changing `popover` closes the popup, so the element opens it again. In `sb-menubar` the focus goes to the first item of that menu. `pre-upgrade.css` does not hide a popup with `popover`, or the one the user opened would stay out of sight for ten seconds.
 
 Scrolling by keyboard. Popover content may hold only text, or text after its last control, so while it scrolls the content is a Tab stop. It already has the `dialog` role and a name, so the stop is announced. The `tabindex` is absent while nothing scrolls, where it would be an extra stop that does nothing, and an author's own `tabindex` is left alone. Content with a `menu`, `listbox`, `grid` or `tree` role gets none: its items take focus and scroll it.
 

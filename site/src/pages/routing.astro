@@ -170,6 +170,37 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
 
   <CodeBlock lang="ts" code={loopSample} />
 
+  <h2 id="without-script">Without JavaScript, and deep links</h2>
+
+  <p>
+    Script draws every route, so the server answers each address with the same
+    <code>index.html</code>. A visitor without JavaScript gets what that file holds, at every
+    address, and no view. In the scaffold that is the links of the header and a
+    <code>&lt;noscript&gt;</code> message that asks for JavaScript. Write such a message in your own
+    page.
+  </p>
+  <p>
+    A deep link such as <code>/summary</code>, opened or reloaded, asks the server for that path,
+    and no file has it. With or without JavaScript, the host must answer it with
+    <code>index.html</code> and status 200, and serve the files that exist as they are. For the
+    hosts the scaffold names:
+  </p>
+  <ul>
+    <li>
+      Cloudflare Pages does this without a rule, as long as the build output has no top-level
+      <code>404.html</code>. The scaffold writes none.
+    </li>
+    <li>
+      Netlify needs a rule, which the scaffold does not ship. Add the file
+      <code>public/_redirects</code>:
+      <CodeBlock lang="text" code={'/*  /index.html  200'} />
+    </li>
+    <li>
+      <code>npm run dev</code> and <code>npm run preview</code> answer deep links by themselves, so
+      they do not show a missing rule.
+    </li>
+  </ul>
+
   <h2 id="focus">Focus, title and announcement on navigation</h2>
 
   <p>

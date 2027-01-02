@@ -15,6 +15,7 @@ import {
   initPopoverContent,
   listenOutsidePointer,
   nameFromTrigger,
+  openedNatively,
   togglePlatformPopover,
 } from './popover-visibility.js';
 import { hasFocusIn, openLayer } from './dismissable-layers.js';
@@ -68,7 +69,16 @@ const PLACEMENTS = ['bottom', 'bottom-end', 'bottom-start'] as const;
  * `[data-popover-trigger]`, never to whatever control called them. After Escape in the content the
  * trigger says collapsed at once; the focus returns and the content closes two frames later.
  *
- * Consumers render the children declaratively; this element wires the behavior on connect.
+ * Consumers render the children declaratively; this element wires the behavior on connect. With the
+ * browser's own `popover` and `popovertarget` the popover opens before the element is defined too, and
+ * stays open when it is:
+ *
+ * ```html
+ * <sb-popover>
+ *   <button type="button" data-popover-trigger popovertarget="share-panel">Share</button>
+ *   <div id="share-panel" data-popover-content popover>…</div>
+ * </sb-popover>
+ * ```
  *
  * The `placement` attribute (`bottom`, `bottom-end` or `bottom-start`) says where, relative to the
  * trigger, the content is put. An absent or invalid value is `bottom`, and a change moves open content.
@@ -128,6 +138,7 @@ export class PopoverElement extends HTMLElementBase {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
+    const opened = openedNatively(this, this.content);
     // `manual` so the browser does not light-dismiss behind our back; we own dismissal below. No
     // `data-state` seed on the content: this primitive writes it there on first open only.
     const id = initPopoverContent(this.content, 'sb-popover', { seedState: false });
@@ -161,9 +172,15 @@ export class PopoverElement extends HTMLElementBase {
       this.content.addEventListener('beforetoggle', this.onContentBeforeToggle);
       this.content.addEventListener('toggle', this.onContentToggle);
     } else {
+      // One the author wrote for the time before this would toggle a second time.
+      this.trigger.removeAttribute('popovertarget');
       this.trigger.addEventListener('click', this.toggle);
     }
     this.addEventListener('focusout', this.onFocusout);
+    if (opened) {
+      this.setOpen(true);
+      if (opened !== this.content) opened.focus();
+    }
     // The content takes its name from the trigger.
     nameCheck?.(this, { targets: '[data-popover-trigger]' });
   }

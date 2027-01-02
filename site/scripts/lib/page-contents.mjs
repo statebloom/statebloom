@@ -32,7 +32,8 @@ const slugify = (text) =>
 /**
  * Every `h2` and `h3` of `html`, in order, as `{ level, id, text }` (`text` is the heading without
  * its markup), and `html` with an `id` added to each heading that had none. An id that another
- * element already uses is never reused.
+ * element already uses is never reused. A heading with `data-needs-script` also has
+ * `needsScript: true`.
  */
 export function withHeadingIds(html) {
   const used = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1]));
@@ -42,7 +43,8 @@ export function withHeadingIds(html) {
     if (text === '') return whole;
     const existing = /\sid="([^"]*)"/.exec(attributes)?.[1];
     if (existing) {
-      headings.push({ level: Number(level), id: existing, text });
+      const needsScript = /\sdata-needs-script\b/.test(attributes);
+      headings.push({ level: Number(level), id: existing, text, ...(needsScript && { needsScript }) });
       return whole;
     }
     const base = slugify(text);
@@ -61,15 +63,15 @@ export const MIN_SECTIONS = 3;
 /**
  * The contents tree `[{ id, text, children: [{ id, text }] }]`, or null when the page has fewer
  * than `MIN_SECTIONS` `h2` headings. An `h3` belongs to the `h2` before it; one with no `h2`
- * before it is a top-level entry.
+ * before it is a top-level entry. A top-level entry keeps its heading's `needsScript`.
  */
 export function buildContents(headings) {
   if (headings.filter((heading) => heading.level === 2).length < MIN_SECTIONS) return null;
   const tree = [];
-  for (const { level, id, text } of headings) {
+  for (const { level, id, text, needsScript } of headings) {
     const parent = tree.at(-1);
     if (level === 3 && parent) parent.children.push({ id, text });
-    else tree.push({ id, text, children: [] });
+    else tree.push({ id, text, ...(needsScript && { needsScript }), children: [] });
   }
   return tree;
 }

@@ -2,8 +2,14 @@
 // "On this page": the h2 and h3 headings of the page, from scripts/lib/page-contents.mjs. An h2
 // with more than `FOLD` h3 headings (the generated API pages list one per export) folds them into a
 // <details>, so the list stays short; the links inside are still reachable from the keyboard.
+// An h2 that only a script shows (`needsScript`) is listed `hidden`; that script shows the entry.
 interface Props {
-  contents: Array<{ id: string; text: string; children: Array<{ id: string; text: string }> }>;
+  contents: Array<{
+    id: string;
+    text: string;
+    needsScript?: boolean;
+    children: Array<{ id: string; text: string }>;
+  }>;
 }
 const { contents } = Astro.props;
 const FOLD = 12;
@@ -11,7 +17,7 @@ const FOLD = 12;
 <nav aria-label="On this page">
   <ul>
     {contents.map((item) => (
-      <li>
+      <li hidden={item.needsScript} data-contents-for={item.needsScript ? item.id : undefined}>
         <a href={`#${item.id}`}>{item.text}</a>
         {item.children.length > FOLD ? (
           <details>

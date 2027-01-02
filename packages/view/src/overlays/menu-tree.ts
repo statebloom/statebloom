@@ -181,6 +181,8 @@ export class MenuTree {
   public wire(owner: HTMLElement): void {
     const content = this.ownedContent(owner);
     if (!content) return;
+    // The browser would toggle the popup a second time.
+    owner.removeAttribute('popovertarget');
     owner.setAttribute('aria-haspopup', 'menu');
     const { bar } = this.#options;
     owner.toggleAttribute('data-submenu', !bar || !owner.matches(bar.selector));
@@ -423,6 +425,8 @@ export class MenuTree {
     if (!item) return;
     if (isMenuItemDisabled(item)) {
       event.stopPropagation();
+      // A link.
+      event.preventDefault();
       return;
     }
     // Capture runs before the item's own click handler. An item handler that opens a modal makes the

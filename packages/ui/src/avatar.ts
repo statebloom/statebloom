@@ -2,6 +2,10 @@
 // is provided and the image loads; if the image is missing, fails to load, or `src` is unset, shows
 // a fallback: either `initials` text (if provided) or a person icon.
 //
+// An `<img>` the author wrote in the tag shows without scripts. It stays where it is: the tag is then the
+// box, and when the image cannot be shown the element hides it, draws the fallback after it and takes
+// the image's `alt` as its own name.
+//
 // Implemented as an element, not a template function, because avatar has stateful internal
 // behavior: it tracks which image `src` failed to load in a private field that drives the
 // fallback/image rendering decision. A stateless template function would need to expose load state
@@ -30,6 +34,8 @@ import {
   declareElement,
   elementFactory,
   iconWithFallback,
+  type Additions,
+  type ControlAdditions,
   type ElementOptions,
 } from '@statebloom/view/element';
 import {
@@ -58,6 +64,13 @@ export const avatarDeclaration = /* @__PURE__ */ declareElement({
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
   },
   rootClass: true,
+  control: {
+    authored: 'img',
+    markup: '<img alt="…">',
+    native: ['alt', 'src'],
+    // It renders no control.
+    rendered: ':not(*)',
+  },
 });
 
 /** Size axis of `avatar()`. */
@@ -78,13 +91,98 @@ const sizeToIconSize: Record<AvatarSize, IconSize> = {
 const containerBase =
   'sb:inline-flex sb:shrink-0 sb:items-center sb:justify-center sb:overflow-hidden sb:rounded-full sb:bg-surface-muted sb:text-app-fg';
 
-/** `<sb-avatar>`: an image with a text-initials fallback. */
+// The written form: the tag is the box around the author's `<img>`.
+const writtenBase =
+  'sb:[&:not([hidden])]:inline-flex sb:align-top sb:shrink-0 sb:items-center sb:justify-center sb:overflow-hidden sb:rounded-full sb:bg-surface-muted sb:text-app-fg sb:[&_img]:h-full sb:[&_img]:w-full sb:[&_img]:object-cover';
+
+/** What an authored `<img>` asks the browser for, to tell one failed request from the next. */
+const requested = (image: Element): string =>
+  `${image.getAttribute('src')} ${image.getAttribute('srcset')}`;
+
+/**
+ * `<sb-avatar>`: an image with a text-initials fallback. Write the `<img alt>` inside the tag to show
+ * it without scripts; `alt` and `src` are then the image's own.
+ *
+ * ```html
+ * <sb-avatar initials="MO"><img src="/maya.jpg" alt="Maya Okafor" width="40" height="40"></sb-avatar>
+ * ```
+ */
 export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclaration) {
-  /** The `src` whose load failed, so that an unchanged one is not requested again. */
+  /** The `src` whose load failed, so that an unchanged one is not requested again; for an authored
+   * `<img>`, what it had asked for. */
   #failedSrc: string | null = null;
+  /** The request of an authored `<img>` that was over before the element could hear it fail. */
+  #decoded: string | undefined;
+
+  public constructor() {
+    super();
+    // `error` does not bubble, and an authored `<img>` is not one the element can bind to.
+    this.addEventListener('error', this.#onAuthoredError, true);
+  }
+
+  protected override decorateTag(): Additions {
+    const image = this.control;
+    if (image === null) return {};
+    const failed = requested(image) === this.#failedSrc;
+    const alt: string = this.alt ?? '';
+    return {
+      attributes: {
+        'aria-hidden': failed && alt === '' ? 'true' : undefined,
+        'aria-label': failed && alt !== '' ? alt : undefined,
+        'data-testid': this.testId,
+        role: failed && alt !== '' ? 'img' : undefined,
+      },
+      class: cn(writtenBase, sizeClasses[this.size as AvatarSize], this.rootClass),
+    };
+  }
+
+  protected override decorate(control: HTMLElement): ControlAdditions {
+    const image = control as HTMLImageElement;
+    const request = requested(image);
+    const failed = request === this.#failedSrc;
+    if (!failed) this.#checkLoaded(image, request);
+    return {
+      // Nothing is set: a change of these is a new request or a new name, so they are watched.
+      attributes: { alt: undefined, src: undefined, srcset: undefined },
+      class: failed ? 'sb:hidden' : '',
+      content: failed ? this.#fallback() : nothing,
+    };
+  }
+
+  /** An image in the page's HTML may have failed before the element was there to hear it. */
+  #checkLoaded(image: HTMLImageElement, request: string): void {
+    // `naturalWidth` is also 0 for an SVG image without a size, which `decode()` accepts.
+    if (!image.complete || image.naturalWidth > 0 || request === this.#decoded) return;
+    this.#decoded = request;
+    void image.decode().catch(() => {
+      if (requested(image) === request) this.#fail(request);
+    });
+  }
+
+  #fail(request: string | null): void {
+    this.#failedSrc = request;
+    this.requestUpdate();
+  }
+
+  readonly #onAuthoredError = (event: Event): void => {
+    const image = this.control;
+    if (image !== null && event.target === image) this.#fail(requested(image));
+  };
+
+  /** Initials text or the person icon (see file header). */
+  #fallback(): TemplateResult {
+    const { initials } = this;
+    return initials
+      ? html`<span aria-hidden="true">${initials}</span>`
+      : iconWithFallback(
+          'User',
+          svg`<path d="M7 8a5 5 0 1 0 10 0a5 5 0 1 0-10 0M20 21a8 8 0 0 0-16 0" />`,
+          { size: sizeToIconSize[this.size as AvatarSize] }
+        );
+  }
 
   protected override template(): TemplateResult {
-    const { initials, src, testId } = this;
+    const { src, testId } = this;
     const size: AvatarSize = this.size;
     const alt: string = this.alt ?? '';
     const isMeaningful = alt.length > 0;
@@ -111,14 +209,8 @@ export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclara
       </div>`;
     }
 
-    // Fallback case: initials text or the person icon (see file header), in the same sized container.
-    const fallbackContent: TemplateResult = initials
-      ? html`<span aria-hidden="true">${initials}</span>`
-      : iconWithFallback(
-          'User',
-          svg`<path d="M7 8a5 5 0 1 0 10 0a5 5 0 1 0-10 0M20 21a8 8 0 0 0-16 0" />`,
-          { size: sizeToIconSize[size] }
-        );
+    // Fallback case, in the same sized container.
+    const fallbackContent = this.#fallback();
 
     // ARIA: meaningful alt makes the container the named image (role="img" + aria-label) with its
     // inner content hidden; decorative hides the whole container from AT.
@@ -140,8 +232,7 @@ export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclara
   readonly #onImageError = (event: Event): void => {
     // Read the failing element's own src so a late `error` from a superseded <img> cannot mark the
     // current src as failed.
-    this.#failedSrc = (event.currentTarget as HTMLImageElement).getAttribute('src');
-    this.requestUpdate();
+    this.#fail((event.currentTarget as HTMLImageElement).getAttribute('src'));
   };
 }
 

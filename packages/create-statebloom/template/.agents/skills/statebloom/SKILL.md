@@ -46,7 +46,8 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
 
 Use a component of `@statebloom/ui`, or a `@statebloom/view` element, before writing your own. Write
 HTML first. Where an element takes a native control (button, input, textarea, checkbox, switch,
-single-value slider, file input, select, radios in `sb-radio`), put your own inside it. It works before scripts load:
+single-value slider, file input, select, radios in `sb-radio`, checkboxes or radios in `sb-toggle`), put your own
+inside it. It works before scripts load:
 
 ```html
 <sb-input hint="We never share it">
@@ -54,6 +55,11 @@ single-value slider, file input, select, radios in `sb-radio`), put your own ins
 </sb-input>
 <sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
 ```
+
+`hint=` and `error-message=` are added by script. A hint or a server error that must show without it is your
+own `<p id>` inside the tag, outside the `<label>`, named by the control's `aria-describedby`. Do not give
+the option the same text. For a refused value, add `invalid` on the tag and `aria-invalid="true"` on the
+control, and write the error last.
 
 Register each element once (`defineInput()`, `defineButton()`). Without a control of your own, write
 attributes (`<sb-input label="Email" name="email">`), which shows nothing until the script runs. Put a

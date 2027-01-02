@@ -175,10 +175,35 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { style: ['display: inline-block', TOP, ...square(10)] },
     { at: "[size='sm']", style: square(8) },
     { at: "[size='lg']", style: square(12) },
+    // The `<img>` the author wrote, in the shape it will have.
+    { at: ':has(> img)', style: ['border-radius: 50%', 'overflow: hidden'] },
+    { part: '> img', style: [...cover.slice(0, 2), 'height: 100%', 'object-fit: cover'] },
   ],
   badge: [{ at: ':not([root-class])', style: inline(fixed(5.5)) }],
-  // Its items are data that a script sets.
-  breadcrumb: [],
+  // The list the author wrote, as it will be. `items` are data that a script sets.
+  breadcrumb: [
+    { at: ':has(ol, ul)', style: ['display: block'] },
+    {
+      part: ':is(ol, ul)',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'align-items: center',
+        'gap: var(--sb-unit)',
+        'margin: 0',
+        'padding: 0',
+        'list-style: none',
+        ...SMALL_TEXT,
+      ],
+    },
+    { part: 'li', style: ['display: flex', 'align-items: center', 'gap: var(--sb-unit)'] },
+    // The separator takes its room.
+    {
+      part: 'li:not(:last-child)::after',
+      style: ["content: ''", 'margin-inline: calc(var(--sb-unit) * 0.5)', 'width: 1px'],
+    },
+    { part: 'a', style: ['display: inline-flex', 'align-items: center', 'min-height: 24px'] },
+  ],
   button: [
     { at: ':not([root-class])', style: inline(controlOf('md')) },
     { at: "[size='sm']:not([root-class])", style: inline(controlOf('sm')) },
@@ -385,7 +410,31 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   ],
   'number-input': field(row(5), controlOf),
   // One row of small buttons: where it is narrow it shows the previous and next page only.
-  pagination: [{ style: block(controlHeight('sm', 8)) }],
+  // Links the author wrote are a row of the same height, which wraps.
+  pagination: [
+    { style: block(controlHeight('sm', 8)) },
+    {
+      part: ':is(ul, ol)',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'gap: var(--sb-unit)',
+        'margin: 0',
+        'padding: 0',
+        'list-style: none',
+        ...SMALL_TEXT,
+      ],
+    },
+    {
+      part: 'a',
+      style: [
+        'display: flex',
+        'align-items: center',
+        `min-height: ${controlHeight('sm', 8)}`,
+        'padding-inline: calc(var(--sb-unit) * 3)',
+      ],
+    },
+  ],
   progress: [
     { at: ':not([root-class])', style: ['display: block', ...height(2)] },
     { at: "[size='sm']:not([root-class])", style: height(1) },

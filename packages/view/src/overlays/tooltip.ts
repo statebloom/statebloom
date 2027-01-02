@@ -41,7 +41,7 @@ const HOVER_CLOSE_GRACE_MS = 200;
  *
  * ```html
  * <sb-tooltip placement="top">
- *   <button data-tooltip-trigger aria-label="Save">💾</button>
+ *   <button type="button" data-tooltip-trigger aria-label="Save">💾</button>
  *   <div data-tooltip-content>Save plan · ⌘S</div>
  * </sb-tooltip>
  * ```

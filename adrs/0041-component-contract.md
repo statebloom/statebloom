@@ -292,10 +292,10 @@ twice.
 | `sb-select`                                                            | `<select>`, which stays a native select without our popup  | Form, #1180                                  |
 | `sb-radio-group`                                                       | Radios                                                     | Form, #1180                                  |
 | `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
-| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, later, #1194                           |
-| `sb-breadcrumb`                                                        | A list of links                                            | Form, later, #1195                           |
-| `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
-| `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
+| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, #1194                                  |
+| `sb-breadcrumb`                                                        | A list of links                                            | Form, #1195                                  |
+| `sb-pagination`                                                        | Links                                                      | Form, #1196                                  |
+| `sb-avatar`                                                            | `<img alt>`                                                | Form, #1197                                  |
 | `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
 | `sb-number-input`, `sb-otp-input`, `sb-date-picker`, range `sb-slider` | None holds the same value (below)                          | Fallback, #1182                              |
 | `sb-combobox`                                                          | `<datalist>` takes any text, so not the same value         | Fallback, #1182                              |
@@ -309,6 +309,12 @@ nothing. `sb-select` takes a `<select>` that is its child, in a `<label>` or not
 only shows `:state(checked)` and `:state(disabled)`. An option of the control that is written on the tag is
 reported in development.
 
+**Checkboxes and radios in `sb-toggle`** follow the same rule (#1194), in an `sb-toggle-group` or alone. The
+`<sb-toggle>` around one has no role or tab stop and only shows `:state(on)` and `:state(disabled)`. The type of
+the controls decides whether several can be chosen, and the default role of the group is `group` around
+checkboxes and `radiogroup` around radios. The group gets no form members: `name`, `required` and validity stay
+on the controls. A checkbox or radio beside the toggles is no part of the group.
+
 **Callout, empty state, error state and item** take their lines as children, each marked with the
 name of the option it stands for: `data-<element>-heading` or `-message`, and `-description`, `-icon`,
 `-media`, `-action` or `-actions`. The heading or message decides the form. The tag is then the box, the
@@ -317,8 +323,21 @@ content have no effect. A callout adds its icon and spoken word before the child
 puts a node, and its close button after them. An action is the author's link or button, so
 `action-activate` does not fire.
 
-The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
-second form breaks nobody.
+**Breadcrumb** takes the author's `<ol>` or `<ul>` of links (#1195). The tag is then the box and styles the
+list, and it is the navigation landmark unless the author wrote a `<nav>` inside it. The links are the
+author's, so `items` has no effect and `item-activate` does not fire.
+
+**Avatar** takes the author's `<img>` (#1197), and `alt` and `src` are then the image's own. An image that
+fails to load stays in the tag, hidden: the element draws the initials or the icon after it and takes the
+image's `alt` as its own name.
+
+**Pagination** takes a list of links, in the author's `<nav>`. The browser or the router follows them, so the
+element renders nothing, its options have no effect and `page-change` does not fire. It styles the links from
+the tag and writes only `data-current`, on the one that has `aria-current="page"`, and it follows a host that
+moves that attribute. `rel="prev"` and `rel="next"` tell Previous and Next from the pages, and a link without
+`href` shows as unavailable. A narrow list wraps, since the element hides none of the author's links.
+
+The seven controls above have the form already.
 
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
@@ -458,9 +477,9 @@ it would serve dialogs only.
 | Element               | Attributes                                                                                                                                                          | Properties only                                                                                           | Events                                          | Authored control                                 | Factory             |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ | ------------------- |
 | `sb-app-shell`        |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `appShell()`        |
-| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                           |                                                 |                                                  | `avatar()`          |
+| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                           |                                                 | `<img>`                                          | `avatar()`          |
 | `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `badge()`           |
-| `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 |                                                  | `breadcrumb()`      |
+| `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 | `<ol>` or `<ul>` of links                        | `breadcrumb()`      |
 | `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                           | native `click`                                  | `<button>`, `<a href>`                           | `button()`          |
 | `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                                 | `dismiss`                                       | `[data-callout-heading]` and other lines         | `callout()`         |
 | `sb-card`             | `size`, `tone`                                                                                                                                                      |                                                                                                           |                                                 | (children are content)                           | `card()`            |
@@ -477,7 +496,7 @@ it would serve dialogs only.
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 | `[data-item-heading]` and other lines            | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                           | `input`, `change`                               |                                                  | `numberInput()`     |
 | `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                           | `input`, `change`                               |                                                  | `otpInput()`        |
-| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
+| `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   | `<a>` in a list                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                           |                                                 |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                                      |                                                 |                                                  | `rejectNotice()`    |
 | `sb-side-nav`         |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `sideNav()`         |

@@ -22,8 +22,16 @@
 //     "Page N of M" `<li>` are both always rendered; container-query variants hide one with
 //     `display: none`, never `visibility: hidden`. Previous/Next stay visible at every width. The
 //     compact label is text, not a button.
+//   - `<sb-pagination>` around a list of links the author wrote renders nothing. The tag's classes style
+//     the links where they are, and `data-current` marks the one that has `aria-current="page"`.
 import { announce } from '@statebloom/view/announcer';
-import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
+import {
+  type Additions,
+  type ControlAdditions,
+  declaredElement,
+  declareElement,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   eventType,
@@ -205,6 +213,14 @@ export const paginationDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['page', 'pageCount'],
   rootClass: true,
+  control: {
+    // not-ui-text: a selector
+    authored: 'li a',
+    // not-ui-text: markup in a message for developers
+    markup: '<nav aria-label="Pagination"><ul><li><a href="?page=1">…</a></li></ul></nav>',
+    native: ['page', 'pageCount', 'siblingCount', 'label'],
+    rendered: 'button',
+  },
 });
 
 /**
@@ -260,6 +276,19 @@ const currentPageClass =
   'sb:forced-colors:data-[current]:before:border-2 sb:forced-colors:data-[current]:before:[border-color:Highlight]';
 const rangeItemClass = 'sb:hidden sb:@sb-sm:list-item';
 const compactItemClass = 'sb:@sb-sm:hidden';
+
+// The written form: the look of the buttons above, from the tag, so that nothing is written on a link but
+// `data-current`. Previous and Next are the links with `rel="prev"` and `rel="next"`, and a link without
+// `href` is one that leads nowhere now. The list wraps where it is narrow.
+const writtenClass = [
+  'sb:[&:not([hidden])]:block sb:text-sm sb:text-app-fg',
+  'sb:[&_:is(ul,ol)]:m-0 sb:[&_:is(ul,ol)]:flex sb:[&_:is(ul,ol)]:flex-wrap sb:[&_:is(ul,ol)]:items-center sb:[&_:is(ul,ol)]:gap-1 sb:[&_:is(ul,ol)]:list-none sb:[&_:is(ul,ol)]:p-0',
+  'sb:[&_a]:box-border sb:[&_a]:flex sb:[&_a]:min-h-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:[&_a]:items-center sb:[&_a]:rounded-control sb:[&_a]:border sb:[&_a]:border-border-strong sb:[&_a]:px-3 sb:[&_a]:py-0.5 sb:[&_a]:font-medium sb:[&_a]:text-app-fg sb:[&_a]:no-underline',
+  'sb:[&_a:is([rel~=prev],[rel~=next])]:border-0 sb:[&_a:not([href],[data-current])]:opacity-50',
+  'sb:[&_a[href]:not([data-current]):is(:hover,:active)]:bg-surface-muted sb:[&_a[href]:active]:translate-y-px',
+  'sb:[&_a:focus-visible]:outline-hidden sb:[&_a:focus-visible]:ring-focus sb:[&_a:focus-visible]:ring-focus-ring sb:[&_a:focus-visible]:ring-offset-2 sb:[&_a:focus-visible]:ring-offset-surface',
+  'sb:[&_a[data-current]]:border-transparent sb:[&_a[data-current]]:bg-accent-strong sb:[&_a[data-current]]:text-accent-contrast sb:[&_a[data-current][href]:is(:hover,:active)]:bg-accent-strong-hover sb:forced-colors:[&_a[data-current]]:border-2 sb:forced-colors:[&_a[data-current]]:border-[Highlight]',
+].join(' ');
 
 /**
  * The generic Pagination primitive:
@@ -370,8 +399,54 @@ export function pagination(options: PaginationOptions): TemplateResult {
 /**
  * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it sets `page`
  * and then fires `page-change`. A write of `page` always applies, so a host can go back in the event.
+ *
+ * Around a list of links it renders nothing and styles them. They work without scripts:
+ *
+ * ```html
+ * <sb-pagination>
+ *   <nav aria-label="Results pages">
+ *     <ul>
+ *       <li><a rel="prev" href="?page=1">Previous</a></li>
+ *       <li><a href="?page=1">1</a></li>
+ *       <li><a href="?page=2" aria-current="page">2</a></li>
+ *       <li><a href="?page=3">3</a></li>
+ *       <li><a rel="next" href="?page=3">Next</a></li>
+ *     </ul>
+ *   </nav>
+ * </sb-pagination>
+ * ```
+ *
+ * The browser or the application's router follows a link, so `page-change` does not fire.
  */
 export class PaginationElement extends /* @__PURE__ */ declaredElement(paginationDeclaration) {
+  /** The first link that leads somewhere: on the first page Previous has no `href`, and takes no focus. */
+  protected override get focusTarget(): HTMLElement | null {
+    return this.querySelector('a[href], button');
+  }
+
+  protected override decorateTag(): Additions {
+    if (this.control === null) return {};
+    return {
+      attributes: { 'data-testid': this.testId },
+      class: cn(writtenClass, this.rootClass),
+    };
+  }
+
+  protected override decorate(): ControlAdditions {
+    // Never written. Naming it has the element look again when a host moves it to another link.
+    return { attributes: { 'aria-current': undefined } };
+  }
+
+  protected override updated(): void {
+    if (this.control === null) return;
+    for (const link of this.querySelectorAll('a')) {
+      const current = link.getAttribute('aria-current') === 'page';
+      if (current !== link.hasAttribute('data-current')) {
+        link.toggleAttribute('data-current', current);
+      }
+    }
+  }
+
   protected override template(): TemplateResult {
     return pagination({
       class: this.rootClass,

@@ -29,6 +29,23 @@ const stop = startRouter({
 parts below stay exported for a loop of your own. The
 [Routing guide](https://docs.statebloom.dev/routing/) shows both.
 
+## Without JavaScript, and deep links
+
+Script draws every route, so the server answers each address with the same `index.html`. A visitor
+without JavaScript gets what that file holds, at every address, and no view. Put a `<noscript>`
+message in it, as the scaffold does.
+
+A deep link such as `/summary`, opened or reloaded, asks the server for that path, and no file has it.
+With or without JavaScript, the host must answer it with `index.html` and status 200, and serve the
+files that exist as they are. For the hosts the scaffold names:
+
+- **Cloudflare Pages** does this without a rule, as long as the build output has no top-level
+  `404.html`. The scaffold writes none.
+- **Netlify** needs a rule, which the scaffold does not ship. Add `public/_redirects` with the line
+  `/*  /index.html  200`.
+
+Vite's dev and preview servers answer deep links by themselves, so they do not show a missing rule.
+
 ## Seven concerns, one flat public surface
 
 | Concern        | Exports                                                                                                                                                                    | For                                                                                                                                        |

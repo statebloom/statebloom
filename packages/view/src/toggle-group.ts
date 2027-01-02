@@ -16,6 +16,12 @@
 //     <sb-toggle value="underline">Underline</sb-toggle>
 //   </sb-toggle-group>
 //
+// The author may write the controls, checkboxes for several choices or radios for one:
+// `<sb-toggle><label><input type="checkbox" name="style" value="bold"> Bold</label></sb-toggle>` (ADR-0041
+// §4). They own the value, keys and submission. The Root reads and writes them, and each `<sb-toggle>`
+// around one, in a group or alone, has no role or tab stop and only shows its state. What follows is
+// about toggles without one.
+//
 // Dual nature. A `sb-toggle` is a complete control on its own, so it is never inert when unparented
 // (unlike an orphan `sb-radio`). Its one-shot `ContextConsumer` over `TOGGLE_GROUP_CONTEXT` is
 // answered synchronously during `connectHost()` when a group is already providing: a `null`
@@ -56,6 +62,7 @@
 // its `ElementInternals` handle only reflects the role and orientation defaults. Imports only sibling
 // `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `toggle-group.ts`.
+import { authoredTagCheck } from './authored-tag-check.js';
 import { CompoundHostElement } from './compound-host-element.js';
 import { choiceValue } from './invalid-value.js';
 import { reflectAttribute } from './reflect-attribute.js';
@@ -66,6 +73,7 @@ import { isInsideEditableControl } from './editable-control.js';
 import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import {
   effect,
   readonly,
@@ -122,6 +130,12 @@ export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<T
   Symbol('sb-toggle-group-context')
 );
 
+/** The controls an author can write inside an `<sb-toggle>`. */
+const AUTHORED_INPUT = ':is(input[type="checkbox"], input[type="radio"])';
+
+/** Show on an `<sb-toggle>` the state of the control the author wrote inside it. */
+const mirrorAuthored = Symbol('mirrorAuthored');
+
 /**
  * The ToggleGroup root. Owns state, provides {@link TOGGLE_GROUP_CONTEXT}, and owns keyboard (roving
  * tabindex; APG toolbar arrow/Home/End/Enter/Space model). Renders nothing itself; its light-DOM
@@ -130,6 +144,9 @@ export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<T
  * Defaults to `role="toolbar"` with `aria-orientation`. A `role` you set before the group connects
  * wins; use `role="group"` for a toggle group inside another toolbar. Name the group with
  * `aria-label` or `aria-labelledby`.
+ *
+ * Around checkboxes or radios the author wrote inside the toggles, it reads and writes those and leaves
+ * the keys to the browser. Its default role is then `group` for checkboxes and `radiogroup` for radios.
  */
 export class ToggleGroupElement extends CompoundHostElement {
   // Reactive state (all mutations happen from user events or item registration, never from inside
@@ -179,22 +196,30 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a
-   * write; not reflected. */
+   * write; not reflected. Around native controls their type decides: true for checkboxes. */
   public get multiple(): boolean {
-    return this.#multiple;
+    const [input] = this.#authoredInputs();
+    return input === undefined ? this.#multiple : input.type === 'checkbox';
   }
 
   public set multiple(next: boolean) {
     this.#setMultiple(Boolean(next));
   }
 
-  /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
+  /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute, or the
+   * native controls inside the toggles. */
   public get disabled(): boolean {
-    return this.hasAttribute('disabled');
+    const inputs = this.#authoredInputs();
+    return inputs.length === 0
+      ? this.hasAttribute('disabled')
+      : inputs.every((input) => input.disabled);
   }
 
   public set disabled(next: boolean) {
-    reflectAttribute(this, 'disabled', next);
+    const inputs = this.#authoredInputs();
+    if (inputs.length === 0) reflectAttribute(this, 'disabled', next);
+    for (const input of inputs) input.disabled = next;
+    this.#mirror(inputs);
   }
 
   /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple`
@@ -203,20 +228,28 @@ export class ToggleGroupElement extends CompoundHostElement {
    * `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same
    * two values. Any other group takes the whole attribute as one value. */
   public get value(): string {
-    return this.#pressedSig.peek()[0] ?? '';
+    return this.values[0] ?? '';
   }
 
   public set value(next: string) {
-    this.#pressedSig.set(next === '' ? [] : [next]);
-    this.#recomputeTabStop();
+    this.values = next === '' ? [] : [next];
   }
 
-  /** Controlled pressed set: the `multiple` analog of {@link value}. */
+  /** Controlled pressed set: the `multiple` analog of {@link value}. Values are in the order they were
+   * pressed, or around native controls in the order of the document. */
   public get values(): readonly string[] {
-    return this.#pressedSig.peek();
+    const inputs = this.#authoredInputs();
+    if (inputs.length === 0) return this.#pressedSig.peek();
+    return inputs.filter((input) => input.checked).map((input) => input.value);
   }
 
   public set values(next: readonly string[]) {
+    const inputs = this.#authoredInputs();
+    if (inputs.length > 0) {
+      for (const input of inputs) input.checked = next.includes(input.value);
+      this.#mirror(inputs);
+      return;
+    }
     this.#pressedSig.set([...next]);
     this.#recomputeTabStop();
   }
@@ -240,8 +273,7 @@ export class ToggleGroupElement extends CompoundHostElement {
       }
     }
     this.#disabledSig.set(this.hasAttribute('disabled'));
-    this.ariaDefaults.set('role', 'toolbar');
-    this.#syncOrientation();
+    this.#syncRole();
     // Provide the context before children connect (they dispatch `context-request` from their own
     // `connectedCallback`, which runs after this one in tree order; see context.ts's light-DOM note).
     if (!this.#contextProvider) {
@@ -311,6 +343,30 @@ export class ToggleGroupElement extends CompoundHostElement {
     this.#syncOrientation();
   }
 
+  /** A toolbar is one Tab stop with arrow keys of ours, which native controls are not. */
+  #syncRole(): void {
+    const [input] = this.#authoredInputs();
+    const native = input?.type === 'radio' ? 'radiogroup' : 'group';
+    this.ariaDefaults.set('role', input === undefined ? 'toolbar' : native);
+    this.#syncOrientation();
+  }
+
+  /** The checkboxes and radios the author wrote inside the toggles. One beside the toggles is no part
+   * of the group. */
+  #authoredInputs(): HTMLInputElement[] {
+    const inputs = this.querySelectorAll<HTMLInputElement>(`${this.#partTag} ${AUTHORED_INPUT}`);
+    return [...inputs].filter((input) => input.closest(this.localName) === this);
+  }
+
+  /** The tag `defineToggleGroup` gives the toggles of this group. */
+  get #partTag(): string {
+    return this.localName.replace(/-group$/, '');
+  }
+
+  #mirror(inputs: readonly HTMLInputElement[]): void {
+    for (const input of inputs) input.closest<ToggleElement>(this.#partTag)?.[mirrorAuthored]?.();
+  }
+
   /** Only a toolbar gets `aria-orientation`: an author role such as `group` does not support it. */
   #syncOrientation(): void {
     const toolbar = (this.getAttribute('role') ?? 'toolbar') === 'toolbar';
@@ -362,6 +418,14 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   #registerItem(handle: ToggleGroupItemHandle): () => void {
+    const input = handle.element.querySelector(AUTHORED_INPUT);
+    if (input !== null) {
+      // The browser moves, presses and submits it. The parser may only now have reached it.
+      this.#syncRole();
+      if (input === this.#authoredInputs()[0])
+        authoredTagCheck?.(this, input, ['value', 'disabled']);
+      return () => {};
+    }
     this.#items.add(handle);
     this.#recomputeTabStop();
     return () => {
@@ -462,11 +526,17 @@ export class ToggleGroupElement extends CompoundHostElement {
  * `pressed` state and roving `tabindex` are driven by the Root's reactive context (the Root owns
  * keyboard entirely in that case; this element adds no keydown listener when grouped, just as
  * `RadioElement` leaves Space/arrow handling to `RadioGroupElement`).
+ *
+ * Around a checkbox or radio the author wrote it does none of that: it has no role and no tab stop, and
+ * its states follow that control.
  */
 export class ToggleElement extends CompoundHostElement {
   #groupContext: ToggleGroupContext | null = null;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;
+  #unwatch: (() => void) | undefined = undefined;
+  /** Connected, with no group and no control of the author's. */
+  #standalone = false;
   // Standalone `pressed` is live state: the attribute seeds it once, on the first standalone connect
   // (or the first after leaving a group), never on re-insertion, and never over a value assigned
   // through the property beforehand.
@@ -501,29 +571,41 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   /** The value this toggle registers under when grouped (ignored when standalone), from the `value`
-   * attribute or a write; not reflected. */
+   * attribute or a write; not reflected. Around a native control, the value of that. */
   public get value(): string {
-    return this.#valueSig.peek();
+    return this.#authoredInput()?.value ?? this.#valueSig.peek();
   }
 
   public set value(next: string) {
-    this.#setValue(String(next ?? ''));
+    const value = String(next ?? '');
+    const input = this.#authoredInput();
+    if (input === null) this.#setValue(value);
+    else input.value = value;
   }
 
-  /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group
-   * disables it without setting this. */
+  /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute, or the native
+   * control inside it. A disabled group disables it without setting this. */
   public get disabled(): boolean {
-    return this.hasAttribute('disabled');
+    return this.#authoredInput()?.disabled ?? this.hasAttribute('disabled');
   }
 
   public set disabled(next: boolean) {
-    reflectAttribute(this, 'disabled', next);
+    const input = this.#authoredInput();
+    if (input === null) {
+      reflectAttribute(this, 'disabled', next);
+      return;
+    }
+    input.disabled = next;
+    this[mirrorAuthored]();
   }
 
   /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership,
    * driven by the Root, so setting it while grouped is a no-op; drive state through the group's
-   * `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
+   * `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state, or
+   * whether the native control inside it is checked. */
   public get pressed(): boolean {
+    const input = this.#authoredInput();
+    if (input !== null) return input.checked;
     return this.#groupContext !== null
       ? this.#groupContext.isPressed(this.value)
       : this.#pressedSig.peek();
@@ -531,6 +613,12 @@ export class ToggleElement extends CompoundHostElement {
 
   public set pressed(next: boolean) {
     if (this.#groupContext !== null) return;
+    const input = this.#authoredInput();
+    if (input !== null) {
+      input.checked = next;
+      this[mirrorAuthored]();
+      return;
+    }
     this.#pressedAssigned = true;
     this.#pressedSig.set(next);
     this.#syncStandalone();
@@ -538,15 +626,28 @@ export class ToggleElement extends CompoundHostElement {
 
   public connectedCallback(): void {
     this.upgradeProperties('value', 'disabled');
-    this.ariaDefaults.set('role', 'button');
-    this.addEventListener('click', this.#onClick);
+    // Whether the author wrote a control inside is known at the end tag.
+    if (!isBeingParsed(this)) this.#connect();
+    else waitForParser(this, () => this.isConnected && this.#connect());
+  }
+
+  #connect(): void {
+    const input = this.#authoredInput();
+    if (input === null) {
+      this.ariaDefaults.set('role', 'button');
+      this.addEventListener('click', this.#onClick);
+    }
     this.connectHost(); // resolves #groupContext synchronously when a Root ancestor is listening
-    if (this.#groupContext === null) {
+    if (input !== null) {
+      this.#watch(input);
+      authoredTagCheck?.(this, input, ['pressed', 'value', 'disabled']);
+    } else if (this.#groupContext === null) {
       // Standalone: self-manage. Grouped setup already ran inside `#receiveGroup` above.
       if (!this.#standaloneSeeded && !this.#pressedAssigned) {
         this.#pressedSig.set(this.hasAttribute('pressed'));
       }
       this.#standaloneSeeded = true;
+      this.#standalone = true;
       this.addEventListener('keydown', this.#onKeydown);
       this.#syncStandalone();
     }
@@ -557,6 +658,10 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   public disconnectedCallback(): void {
+    cancelParserWait(this);
+    this.#standalone = false;
+    this.#unwatch?.();
+    this.#unwatch = undefined;
     this.removeEventListener('click', this.#onClick);
     this.removeEventListener('keydown', this.#onKeydown);
     this.#disposeEffect?.();
@@ -583,8 +688,44 @@ export class ToggleElement extends CompoundHostElement {
     } else if (name === 'disabled') {
       this.#ownDisabledSig.set(value !== null);
       if (this.#groupContext !== null) this.#groupContext.itemDisabledChanged();
-      else if (this.isConnected) this.#syncStandalone();
+      else this.#syncStandalone();
     }
+  }
+
+  [mirrorAuthored](): void {
+    const input = this.#authoredInput();
+    if (input === null) return;
+    this.customStates.set('on', input.checked);
+    this.customStates.set('disabled', input.matches(':disabled'));
+  }
+
+  #authoredInput(): HTMLInputElement | null {
+    return this.querySelector<HTMLInputElement>(AUTHORED_INPUT);
+  }
+
+  /** Follow what the user, the form, a `<fieldset>` and the Back button do to the author's control. This
+   * element is not form-associated, or a `<label>` around it would be its label and not the control's. */
+  #watch(input: HTMLInputElement): void {
+    const mirror = (): void => this[mirrorAuthored]();
+    const listening = new AbortController();
+    const options = { capture: true, signal: listening.signal };
+    const root = this.getRootNode();
+    // On the root: a radio is also unchecked by one outside this element, which fires nothing here.
+    root.addEventListener('change', mirror, options);
+    // The form resets its controls after the event.
+    root.addEventListener('reset', () => setTimeout(mirror), options);
+    // The browser puts back what was chosen before a reload without an event.
+    this.ownerDocument.defaultView?.addEventListener('pageshow', mirror, options);
+    const disabling = new MutationObserver(mirror);
+    for (let node: Element | null | undefined = input; node;) {
+      disabling.observe(node, { attributeFilter: ['disabled'] });
+      node = node.parentElement?.closest('fieldset');
+    }
+    this.#unwatch = () => {
+      listening.abort();
+      disabling.disconnect();
+    };
+    mirror();
   }
 
   // A re-keyed part (a recycled node re-bound to another option): re-run the grouped sync effect
@@ -598,6 +739,7 @@ export class ToggleElement extends CompoundHostElement {
     // A group that answers after this toggle connected standalone takes over its keys: the Root
     // handles Enter/Space, so the standalone handler would toggle a second time.
     this.removeEventListener('keydown', this.#onKeydown);
+    this.#standalone = false;
     this.#groupContext = context;
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
     this.setAttribute('data-toggle-item', '');
@@ -606,10 +748,13 @@ export class ToggleElement extends CompoundHostElement {
       element: this,
       value: () => this.value,
     });
-    this.#disposeEffect = effect(() => this.#syncGrouped(context));
+    if (this.#authoredInput() === null) {
+      this.#disposeEffect = effect(() => this.#syncGrouped(context));
+    }
   }
 
   #syncStandalone(): void {
+    if (!this.#standalone) return;
     const pressed = this.#pressedSig.peek();
     const disabled = this.hasAttribute('disabled');
     this.setAttribute('aria-pressed', pressed ? 'true' : 'false');

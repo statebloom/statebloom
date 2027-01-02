@@ -20,7 +20,15 @@
 //     axis.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). A long trail wraps (`flex-wrap`); crumbs are never
 //     dropped.
-import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
+//   - A list the author wrote in the tag stays as it is: the tag is the box and styles it, and the tag
+//     is the landmark unless a `<nav>` inside it is. Its separator is a drawn line, so that no text is
+//     generated.
+import {
+  declaredElement,
+  declareElement,
+  type Additions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   eventType,
@@ -83,6 +91,12 @@ export const breadcrumbDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['items'],
   rootClass: true,
+  control: {
+    authored: ':is(ol, ul)',
+    markup: '<ol><li><a href="/">…</a></li></ol>',
+    // It renders no control: each crumb is its own stop.
+    rendered: ':not(*)',
+  },
 });
 
 /** Options for `breadcrumb()`. */
@@ -118,6 +132,11 @@ const crumbCurrentClass = 'sb:font-medium sb:text-app-fg';
 const crumbRefusedClass = 'sb:text-text-muted';
 // `select-none`: a decorative glyph should not be selectable/copyable as if it were trail content.
 const separatorClass = 'sb:text-text-soft sb:select-none';
+
+// The written form: the tag is the box, and it styles the list the author wrote, as the classes above
+// style the rendered one. The separator is a slanted line after each crumb but the last.
+const writtenBase =
+  'sb:[&:not([hidden])]:block sb:w-full sb:[&_:is(ol,ul)]:m-0 sb:[&_:is(ol,ul)]:flex sb:[&_:is(ol,ul)]:list-none sb:[&_:is(ol,ul)]:flex-wrap sb:[&_:is(ol,ul)]:items-center sb:[&_:is(ol,ul)]:gap-x-1 sb:[&_:is(ol,ul)]:gap-y-1 sb:[&_:is(ol,ul)]:p-0 sb:[&_:is(ol,ul)]:text-sm sb:[&_li]:flex sb:[&_li]:items-center sb:[&_li]:gap-1 sb:[&_li]:text-text-muted sb:[&_li:not(:last-child)]:after:content-[""] sb:[&_li:not(:last-child)]:after:mx-0.5 sb:[&_li:not(:last-child)]:after:h-[1em] sb:[&_li:not(:last-child)]:after:rotate-[20deg] sb:[&_li:not(:last-child)]:after:border-s sb:[&_li:not(:last-child)]:after:border-text-soft sb:[&_a]:inline-flex sb:[&_a]:min-h-[24px] sb:[&_a]:items-center sb:[&_a]:rounded-control sb:[&_a]:text-text-muted sb:[&_a]:no-underline sb:[&_a]:transition-colors sb:[&_a:hover]:text-app-fg sb:[&_a:active]:text-app-fg sb:[&_a:active]:underline sb:[&_a:focus-visible]:outline-hidden sb:[&_a:focus-visible]:ring-focus sb:[&_a:focus-visible]:ring-focus-ring sb:[&_a:focus-visible]:ring-offset-2 sb:[&_a:focus-visible]:ring-offset-surface sb:[&_li:last-child]:font-medium sb:[&_li:last-child]:text-app-fg sb:[&_li:last-child_a]:text-app-fg';
 
 /** Compose the resolved class string for the breadcrumb `<nav>` (exported for callers and tests). */
 export function breadcrumbClass(options: Pick<BreadcrumbOptions, 'class'>): string {
@@ -186,8 +205,39 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
 /**
  * `<sb-breadcrumb>`: {@link breadcrumb} as an element. To route a crumb without a page load, listen
  * for `item-activate` on the tag and call `preventDefault()`.
+ *
+ * Or write the list of links inside the tag, which shows without scripts. The element then styles that
+ * list and `items` has no effect. Its links are your own: a router listens for their `click`, and
+ * `item-activate` does not fire.
+ *
+ * ```html
+ * <sb-breadcrumb>
+ *   <nav aria-label="Breadcrumb">
+ *     <ol>
+ *       <li><a href="/">Home</a></li>
+ *       <li aria-current="page">Riverside Tower</li>
+ *     </ol>
+ *   </nav>
+ * </sb-breadcrumb>
+ * ```
  */
 export class BreadcrumbElement extends /* @__PURE__ */ declaredElement(breadcrumbDeclaration) {
+  protected override decorateTag(): Additions {
+    const list = this.control;
+    if (list === null) return {};
+    // A `<nav>` the author wrote inside the tag is the landmark.
+    const nav = list.closest('nav');
+    const written = nav !== null && this.contains(nav);
+    return {
+      attributes: {
+        'aria-label': written ? undefined : (this.label ?? this.text.label),
+        'data-testid': this.testId,
+        role: written ? undefined : 'navigation',
+      },
+      class: cn(writtenBase, this.rootClass),
+    };
+  }
+
   protected override template(): TemplateResult {
     return breadcrumb({
       class: this.rootClass,

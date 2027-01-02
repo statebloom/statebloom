@@ -306,6 +306,9 @@
   :where(.sb\:mb-\[calc\(\(var\(--sb-target-min\,24px\)-var\(--spacing\)\*2\)\/2\)\]) {
     margin-bottom: calc((var(--sb-target-min, 24px) - var(--spacing) * 2) / 2);
   }
+  :where(.sb\:box-border) {
+    box-sizing: border-box;
+  }
   :where(.sb\:block) {
     display: block;
   }
@@ -3231,11 +3234,70 @@
   :where(.sb\:\[\&_\:is\(a\,summary\)\:hover\]\:bg-surface-muted) :is(a, summary):hover {
     background-color: var(--sb-surface-muted);
   }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:m-0) :is(ol, ul) {
+    margin: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:flex) :is(ol, ul) {
+    display: flex;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:list-none) :is(ol, ul) {
+    list-style-type: none;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:flex-wrap) :is(ol, ul) {
+    flex-wrap: wrap;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:items-center) :is(ol, ul) {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:gap-x-1) :is(ol, ul) {
+    column-gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:gap-y-1) :is(ol, ul) {
+    row-gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:p-0) :is(ol, ul) {
+    padding: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:text-sm) :is(ol, ul) {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:m-0) :is(ul, ol) {
+    margin: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:flex) :is(ul, ol) {
+    display: flex;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:list-none) :is(ul, ol) {
+    list-style-type: none;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:flex-wrap) :is(ul, ol) {
+    flex-wrap: wrap;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:items-center) :is(ul, ol) {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:gap-1) :is(ul, ol) {
+    gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:p-0) :is(ul, ol) {
+    padding: 0px;
+  }
   :where(.sb\:\[\&_a\]\:box-border) a {
     box-sizing: border-box;
   }
   :where(.sb\:\[\&_a\]\:flex) a {
     display: flex;
+  }
+  :where(.sb\:\[\&_a\]\:inline-flex) a {
+    display: inline-flex;
+  }
+  :where(.sb\:\[\&_a\]\:min-h-\[24px\]) a {
+    min-height: 24px;
+  }
+  :where(.sb\:\[\&_a\]\:min-h-\[max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\])
+    a {
+    min-height: max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px));
   }
   :where(.sb\:\[\&_a\]\:items-center) a {
     align-items: center;
@@ -3243,11 +3305,86 @@
   :where(.sb\:\[\&_a\]\:gap-2) a {
     gap: calc(var(--spacing) * 2);
   }
+  :where(.sb\:\[\&_a\]\:rounded-control) a {
+    border-radius: var(--sb-radius-md);
+  }
+  :where(.sb\:\[\&_a\]\:border) a {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  :where(.sb\:\[\&_a\]\:border-border-strong) a {
+    border-color: var(--sb-border-strong);
+  }
+  :where(.sb\:\[\&_a\]\:px-3) a {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+  :where(.sb\:\[\&_a\]\:py-0\.5) a {
+    padding-block: calc(var(--spacing) * 0.5);
+  }
+  :where(.sb\:\[\&_a\]\:font-medium) a {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
   :where(.sb\:\[\&_a\]\:text-app-fg) a {
     color: var(--sb-app-fg);
   }
+  :where(.sb\:\[\&_a\]\:text-text-muted) a {
+    color: var(--sb-text-muted);
+  }
   :where(.sb\:\[\&_a\]\:no-underline) a {
     text-decoration-line: none;
+  }
+  :where(.sb\:\[\&_a\]\:transition-colors) a {
+    transition-property:
+      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+      --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  :where(.sb\:\[\&_a\:active\]\:text-app-fg) a:active {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_a\:active\]\:underline) a:active {
+    text-decoration-line: underline;
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-focus) a:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+      calc(var(--sb-focus-ring-width) + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-focus-ring) a:focus-visible {
+    --tw-ring-color: var(--sb-focus-ring);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-offset-2) a:focus-visible {
+    --tw-ring-offset-width: 2px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+      var(--tw-ring-offset-color);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-offset-surface) a:focus-visible {
+    --tw-ring-offset-color: var(--sb-surface);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:outline-hidden) a:focus-visible {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
+  :where(.sb\:\[\&_a\:hover\]\:text-app-fg) a:hover {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_a\:is\(\[rel\~\=prev\]\,\[rel\~\=next\]\)\]\:border-0)
+    a:is([rel~='prev'], [rel~='next']) {
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+  }
+  :where(.sb\:\[\&_a\:not\(\[href\]\,\[data-current\]\)\]\:opacity-50)
+    a:not([href], [data-current]) {
+    opacity: 50%;
   }
   :where(.sb\:\[\&_a\[data-current\]\]\:border-s-4) a[data-current] {
     border-inline-start-style: var(--tw-border-style);
@@ -3256,8 +3393,14 @@
   :where(.sb\:\[\&_a\[data-current\]\]\:border-current) a[data-current] {
     border-color: currentcolor;
   }
+  :where(.sb\:\[\&_a\[data-current\]\]\:border-transparent) a[data-current] {
+    border-color: transparent;
+  }
   :where(.sb\:\[\&_a\[data-current\]\]\:bg-accent-soft) a[data-current] {
     background-color: var(--sb-accent-soft);
+  }
+  :where(.sb\:\[\&_a\[data-current\]\]\:bg-accent-strong) a[data-current] {
+    background-color: var(--sb-accent-strong);
   }
   :where(.sb\:\[\&_a\[data-current\]\]\:ps-2) a[data-current] {
     padding-inline-start: calc(var(--spacing) * 2);
@@ -3266,8 +3409,32 @@
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
   }
+  :where(.sb\:\[\&_a\[data-current\]\]\:text-accent-contrast) a[data-current] {
+    color: var(--sb-accent-contrast);
+  }
   :where(.sb\:\[\&_a\[data-current\]\]\:text-accent-soft-text) a[data-current] {
     color: var(--sb-accent-soft-text);
+  }
+  @media (forced-colors: active) {
+    :where(.sb\:forced-colors\:\[\&_a\[data-current\]\]\:border-2) a[data-current] {
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    :where(.sb\:forced-colors\:\[\&_a\[data-current\]\]\:border-\[Highlight\]) a[data-current] {
+      border-color: Highlight;
+    }
+  }
+  :where(.sb\:\[\&_a\[data-current\]\[href\]\:is\(\:hover\,\:active\)\]\:bg-accent-strong-hover)
+    a[data-current][href]:is(:hover, :active) {
+    background-color: var(--sb-accent-strong-hover);
+  }
+  :where(.sb\:\[\&_a\[href\]\:active\]\:translate-y-px) a[href]:active {
+    --tw-translate-y: 1px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:\[\&_a\[href\]\:not\(\[data-current\]\)\:is\(\:hover\,\:active\)\]\:bg-surface-muted)
+    a[href]:not([data-current]):is(:hover, :active) {
+    background-color: var(--sb-surface-muted);
   }
   :where(.sb\:\[\&_details\>ul\]\:mt-1) details > ul {
     margin-top: var(--spacing);
@@ -3275,8 +3442,64 @@
   :where(.sb\:\[\&_details\>ul\]\:ps-4) details > ul {
     padding-inline-start: calc(var(--spacing) * 4);
   }
+  :where(.sb\:\[\&_img\]\:h-full) img {
+    height: 100%;
+  }
+  :where(.sb\:\[\&_img\]\:w-full) img {
+    width: 100%;
+  }
+  :where(.sb\:\[\&_img\]\:object-cover) img {
+    object-fit: cover;
+  }
+  :where(.sb\:\[\&_li\]\:flex) li {
+    display: flex;
+  }
+  :where(.sb\:\[\&_li\]\:items-center) li {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_li\]\:gap-1) li {
+    gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_li\]\:text-text-muted) li {
+    color: var(--sb-text-muted);
+  }
   :where(.sb\:\[\&_li\+li\]\:mt-1) li + li {
     margin-top: var(--spacing);
+  }
+  :where(.sb\:\[\&_li\:last-child\]\:font-medium) li:last-child {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  :where(.sb\:\[\&_li\:last-child\]\:text-app-fg) li:last-child {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_li\:last-child_a\]\:text-app-fg) li:last-child a {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:mx-0\.5) li:not(:last-child)::after {
+    content: var(--tw-content);
+    margin-inline: calc(var(--spacing) * 0.5);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:h-\[1em\]) li:not(:last-child)::after {
+    content: var(--tw-content);
+    height: 1em;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:rotate-\[20deg\]) li:not(:last-child)::after {
+    content: var(--tw-content);
+    rotate: 20deg;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:border-s) li:not(:last-child)::after {
+    content: var(--tw-content);
+    border-inline-start-style: var(--tw-border-style);
+    border-inline-start-width: 1px;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:border-text-soft) li:not(:last-child)::after {
+    content: var(--tw-content);
+    border-color: var(--sb-text-soft);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:content-\[\"\"\]) li:not(:last-child)::after {
+    --tw-content: '';
+    content: var(--tw-content);
   }
   :where(.sb\:\[\&_summary\]\:box-border) summary {
     box-sizing: border-box;
@@ -3394,6 +3617,9 @@
   }
   :where(.sb\:\[\&\:not\(\[hidden\]\)\]\:grid):not([hidden]) {
     display: grid;
+  }
+  :where(.sb\:\[\&\:not\(\[hidden\]\)\]\:inline-flex):not([hidden]) {
+    display: inline-flex;
   }
   :where(.sb\:\[\&\>\*\]\:col-span-full) > * {
     grid-column: 1 / -1;
@@ -3854,6 +4080,27 @@
   }
   :where(:where(.sb\:\[\:where\(\&\>label\)\]\:text-app-fg) > label) {
     color: var(--sb-app-fg);
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:my-1) > p) {
+    margin-block: var(--spacing);
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:basis-full) > p) {
+    flex-basis: 100%;
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:text-xs) > p) {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:text-text-muted) > p) {
+    color: var(--sb-text-muted);
+  }
+  :where(
+      :where(
+        .sb\:\[\:where\(\&\[invalid\]\)\>p\:where\(\:last-of-type\)\]\:text-danger-soft-text
+      )[invalid]
+    )
+    > p:where(:last-of-type) {
+    color: var(--sb-danger-soft-text);
   }
   [dir='rtl']
     :where(.sb\:\[\[dir\=rtl\]_\&\:not\(\[dir\=rtl\]_\[dir\=ltr\]_\*\)\]\:translate-x-1\/2):not(

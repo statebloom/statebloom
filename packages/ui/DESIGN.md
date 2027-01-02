@@ -114,6 +114,11 @@ asserted directly; `pagination.ts` uses the same strategy for its ellipsis. The 
 than a chevron (`›`, `>`): a chevron points toward the current page and would have to flip under
 `dir="rtl"`, while a slash has no direction.
 
+A list the author wrote in `<sb-breadcrumb>` takes no added nodes, because the element changes none of
+the author's children. Its separator is a pseudo-element that draws a slanted line with an empty
+`content`, so there is still no generated text. The URLs are the author's own markup, which the element
+neither reads nor writes, so there is nothing for `safeUrl` to check.
+
 Right-to-left needs no dedicated work. The trail is a flex row, and the flex main axis follows the
 writing mode, so under `dir="rtl"` the crumbs reverse and read start to end with no `ms-*`, `me-*`
 or `rtl:` authoring. Each crumb is its own Tab stop, with no roving tabindex or arrow-key
@@ -865,6 +870,12 @@ numbered range and a compact "Page N of M" item are always rendered, and contain
 hide one with `display: none`. `visibility: hidden` is not used because `display: none` also removes
 the hidden group from the accessibility tree, so what is announced always matches what can be
 operated.
+
+**Links the author wrote.** The element styles them from classes on its tag, as `side-nav.ts` does, because a
+host owns the `class` of its links and may write it at any render. The look is that of the buttons. The compact
+label has no place here: it would have to hide the author's links. The list wraps, which also meets SC 1.4.10.
+`aria-current` is the host's statement of the page, and the element only repeats it as `data-current`
+(ADR-0008 §9).
 
 ## popover.ts
 

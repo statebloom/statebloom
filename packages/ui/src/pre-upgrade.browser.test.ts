@@ -175,7 +175,19 @@ const AUTHORED: Record<string, string> = {
   'written error state': `<sb-error-state><p data-error-state-message>The list could not be loaded.</p>
     <div data-error-state-actions><a href="#retry">Retry</a></div></sb-error-state>`,
   'written item': `<sb-item><p data-item-heading>Maya Okafor</p><p data-item-description>Research</p></sb-item>`,
+  'written breadcrumb': `<sb-breadcrumb><nav aria-label="Breadcrumb"><ol><li><a href="#a">Home</a></li>
+    <li><a href="#b">Acme Corp</a></li><li aria-current="page">Riverside Tower</li></ol></nav></sb-breadcrumb>`,
+  'wrapping written breadcrumb': `<div class="narrow"><sb-breadcrumb><ol>
+    <li><a href="#a">Home</a></li><li><a href="#b">Acme Construction Corporation</a></li>
+    <li><a href="#c">Riverside Tower, north block</a></li><li aria-current="page">Level 3 fit-out</li>
+    </ol></sb-breadcrumb></div>`,
+  'written avatar': `<sb-avatar initials="AL"><img alt="Ada Lovelace"
+    src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></sb-avatar>`,
   pagination: '<sb-pagination page="3" page-count="20" label="Results"></sb-pagination>',
+  'written pagination': `<sb-pagination><nav aria-label="Written results"><ul>
+    <li><a rel="prev" href="?page=1">Previous</a></li><li><a href="?page=1">1</a></li>
+    <li><a href="?page=2" aria-current="page">2</a></li><li><a href="?page=3">3</a></li>
+    <li><a rel="next" href="?page=3">Next</a></li></ul></nav></sb-pagination>`,
   skeleton: '<sb-skeleton root-class="w-1/2"></sb-skeleton>',
   'sync status': '<sb-sync-status></sb-sync-status><sb-sync-status pending="2"></sb-sync-status>',
   'textarea with rows': '<sb-textarea label="Release notes" rows="8"></sb-textarea>',
@@ -195,6 +207,9 @@ const INLINE_LINES = [
   pair('<sb-checkbox><label>Alerts <input type="checkbox"></label></sb-checkbox>'),
   pair('<sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar>'),
   'Send alerts <sb-switch aria-label="Alerts"></sb-switch> for every message',
+  pair(
+    '<sb-avatar><img alt="Ada" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></sb-avatar>'
+  ),
 ];
 
 const engines: readonly (readonly [string, BrowserType])[] = [
@@ -383,6 +398,31 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
       await page.close();
     }
   );
+
+  it('leaves a popup with the popover attribute to the browser, which opens it at once', async () => {
+    const page = await browser.newPage();
+    await page.goto(
+      server.add(
+        `<!doctype html><html><head></head><body>
+<sb-menu><button type="button" data-menu-trigger popovertarget="menu">Plan</button>
+  <div id="menu" data-menu-content popover><a href="#settings" data-menu-item>Settings</a></div></sb-menu>
+<sb-popover><button type="button" data-popover-trigger popovertarget="panel">Share</button>
+  <div id="panel" data-popover-content popover><a href="#link">Link</a></div></sb-popover></body></html>`,
+        [stylesheet]
+      )
+    );
+    for (const [trigger, link] of [
+      ['[data-menu-trigger]', '[data-menu-item]'],
+      ['[data-popover-trigger]', '[data-popover-content] a'],
+    ] as const) {
+      expect(await page.locator(link).isVisible()).toBe(false);
+      await page.click(trigger);
+      expect(await page.locator(link).isVisible()).toBe(true);
+      await page.click(trigger);
+      expect(await page.locator(link).isVisible()).toBe(false);
+    }
+    await page.close();
+  });
 
   it('shows only the open accordion panel until scripts define it, and every one without them', async () => {
     const url = server.add(

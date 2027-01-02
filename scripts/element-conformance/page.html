@@ -45,6 +45,16 @@
       <section id="sb-avatar:attributes">
         <form><sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar></form>
       </section>
+      <section id="sb-avatar:authored">
+        <form>
+          <sb-avatar initials="AL">
+            <img
+              alt="Ada Lovelace"
+              src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            />
+          </sb-avatar>
+        </form>
+      </section>
 
       <section id="sb-badge:attributes">
         <form><sb-badge tone="info" label="3 unread"></sb-badge></form>
@@ -52,6 +62,16 @@
 
       <section id="sb-breadcrumb:attributes">
         <form><sb-breadcrumb label="Path"></sb-breadcrumb></form>
+      </section>
+      <section id="sb-breadcrumb:authored">
+        <form>
+          <sb-breadcrumb label="Trail">
+            <ol>
+              <li><a href="#home">Home</a></li>
+              <li aria-current="page">Reports</li>
+            </ol>
+          </sb-breadcrumb>
+        </form>
       </section>
 
       <section id="sb-button:attributes">
@@ -237,6 +257,19 @@
       <section id="sb-pagination:attributes">
         <form><sb-pagination page="2" page-count="5" label="Results pages"></sb-pagination></form>
       </section>
+      <section id="sb-pagination:authored">
+        <form>
+          <sb-pagination>
+            <nav aria-label="Archive pages">
+              <ul>
+                <li><a href="#page-1">1</a></li>
+                <li><a href="#page-2" aria-current="page">2</a></li>
+                <li><a rel="next" href="#page-3">Next</a></li>
+              </ul>
+            </nav>
+          </sb-pagination>
+        </form>
+      </section>
 
       <section id="sb-popover:attributes">
         <form>
@@ -376,11 +409,32 @@
         <form><sb-toggle pressed>Pin</sb-toggle></form>
       </section>
 
+      <section id="sb-toggle:authored">
+        <form>
+          <sb-toggle>
+            <label><input type="checkbox" name="pin" value="yes" checked /> Pin</label>
+          </sb-toggle>
+        </form>
+      </section>
+
       <section id="sb-toggle-group:attributes">
         <form>
           <sb-toggle-group aria-label="Text style" value="bold">
             <sb-toggle value="bold">Bold</sb-toggle>
             <sb-toggle value="italic">Italic</sb-toggle>
+          </sb-toggle-group>
+        </form>
+      </section>
+
+      <section id="sb-toggle-group:authored">
+        <form>
+          <sb-toggle-group aria-label="Text style">
+            <sb-toggle>
+              <label><input type="checkbox" name="style" value="bold" checked /> Bold</label>
+            </sb-toggle>
+            <sb-toggle>
+              <label><input type="checkbox" name="style" value="italic" /> Italic</label>
+            </sb-toggle>
           </sb-toggle-group>
         </form>
       </section>
