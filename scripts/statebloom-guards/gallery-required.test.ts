@@ -1,10 +1,12 @@
 // The accessibility scans and record checks CI must keep (.github/workflows/ci.yml): the gallery jobs
 // together run `check:gallery` in every engine and theme, on every pull request that changes more than
 // documentation; its exceptions are judged; the one required check, "Browser conformance in real
-// browsers", needs both and fails when either did not succeed, or was skipped although the `changes`
-// job did not say the gallery is unaffected; each macOS job is skipped only when the `changes` job
-// says so; and the guards job checks the conformance records and the published claims. Each rule must report a planted violation; the last cases hold the committed
-// workflow to every rule, and the script the `changes` job runs to what it prints.
+// browsers", needs those and both macOS jobs, and fails when one did not succeed, or was skipped
+// although the `changes` job did not say it is unaffected; each macOS job is skipped only when the
+// `changes` job says so; and the guards job checks the conformance records and the published claims.
+// Each rule must report a planted violation; the last cases hold the committed workflow to every
+// rule, the step of the required check to its verdicts, and the script the `changes` job runs to
+// what it prints.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,11 +56,16 @@ const VERDICT = [
   'run: |',
   String.raw`echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'`,
   `echo "$RESULTS" | jq -e '`,
-  '.changes.outputs.gallery as $gallery',
+  '.changes.outputs as $outputs',
+  '| {',
+  '"gallery": $outputs.gallery,',
+  '"gallery-exceptions": $outputs.gallery,',
+  '"macos-webkit-keyboard-on": $outputs.webkit_gallery,',
+  '"macos-webkit-keyboard-off": $outputs.webkit',
+  '} as $affected',
   '| to_entries',
   '| all(.value.result == "success"',
-  'or ($gallery == "false" and .value.result == "skipped"',
-  'and (.key == "gallery" or .key == "gallery-exceptions")))',
+  'or (.value.result == "skipped" and $affected[.key] == "false"))',
   "' > /dev/null",
 ];
 /** The ruleset of `main` requires the check by this name. */
@@ -158,11 +165,10 @@ function findings(text: string): string[] {
   );
 
   const required = job('browser-conformance');
-  const needs = /^needs: \[([^\]]*)\]$/.exec(
-    required.keys.find((key) => key.startsWith('needs:')) ?? ''
-  )?.[1];
+  // `needs` is a flow sequence, on the key's line or on the lines under it.
+  const needs = /(?:^|\n)needs:\s*\[([^\]]*)\]/.exec(required.lines.join('\n'))?.[1];
   const needed = needs?.split(',').map((id) => id.trim()) ?? [];
-  for (const id of ['changes', 'gallery', 'gallery-exceptions']) {
+  for (const id of ['changes', 'gallery', 'gallery-exceptions', ...Object.keys(ON_MACOS)]) {
     rule(needed.includes(id), `browser-conformance must need the ${id} job.`);
   }
   rule(
@@ -175,7 +181,7 @@ function findings(text: string): string[] {
   );
   rule(
     endsWith(required.lines, ['steps:', ...VERDICT]),
-    'browser-conformance must fail unless every job it needs succeeded, or the changes job said `false` and only the gallery jobs were skipped.'
+    'browser-conformance must fail unless every job it needs succeeded, or was skipped although the changes job said `false` for it.'
   );
 
   for (const [id, condition] of Object.entries(ON_MACOS)) {
@@ -206,7 +212,8 @@ function planted(from: string, to: string): string[] {
 
 describe('the required accessibility checks of CI', () => {
   const scan = 'pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES"';
-  const needs = 'needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]';
+  /** The line of `needs` of the required check that names `id`. */
+  const needed = (id: string) => `        ${id},\n`;
   const secondShard =
     '          - part: 2\n            themes: system,dark-high-contrast,latte,frappe,macchiato,mocha\n';
 
@@ -295,42 +302,49 @@ describe('the required accessibility checks of CI', () => {
       '- run: echo',
       'must judge the reports',
     ],
-    [
-      'a required check without the gallery',
-      needs,
-      'needs: [changes, browser-checks, gallery-exceptions, smoke]',
-      'must need the gallery job',
-    ],
+    ['a required check without the gallery', needed('gallery'), '', 'must need the gallery job'],
     [
       'a required check without the exceptions',
-      needs,
-      'needs: [changes, browser-checks, gallery, smoke]',
+      needed('gallery-exceptions'),
+      '',
       'must need the gallery-exceptions job',
     ],
     [
       'a required check that does not know what changed',
-      needs,
-      'needs: [browser-checks, gallery, gallery-exceptions, smoke]',
+      needed('changes'),
+      '',
       'must need the changes job',
+    ],
+    [
+      'a required check without the macOS gallery job',
+      needed('macos-webkit-keyboard-on'),
+      '',
+      'must need the macos-webkit-keyboard-on job',
+    ],
+    [
+      'a required check without the macOS test job',
+      needed('macos-webkit-keyboard-off'),
+      '',
+      'must need the macos-webkit-keyboard-off job',
     ],
     ['a renamed required check', REQUIRED_NAME, 'name: Browser checks', 'must keep'],
     [
       'a required check that ignores the results',
-      '.key == "gallery-exceptions")))\n          \' > /dev/null\n',
-      '.key == "gallery-exceptions")))\n          \' > /dev/null || true\n',
+      '"false"))\n          \' > /dev/null\n',
+      '"false"))\n          \' > /dev/null || true\n',
       'every job it needs succeeded',
     ],
     [
-      'a required check that accepts any skip of the gallery',
-      '($gallery == "false" and .value.result == "skipped"',
-      '(.value.result == "skipped"',
-      'only the gallery jobs were skipped',
+      'a required check that accepts any skip',
+      '(.value.result == "skipped" and $affected[.key] == "false")',
+      '(.value.result == "skipped")',
+      'or was skipped although',
     ],
     [
       'a required check that accepts a skip of another job',
-      '.key == "gallery-exceptions")',
-      '.key == "gallery-exceptions" or .key == "smoke")',
-      'only the gallery jobs were skipped',
+      '"gallery-exceptions": $outputs.gallery,',
+      '"gallery-exceptions": $outputs.gallery, "smoke": $outputs.gallery,',
+      'or was skipped although',
     ],
     [
       'a required check whose step is skipped',
@@ -362,6 +376,60 @@ describe('the required accessibility checks of CI', () => {
     for (const script of ['check:conformance', 'check:accessibility-claims', 'test:guards']) {
       expect(scripts.check.split(' && ')).toContain(`pnpm run ${script}`);
     }
+  });
+
+  const all = { gallery: 'true', webkit: 'true', webkit_gallery: 'true' };
+  const none = { gallery: 'false', webkit: 'false', webkit_gallery: 'false' };
+  const gallery = ['gallery', 'gallery-exceptions'];
+  const macos = Object.keys(ON_MACOS);
+
+  it.each([
+    ['passes when every job succeeded', all, {}, true],
+    [
+      'passes when the jobs skipped are unaffected',
+      none,
+      Object.fromEntries([...gallery, ...macos].map((id) => [id, 'skipped'])),
+      true,
+    ],
+    [
+      'passes a change of the docs site code, which skips one macOS job',
+      { ...all, webkit_gallery: 'false' },
+      { 'macos-webkit-keyboard-on': 'skipped' },
+      true,
+    ],
+    [
+      'fails when an affected macOS job was skipped',
+      all,
+      { 'macos-webkit-keyboard-off': 'skipped' },
+      false,
+    ],
+    [
+      'fails when a macOS job got no runner',
+      all,
+      { 'macos-webkit-keyboard-on': 'cancelled' },
+      false,
+    ],
+    [
+      'fails when what changed is unknown',
+      {},
+      Object.fromEntries([['changes', 'failure'], ...macos.map((id) => [id, 'skipped'])]),
+      false,
+    ],
+  ])('the required check %s', (_name, outputs, results: Record<string, string>, passes) => {
+    const needs = Object.fromEntries(
+      ['changes', 'browser-checks', ...gallery, 'smoke', ...macos].map((id) => [
+        id,
+        { result: results[id] ?? 'success', outputs: id === 'changes' ? outputs : {} },
+      ])
+    );
+    const script = VERDICT.slice(VERDICT.indexOf('run: |') + 1).join('\n');
+    const run = () =>
+      execFileSync('bash', ['-eo', 'pipefail', '-c', script], {
+        env: { ...process.env, RESULTS: JSON.stringify(needs) },
+        stdio: 'pipe',
+      });
+    if (passes) expect(run).not.toThrow();
+    else expect(run).toThrow();
   });
 
   it('skips only what the commits cannot affect, and nothing when they cannot be compared', () => {
