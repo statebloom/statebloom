@@ -24,4 +24,11 @@ its `actions` there.
 For the panel itself, give `openDialog()` a `rootClass`, or set `root-class` on the element. The token
 `--sb-dialog-padding` sets the padding of every dialog and drawer.
 
+A dialog has no fallback: a script opens it, and its button does nothing without one. Give what has to be reached without scripts a page of its own, and link to it in a `<noscript>`:
+
+```html
+<sb-dialog heading="Delete the project?" alert></sb-dialog>
+<noscript><a href="/project/delete">Delete the project</a></noscript>
+```
+
 ## Framework

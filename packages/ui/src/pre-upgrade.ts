@@ -226,11 +226,22 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
         'box-sizing: border-box',
       ],
     },
-    { part: '::before', style: [...content('heading'), 'font-weight: 600'] },
+    { at: '[heading]', part: '::before', style: [...content('heading'), 'font-weight: 600'] },
     {
       at: '[description]',
       part: '::after',
       style: [...content('description'), 'margin-top: var(--sb-unit)'],
+    },
+    { part: '> [data-callout-heading]', style: ['margin: 0', ...SMALL_TEXT, 'font-weight: 600'] },
+    { part: '> [data-callout-description]', style: ['margin: var(--sb-unit) 0 0'] },
+    {
+      part: '> [data-callout-action]',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'gap: calc(var(--sb-unit) * 2)',
+        'margin-top: calc(var(--sb-unit) * 3)',
+      ],
     },
   ],
   // Its options are data that a script sets.
@@ -275,6 +286,7 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { style: [...borderedMessage, 'text-align: center', 'padding: calc(var(--sb-unit) * 12)'] },
     { at: "[size='sm']", style: ['padding: calc(var(--sb-unit) * 6)'] },
     {
+      at: '[heading]',
       part: '::before',
       style: [
         ...content('heading'),
@@ -284,7 +296,7 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
         'margin-bottom: calc(var(--sb-unit) * 2)',
       ],
     },
-    { at: "[size='sm']", part: '::before', style: [...SMALL_TEXT, 'margin-bottom: 0'] },
+    { at: "[size='sm'][heading]", part: '::before', style: [...SMALL_TEXT, 'margin-bottom: 0'] },
     {
       at: '[description]',
       part: '::after',
@@ -296,6 +308,30 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
         'text-align: start',
       ],
     },
+    {
+      at: ':has(> [data-empty-state-heading])',
+      style: ['display: flex', 'flex-direction: column', 'align-items: center'],
+    },
+    {
+      part: '> [data-empty-state-heading]',
+      style: [
+        'margin: 0 0 calc(var(--sb-unit) * 2)',
+        'font-size: 1.125rem',
+        'line-height: 1.75rem',
+        'font-weight: 600',
+      ],
+    },
+    {
+      at: "[size='sm']",
+      part: '> [data-empty-state-heading]',
+      style: ['margin: 0', ...SMALL_TEXT],
+    },
+    {
+      part: '> [data-empty-state-description]',
+      style: ['margin: 0', ...SMALL_TEXT, 'max-width: 60ch', 'text-align: start'],
+    },
+    { part: '> [data-empty-state-icon]', style: ['margin-bottom: calc(var(--sb-unit) * 4)'] },
+    { part: '> [data-empty-state-action]', style: ['margin-top: calc(var(--sb-unit) * 4)'] },
   ],
   // The message is in an attribute, and each action that has a label is a button under it.
   'error-state': [
@@ -304,7 +340,18 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
       at: "[layout='banner']",
       style: [...SMALL_TEXT, 'text-align: start', 'padding: calc(var(--sb-unit) * 3)'],
     },
-    { part: '::before', style: content('message') },
+    { at: '[message]', part: '::before', style: content('message') },
+    { part: '> [data-error-state-message]', style: ['margin: 0'] },
+    {
+      part: '> [data-error-state-actions]',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'justify-content: center',
+        'gap: calc(var(--sb-unit) * 2)',
+        'margin-top: calc(var(--sb-unit) * 3)',
+      ],
+    },
     {
       at: ':is([action-label], [secondary-action-label])',
       part: '::after',
@@ -331,8 +378,10 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   // Heading and description are in attributes. Media and actions are set by a script.
   item: [
     { style: ['display: block'] },
-    { part: '::before', style: [...content('heading'), 'font-weight: 600'] },
+    { at: '[heading]', part: '::before', style: [...content('heading'), 'font-weight: 600'] },
     { at: '[description]', part: '::after', style: [...content('description'), ...SMALL_TEXT] },
+    { part: '> [data-item-heading]', style: ['margin: 0', 'font-weight: 600'] },
+    { part: '> [data-item-description]', style: ['margin: 0', ...SMALL_TEXT] },
   ],
   'number-input': field(row(5), controlOf),
   // One row of small buttons: where it is narrow it shows the previous and next page only.

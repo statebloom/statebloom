@@ -18,4 +18,17 @@ import { defineSlider } from '@statebloom/ui/slider';
 defineSlider(); // registers <sb-slider>
 ```
 
+For one thumb, prefer the first form. `mode="range"` has no such form: without scripts, give two inputs in a `<noscript>` beside the element. The slider submits `<name>-lower` and `<name>-upper`:
+
+```html
+<sb-slider label="Price" name="price" mode="range"></sb-slider>
+<noscript>
+  <fieldset>
+    <legend>Price</legend>
+    <label>From <input type="range" name="price-lower" min="0" max="100" value="20" /></label>
+    <label>To <input type="range" name="price-upper" min="0" max="100" value="80" /></label>
+  </fieldset>
+</noscript>
+```
+
 ## Framework

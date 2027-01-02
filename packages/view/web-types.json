@@ -1046,7 +1046,7 @@
               },
               {
                 "name": "labels",
-                "description": "The `<label>` elements of the element.",
+                "description": "The `<label>` elements that name the group. A radio inside it has its own.",
                 "type": "NodeList",
                 "read-only": true
               },

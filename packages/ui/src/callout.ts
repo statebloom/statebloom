@@ -12,6 +12,8 @@
 //     next Tab stop after the callout, else to the one before, else to `<main>`.
 //   - The factory returns the tag, since a dismissed callout stays dismissed across renders.
 import {
+  type Additions,
+  type ControlAdditions,
   declaredElement,
   declareElement,
   type ElementContent,
@@ -27,6 +29,7 @@ import {
   html,
   nothing,
   ref,
+  render,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
@@ -90,6 +93,12 @@ export const calloutDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['heading'],
   rootClass: true,
+  control: {
+    authored: '[data-callout-heading]',
+    markup: '<h3 data-callout-heading>…</h3>',
+    native: ['heading', 'description'],
+    rendered: 'button',
+  },
 });
 
 /** Semantic intent: the industry-norm tone set (§1). */
@@ -155,6 +164,15 @@ function calloutHeading(
   }
 }
 
+// The written form: the tag is the box and the author's children are its lines. The element adds the icon
+// and the spoken word before them, and the close button after them. Out of the flow, both keep the lines
+// where they are without script.
+const writtenBase =
+  'sb:[&:not([hidden])]:block sb:ps-[calc(var(--spacing)*6+1.25rem)] sb:[&>[data-callout-heading]]:m-0 sb:[&>[data-callout-heading]]:text-sm sb:[&>[data-callout-heading]]:font-semibold sb:[&>[data-callout-description]]:mt-1 sb:[&>[data-callout-description]]:mb-0 sb:[&>[data-callout-action]]:mt-3 sb:[&>[data-callout-action]]:flex sb:[&>[data-callout-action]]:flex-wrap sb:[&>[data-callout-action]]:items-center sb:[&>[data-callout-action]]:gap-2';
+
+const WRITTEN_PARTS =
+  ':scope > [data-callout-word] > span, :scope > [data-callout-heading], :scope > [data-callout-description]';
+
 /** Where focus can go when `callout` closes, best first. Taken before the `dismiss` listeners run,
  * which may remove it. */
 function focusTargets(callout: HTMLElement): HTMLElement[] {
@@ -192,6 +210,63 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
     if (name === 'hidden') this.requestUpdate();
   }
 
+  /** The node before the author's children: the icon and the word a screen reader hears. */
+  #lead: HTMLElement | undefined;
+
+  protected override decorateTag(): Additions {
+    if (this.control === null) return {};
+    return {
+      attributes: { 'data-testid': this.testId, 'data-tone': this.tone },
+      class: cn(
+        calloutClass({ tone: this.tone }),
+        writtenBase,
+        this.dismissible && 'sb:pe-[calc(var(--spacing)*6+var(--sb-control-sm,2rem))]',
+        this.rootClass
+      ),
+    };
+  }
+
+  protected override decorate(): ControlAdditions {
+    if (!this.dismissible) return {};
+    // The button is `relative` of its own, so the box around it is what leaves the flow.
+    const close = this.#dismissButton('sb:print:hidden');
+    return { content: html`<span class="sb:absolute sb:top-2 sb:end-2">${close}</span>` };
+  }
+
+  protected override updated(): void {
+    if (this.control === null) {
+      this.#lead?.remove();
+      return;
+    }
+    // Written once: the element watches its children, and each write would render it again.
+    if (this.#lead === undefined) {
+      this.#lead = this.ownerDocument.createElement('span');
+      this.#lead.setAttribute('data-callout-word', '');
+      this.#lead.className = 'sb:absolute sb:start-3 sb:top-3';
+    }
+    const lead = this.#lead;
+    render(
+      html`${calloutGlyph(this.tone)}<span class="sb:sr-only">${this.text[this.tone]}</span>`,
+      lead
+    );
+    if (this.firstChild !== lead) this.prepend(lead);
+    if (this.announce) announcesContent(WRITTEN_PARTS)(this);
+  }
+
+  #dismissButton(className: string): TemplateResult {
+    return button(
+      {
+        class: className,
+        label: this.text.dismiss,
+        onClick: this.#dismiss,
+        size: 'sm',
+        tone: 'neutral',
+        variant: 'ghost',
+      },
+      calloutGlyph('close')
+    );
+  }
+
   protected override template(): TemplateResult {
     const { action, tone } = this;
     const messages = this.text;
@@ -222,21 +297,7 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
             : nothing
         }
       </div>
-      ${
-        this.dismissible
-          ? button(
-              {
-                class: 'sb:ms-auto sb:shrink-0 sb:print:hidden',
-                label: messages.dismiss,
-                onClick: this.#dismiss,
-                size: 'sm',
-                tone: 'neutral',
-                variant: 'ghost',
-              },
-              calloutGlyph('close')
-            )
-          : nothing
-      }
+      ${this.dismissible ? this.#dismissButton('sb:ms-auto sb:shrink-0 sb:print:hidden') : nothing}
     </div>`;
   }
 

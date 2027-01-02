@@ -74,6 +74,7 @@
       "authored": true
     },
     "sb-callout": {
+      "authored": true,
       "attributes": ["tone", "heading", "description", "heading-level", "announce", "dismissible"],
       "properties": ["action", "returnFocus"],
       "events": ["dismiss"]
@@ -168,10 +169,12 @@
       "events": ["draft-change", "form-cancel", "loading-change"]
     },
     "sb-empty-state": {
+      "authored": true,
       "attributes": ["heading", "description", "heading-level", "size", "announce"],
       "properties": ["icon", "action"]
     },
     "sb-error-state": {
+      "authored": true,
       "attributes": [
         "message",
         "layout",
@@ -246,6 +249,7 @@
       "events": ["input", "change"]
     },
     "sb-item": {
+      "authored": true,
       "attributes": ["heading", "description"],
       "properties": ["media", "actions"]
     },

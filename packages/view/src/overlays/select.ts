@@ -12,6 +12,9 @@
 //     </sb-select-content>
 //   </sb-select>
 //
+// In place of the parts the author may write a `<select>`, in a `<label>` or not (ADR-0041 §4). It stays a
+// native select: it owns its value, validity and submission, and the root only reads and writes it.
+//
 // Pattern: WAI-ARIA APG listbox + Select-Only Combobox
 // (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/). The trigger has
 // `aria-haspopup="listbox"` / `aria-expanded` / `aria-controls`; the content is `role="listbox"`
@@ -49,6 +52,7 @@
 //     comes from the message catalog; the placeholder and item labels are the consumer's light-DOM
 //     content.
 import { AnchorController } from '../anchor-controller.js';
+import { authoredTagCheck } from '../authored-tag-check.js';
 import { reflectAttribute } from '../reflect-attribute.js';
 import { inDocumentOrder } from '../compound-items.js';
 import { CompoundHostElement } from '../compound-host-element.js';
@@ -290,12 +294,12 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   /** The kind of native `<select>` this is. */
   public get type(): 'select-multiple' | 'select-one' {
-    return this.#multipleSig.peek() ? 'select-multiple' : 'select-one';
+    return this.multiple ? 'select-multiple' : 'select-one';
   }
 
   /** The selected value (empty string ⇒ nothing selected). In multiple mode use {@link values}. */
   public get value(): string {
-    return this.#selectedSig.peek()[0] ?? '';
+    return this.authoredControl?.value ?? this.#selectedSig.peek()[0] ?? '';
   }
 
   public set value(next: string) {
@@ -305,20 +309,36 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   /** What a form reset restores, and what shows until something changes the selection. The `value`
    * attribute sets it too. */
   public get defaultValue(): string {
-    return this.#defaultValues?.[0] ?? '';
+    const control = this.authoredControl;
+    if (control === null) return this.#defaultValues?.[0] ?? '';
+    return [...control.options].find((option) => option.defaultSelected)?.value ?? '';
   }
 
   public set defaultValue(next: string) {
+    const control = this.authoredControl;
+    if (control !== null) {
+      for (const option of control.options) option.defaultSelected = option.value === next;
+      return;
+    }
     this.#defaultValues = next === '' ? [] : [next];
     if (!this.#changed) this.#show(this.#defaultValues);
   }
 
   /** The selection set: the multiple-mode analog of {@link value}. */
   public get values(): readonly string[] {
-    return this.#selectedSig.peek();
+    const control = this.authoredControl;
+    if (control === null) return this.#selectedSig.peek();
+    return Array.from(control.selectedOptions, (option) => option.value);
   }
 
   public set values(next: readonly string[]) {
+    const control = this.authoredControl;
+    if (control !== null) {
+      // A single select takes a value; `''` that no option has selects none.
+      if (!control.multiple) control.value = next[0] ?? '';
+      else for (const option of control.options) option.selected = next.includes(option.value);
+      return;
+    }
     this.#changed = true;
     this.#show([...next]);
   }
@@ -330,11 +350,13 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   }
 
   public get multiple(): boolean {
-    return this.#multipleSig.peek();
+    return this.authoredControl?.multiple ?? this.#multipleSig.peek();
   }
 
   public set multiple(next: boolean) {
-    this.#setMultiple(next);
+    const control = this.authoredControl;
+    if (control === null) this.#setMultiple(next);
+    else control.multiple = next;
   }
 
   /** The value the element contributes to a form: the single value (or `null`), or a `FormData` of
@@ -342,7 +364,12 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
    * submits nothing for it). Only a value that a registered, enabled item carries is included.
    * Exposed for tests + introspection. */
   public get formValue(): FormData | string | null {
-    return this.#computeFormValue();
+    return this.authoredControl === null ? this.#computeFormValue() : null;
+  }
+
+  /** The `<select>` the author wrote in place of the parts. */
+  protected override get authoredControl(): HTMLSelectElement | null {
+    return this.querySelector<HTMLSelectElement>(':scope > select, :scope > label > select');
   }
 
   public override connectedCallback(): void {
@@ -372,6 +399,10 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.connectHost();
     this.syncForm();
     this.#readOutsideLabel();
+    const control = this.authoredControl;
+    if (control !== null) {
+      authoredTagCheck?.(this, control, ['name', 'value', 'required', 'disabled', 'multiple']);
+    }
   }
 
   public disconnectedCallback(): void {
@@ -446,7 +477,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     const selected = this.#selectedSig.peek();
     return {
       state: this.#multipleSig.peek() ? JSON.stringify(selected) : (selected[0] ?? ''),
-      value: this.#computeFormValue(),
+      value: this.formValue,
     };
   }
 
@@ -462,7 +493,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   // Focus alone, as a label does for a native `<select>`.
   readonly #onLabelClick = (event: MouseEvent): void => {
-    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) this.#trigger?.focus();
+    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) {
+      (this.authoredControl ?? this.#trigger)?.focus();
+    }
   };
 
   #setMultiple(next: boolean): void {
@@ -699,8 +732,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   }
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
-    // A disabled root is inert to the keyboard: no open, navigate, select or typeahead.
-    if (this.#disabledSig.peek()) return;
+    // A disabled root is inert to the keyboard: no open, navigate, select or typeahead. A native
+    // `<select>` has its own keys.
+    if (this.#disabledSig.peek() || this.authoredControl !== null) return;
     const open = this.#openSig.peek();
     // Option+Tab moves focus in Safari, so Tab still commits and closes.
     if (event.key !== 'Tab' && hasCommandModifier(event) && !isListAltArrow(event, open)) return;

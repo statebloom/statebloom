@@ -15,7 +15,12 @@
 //     keeps focus and its tab-order place, and `button()` blocks a second click.
 //   - `role="alert"` re-announcement: entering `pending` changes no text inside the alert, so it is
 //     not announced again. An action's label must therefore not change while it is pending.
-import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
+import {
+  type Additions,
+  declaredElement,
+  declareElement,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   eventType,
@@ -74,6 +79,12 @@ export const errorStateDeclaration = /* @__PURE__ */ declareElement({
   },
   required: ['message'],
   rootClass: true,
+  control: {
+    authored: '[data-error-state-message]',
+    markup: '<p data-error-state-message>…</p>',
+    native: ['message', 'actionLabel', 'secondaryActionLabel'],
+    rendered: 'button',
+  },
 });
 
 /** Options for `errorState()`. */
@@ -164,11 +175,23 @@ export function errorState(options: ErrorStateOptions): TemplateResult {
   </div>`;
 }
 
+// The written form: the tag is the box and the alert, and these style the author's children in it.
+const writtenBase =
+  'sb:[&:not([hidden])]:block sb:[&>[data-error-state-message]]:m-0 sb:[&>[data-error-state-actions]]:mt-3 sb:[&>[data-error-state-actions]]:flex sb:[&>[data-error-state-actions]]:flex-wrap sb:[&>[data-error-state-actions]]:items-center sb:[&>[data-error-state-actions]]:justify-center sb:[&>[data-error-state-actions]]:gap-2';
+
 /**
  * `<sb-error-state>`: {@link errorState} as an element. Activating a button fires `action-activate`,
  * which does not happen while that action is pending.
  */
 export class ErrorStateElement extends /* @__PURE__ */ declaredElement(errorStateDeclaration) {
+  protected override decorateTag(): Additions {
+    if (this.control === null) return {};
+    return {
+      attributes: { 'data-testid': this.testId, role: 'alert' },
+      class: cn(errorStateClass({ layout: this.layout }), writtenBase, this.rootClass),
+    };
+  }
+
   protected override template(): TemplateResult {
     return errorState({
       actionLabel: this.actionLabel,

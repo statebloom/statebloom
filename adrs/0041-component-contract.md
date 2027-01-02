@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-26
+- Amended: 2027-01-01 (#1179: §4 says which elements take a form in native HTML)
 - Scope: the public interface of every element published by `@statebloom/ui`, and of `sb-combobox`,
   `sb-command`, `sb-dialog`, `sb-reorder-list`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
   properties, events, children, factories and manifest.
@@ -274,6 +275,51 @@ and turning it into a text field would change what the author wrote. The number 
 locale's writing. An `<input type="number">` cannot show it, and in Chromium and WebKit it turns a typed
 `1,5` into 15 without an error. An `<input type="text">` would submit `1.234,5` in place of the number.
 
+#### Which elements take a form in native HTML
+
+Decided on #1179 (owner, 2027-01-01), for every element either package publishes, the compound elements
+included.
+
+> An element takes a form written in native HTML when native HTML can hold the same content or value, and
+> the element can decorate that HTML without replacing it. Otherwise the documentation gives a
+> `<noscript>` fallback outside the tag, or says that there is none.
+
+A fallback cannot be written inside the tag, because the element keeps its children and they would show
+twice.
+
+| Element                                                                | Native HTML                                                | Decision                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
+| `sb-select`                                                            | `<select>`, which stays a native select without our popup  | Form, #1180                                  |
+| `sb-radio-group`                                                       | Radios                                                     | Form, #1180                                  |
+| `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
+| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, later, #1194                           |
+| `sb-breadcrumb`                                                        | A list of links                                            | Form, later, #1195                           |
+| `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
+| `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
+| `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
+| `sb-number-input`, `sb-otp-input`, `sb-date-picker`, range `sb-slider` | None holds the same value (below)                          | Fallback, #1182                              |
+| `sb-combobox`                                                          | `<datalist>` takes any text, so not the same value         | Fallback, #1182                              |
+| `sb-table`, `sb-virtual-list`, `sb-data-list`, `sb-declarative-form`   | Their content comes from script                            | Fallback, #1182                              |
+| `sb-dialog`, `openDialog()`, `openDrawer()`                            | `<dialog>` would replace the element's own                 | Fallback, #1182                              |
+| `sb-progress`                                                          | `<progress>` would replace the element's bar               | Fallback, #1182                              |
+
+**`<select>` and radios.** They own the value, keys, validity and submission, and the element submits
+nothing. `sb-select` takes a `<select>` that is its child, in a `<label>` or not, and reads and writes it.
+`sb-radio-group` takes radios anywhere inside, and an `<sb-radio>` around one has no role or tab stop: it
+only shows `:state(checked)` and `:state(disabled)`. An option of the control that is written on the tag is
+reported in development.
+
+**Callout, empty state, error state and item** take their lines as children, each marked with the
+name of the option it stands for: `data-<element>-heading` or `-message`, and `-description`, `-icon`,
+`-media`, `-action` or `-actions`. The heading or message decides the form. The tag is then the box, the
+element styles those children and leaves them where they are, and the text options and the properties for
+content have no effect. A callout adds its icon and spoken word before the children, where the shell also
+puts a node, and its close button after them. An action is the author's link or button, so
+`action-activate` does not fire.
+
+The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
+second form breaks nobody.
+
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
 authored control works as plain HTML. In React, a component renders
@@ -416,7 +462,7 @@ it would serve dialogs only.
 | `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `badge()`           |
 | `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 |                                                  | `breadcrumb()`      |
 | `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                           | native `click`                                  | `<button>`, `<a href>`                           | `button()`          |
-| `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                                 | `dismiss`                                       |                                                  | `callout()`         |
+| `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                                 | `dismiss`                                       | `[data-callout-heading]` and other lines         | `callout()`         |
 | `sb-card`             | `size`, `tone`                                                                                                                                                      |                                                                                                           |                                                 | (children are content)                           | `card()`            |
 | `sb-checkbox`         | field attributes without `hint`; `checked`, `layout`                                                                                                                | `indeterminate`                                                                                           | `input`, `change`                               | `<input type="checkbox">`                        | `checkbox()`        |
 | `sb-checkbox-group`   | `label`, `name`, `disabled`, `required`, `layout`, `select-all-label`                                                                                               | **`items`**, `value`                                                                                      | `input`, `change`                               |                                                  | `checkboxGroup()`   |
@@ -424,11 +470,11 @@ it would serve dialogs only.
 | `sb-data-list`        |                                                                                                                                                                     | **`items`**                                                                                               |                                                 |                                                  | `dataList()`        |
 | `sb-date-picker`      | field attributes; `mode`, `value-start`, `value-end`, `min`, `max`, `locale`, `size`, `placeholder`, `autocomplete`, `text-entry`, `start-label`, `end-label`       | `presets`, `parse`                                                                                        | `input`, `change`                               |                                                  | `datePicker()`      |
 | `sb-declarative-form` | **`submit-label`**, `submitting-label`, `cancel-label`, `hide-cancel`, `hide-actions`, `form-id`, `disabled`, `readonly`                                            | **`fields`**, **`initialValues`**, **`parse`**, **`commit`**, `commitError`, `body`, `testIds`, `loading` | `draft-change`, `form-cancel`, `loading-change` |                                                  | `declarativeForm()` |
-| `sb-empty-state`      | **`heading`**, `description`, `heading-level`, `size`, `announce`                                                                                                   | `icon`, `action`; rich `heading` and `description`                                                        |                                                 |                                                  | `emptyState()`      |
-| `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                     | `testIds`; rich `message`                                                                                 | `action-activate`                               |                                                  | `errorState()`      |
+| `sb-empty-state`      | **`heading`**, `description`, `heading-level`, `size`, `announce`                                                                                                   | `icon`, `action`; rich `heading` and `description`                                                        |                                                 | `[data-empty-state-heading]` and other lines     | `emptyState()`      |
+| `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                     | `testIds`; rich `message`                                                                                 | `action-activate`                               | `[data-error-state-message]` and actions         | `errorState()`      |
 | `sb-file-input`       | field attributes without `value`; `accept`, `multiple`, `max-size`, `max-files`                                                                                     | `files`, `fileStates`                                                                                     | `input`, `change`                               | `<input type="file">`                            | `fileInput()`       |
 | `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                           | `prefixAddon`, `suffixAddon`                                                                              | `input`, `change`                               | `<input>`                                        | `input()`           |
-| `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 |                                                  | `item()`            |
+| `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                                      |                                                 | `[data-item-heading]` and other lines            | `item()`            |
 | `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                           | `input`, `change`                               |                                                  | `numberInput()`     |
 | `sb-otp-input`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                           | `input`, `change`                               |                                                  | `otpInput()`        |
 | `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`, `silent`                                                                                                    | `pageLabel`, `compactPageLabel`                                                                           | `page-change`                                   |                                                  | `pagination()`      |
@@ -533,7 +579,9 @@ Costs:
 - A host that rewrites `class` on an authored control removes the element's classes until the observer
   runs, which is before the next paint.
 - Rendering in a microtask means code that measures the DOM after a write has to wait.
-- The controls limited to the attribute form show nothing before scripts load. #568 covers that gap.
+- The controls limited to the attribute form show nothing before scripts load. #568 covers the layout
+  until they are defined and the scaffold's `<noscript>`. Using them without script takes the fallback
+  that #1182 documents for each.
 
 ## Rejected alternatives
 
@@ -555,5 +603,6 @@ Costs:
   keyboard handling and form submission, which `<button>` has.
 - **Change the UI package only.** The combobox would differ from every other field, and changing it
   after the first publish would break adopters.
-- **Attributes for every option of `sb-select` and other compounds.** Out of scope: they already work
-  from HTML.
+- **Attributes for every option of `sb-select` and other compounds.** Out of scope: they are already
+  written in HTML, which leaves them unusable without script; see §4, "Which elements
+  take a form in native HTML".

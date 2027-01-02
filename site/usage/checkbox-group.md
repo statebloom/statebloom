@@ -17,4 +17,6 @@ plans.items = [
 plans.addEventListener('change', () => save(plans.value));
 ```
 
+For choices that work without scripts, do not use this element: write one [`sb-checkbox`](/components/checkbox/) for each, around your own input, with one `name`, in a `<fieldset>` with a `<legend>`.
+
 ## Framework

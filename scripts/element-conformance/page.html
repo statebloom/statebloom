@@ -75,6 +75,15 @@
         </form>
       </section>
 
+      <section id="sb-callout:authored">
+        <form>
+          <sb-callout dismissible>
+            <h3 data-callout-heading>Offline</h3>
+            <p data-callout-description>Invite someone.</p>
+          </sb-callout>
+        </form>
+      </section>
+
       <section id="sb-checkbox:attributes">
         <form><sb-checkbox label="Accept terms" name="terms" checked></sb-checkbox></form>
       </section>
@@ -138,9 +147,27 @@
         </form>
       </section>
 
+      <section id="sb-empty-state:authored">
+        <form>
+          <sb-empty-state>
+            <h2 data-empty-state-heading>No members</h2>
+            <p data-empty-state-description>Invite someone.</p>
+          </sb-empty-state>
+        </form>
+      </section>
+
       <section id="sb-error-state:attributes">
         <form>
           <sb-error-state message="Could not load." action-label="Retry"></sb-error-state>
+        </form>
+      </section>
+
+      <section id="sb-error-state:authored">
+        <form>
+          <sb-error-state>
+            <p data-error-state-message>Could not load.</p>
+            <div data-error-state-actions><a href="#retry">Retry</a></div>
+          </sb-error-state>
         </form>
       </section>
 
@@ -174,6 +201,15 @@
 
       <section id="sb-item:attributes">
         <form><sb-item heading="Quarterly report" description="Draft"></sb-item></form>
+      </section>
+
+      <section id="sb-item:authored">
+        <form>
+          <sb-item>
+            <p data-item-heading>Quarterly report</p>
+            <p data-item-description>Draft</p>
+          </sb-item>
+        </form>
       </section>
 
       <section id="sb-menu:attributes">

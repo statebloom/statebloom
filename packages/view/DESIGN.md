@@ -648,6 +648,10 @@ The budget of `@statebloom/ui/input` holds the size, and `messages.prod-bundle.n
 The radio group lives at the package root and is exported from `/primitives` rather than `/overlays`
 because, unlike Select, Menu and Combobox, it has no popover or anchoring.
 
+Radios the author wrote inside it (ADR-0041 §4) replace all of that: the platform moves, checks and submits
+them, and an `<sb-radio>` around one registers nothing and only mirrors its state, which is why the Root
+listens for `change` and form reset. The mirror does not see a script that writes `input.checked` itself.
+
 A radiogroup moves real DOM focus among its radios, per APG, rather than using Select's
 `aria-activedescendant`. Checked state follows arrow focus, so there is no separate highlight step like
 Select's listbox. `RovingTabindexController` can be given a radiogroup's roles, but it has no
