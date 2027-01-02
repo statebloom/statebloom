@@ -144,7 +144,6 @@ export class ReorderMenu {
         type="button"
         class=${menuItemClass}
         aria-disabled=${disabled ? 'true' : nothing}
-        aria-keyshortcuts=${(keys === undefined ? undefined : shortcutAria(keys)) ?? nothing}
         ?data-disabled=${disabled}
         data-menu-item
         @click=${() => this.#host.move(this.#opened!, direction)}

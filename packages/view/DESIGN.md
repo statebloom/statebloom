@@ -747,7 +747,8 @@ drag-and-drop libraries. It has to be explained, a screen reader in its reading 
 has to undo several moves. A move for each press needs none of this.
 
 **Why `aria-keyshortcuts` and no hidden instructions.** The attribute is made for this, and the menu shows the keys
-beside its choices. A description on every handle would be read for every item.
+beside its choices. A description on every handle would be read for every item. The choices themselves do not have the
+attribute: the keys work on the handle and not in the menu, and a phone would say "shortcuts available" for nothing.
 
 **The focus.** An engine drops the focus of a button whose `<li>` is taken out and put in again, and a framework
 that reuses nodes leaves it on the button of another item. The element remembers the id of the item whose handle
