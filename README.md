@@ -242,5 +242,5 @@ Contributions are accepted under the Developer Certificate of Origin: sign off e
 
 ## Security
 
-Report a vulnerability privately; never open a public issue for one. [SECURITY.md](SECURITY.md)
+Report a vulnerability privately. Never open a public issue for one. [SECURITY.md](SECURITY.md)
 says how and what is in scope.
