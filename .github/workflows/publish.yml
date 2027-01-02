@@ -18,6 +18,12 @@
 #     through npm trusted publishing with a provenance attestation, or the job fails.
 # The input selects the dry run or the two-job publish, so only one of the two runs per dispatch.
 #
+# The `prerelease` input, a number, makes either of them one of 0.1.0-next.<number> (ADR-0040, Decision 4;
+# CONTRIBUTING.md, "Prereleases of 0.1.0"). It goes to `pnpm release` as `--prerelease`, which writes
+# the version into the checkout, lists what would block 0.1.0 and gives every package the npm tag
+# `next`. The `publish` job takes no input: it reads versions and tags from the plan, and refuses a
+# prerelease with another tag.
+#
 # A real publish runs only from `main`. Dispatched from another branch or a tag, the `pack` job
 # fails at its first step, naming the ref, and the `publish` job's condition skips it;
 # `pnpm release` refuses the ref as well. Both checks live in this repository's files, which a
@@ -69,6 +75,10 @@ on:
         description: 'Dry run: check and pack every package, publish nothing'
         type: boolean
         default: true
+      prerelease:
+        description: 'Number of a prerelease, as 0 for 0.1.0-next.0. Empty for a release'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -118,7 +128,10 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: false
-      - run: pnpm release --dry-run
+      - name: Dry run
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: pnpm release --dry-run ${PRERELEASE:+--prerelease "$PRERELEASE"}
 
   pack:
     # Selected when `dry-run` is unticked. Every install and build of a real publish runs here,
@@ -142,7 +155,10 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: false
-      - run: pnpm release --pack-only release-pack
+      - name: Check and pack
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: pnpm release --pack-only release-pack ${PRERELEASE:+--prerelease "$PRERELEASE"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-pack

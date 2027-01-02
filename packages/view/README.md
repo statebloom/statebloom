@@ -2159,9 +2159,7 @@ and [ADR-0006 §2](../../adrs/0006-reactive-controller-protocol-scoped-registry.
 
 ## Using StateBloom with a coding agent
 
-`@statebloom/view` is not published to any registry (the same "not yet published" caveat as the
-site's Getting Started page), so none of this works from a registry install. Once it is installed,
-the package carries an authoring guide for coding agents at
+The installed package carries an authoring guide for coding agents at
 `node_modules/@statebloom/view/AGENT_GUIDE.md`. It matches the installed version and covers the
 authoring rules TypeScript does not catch. Add this line to your own `AGENTS.md` or `CLAUDE.md`:
 
@@ -2200,8 +2198,9 @@ the guide in context, by the project's agent-guide evals.
 
 ## Maturity
 
-Pre-publish. Package name `@statebloom/view`, version `0.1.0`, `private: true`: it is not published to
-any registry. The package is covered by automated unit and a11y test
+Below 1.0: a breaking change ships in a minor version, without a deprecation window
+([ADR-0040](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md)).
+The package is covered by automated unit and a11y test
 suites (`pnpm -C packages/view run test`), including a11y-specific
 suites (`roving-tabindex-controller.a11y.test.ts`, `virtual-list.a11y.test.ts`), and latency-budget
 contract tests, but there is no external adopter and the API has not been through a public

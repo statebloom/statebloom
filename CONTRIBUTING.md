@@ -489,6 +489,40 @@ changeset (ADR-0040). Do not run `pnpm run version-packages` for it: that would 
 
 `pnpm release` stops at its step "changesets" until that is done.
 
+### Prereleases of 0.1.0
+
+A prerelease is `0.1.0-next.<n>` under the npm tag `next`. ADR-0040, Decision 4, says what it promises: any
+prerelease may break the one before it. It needs no version commit, uses up no changeset, and is not held back
+by stale accessibility evidence. To cut one:
+
+1. Pick `<n>`, one more than the last: `npm view @statebloom/view versions`. The first is 0.
+2. Check that CI passed on the commit of `main` you publish, and that the setup under "Before the first publish
+   through the workflow" below is done.
+3. Dispatch the Publish workflow from `main` with `prerelease` set to `<n>` and `dry-run` ticked:
+   `gh workflow run publish.yml --ref main -f dry-run=true -f prerelease=<n>`. Its log lists what would
+   block 0.1.0.
+4. Dispatch it with `dry-run` unticked: `gh workflow run publish.yml --ref main -f dry-run=false -f prerelease=<n>`.
+   The disclosure scans run first, and the run then stops for the approval of its `publish` job.
+5. Before you approve it, read the packed files, because a published version cannot be taken back:
+   `gh run download <run id> --name release-pack --dir <dir>`, then unpack each `<dir>/packages/*.tgz`.
+   The publish plan beside them has to give every package the tag `next`. The artifact is kept for one day; after
+   that, dispatch again.
+6. Approve the run. Then check, for each package, `npm view <package> dist-tags` (`next` is the new version and
+   `latest` is not) and `npm view <package>@next dist.attestations` (there is one).
+7. Outside this repository, create a project by exact version and run its checks:
+   `npm create statebloom@0.1.0-next.<n> my-app`, then `npm install`, `npm run build` and `npm test` in it.
+8. Tag the commit: `git tag v0.1.0-next.<n> <commit>`, then `git push origin v0.1.0-next.<n>`. `pnpm changeset
+   git-tag` would tag 0.1.0, the version of the manifests.
+
+When a publish stops part-way, dispatch the same `<n>` again from the same commit: the plan leaves out what
+is on the registry. Once `main` has moved on, use the next number instead, so that one prerelease never holds
+packages of two commits.
+
+`pnpm release --dry-run --prerelease <n>` does the same as step 3 on your machine. It writes the version into the
+checkout while it runs and puts the files back. If it is killed, `git diff` shows what is left to undo.
+`--pack-only <dir>` takes `--prerelease <n>` too. A publish from a machine does not, because it would have no
+provenance.
+
 ### Later releases
 
 Versions are independent, so `create-statebloom` is released only by a changeset of its own, and
@@ -565,8 +599,9 @@ before anything is published:
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
-   is incomplete, stale or not tested (see "Screen reader pass before a release" above), and while a
-   changeset is pending.
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above), while a
+   changeset is pending, and while a manifest holds a prerelease version, which would be published as `latest`.
+   With `--prerelease <n>` it lists the conformance and changeset findings and goes on.
 2. `pnpm check:pack` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
@@ -596,7 +631,10 @@ environment: it waits until its required reviewer approves the run.
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
 - the npm names: the `@statebloom` organization, which owns the scope of the thirteen
-  `@statebloom/*` packages, and the unscoped name `create-statebloom`.
+  `@statebloom/*` packages, and the unscoped name `create-statebloom`. Each of the fourteen needs a placeholder
+  version below 0.1.0 before its first prerelease. A trusted publisher needs the name to exist, and npm gives the
+  first version of a name the tag `latest` whatever tag it is published with. On 2027-01-01 `@statebloom/vite-plugin`,
+  `@statebloom/template-check`, `@statebloom/mcp` and `@statebloom/lint-preset` had none.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install
