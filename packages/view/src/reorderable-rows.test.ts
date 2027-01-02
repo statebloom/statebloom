@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { page, userEvent } from 'vitest/browser';
 import { capture } from './diagnostics.js';
 import { pointerKind } from './pointer-kind.test.support.js';
+import { watchTints } from './reorder-tint.test.support.js';
 import { enableReorderableRows } from './reorderable-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import { createVirtualList, type ItemMoveDetail } from './virtual-list.js';
@@ -224,13 +225,14 @@ describe('moves that are not shown at once', () => {
       throw new Error('full');
     };
     element.addEventListener('item-move', () => (element.rows = tasks(8)));
+    const tints = watchTints();
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Alt>}{ArrowDown}{/Alt}');
     await element.updateComplete;
-    expect(tinted(element)).toContain('Task 2');
+    expect(tints().map((row) => row.querySelector('.title')!.textContent)).toEqual(['Task 2']);
     await expect.poll(() => tinted(element)).toEqual([]);
     element.addEventListener('item-move', (event) => event.preventDefault());
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
-    expect(tinted(element)).toEqual([]);
+    expect(tints()).toHaveLength(1);
   });
 
   it('say where the row is when it can go no further', async () => {

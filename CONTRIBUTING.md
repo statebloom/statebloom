@@ -336,6 +336,21 @@ input; `el.click()` and `dispatchEvent` skip the engine's own handling. An excep
 `connectedCallback`, `disconnectedCallback` or `attributeChangedCallback` is reported to `window`;
 assert it with `surfaceReactionErrors` (`packages/view/src/reaction-errors.test.support.ts`).
 
+A test waits for a settled state. A sleep, or a count of frames or round trips that happens to
+be enough on your machine, fails on a busy CI runner, where one `userEvent` call can take over 300 ms.
+
+- Wait for the state the next step needs, with `expect.poll`, `expect.element` or `vi.waitFor`.
+- Before you measure where something is or what is painted (`getBoundingClientRect`,
+  `elementFromPoint`, a screenshot), wait for what moves it: `await updateComplete`, the frames an
+  observer needs, then `finished` of each of `getAnimations()`. An element that fades or slides in is not
+  yet in its place.
+- Do not read a short animation or timer that may already be over. Note that it started, as
+  `watchTints` (`packages/view/src/reorder-tint.test.support.ts`) does, or hold it still
+  (`pause()` with `currentTime`). An assertion that nothing plays passes for the wrong reason once the
+  time is up.
+- On a Mac with keyboard navigation off, Tab in WebKit passes over buttons and links: press
+  `Alt+Tab` or `Alt+Shift+Tab` there.
+
 In every other package a file runs under Vitest's `node` environment unless its first line says
 otherwise, so a test that needs a DOM opts in per file: `// @vitest-environment happy-dom` or
 `/** @vitest-environment jsdom */`. A test that needs a real engine (layout, focus, the real upgrade
