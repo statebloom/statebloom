@@ -388,7 +388,16 @@
       "events": ["query-change", "item-activate"]
     },
     "sb-dialog": {
-      "attributes": ["open", "heading", "description", "placement", "size", "alert", "persistent"],
+      "attributes": [
+        "open",
+        "heading",
+        "description",
+        "placement",
+        "size",
+        "alert",
+        "persistent",
+        "swipeable"
+      ],
       "properties": ["body", "footer", "initialFocus", "fallbackFocus", "beforeClose"],
       "events": ["dialog-close"]
     },

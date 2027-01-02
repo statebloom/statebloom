@@ -12,8 +12,9 @@
 //     `resolveTextDirection(element)`. Enter and exit keyframes both come from
 //     `drawerSlideTransforms()`, so their mirroring cannot drift apart. Keep that decision a pure,
 //     exported function: jsdom cannot run the animation.
-//   - One primitive with a `placement` axis, not a Drawer/Sheet split. Gestures or snap points would
-//     be new options here, not a second primitive.
+//   - One primitive with a `placement` axis, not a Drawer/Sheet split. A gesture is an option here
+//     (`swipeable`), not a second primitive. `DialogElement` does the swiping; what slides here is then its
+//     `[data-dialog-surface]`, and a drawer swiped off the screen closes without the exit slide.
 //   - `size` reuses `DialogSize`'s steps: a width cap on the inline axis, a height cap combined with
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
@@ -28,7 +29,7 @@
 //   - No `transform` outlives a slide. A transformed element is the containing block of its
 //     `position: fixed` descendants, so fixed content in an open drawer would sit against the
 //     drawer, not the viewport. The slide uses the default `fill: 'none'`, so its effect ends with
-//     it and nothing is written to the `<dialog>`'s style; the resting position is the untransformed
+//     it and nothing is written to the surface's style; the resting position is the untransformed
 //     one.
 //   - Tag ownership, body and footer are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
 //     required `placement`.
@@ -59,6 +60,14 @@ export interface DrawerOptions extends DialogOptions {
    * bottom edge and does not depend on direction. Rationale: packages/ui/DESIGN.md.
    */
   readonly placement: DrawerPlacement;
+  /**
+   * Lets a finger swipe the drawer out through its edge, which closes it as Escape does. The close button
+   * stays, for everyone who cannot swipe. In a drawer that scrolls, pulling on from the top of the content of
+   * a `'block-end'` one swipes it. Under `prefers-reduced-motion: reduce` the drawer does not follow the
+   * finger and fades out after the swipe. A `persistent` drawer cannot be swiped, so give a form that would
+   * lose what was typed that option too. Read when the drawer opens.
+   */
+  readonly swipeable?: boolean;
 }
 
 /** Imperative handle over an open drawer, identical to `dialog.ts`'s `DialogHandle`. */
@@ -163,7 +172,7 @@ interface SlideState {
   animation: Animation | undefined;
 }
 
-// Runs one slide on `dialogEl`, or `fade` (the opacity it starts and ends at) under reduced motion,
+// Runs one slide on `surface`, or `fade` (the opacity it starts and ends at) under reduced motion,
 // in place of the drawer's slide in flight. One that takes over from a slide still running starts
 // from what shows at that moment, not from its own first end (ADR-0049 §2): the value is read before
 // the cancel, which drops it. With no `Element.animate` (jsdom) nothing runs, nothing is
@@ -173,12 +182,12 @@ interface SlideState {
 // the close that waits on an exit never hangs; it never waits on a frame either, which a hidden tab
 // does not deliver.
 function slide(
-  dialogEl: HTMLElement,
+  surface: HTMLElement,
   state: SlideState,
   keyframes: { transform: Ends },
   fade: Ends<number>
 ): Promise<void> {
-  if (typeof dialogEl.animate !== 'function') {
+  if (typeof surface.animate !== 'function') {
     return Promise.resolve();
   }
   const reducedMotion =
@@ -189,10 +198,10 @@ function slide(
   let from = start;
   const playState = state.animation?.playState;
   if (playState === 'running' || playState === 'paused') {
-    from = getComputedStyle(dialogEl)[property];
+    from = getComputedStyle(surface)[property];
   }
   state.animation?.cancel();
-  const animation = dialogEl.animate(
+  const animation = surface.animate(
     { [property]: [from, to] },
     reducedMotion ? FADE_TIMING : SLIDE_TIMING
   );
@@ -203,7 +212,14 @@ function slide(
   );
 }
 
-// Plays the enter animation on the already-opened `<dialog>`. One `SlideState` per drawer instance,
+/** What of the drawer slides: its `<dialog>`, or the surface in the `<dialog>` of a swipeable one. */
+function surfaceOf(element: DialogElement): HTMLElement | null {
+  const dialog = element.querySelector('dialog');
+  // By its depth, since a dialog in the body has a surface too.
+  return dialog?.querySelector(':scope > * > * > [data-dialog-surface]') ?? dialog;
+}
+
+// Plays the enter animation on the already-opened drawer. One `SlideState` per drawer instance,
 // cancelled explicitly from the handle's `dispose()` (this module is an imperative factory, not a
 // component, so there is no lifecycle callback). The exit shares it (see `playExitAnimation`), so a
 // close that interrupts an in-flight enter cancels the enter instead of racing it.
@@ -212,10 +228,10 @@ function playEnterAnimation(
   placement: DrawerPlacement,
   state: SlideState
 ): void {
-  const dialogEl = element.querySelector('dialog');
-  if (dialogEl) {
+  const surface = surfaceOf(element);
+  if (surface) {
     const direction = resolveTextDirection(element);
-    void slide(dialogEl, state, drawerEnterKeyframes(placement, direction), [0, 1]);
+    void slide(surface, state, drawerEnterKeyframes(placement, direction), [0, 1]);
   }
 }
 
@@ -223,7 +239,7 @@ function playEnterAnimation(
 // (and therefore painted, since its display utilities are `[open]`-gated) until this resolves. Without
 // WAAPI the promise is already resolved, so the close still happens, just with no visible slide.
 //
-// Nothing here removes the animated element: it is the `<dialog>` inside the overlay, while the node
+// Nothing here removes the animated element: it is inside the overlay, while the node
 // that must eventually leave is the `<sb-dialog>` host, and removing it is the caller's `dispose()`
 // (via `onClose`), which `DialogElement` orchestrates. The order is: animation completes, then the
 // dialog closes, then `onClose` removes the node.
@@ -235,12 +251,12 @@ function playExitAnimation(
   placement: DrawerPlacement,
   state: SlideState
 ): Promise<void> {
-  const dialogEl = element.querySelector('dialog');
-  if (!dialogEl) {
+  const surface = surfaceOf(element);
+  if (!surface) {
     return Promise.resolve();
   }
   const direction = resolveTextDirection(element);
-  return slide(dialogEl, state, drawerExitKeyframes(placement, direction), [1, 0]);
+  return slide(surface, state, drawerExitKeyframes(placement, direction), [1, 0]);
 }
 /**
  * Open a slide-in drawer/sheet anchored to a viewport edge. Options-first (§3); returns a
@@ -265,8 +281,9 @@ function playExitAnimation(
  */
 export function openDrawer(options: DrawerOptions): DrawerHandle {
   const slideState: SlideState = { animation: undefined };
-  const { element, handle } = openOverlay(options, (overlay, { placement }) => {
+  const { element, handle } = openOverlay(options, (overlay, { placement, swipeable }) => {
     overlay.placement = placement;
+    overlay.swipeable = swipeable ?? false;
     // Always there: sliding in and then vanishing at once would be a defect. Set with the placement, so an
     // `update({ placement })` slides out through the edge the drawer rests against.
     overlay.beforeClose = () => playExitAnimation(overlay, placement, slideState);

@@ -265,6 +265,8 @@ export interface SolidViewElements {
       'alert'?: HTMLElementTagNameMap['sb-dialog']['alert'] | undefined;
       /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
       'persistent'?: HTMLElementTagNameMap['sb-dialog']['persistent'] | undefined;
+      /** Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens. */
+      'swipeable'?: HTMLElementTagNameMap['sb-dialog']['swipeable'] | undefined;
       /** Classes for the root the element renders. */
       'root-class'?: HTMLElementTagNameMap['sb-dialog']['rootClass'] | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -289,6 +291,8 @@ export interface SolidViewElements {
       'prop:alert'?: HTMLElementTagNameMap['sb-dialog']['alert'] | undefined;
       /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
       'prop:persistent'?: HTMLElementTagNameMap['sb-dialog']['persistent'] | undefined;
+      /** Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens. */
+      'prop:swipeable'?: HTMLElementTagNameMap['sb-dialog']['swipeable'] | undefined;
       /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
       'prop:body'?: HTMLElementTagNameMap['sb-dialog']['body'] | undefined;
       /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both. */
@@ -297,7 +301,7 @@ export interface SolidViewElements {
       'prop:initialFocus'?: HTMLElementTagNameMap['sb-dialog']['initialFocus'] | undefined;
       /** Where focus goes when the dialog has closed and the element that had it before is gone or cannot take it, such as the row a dialog deleted. Called at that moment, so it can return an element that exists only after the change. Without it, or without a result that takes focus, focus goes to the page's `<main>` landmark, without scrolling. */
       'prop:fallbackFocus'?: HTMLElementTagNameMap['sb-dialog']['fallbackFocus'] | undefined;
-      /** Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, or script that called `dialog.close()`. */
+      /** Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method="dialog">`, script that called `dialog.close()`, or a drawer that a finger has swiped off the screen. */
       'prop:beforeClose'?: HTMLElementTagNameMap['sb-dialog']['beforeClose'] | undefined;
       /** Overrides the built-in text for this element. */
       'prop:messages'?: HTMLElementTagNameMap['sb-dialog']['messages'] | undefined;
@@ -325,6 +329,10 @@ export interface SolidViewElements {
       'attr:persistent'?: '' | undefined;
       /** Keeps the dialog open on a click on the backdrop, and on Escape while the browser allows that. A browser lets a page refuse Escape once per user activation; after repeated presses it closes the dialog itself, which counts as a close by the user. */
       'bool:persistent'?: boolean | undefined;
+      /** Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens. */
+      'attr:swipeable'?: '' | undefined;
+      /** Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens. */
+      'bool:swipeable'?: boolean | undefined;
       /** Classes for the root the element renders. */
       'attr:root-class'?: string | undefined;
       /** The `data-testid` of the root the element renders. */

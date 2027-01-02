@@ -2479,6 +2479,8 @@ openDialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handl
 }
 ```
 
+In a `swipeable` drawer the panel is the element `[data-dialog-surface]` in the `<dialog>`, and gets those classes.
+
 The tokens do it for every dialog and drawer: `--sb-dialog-padding`, `--sb-border` and
 `--sb-radius-lg`.
 
@@ -2499,6 +2501,13 @@ at once. Its element stays in the document, `inert`, until the fade ends. A test
 right after `dispose()` waits for it to go, or looks for `dialog[open]`. A test that measures a dialog or its
 contrast first waits for the animations of the `<dialog>`. `dispose()` of a drawer removes the element at
 once.
+
+`openDrawer({ swipeable: true })` lets a finger swipe the drawer back out through its edge, on a touch screen. It
+follows the finger and closes once it has left the screen; let go before half of the way, it comes back. Where the
+content scrolls, a `block-end` drawer moves when it is pulled on from the top of the content. With
+`prefers-reduced-motion: reduce` the drawer stays where it is and fades out after the swipe. The close button, Escape
+and a tap outside work as before, so nobody has to swipe. A `persistent` drawer cannot be swiped. Use that for a form
+whose input would be lost, since a swipe asks nothing before it closes.
 
 ## `openDialog`, `openAlertDialog` and `openDrawer`: where focus goes
 
