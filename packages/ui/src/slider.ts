@@ -56,7 +56,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { separateLabelClass } from './field-label.js';
+import { authoredFieldClass } from './field-label.js';
 import { defaultLargeStep, denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -346,7 +346,7 @@ export class SliderElement
   }
 
   protected override decorateTag(): { readonly class?: string } {
-    return this.authoredControl === null ? {} : { class: separateLabelClass };
+    return this.authoredControl === null ? {} : { class: authoredFieldClass };
   }
 
   protected override decorate(): ControlAdditions {

@@ -47,7 +47,7 @@ look and what is missing around it:
 ```
 
 **A hint or an error from the server** shows without scripts when you write it yourself: a `<p>` inside
-`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` or `sb-file-input`, outside the `<label>`, named by the
+`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch`, a one-thumb `sb-slider` or `sb-file-input`, outside the `<label>`, named by the
 control's `aria-describedby`. The element leaves it there and gives it the look of a hint. With `invalid` on the
 tag, the last `<p>` looks like the error; write `aria-invalid="true"` on the control too. `hint=` and
 `error-message=` are added by script, so do not give them the same text, or it shows twice. Your page owns
@@ -2554,9 +2554,9 @@ markup.
   `dialog` named by its trigger; give it an `aria-labelledby` that points at its title when it has
   one. Your own `role` is kept, and the trigger's `aria-haspopup` follows it. The element closes the
   panel on Escape, on a press outside it, when focus moves from the trigger or the panel to anything
-  outside both (Tab past the panel's last control), and on a second click of the trigger, and has no
-  close method: a close button inside the panel
-  clicks the trigger, then focuses it. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
+  outside both (Tab past the panel's last control), and on a second click of the trigger. From code,
+  `show()` opens it and `close()` closes it, which moves focus from inside the panel to the trigger: a
+  close button inside the panel calls `closest('sb-popover').close()`. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
   puts the panel below the trigger. The trigger has `data-state="open"` or `"closed"`, which
   `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps

@@ -61,6 +61,12 @@ own `<p id>` inside the tag, outside the `<label>`, named by the control's `aria
 the option the same text. For a refused value, add `invalid` on the tag and `aria-invalid="true"` on the
 control, and write the error last.
 
+Other elements show content you write inside them, without scripts too. `sb-callout`, `sb-empty-state`,
+`sb-error-state` and `sb-item` take parts marked by attribute: `data-callout-heading`, `-description` and
+`-action`; `data-empty-state-icon`, `-heading`, `-description` and `-action`; `data-error-state-message`
+and `-actions`; `data-item-media`, `-heading`, `-description` and `-actions`. `sb-breadcrumb` and
+`sb-pagination` take your `<nav>` with a list of links, and `sb-avatar` your `<img alt>`.
+
 Register each element once (`defineInput()`, `defineButton()`). Without a control of your own, write
 attributes (`<sb-input label="Email" name="email">`), which shows nothing until the script runs. Put a
 fallback in a `<noscript>` next to the tag: the element keeps what is inside it. Lists and functions are properties. In a lit

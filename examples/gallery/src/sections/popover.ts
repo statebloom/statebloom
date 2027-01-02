@@ -7,16 +7,9 @@ import type { GallerySection } from '../section.js';
 
 type Placement = 'bottom' | 'bottom-end' | 'bottom-start';
 
-/**
- * Closes the popover that holds `event`'s target. The element has no close method, so a close
- * button clicks the trigger, which toggles it, and puts focus back there.
- */
+/** Closes the popover that holds `event`'s target. */
 function closeFrom(event: Event): void {
-  const trigger = (event.currentTarget as HTMLElement)
-    .closest('sb-popover')
-    ?.querySelector<HTMLElement>('[data-popover-trigger]');
-  trigger?.click();
-  trigger?.focus();
+  (event.currentTarget as HTMLElement).closest('sb-popover')?.close();
 }
 
 function placed(placement: Placement, label: string, text: string): TemplateResult {
