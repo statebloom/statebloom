@@ -256,8 +256,8 @@ export function releaseCheck(workspace, { dryRun }, publicNames = PUBLIC_PACKAGE
 
 /**
  * @typedef {{ mode: 'publish', publishArgs: string[] }
- *   | { mode: 'dry-run' }
- *   | { mode: 'pack-only', dir: string }
+ *   | { mode: 'dry-run', prerelease?: string }
+ *   | { mode: 'pack-only', dir: string, prerelease?: string }
  *   | { mode: 'publish-packed', dir: string }} ReleaseMode
  */
 
@@ -268,10 +268,31 @@ export function releaseCheck(workspace, { dryRun }, publicNames = PUBLIC_PACKAGE
  * - `--pack-only <dir>`: every check of a real publish, then `changeset pack` into `<dir>`;
  * - `--publish-packed <dir>`: `npm publish` for each tarball `--pack-only` wrote into `<dir>`.
  *
+ * `--prerelease <n>` beside `--dry-run` or `--pack-only` packs `0.1.0-next.<n>`. A publish from this
+ * machine takes none, because it would carry no provenance, and `--publish-packed` reads the versions
+ * from the plan.
+ *
  * @param {readonly string[]} args
  * @returns {ReleaseMode}
  */
 export function releaseArguments(args) {
+  const at = args.indexOf('--prerelease');
+  if (at !== -1) {
+    const prerelease = args[at + 1] ?? '';
+    if (!/^(?:0|[1-9]\d*)$/.test(prerelease)) {
+      throw new Error(
+        `\`--prerelease\` takes the number of the prerelease (0, 1, 2); got ${JSON.stringify(prerelease)}.`
+      );
+    }
+    const mode = releaseArguments([...args.slice(0, at), ...args.slice(at + 2)]);
+    if (mode.mode !== 'dry-run' && mode.mode !== 'pack-only') {
+      throw new Error(
+        '`--prerelease` goes with `--dry-run` or `--pack-only <dir>` alone. The Publish workflow ' +
+          'publishes a prerelease (CONTRIBUTING.md, "Prereleases of 0.1.0").'
+      );
+    }
+    return { ...mode, prerelease };
+  }
   if (args.includes('--dry-run')) {
     const rest = args.filter((arg) => arg !== '--dry-run');
     if (rest.length > 0) {
@@ -287,6 +308,64 @@ export function releaseArguments(args) {
   return flag === '--pack-only'
     ? { mode: 'pack-only', dir: args[1] }
     : { mode: 'publish-packed', dir: args[1] };
+}
+
+/** The version of the first release, and the only one that has prereleases (ADR-0040, Decision 4). */
+export const FIRST_RELEASE = '0.1.0';
+
+/** The npm tag of a prerelease. `latest`, the tag `npm install` uses, is for releases. */
+export const PRERELEASE_TAG = 'next';
+
+/**
+ * @param {string} version
+ * @returns {boolean}
+ */
+export const isPrerelease = (version) => /^\d+\.\d+\.\d+-/.test(version);
+
+/**
+ * The versions a release may start from. A prerelease is made from `FIRST_RELEASE`. Any other release
+ * refuses a manifest that holds a prerelease version, because `changeset publish` would give it the
+ * tag `latest`.
+ *
+ * @param {Workspace} workspace
+ * @param {{ prerelease: boolean }} mode
+ * @param {readonly string[]} [publicNames]
+ * @returns {string[]}
+ */
+export function versionFindings(workspace, { prerelease }, publicNames = PUBLIC_PACKAGES) {
+  return publicNames.flatMap((name) => {
+    const pkg = workspace.get(name);
+    if (pkg?.manifest.version === undefined) return [];
+    const { version } = pkg.manifest;
+    const at = `${name} is at ${version} in ${pkg.dir}/package.json`;
+    if (prerelease) {
+      return version === FIRST_RELEASE
+        ? []
+        : [`${at}, and a prerelease is made from ${FIRST_RELEASE} only.`];
+    }
+    return isPrerelease(version)
+      ? [
+          `${at}, which would be published as \`latest\`. Set it to the version of a release; ` +
+            '`--prerelease <n>` makes a prerelease without a change to the manifests.',
+        ]
+      : [];
+  });
+}
+
+/**
+ * The prereleases of a publish plan that would get another npm tag than `PRERELEASE_TAG`.
+ *
+ * @param {readonly { name: string, version: string, tag: string }[]} releases
+ * @returns {string[]}
+ */
+export function prereleaseTagFindings(releases) {
+  return releases
+    .filter(({ version, tag }) => isPrerelease(version) && tag !== PRERELEASE_TAG)
+    .map(
+      ({ name, version, tag }) =>
+        `${name}@${version} is a prerelease with the npm tag \`${tag}\`; it may only have ` +
+        `\`${PRERELEASE_TAG}\`.`
+    );
 }
 
 /**

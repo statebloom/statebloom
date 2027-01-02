@@ -249,7 +249,7 @@ function walkTemplate(result: TemplateResultLike, host: unknown): TemplateResult
     }
   }
   if (nextValues === undefined) return result;
-  return { ['_$litType$']: result['_$litType$'], strings, values: nextValues };
+  return { ...result, values: nextValues };
 }
 
 /** Whether the text of an attribute with several values is complete only during the commit. */
@@ -391,6 +391,11 @@ export function render(
   container: RenderRootNode,
   options?: RenderOptions
 ): RootPart {
+  // Safari 27 makes a window's element registry when `customElements` is first read, and never upgrades
+  // what lit-html's `importNode` copied before that (#1225). A call, since a bundler may
+  // drop a read whose result is unused. Goes once every supported Safari has the fix of
+  // https://bugs.webkit.org/show_bug.cgi?id=330732.
+  customElements.get('');
   const wrapped = processValue(value, options?.host);
   return batch(() => litRender(wrapped, container, options));
 }

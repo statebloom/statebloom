@@ -6,6 +6,7 @@ import { defineCheckbox } from './checkbox.js';
 import { loadStyles } from './elements.test.support.js';
 import { defineFileInput } from './file-input.js';
 import { defineInput } from './input.js';
+import { defineSlider } from './slider.js';
 import { defineSwitch } from './switch.js';
 import { defineTextarea } from './textarea.js';
 
@@ -15,6 +16,7 @@ const fields = [
   { control: '<input type="checkbox"', define: defineCheckbox, name: 'checkbox', rest: '>' },
   { control: '<input type="checkbox"', define: defineSwitch, name: 'switch', rest: '>' },
   { control: '<input type="file"', define: defineFileInput, name: 'file', rest: '>' },
+  { control: '<input type="range"', define: defineSlider, name: 'slider', rest: '>' },
 ] as const;
 
 beforeAll(async () => {

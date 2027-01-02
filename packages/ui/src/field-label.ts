@@ -14,18 +14,12 @@ import {
 } from '@statebloom/view';
 
 /**
- * For the tag of an element that styles a control the author wrote: the author's `<label for>` beside
- * it looks like one that wraps it. No specificity, so that a class of the author's wins.
+ * For the tag of a field that styles a control the author wrote. The author's `<label for>` beside the
+ * control looks like one that wraps it. A `<p>` of the author's inside the tag, the hint or the error a
+ * server wrote, looks like ours and has a line of its own. While the tag is `invalid` the last one is the
+ * error. No specificity to speak of, so that a class of the author's wins.
  */
-export const separateLabelClass =
-  'sb:[:where(&>label)]:text-sm sb:[:where(&>label)]:font-semibold sb:[:where(&>label)]:text-app-fg';
-
-/**
- * {@link separateLabelClass} for the tag of a field that takes notes. A `<p>` of the author's inside it,
- * the hint or the error a server wrote, looks like ours and has a line of its own. While the tag is
- * `invalid` the last one is the error. No specificity to speak of, so that a class of the author's wins.
- */
-export const authoredFieldClass = `${separateLabelClass} sb:[:where(&>p)]:my-1 sb:[:where(&>p)]:basis-full sb:[:where(&>p)]:text-xs sb:[:where(&>p)]:text-text-muted sb:[:where(&[invalid])>p:where(:last-of-type)]:text-danger-soft-text`;
+export const authoredFieldClass = `sb:[:where(&>label)]:text-sm sb:[:where(&>label)]:font-semibold sb:[:where(&>label)]:text-app-fg sb:[:where(&>p)]:my-1 sb:[:where(&>p)]:basis-full sb:[:where(&>p)]:text-xs sb:[:where(&>p)]:text-text-muted sb:[:where(&[invalid])>p:where(:last-of-type)]:text-danger-soft-text`;
 
 /** The visible required marker: an `aria-hidden` ` *`, or nothing when the control is not required. */
 export function requiredMarker(required: boolean | undefined): TemplateResult | typeof nothing {
