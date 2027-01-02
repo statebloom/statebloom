@@ -1,14 +1,15 @@
 ---
 // The editable example of /no-build/: the counter's page in a text area, run in a sandboxed frame
 // (public/try/frame/) against the site's own copy of `@statebloom/view`. Without script the section
-// stays hidden and the page reads as it did. scripts/check-docs-playground.mjs drives it.
+// stays hidden, as does its entry in "On this page" (`data-needs-script` on the heading), and the
+// page reads as it did. scripts/check-docs-playground.mjs drives it.
 interface Props {
   source: string;
 }
 const { source } = Astro.props;
 ---
 <section class="playground" hidden aria-labelledby="try">
-  <h2 id="try">Try it here</h2>
+  <h2 id="try" data-needs-script>Try it here</h2>
   <p>
     Change the page and run it. The code runs in a sandboxed frame that cannot read this page, and
     nothing leaves your browser. Control or Command with Enter runs it too.
@@ -54,6 +55,11 @@ const { source } = Astro.props;
       errors.append(item);
     }
   });
+
+  // The section's entries in "On this page", hidden with it until here.
+  for (const entry of document.querySelectorAll<HTMLElement>('[data-contents-for="try"]')) {
+    entry.hidden = false;
+  }
 
   section.querySelector('[data-run]')!.addEventListener('click', run);
   section.querySelector('[data-reset]')!.addEventListener('click', () => {

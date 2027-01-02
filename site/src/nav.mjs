@@ -119,6 +119,7 @@ export const NAV = [
       { href: '/security/', title: 'Security model' },
       { href: '/sync-policy/', title: 'Sync Policy' },
       { href: '/editor-support/', title: 'Editor Support' },
+      { href: '/all-pages/', title: 'All pages' },
     ],
   },
 ];

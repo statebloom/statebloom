@@ -48,6 +48,11 @@ describe('buildContents', () => {
     ]);
   });
 
+  it('marks the entry of a heading that only a script shows', () => {
+    const { headings } = withHeadingIds('<h2 id="try" data-needs-script>Try</h2><h2>Run</h2><h2>Checked</h2>');
+    expect(buildContents(headings)?.map((entry) => entry.needsScript === true)).toEqual([true, false, false]);
+  });
+
   it('lists an h3 before any h2 as a top-level entry', () => {
     expect(buildContents([h(3, 'x'), h(2, 'a'), h(2, 'b'), h(2, 'c')])?.[0]).toEqual({ id: 'x', text: 'x', children: [] });
   });

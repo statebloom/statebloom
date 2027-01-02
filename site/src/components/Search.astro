@@ -13,16 +13,16 @@
 // the number of results.
 //
 // Without JavaScript the form stays hidden (it is useless there) and the `<noscript>` link points
-// at /llms.txt, the plain-text list of the pages with a sentence on each, which the browser's own
-// find can search. A form that sent the query to a web search engine would be blocked by the
-// policy's `form-action 'self'`, and sending readers off the site is not wanted.
+// at /all-pages/, the list of the pages, which the browser's own find can search. A form that sent
+// the query to a web search engine would be blocked by the policy's `form-action 'self'`, and
+// sending readers off the site is not wanted.
 //
 // What is indexed is decided in DocsLayout.astro (`data-pagefind-body` on <main>); the sidebar,
 // this header and the footer are outside it.
 ---
 <div class="search">
   <noscript>
-    <a class="no-script" href="/llms.txt">Page index (llms.txt)</a>
+    <a class="no-script" href="/all-pages/">All pages</a>
   </noscript>
   <form class="search-form" role="search" hidden>
     <label class="visually-hidden" for="docs-search-input">Search the documentation</label>

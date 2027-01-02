@@ -119,6 +119,6 @@ describe('locate', () => {
 
   it('has no previous page for the first entry and no next for the last', () => {
     expect(locate(NAV, SECTIONS, '/').previous).toBeNull();
-    expect(locate(NAV, SECTIONS, '/editor-support/').next).toBeNull();
+    expect(locate(NAV, SECTIONS, '/all-pages/').next).toBeNull();
   });
 });

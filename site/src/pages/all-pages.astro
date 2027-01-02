@@ -1,0 +1,35 @@
+---
+import DocsLayout from '../layouts/DocsLayout.astro';
+// Every page of the sidebar as plain links, from the same list (src/nav.mjs), so a page added there
+// is here too. The header's search box links here when scripts do not run (components/Search.astro).
+// The generated API and conformance pages are reached through their index pages in this list.
+import { NAV } from '../nav.mjs';
+---
+<DocsLayout
+  title="All pages"
+  description="A list of every page of the StateBloom docs, grouped as in the sidebar."
+>
+  <h1>All pages</h1>
+
+  <p>
+    The <a href="/api-reference/">API Reference</a> and
+    <a href="/conformance/">Conformance of the components</a> pages lead on to the generated pages of
+    each package and component.
+  </p>
+
+  <div data-pagefind-ignore>
+    {NAV.map(({ group, pages }) => (
+      <h2>{group}</h2>
+      <ul>
+        {pages.map((page) => (
+          <li>
+            <a href={page.href}>{page.title}</a>
+            {page.children && (
+              <ul>{page.children.map((child) => <li><a href={child.href}>{child.title}</a></li>)}</ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+</DocsLayout>
