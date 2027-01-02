@@ -181,6 +181,8 @@ const AUTHORED: Record<string, string> = {
     <li><a href="#a">Home</a></li><li><a href="#b">Acme Construction Corporation</a></li>
     <li><a href="#c">Riverside Tower, north block</a></li><li aria-current="page">Level 3 fit-out</li>
     </ol></sb-breadcrumb></div>`,
+  'written avatar': `<sb-avatar initials="AL"><img alt="Ada Lovelace"
+    src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></sb-avatar>`,
   pagination: '<sb-pagination page="3" page-count="20" label="Results"></sb-pagination>',
   skeleton: '<sb-skeleton root-class="w-1/2"></sb-skeleton>',
   'sync status': '<sb-sync-status></sb-sync-status><sb-sync-status pending="2"></sb-sync-status>',
@@ -201,6 +203,9 @@ const INLINE_LINES = [
   pair('<sb-checkbox><label>Alerts <input type="checkbox"></label></sb-checkbox>'),
   pair('<sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar>'),
   'Send alerts <sb-switch aria-label="Alerts"></sb-switch> for every message',
+  pair(
+    '<sb-avatar><img alt="Ada" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></sb-avatar>'
+  ),
 ];
 
 const engines: readonly (readonly [string, BrowserType])[] = [

@@ -3368,6 +3368,15 @@
   :where(.sb\:\[\&_details\>ul\]\:ps-4) details > ul {
     padding-inline-start: calc(var(--spacing) * 4);
   }
+  :where(.sb\:\[\&_img\]\:h-full) img {
+    height: 100%;
+  }
+  :where(.sb\:\[\&_img\]\:w-full) img {
+    width: 100%;
+  }
+  :where(.sb\:\[\&_img\]\:object-cover) img {
+    object-fit: cover;
+  }
   :where(.sb\:\[\&_li\]\:flex) li {
     display: flex;
   }
@@ -3524,6 +3533,9 @@
   }
   :where(.sb\:\[\&\:not\(\[hidden\]\)\]\:grid):not([hidden]) {
     display: grid;
+  }
+  :where(.sb\:\[\&\:not\(\[hidden\]\)\]\:inline-flex):not([hidden]) {
+    display: inline-flex;
   }
   :where(.sb\:\[\&\>\*\]\:col-span-full) > * {
     grid-column: 1 / -1;

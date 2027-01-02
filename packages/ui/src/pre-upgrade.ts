@@ -175,6 +175,9 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { style: ['display: inline-block', TOP, ...square(10)] },
     { at: "[size='sm']", style: square(8) },
     { at: "[size='lg']", style: square(12) },
+    // The `<img>` the author wrote, in the shape it will have.
+    { at: ':has(> img)', style: ['border-radius: 50%', 'overflow: hidden'] },
+    { part: '> img', style: [...cover.slice(0, 2), 'height: 100%', 'object-fit: cover'] },
   ],
   badge: [{ at: ':not([root-class])', style: inline(fixed(5.5)) }],
   // The list the author wrote, as it will be. `items` are data that a script sets.

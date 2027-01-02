@@ -295,7 +295,7 @@ twice.
 | `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, #1194                                  |
 | `sb-breadcrumb`                                                        | A list of links                                            | Form, #1195                                  |
 | `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
-| `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
+| `sb-avatar`                                                            | `<img alt>`                                                | Form, #1197                                  |
 | `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
 | `sb-number-input`, `sb-otp-input`, `sb-date-picker`, range `sb-slider` | None holds the same value (below)                          | Fallback, #1182                              |
 | `sb-combobox`                                                          | `<datalist>` takes any text, so not the same value         | Fallback, #1182                              |
@@ -326,6 +326,10 @@ puts a node, and its close button after them. An action is the author's link or 
 **Breadcrumb** takes the author's `<ol>` or `<ul>` of links (#1195). The tag is then the box and styles the
 list, and it is the navigation landmark unless the author wrote a `<nav>` inside it. The links are the
 author's, so `items` has no effect and `item-activate` does not fire.
+
+**Avatar** takes the author's `<img>` (#1197), and `alt` and `src` are then the image's own. An image that
+fails to load stays in the tag, hidden: the element draws the initials or the icon after it and takes the
+image's `alt` as its own name.
 
 The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
 second form breaks nobody.
@@ -468,7 +472,7 @@ it would serve dialogs only.
 | Element               | Attributes                                                                                                                                                          | Properties only                                                                                           | Events                                          | Authored control                                 | Factory             |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ | ------------------- |
 | `sb-app-shell`        |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `appShell()`        |
-| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                           |                                                 |                                                  | `avatar()`          |
+| `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                           |                                                 | `<img>`                                          | `avatar()`          |
 | `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `badge()`           |
 | `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 | `<ol>` or `<ul>` of links                        | `breadcrumb()`      |
 | `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                           | native `click`                                  | `<button>`, `<a href>`                           | `button()`          |

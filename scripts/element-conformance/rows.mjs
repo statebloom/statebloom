@@ -31,6 +31,7 @@ export const ROWS = [
     ],
   }),
   row('sb-avatar', { roles: [['img', 'Ada Lovelace']] }),
+  authored('sb-avatar', { roles: [['img', 'Ada Lovelace']] }),
   row('sb-badge', { roles: [['img', '3 unread']] }),
   row('sb-breadcrumb', {
     roles: [

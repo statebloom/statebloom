@@ -133,6 +133,19 @@
       height: calc(var(--sb-unit) * 12);
     }
 
+    :where(sb-avatar:has(> img):not(:defined):not([hidden])) {
+      box-sizing: border-box;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+
+    :where(sb-avatar:not(:defined) > img:not([hidden])) {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
     :where(sb-badge:not([root-class]):not(:defined):not([hidden])) {
       display: inline-block;
       min-height: calc(var(--sb-unit) * 5.5);
