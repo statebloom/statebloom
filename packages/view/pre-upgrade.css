@@ -59,11 +59,11 @@
   }
 
   sb-accordion:not(:defined) sb-accordion-item:not([open]) sb-accordion-panel,
-  sb-context-menu:not(:defined) [data-context-menu-content],
-  sb-context-menu:not(:defined) [data-menu-content],
-  sb-menu:not(:defined) [data-menu-content],
-  sb-menubar:not(:defined) [data-menu-content],
-  sb-popover:not(:defined) [data-popover-content],
+  sb-context-menu:not(:defined) [data-context-menu-content]:not([popover]),
+  sb-context-menu:not(:defined) [data-menu-content]:not([popover]),
+  sb-menu:not(:defined) [data-menu-content]:not([popover]),
+  sb-menubar:not(:defined) [data-menu-content]:not([popover]),
+  sb-popover:not(:defined) [data-popover-content]:not([popover]),
   sb-select-content:not(:defined),
   sb-tooltip:not(:defined) [data-tooltip-content] {
     animation: sb-pre-upgrade-hide 10s step-end;

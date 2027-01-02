@@ -7,8 +7,8 @@
 //     <div data-resizable-pane>Sidebar</div>
 //     <div data-resizable-gutter>              <!-- optional styling wrapper -->
 //       <div data-resizable-handle></div>
-//       <button data-resizable-step="decrease">…</button>
-//       <button data-resizable-step="increase">…</button>
+//       <button type="button" data-resizable-step="decrease">…</button>
+//       <button type="button" data-resizable-step="increase">…</button>
 //     </div>
 //     <div data-resizable-pane>Content</div>
 //   </sb-resizable>

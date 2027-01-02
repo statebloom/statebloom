@@ -384,6 +384,31 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
     }
   );
 
+  it('leaves a popup with the popover attribute to the browser, which opens it at once', async () => {
+    const page = await browser.newPage();
+    await page.goto(
+      server.add(
+        `<!doctype html><html><head></head><body>
+<sb-menu><button type="button" data-menu-trigger popovertarget="menu">Plan</button>
+  <div id="menu" data-menu-content popover><a href="#settings" data-menu-item>Settings</a></div></sb-menu>
+<sb-popover><button type="button" data-popover-trigger popovertarget="panel">Share</button>
+  <div id="panel" data-popover-content popover><a href="#link">Link</a></div></sb-popover></body></html>`,
+        [stylesheet]
+      )
+    );
+    for (const [trigger, link] of [
+      ['[data-menu-trigger]', '[data-menu-item]'],
+      ['[data-popover-trigger]', '[data-popover-content] a'],
+    ] as const) {
+      expect(await page.locator(link).isVisible()).toBe(false);
+      await page.click(trigger);
+      expect(await page.locator(link).isVisible()).toBe(true);
+      await page.click(trigger);
+      expect(await page.locator(link).isVisible()).toBe(false);
+    }
+    await page.close();
+  });
+
   it('shows only the open accordion panel until scripts define it, and every one without them', async () => {
     const url = server.add(
       `<!doctype html><html><head></head><body>${AUTHORED['accordion with an open item']}</body></html>`,

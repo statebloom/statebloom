@@ -40,6 +40,7 @@ import {
   initPopoverContent,
   listenOutsidePointer,
   nameFromTrigger,
+  openedNatively,
   setPopoverVisible,
 } from './popover-visibility.js';
 
@@ -49,22 +50,26 @@ import {
  *
  * ```html
  * <sb-menu placement="bottom-start">
- *   <button data-menu-trigger>Actions</button>
- *   <div data-menu-content>
- *     <button data-menu-item>Rename</button>
- *     <button data-menu-item>Duplicate</button>
- *     <button data-menu-item>Delete</button>
- *     <button data-menu-item aria-disabled="true">Archive (unavailable)</button>
+ *   <button type="button" data-menu-trigger popovertarget="plan-menu">Actions</button>
+ *   <div id="plan-menu" data-menu-content popover>
+ *     <a href="/plans/42" data-menu-item>Open</a>
+ *     <button type="button" data-menu-item>Rename</button>
+ *     <button type="button" data-menu-item>Duplicate</button>
+ *     <button type="button" data-menu-item>Delete</button>
+ *     <button type="button" data-menu-item aria-disabled="true">Archive (unavailable)</button>
  *   </div>
  * </sb-menu>
  * ```
+ *
+ * `popovertarget` and `popover` are the browser's own, and optional: with them the menu opens before the
+ * element is defined too, and stays open when it is.
  *
  * An item owns the `[data-menu-content]` that is its next element sibling as a submenu, to any depth.
  * The two may be wrapped in one element for layout, which gets `role="none"` unless it has a role:
  *
  * ```html
- * <button data-menu-item>Share</button>
- * <div data-menu-content><button data-menu-item>Email</button></div>
+ * <button type="button" data-menu-item>Share</button>
+ * <div data-menu-content><button type="button" data-menu-item>Email</button></div>
  * ```
  *
  * An `<sb-menu>` inside the popup of another menu is not supported: use a submenu. Development
@@ -127,6 +132,7 @@ export class MenuElement extends HTMLElementBase {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
+    const opened = openedNatively(this, this.content);
     const id = initPopoverContent(this.content, 'sb-menu', { role: 'menu' });
     nameFromTrigger(this.content, this.trigger);
     // Reset `open` to match the closed DOM just re-initialized above. Otherwise a disconnect while
@@ -135,6 +141,8 @@ export class MenuElement extends HTMLElementBase {
     // `if (this.open)` branch) runs `close()`, a visual no-op, instead of `openMenu()`.
     this.open = false;
 
+    // The browser would toggle the popup a second time.
+    this.trigger.removeAttribute('popovertarget');
     this.trigger.setAttribute('aria-haspopup', 'menu');
     this.trigger.setAttribute('aria-controls', id);
     setOpenerState(this.trigger, false);
@@ -153,6 +161,7 @@ export class MenuElement extends HTMLElementBase {
     });
     // The popup takes its name from the trigger.
     nameCheck?.(this, { targets: '[data-menu-trigger], [role^="menuitem"]' });
+    if (opened) this.openMenu(this.tree.items(this.content).indexOf(opened));
   }
 
   public disconnectedCallback(): void {

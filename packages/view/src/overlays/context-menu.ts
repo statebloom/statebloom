@@ -12,20 +12,23 @@
 // <sb-context-menu>
 //   <div data-context-menu-trigger>Right-click this row</div>
 //   <div data-context-menu-content>
-//     <button data-context-menu-item>Rename</button>
-//     <button data-context-menu-item>Duplicate</button>
-//     <button data-context-menu-item aria-disabled="true">Archive (unavailable)</button>
+//     <button type="button" data-context-menu-item>Rename</button>
+//     <button type="button" data-context-menu-item>Duplicate</button>
+//     <button type="button" data-context-menu-item aria-disabled="true">Archive (unavailable)</button>
 //   </div>
 // </sb-context-menu>
 // ```
+//
+// A trigger that is a button may have the browser's own `popovertarget`, with `popover` on the content: the
+// menu then opens before the element is defined too, and stays open when it is.
 //
 // Submenus. An item owns the `[data-context-menu-content]` that is its next element sibling, to any
 // depth; one wrapper around the two gets `role="none"` unless it has a role. Keys, pointer and RTL are
 // those of `sb-menubar` (`menu-tree.ts`).
 //
 // ```html
-// <button data-context-menu-item>Share</button>
-// <div data-context-menu-content><button data-context-menu-item>Email</button></div>
+// <button type="button" data-context-menu-item>Share</button>
+// <div data-context-menu-content><button type="button" data-context-menu-item>Email</button></div>
 // ```
 //
 // Trigger role. A plain trigger with no controls inside becomes a `role="button"`. Any other trigger (a
@@ -75,6 +78,7 @@ import {
   initPopoverContent,
   listenOutsidePointer,
   nameFromOwner,
+  openedNatively,
   setPopoverVisible,
 } from './popover-visibility.js';
 
@@ -201,6 +205,7 @@ export class ContextMenuElement extends HTMLElementBase {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
+    const opened = openedNatively(this, this.content);
     const id = initPopoverContent(this.content, 'sb-context-menu', { role: 'menu' });
     nameFromOwner(this.content, this.trigger);
     // Same reconnect resync as `MenuElement`: a disconnect while open (including a lit-html reorder,
@@ -214,6 +219,8 @@ export class ContextMenuElement extends HTMLElementBase {
     if (this.trigger.tabIndex < 0) {
       this.trigger.setAttribute('tabindex', '0');
     }
+    // The browser would toggle the popup a second time.
+    this.trigger.removeAttribute('popovertarget');
     this.trigger.setAttribute('aria-controls', id);
     this.syncTrigger();
     // Controls can arrive after connect: a nested custom element renders or becomes focusable when it
@@ -248,6 +255,7 @@ export class ContextMenuElement extends HTMLElementBase {
       // A trigger that takes `role="button"` is a control this element makes.
       targets: '[data-context-menu-trigger][role="button"], [role^="menu"]',
     });
+    if (opened) this.openMenu(this.tree.items(this.content).indexOf(opened));
   }
 
   public disconnectedCallback(): void {

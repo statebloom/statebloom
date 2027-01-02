@@ -4,6 +4,7 @@
 
 import { listenPress } from '../press-start.js';
 import type { Dispose } from '../signals.js';
+import { hasFocusIn } from './dismissable-layers.js';
 
 type Showable = HTMLElement & { hidePopover: () => void; showPopover: () => void };
 
@@ -14,6 +15,22 @@ function isShowable(el: HTMLElement): el is Showable {
     'hidePopover' in el &&
     typeof el.hidePopover === 'function'
   );
+}
+
+/** Whether the browser shows `content` as a popover. */
+const isShown = (content: HTMLElement): boolean =>
+  isShowable(content) && content.matches(':popover-open');
+
+/**
+ * For a popup with the browser's own `popover` and `popovertarget`, which the user may have opened before
+ * its element was defined: what has the focus in it, or `content` itself when nothing in it has. Null when it
+ * is closed or the focus has gone to something outside `host`. Read before {@link initPopoverContent}, which
+ * closes the popup; the element then opens it again as its own.
+ */
+export function openedNatively(host: HTMLElement, content: HTMLElement): HTMLElement | null {
+  if (!isShown(content) || !hasFocusIn(host, host)) return null;
+  const { activeElement } = content.getRootNode() as Document | ShadowRoot;
+  return content.contains(activeElement) ? (activeElement as HTMLElement) : content;
 }
 
 const seqByPrefix = new Map<string, number>();
@@ -28,7 +45,7 @@ export interface InitPopoverContentOptions {
 
 /**
  * Put a popover content node into its closed initial state: an id (the caller's, or the next
- * `${idPrefix}-${n}`), the optional role, `popover="manual"` unless the caller chose a mode (the
+ * `${idPrefix}-${n}`), the optional role, `popover="manual"` whatever mode the author wrote (the
  * primitives own dismissal, so the browser must not light-dismiss behind their back), `hidden`, and
  * `data-state="closed"`. Returns the id. Callers reset their own `open` flag alongside this so a
  * disconnect while open cannot leave it stale against the freshly-closed DOM.
@@ -46,9 +63,8 @@ export function initPopoverContent(
   if (options.role !== undefined) {
     content.setAttribute('role', options.role);
   }
-  if (!content.hasAttribute('popover')) {
-    content.setAttribute('popover', 'manual');
-  }
+  if (isShown(content)) content.hidePopover();
+  if (content.getAttribute('popover') !== 'manual') content.setAttribute('popover', 'manual');
   content.hidden = true;
   if (options.seedState ?? true) {
     content.setAttribute('data-state', 'closed');

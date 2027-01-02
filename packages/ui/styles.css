@@ -306,6 +306,9 @@
   :where(.sb\:mb-\[calc\(\(var\(--sb-target-min\,24px\)-var\(--spacing\)\*2\)\/2\)\]) {
     margin-bottom: calc((var(--sb-target-min, 24px) - var(--spacing) * 2) / 2);
   }
+  :where(.sb\:box-border) {
+    box-sizing: border-box;
+  }
   :where(.sb\:block) {
     display: block;
   }

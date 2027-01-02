@@ -440,7 +440,8 @@ only that package, are optional stylesheets for this state. They follow these ru
   the sizes of `@statebloom/ui/styles.css`; an application that restyles an element's size overrides
   the reservation too.
 - What the element will not show is hidden so that it does not flash: the content of a popup the author
-  wrote (menu, menubar, context menu, popover, tooltip or select), the links of a narrow app shell, the
+  wrote (menu, menubar, context menu, popover, tooltip or select; one with a `popover` attribute is left to the
+  browser, which hides it and can open it already, #1184), the links of a narrow app shell, the
   panels of an accordion item written without `open` (CSS cannot compare an accordion's `value` with an
   item's, so the item says that it starts open; a panel authored `hidden` would stay unreadable with
   JavaScript off, #1174). No other

@@ -21,6 +21,8 @@
 //     highlight is the focus indicator. The accent tint is close to the popup's surface in every
 //     theme, so a one-pixel inset outline in the focus ring's colour gives it the 3:1 of WCAG 1.4.11.
 //     Under forced colors the background is replaced and the outline is a 2px `Highlight` one.
+//     An item may be a link, and before scripts load a popup with the browser's `popover` has no
+//     highlight, so the browser's own focus outline is left on.
 //   - Open indicators are chevrons drawn by `::after` from two `currentColor` borders: down on a
 //     dropdown trigger (up while open), inline-end on a submenu-owning item. A rotation survives
 //     forced colors. Only `rotate`/`translate` transition, and `motion-reduce:` removes that.
@@ -121,8 +123,7 @@ export interface MenuLabelClassOptions {
 // dropdown trigger's points down (up while open); a submenu-owning item's points to the inline end.
 //
 // The non-colour mark for a highlighted or open row under forced colors, where the background is
-// replaced, is an inset `Highlight` outline. `outline-solid` is explicit because `outline-none` on
-// the same element sets the outline style to `none`.
+// replaced, is an inset `Highlight` outline.
 
 /**
  * Classes for a `<sb-menu>`'s `[data-menu-trigger]` button: `button.ts`'s small outline button,
@@ -225,7 +226,7 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
  */
 export function menuItemClass(options: MenuItemClassOptions = {}): string {
   return cn(
-    `sb:flex sb:w-full sb:min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-default sb:items-center sb:gap-2 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border-0 sb:bg-transparent sb:px-2 sb:py-1.5 sb:text-start sb:font-[family-name:inherit] sb:text-sm sb:font-normal sb:text-app-fg sb:outline-none sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] sb:aria-disabled:cursor-not-allowed sb:aria-disabled:text-text-muted sb:aria-disabled:data-[highlighted]:bg-surface-muted sb:aria-disabled:data-[highlighted]:text-text-muted sb:forced-colors:aria-disabled:[color:GrayText] sb:forced-colors:aria-disabled:line-through sb:data-[submenu]:after:ms-auto sb:data-[submenu]:after:block sb:data-[submenu]:after:size-2 sb:data-[submenu]:after:shrink-0 sb:data-[submenu]:after:-rotate-45 sb:data-[submenu]:after:border-r-2 sb:data-[submenu]:after:border-b-2 sb:data-[submenu]:after:border-current sb:data-[submenu]:after:content-[''] sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]`,
+    `sb:box-border sb:flex sb:w-full sb:min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} sb:cursor-default sb:items-center sb:gap-2 sb:rounded-[calc(var(--sb-radius-md)-4px)] sb:border-0 sb:bg-transparent sb:px-2 sb:py-1.5 sb:text-start sb:font-[family-name:inherit] sb:text-sm sb:font-normal sb:text-app-fg sb:no-underline sb:transition-colors sb:duration-fast sb:ease-standard sb:select-none sb:data-[highlighted]:bg-accent-soft sb:data-[highlighted]:text-accent-soft-text sb:data-[highlighted]:outline-solid sb:data-[highlighted]:outline-1 sb:data-[highlighted]:-outline-offset-1 sb:data-[highlighted]:outline-focus-ring sb:forced-colors:data-[highlighted]:outline-solid sb:forced-colors:data-[highlighted]:outline-2 sb:forced-colors:data-[highlighted]:-outline-offset-2 sb:forced-colors:data-[highlighted]:[outline-color:Highlight] sb:aria-disabled:cursor-not-allowed sb:aria-disabled:text-text-muted sb:aria-disabled:data-[highlighted]:bg-surface-muted sb:aria-disabled:data-[highlighted]:text-text-muted sb:forced-colors:aria-disabled:[color:GrayText] sb:forced-colors:aria-disabled:line-through sb:data-[submenu]:after:ms-auto sb:data-[submenu]:after:block sb:data-[submenu]:after:size-2 sb:data-[submenu]:after:shrink-0 sb:data-[submenu]:after:-rotate-45 sb:data-[submenu]:after:border-r-2 sb:data-[submenu]:after:border-b-2 sb:data-[submenu]:after:border-current sb:data-[submenu]:after:content-[''] sb:[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]`,
     options.class
   );
 }

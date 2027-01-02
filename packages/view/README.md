@@ -162,7 +162,8 @@ that needs it.
 
 `@statebloom/view/pre-upgrade.css` is an optional stylesheet for the time before your module has
 registered the elements, and for a page whose scripts fail. It hides the popup content you wrote in
-`sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`, `sb-tooltip` and `sb-select`, shows it
+`sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`, `sb-tooltip` and `sb-select`, except in a menu
+or popover with a `popover` attribute, which the browser hides and opens itself. It shows the content
 again if the element is still not defined after ten seconds, and keeps room for `sb-combobox`. No
 rule applies to a defined element or with JavaScript off. With another tag prefix, write your own
 file at build time with `preUpgradeCss(prefix)` from `@statebloom/view/pre-upgrade`. The sheet of
@@ -553,6 +554,29 @@ also has `data-submenu`. Style these and not the `aria-expanded` and `aria-haspo
 those and leaves an authored button's own label alone. It is the element's to write: do not set it on
 your buttons.
 
+### Popovers and menus without scripts
+
+Give the popup the browser's own `popover` attribute and its button `popovertarget`, and it opens and closes
+before your module has loaded and when it never does:
+
+```html
+<sb-menu>
+  <button type="button" data-menu-trigger popovertarget="plan-menu">Plan</button>
+  <div id="plan-menu" data-menu-content popover>
+    <a href="/plans/42/settings" data-menu-item>Settings</a>
+    <button type="button" data-menu-item>Duplicate</button>
+  </div>
+</sb-menu>
+```
+
+`sb-popover`, each item of the row of an `sb-menubar`, and an `sb-context-menu` whose trigger is a button take
+the same two attributes. Write an item that goes to a page as a link, which works without scripts too. The
+browser puts such a popup in the middle of the window; a `margin` you set moves it. Once the element is defined it takes over: it sets `popover="manual"`,
+places the popup, and keeps one open that the user had opened. The menus take `popovertarget` off the button,
+so that one press acts once. Give every trigger that is a `<button>` a `type="button"`, or it submits the form around it.
+
+Without `popover` the content shows on the page until the element is defined.
+
 ### Context menu triggers
 
 `sb-context-menu` makes its `[data-context-menu-trigger]` focusable. A plain trigger (a `<div>` or
@@ -576,6 +600,7 @@ a trigger a visible menu button that calls `show()`:
     <button type="button" id="report-actions" aria-haspopup="menu">Actions</button>
   </div>
   <div data-context-menu-content>
+    <a href="/reports/q3/history" data-context-menu-item>History</a>
     <button type="button" data-context-menu-item>Rename</button>
   </div>
 </sb-context-menu>

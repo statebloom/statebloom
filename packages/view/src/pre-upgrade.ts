@@ -67,12 +67,17 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   ],
   // Its rows are data that a script sets.
   command: [],
-  'context-menu': [{ hide: '[data-context-menu-content]' }, { hide: '[data-menu-content]' }],
-  menu: [{ hide: '[data-menu-content]' }],
-  menubar: [{ hide: '[data-menu-content]' }],
+  // A popup with `popover` is the browser's to hide, and to show when the user opens it before the element is
+  // defined.
+  'context-menu': [
+    { hide: '[data-context-menu-content]:not([popover])' },
+    { hide: '[data-menu-content]:not([popover])' },
+  ],
+  menu: [{ hide: '[data-menu-content]:not([popover])' }],
+  menubar: [{ hide: '[data-menu-content]:not([popover])' }],
   // It renders its own closed dialog: there is nothing to hide and no space to keep.
   dialog: [],
-  popover: [{ hide: '[data-popover-content]' }],
+  popover: [{ hide: '[data-popover-content]:not([popover])' }],
   select: [],
   // It shows the placeholder the author wrote.
   'select-trigger': [],

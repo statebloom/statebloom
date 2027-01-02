@@ -145,7 +145,7 @@ export function resizableHandleClass(options: ResizableHandleClassOptions = {}):
 }
 
 /**
- * Classes for a consumer-authored `<button data-resizable-step>`: a small square bordered button.
+ * Classes for a consumer-authored `<button type="button" data-resizable-step>`: a small square bordered button.
  * The buttons `resizable.ts` generates when the consumer authors none have no class passthrough and
  * keep the user agent's button look; author them to style them. At `min` or `max` the element writes
  * `data-disabled`, which mutes the button.
