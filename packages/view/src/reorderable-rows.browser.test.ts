@@ -319,7 +319,8 @@ describe.each([
           .toBe(by > 0 ? 'r50' : 'r0');
         await expectNoGap(page);
       }
-      expect(await top(page, 'r1')).toBe(140);
+      // A wheel scrolls smoothly in some engines, and its last pixel takes a while.
+      await expect.poll(() => top(page, 'r1')).toBe(140);
       await page.evaluate(() => fixture.show());
       await frames(page);
       expect(await top(page, 'r1')).toBe(140);
