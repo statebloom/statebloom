@@ -411,6 +411,16 @@ describe.skipIf(server.browser !== 'webkit')('InputElement — the first focus b
     expect(written).toEqual(['', 'Maya']);
   });
 
+  it('writes it after the user filled an empty field and left it', async () => {
+    const input = inputOf(mount());
+    input.focus();
+    await userEvent.keyboard('Maya');
+    input.blur();
+    const written = writes(input);
+    input.focus();
+    expect(written).toEqual(['', 'Maya']);
+  });
+
   it('leaves an autofocus field to the focusing steps of the browser', () => {
     const input = inputOf(mount({ autofocus: true, defaultValue: 'Maya' }));
     input.blur();

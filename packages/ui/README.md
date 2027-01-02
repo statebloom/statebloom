@@ -1492,7 +1492,7 @@ answers it. Documented and unenforced, matching the `invalid` + `errorMessage` p
 **In Safari, the first focus of a filled field moves the caret to the end** when a script or the label
 gives it: VoiceOver reads the label only if the element writes the value again at that moment. A caret
 position you set in the inner `<input>` before that focus is lost; set it after the focus. A selection
-you set stays. This is the element's own field, not an `<input>` you write.
+you set stays. This concerns only the field the element renders.
 
 **`required` is visible.** `required` on `input`, `textarea`, `otp-input` and `file-input` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in

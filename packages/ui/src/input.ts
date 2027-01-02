@@ -445,10 +445,22 @@ export class InputElement
   #buildParts(): void {
     const input = this.validatedControl;
     if (!input?.value || input.type === this.#partsBuiltFor || input.matches(':focus')) return;
+    this.#watchFirstFocus(input);
     if (input.hasAttribute('list')) return;
     this.#partsBuiltFor = input.type;
     input.setAttribute('list', 'none');
     input.removeAttribute('list');
+  }
+
+  /**
+   * Listens for the first focus of a field that has a value, in WebKit only: a page can hold a thousand
+   * empty fields, and no other engine needs it. Every WebKit browser, and no other, names Apple as its
+   * vendor. Adding the same listener again does nothing.
+   */
+  #watchFirstFocus(input: HTMLInputElement): void {
+    if (navigator.vendor !== 'Apple Computer, Inc.') return;
+    input.addEventListener('focus', this.#onFocus);
+    input.addEventListener('mousedown', this.#onMousedown);
   }
 
   protected override decorateTag(): { readonly class?: string } {
@@ -569,10 +581,8 @@ export class InputElement
           .value=${live(this.value)}
           @blur=${this.#onCommit}
           @change=${this.#onCommit}
-          @focus=${this.#onFocus}
           @input=${this.#onInput}
           @keydown=${this.#onKeydown}
-          @mousedown=${this.#onMousedown}
         />
         ${suffixAddon === undefined ? nothing : renderInputAddon(suffixAddon, suffixTextId, size)}
       </div>
@@ -593,18 +603,17 @@ export class InputElement
    * this came with the focus, and VoiceOver says the word at the caret over the label. This event comes
    * before WebKit restores the selection, so there the field reports none yet, and a selection a script
    * has just set is restored over the write. A type without a selection, as `email`, reports `null` and
-   * is written too: what Tab selects, it selects after this event. Only WebKit is written to, since
-   * Chromium reports no selection while `select()` is focusing the field (#655). An `autofocus` field's
-   * caret is placed by the browser's own focusing steps. A focus while the field was empty does not
-   * count: once it is filled, the label is cut off as on a first focus.
+   * is written too: what Tab selects, it selects after this event. Only WebKit listens
+   * ({@link #watchFirstFocus}), since Chromium reports no selection while `select()` is focusing the field
+   * (#655). An `autofocus` field's caret is placed by the browser's own focusing steps. A focus while the
+   * field was empty does not count: once it is filled, the label is cut off as on a first focus.
    */
   readonly #onFocus = (event: FocusEvent): void => {
     const input = event.currentTarget as HTMLInputElement;
     const { autofocus, selectionEnd, value } = input;
     if (this.#visited || value === '') return;
     this.#visited = true;
-    // Every WebKit browser, and no other, names Apple as its vendor.
-    if (navigator.vendor !== 'Apple Computer, Inc.' || autofocus || selectionEnd) return;
+    if (autofocus || selectionEnd) return;
     input.value = '';
     input.value = value;
   };
@@ -616,6 +625,8 @@ export class InputElement
 
   readonly #onCommit = (event: Event): void => {
     event.stopPropagation();
+    // A field the user filled has no render after it lost the focus. A `change` under the caret does nothing.
+    this.#buildParts();
     if (this.#typed.take(this)) this.emit('change');
   };
 
