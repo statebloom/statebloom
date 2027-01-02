@@ -112,8 +112,10 @@ not merge while that job is red.
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
-(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-test-changed` tests only `create-statebloom`.
+(`scripts/lib/change-scope.mjs`). For such a pull request CI skips the gallery jobs, the scaffold
+smokes and, except for the usage samples, the runtime checks in real browsers; a file under
+`site/brand-guide/`, which the smokes load, starts them all. `just test-changed` tests only
+`create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they

@@ -11,9 +11,10 @@
 #
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
 # as long as its slowest job. The gallery check is a matrix of two jobs per engine, and the unit tests
-# of the packages one of four; a pull request that changes only documentation skips the gallery. The
-# two macOS jobs run on a pull request only when it can change what they find, since hosted macOS
-# runners are scarce, and so do the tests of packages/store.
+# of the packages one of four; a pull request that changes only documentation skips the gallery, the
+# scaffold smokes and the runtime checks that read no documentation. The two macOS jobs run on a pull
+# request only when it can change what they find, since hosted macOS runners are scarce, and so do the
+# tests of packages/store.
 name: CI
 
 on:
@@ -361,7 +362,12 @@ jobs:
     # builds the vendored file; island follows the
     # package manifests, so declare the dependency in the package that imports it, and interop is
     # bundled, so its build names it.
+    #
+    # A pull request that changes only documentation (the `changes` job) runs `check:usage-samples`
+    # alone, since the samples are documentation; it builds what it needs. The other steps are skipped
+    # one by one, so the job still succeeds and `browser-conformance` can keep requiring it.
     name: Runtime checks in real browsers
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -373,20 +379,30 @@ jobs:
         with:
           browsers: chromium firefox webkit
       - run: pnpm run check:native-upgrade-conformance
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:element-conformance
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:usage-samples
       - run: pnpm run check:framework-interop-conformance
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       # Next and Astro pages; check:framework-interop-conformance has built the packages they load.
       - run: pnpm run check:ssr-interop-conformance
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:island-conformance
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:create-statebloom-nobuild
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:bench-counts
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run bench:interactions --smoke
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run bench:element-cost --smoke
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
 
   changes:
     # What the pull request can change (scripts/lib/change-scope.mjs): `gallery` is false only when
-    # every changed file is documentation; `webkit` and `webkit_gallery`, which the macOS jobs read,
+    # every changed file is documentation that no gallery job, scaffold smoke or runtime check but
+    # `check:usage-samples` reads; `webkit` and `webkit_gallery`, which the macOS jobs read,
     # are true only for component, gallery, browser-test or CI code, and `webkit` for the docs site's
     # code too; `store_tests` is false when no changed file is in packages/store, in a workspace
     # package it depends on, or in setup the packages share. A path nobody listed there counts. A change
@@ -507,19 +523,27 @@ jobs:
     # A smoke failure names its failing step; fix the template or the published package surface it
     # names. The smoke script builds only the packages it packs, in its own order; @statebloom/view's
     # type-check needs @statebloom/testing's build output, so the whole workspace is built first.
+    # A pull request that changes only documentation (the `changes` job) skips every step, and not the
+    # job, which `browser-conformance` requires to succeed.
     name: Scaffold smoke on the current Node
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - uses: ./.github/actions/playwright
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
         with:
           browsers: chromium firefox webkit
       - run: pnpm run build
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
       - run: pnpm run check:create-statebloom-smoke
+        if: ${{ needs.changes.outputs.gallery != 'false' }}
 
   browser-conformance:
     # The one check the repository's ruleset requires for the browser work. Its name is that
@@ -634,7 +658,11 @@ jobs:
     # builds the workspace, packs the packages, scaffolds a new app and installs, builds, lints, tests and runs it on exactly
     # 22.18. Remedy: when the floor moves, change the version here with every `engines` field and README
     # line that states it.
+    # Like `smoke`, it has nothing to find in a change of documentation only. No check requires it, so
+    # the whole job is skipped.
     name: Scaffold smoke on the minimum Node
+    needs: changes
+    if: ${{ needs.changes.outputs.gallery == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
