@@ -2048,9 +2048,6 @@
             },
             {
               "name": "--spacing"
-            },
-            {
-              "name": "--sb-radius-md"
             }
           ],
           "cssStates": []
@@ -2302,6 +2299,15 @@
               "fieldName": "selectionColumn"
             },
             {
+              "name": "reorder-column",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false",
+              "fieldName": "reorderColumn"
+            },
+            {
               "name": "count",
               "type": {
                 "text": "number"
@@ -2396,6 +2402,15 @@
             },
             {
               "kind": "field",
+              "name": "reorderColumn",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "count",
               "type": {
                 "text": "number | undefined"
@@ -2450,7 +2465,15 @@
               "type": {
                 "text": "((row: never) => string) | undefined"
               },
-              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column."
+              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column."
+            },
+            {
+              "kind": "field",
+              "name": "commitMove",
+              "type": {
+                "text": "((move: ItemMoveDetail) => Promise<void> | void) | undefined"
+              },
+              "description": "Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending."
             },
             {
               "kind": "field",
@@ -2570,6 +2593,13 @@
                 "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "item-move",
+              "type": {
+                "text": "CustomEvent<ItemMoveDetail>"
+              },
+              "description": "bubbles: true, cancelable: true, composed: true"
             },
             {
               "name": "window-change",
@@ -2877,6 +2907,15 @@
               "fieldName": "selectionColumn"
             },
             {
+              "name": "reorder-column",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false",
+              "fieldName": "reorderColumn"
+            },
+            {
               "name": "count",
               "type": {
                 "text": "number"
@@ -2962,6 +3001,15 @@
             },
             {
               "kind": "field",
+              "name": "reorderColumn",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "count",
               "type": {
                 "text": "number | undefined"
@@ -3007,7 +3055,15 @@
               "type": {
                 "text": "((row: never) => string) | undefined"
               },
-              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column."
+              "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column."
+            },
+            {
+              "kind": "field",
+              "name": "commitMove",
+              "type": {
+                "text": "((move: ItemMoveDetail) => Promise<void> | void) | undefined"
+              },
+              "description": "Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending."
             },
             {
               "kind": "field",
@@ -3111,6 +3167,13 @@
                 "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "item-move",
+              "type": {
+                "text": "CustomEvent<ItemMoveDetail>"
+              },
+              "description": "bubbles: true, cancelable: true, composed: true"
             },
             {
               "name": "window-change",

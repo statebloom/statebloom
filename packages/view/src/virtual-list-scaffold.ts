@@ -17,14 +17,39 @@ export const PRESSABLE_CLASS =
 /** The key of the column `VirtualListOptions.selectionColumn` puts first, and the class of its cells. */
 export const SELECTION_COLUMN_KEY = 'sb-selection';
 
+/** The key of the column `VirtualListOptions.reorderColumn` adds, and the class of its cells. */
+export const REORDER_COLUMN_KEY = 'sb-reorder';
+
+/** Whether the list adds the column `key` itself. */
+const isOwnColumn = (key: string | undefined): boolean =>
+  key === SELECTION_COLUMN_KEY || key === REORDER_COLUMN_KEY;
+
+interface Keyed {
+  readonly key: string;
+}
+
+/** How many columns of the list's own are before those of the application. */
+export const countLeading = (columns: readonly Keyed[]): number =>
+  Math.max(
+    0,
+    columns.findIndex(({ key }) => !isOwnColumn(key))
+  );
+
+/** Whether the last column is the one with the handles. */
+export const hasHandleLast = (columns: readonly Keyed[]): boolean =>
+  columns.length > 1 && columns.at(-1)!.key === REORDER_COLUMN_KEY;
+
+/** How many columns of the application the page shows, for a list with a track after equal ones. */
+export const SHOWN_COLUMNS = '--sb-virtual-list-shown-columns';
+
 /**
  * The column layout every grid row (the header and each data row) carries inline, so the grid needs
  * no stylesheet to align its columns: each row is its own CSS grid whose tracks are the
  * container's `--sb-virtual-list-columns` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
  * is unset, and a row clips what does not fit its fixed height. A row is as wide as the container and
  * no narrower than its tracks, so columns with a fixed or minimum width make the grid scroll sideways.
- * The selection column has a track of its own before them: wide enough for a finger, growing with the
- * reader's font size, and never under the 24px of WCAG 2.5.8.
+ * A column of the list's own has a track beside them: wide enough for a finger, growing with the reader's font
+ * size, and never under the 24px of WCAG 2.5.8.
  * A stylesheet themes the rest (`[data-virtual-list]` rows/cells: colour, borders, gaps, padding, the sticky
  * header's background).
  */
@@ -33,12 +58,15 @@ export function layoutGridRow(
   columns: ReadonlyArray<{ readonly key: string }>
 ): void {
   row.style.display = 'grid';
-  row.style.setProperty(
-    'grid-template-columns',
-    columns[0]?.key === SELECTION_COLUMN_KEY
-      ? 'max(24px, 2.5rem) var(--sb-virtual-list-columns, )'
-      : 'var(--sb-virtual-list-columns, none)'
-  );
+  const own = 'max(24px, 2.5rem)';
+  const leading = countLeading(columns);
+  let tracks = `var(--sb-virtual-list-columns, ${leading > 0 ? '' : 'none'})`;
+  if (hasHandleLast(columns)) {
+    // Equal tracks that a grid adds by itself come after all others, so here they are written out.
+    const equal = `repeat(var(${SHOWN_COLUMNS}, ${columns.length - leading - 1}), minmax(0, 1fr))`;
+    tracks = `var(--sb-virtual-list-columns, ${equal}) ${own}`;
+  }
+  row.style.setProperty('grid-template-columns', `${`${own} `.repeat(leading)}${tracks}`);
   row.style.gridAutoFlow = 'column';
   row.style.gridAutoColumns = 'minmax(0, 1fr)';
   row.style.alignItems = 'center';
@@ -116,6 +144,7 @@ export function mountVirtualListScaffold<Row>(
     position: container.style.position,
     overflow: container.style.overflow,
     overflowAnchor: container.style.overflowAnchor,
+    scrollPaddingInlineEnd: container.style.scrollPaddingInlineEnd,
     scrollPaddingInlineStart: container.style.scrollPaddingInlineStart,
   };
 
@@ -196,6 +225,7 @@ export function mountVirtualListScaffold<Row>(
       container.style.position = priorContainerStyle.position;
       container.style.overflow = priorContainerStyle.overflow;
       container.style.overflowAnchor = priorContainerStyle.overflowAnchor;
+      container.style.scrollPaddingInlineEnd = priorContainerStyle.scrollPaddingInlineEnd;
       container.style.scrollPaddingInlineStart = priorContainerStyle.scrollPaddingInlineStart;
     },
   };

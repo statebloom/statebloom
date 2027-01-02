@@ -484,9 +484,10 @@ export const COMPONENT_MAP = {
         'TableSortState',
         'SortChangeDetail',
       ],
+      '@statebloom/view/reorderable-rows': ['enableReorderableRows'],
     },
     height: 480,
-    related: ['virtual-list'],
+    related: ['virtual-list', 'reorder-list'],
   },
   tabs: {
     elements: ['sb-tabs'],
@@ -533,10 +534,12 @@ export const COMPONENT_MAP = {
         'EditCommitDetail',
         'RowActivateDetail',
         'WindowChangeDetail',
+        'ItemMoveDetail',
       ],
+      '@statebloom/view/reorderable-rows': ['enableReorderableRows'],
     },
     height: 480,
-    related: ['table'],
+    related: ['table', 'reorder-list'],
   },
 };
 

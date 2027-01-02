@@ -150,6 +150,7 @@ const MIRROR_SLUGS = [
   'api/view/pre-upgrade',
   'api/view/primitives',
   'api/view/reorder-list',
+  'api/view/reorderable-rows',
   'api/view/shadow',
   'api/view/shortcuts',
   'api/view/signals',

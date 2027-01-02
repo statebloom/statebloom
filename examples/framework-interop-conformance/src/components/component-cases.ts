@@ -10,6 +10,7 @@ import {
   defineToggleGroup,
 } from '@statebloom/view/primitives';
 import { defineReorderList } from '@statebloom/view/reorder-list';
+import { enableReorderableRows } from '@statebloom/view/reorderable-rows';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList, type VirtualListElement } from '@statebloom/view/virtual-list';
 import {
@@ -256,6 +257,7 @@ const gridOptions = {
   ],
   keymap: { preview: { key: 'Space' } },
   multiselectable: true,
+  reorderColumn: true,
   rowHeight: 20,
   rowId: (row: Task) => row.id,
   rows: TASKS,
@@ -271,6 +273,19 @@ const gridTriggers: NonNullable<ComponentCase['triggers']> = {
     editor.dispatchEvent(new Event('change', { bubbles: true }));
     press('Enter', 'select')(element);
   },
+  'item-move': (element) => {
+    // Sorted, no row moves.
+    Object.assign(element, { sort: null });
+    (element as VirtualListElement).selectIndex(0);
+    find(element, '[role="grid"]').dispatchEvent(
+      new KeyboardEvent('keydown', {
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+        key: 'ArrowDown',
+      })
+    );
+  },
   'row-activate': pressRow(2),
   'row-preview': press(' ', '[role="grid"]'),
   'selection-change': press('ArrowDown', '[role="grid"]', true),
@@ -280,7 +295,10 @@ const gridTriggers: NonNullable<ComponentCase['triggers']> = {
   },
 };
 const grid = (define: () => void, name: 'caption' | 'label'): ComponentCase => ({
-  define,
+  define: () => {
+    enableReorderableRows();
+    define();
+  },
   focus: '[role="grid"]',
   // The cursor and the selection the user made.
   keeps: {

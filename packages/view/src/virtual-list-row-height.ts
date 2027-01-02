@@ -21,7 +21,7 @@ import {
   placeHosts,
   syncCount,
 } from './virtual-list-rows.js';
-import { SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import { countLeading, hasHandleLast } from './virtual-list-scaffold.js';
 import {
   gridTag,
   isAtStart,
@@ -174,8 +174,8 @@ function sizeHeader<Row>(s: VirtualListState<Row>, length: number | string): num
     (typeof CSS === 'undefined' || CSS.supports('outline-offset', rowHeight));
   if (!valid) lengthReport?.(container, rowHeight);
   header.style.height = valid ? rowHeight : FALLBACK_LENGTH;
-  // A checkbox fills its cell, and stays a target of 24 by 24 px (WCAG 2.5.8) under a small font.
-  if (s.columns[0]?.key === SELECTION_COLUMN_KEY) header.style.minHeight = '24px';
+  // A checkbox or handle fills its cell, and stays a target of 24 by 24 px (WCAG 2.5.8) under a small font.
+  if (countLeading(s.columns) > 0 || hasHandleLast(s.columns)) header.style.minHeight = '24px';
   // The list keeps the position itself when the font changes; the browser must not do it as well.
   container.style.overflowAnchor = 'none';
   return measureHeader(s);

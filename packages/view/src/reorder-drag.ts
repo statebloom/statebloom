@@ -117,13 +117,20 @@ export function landingOffset(rows: readonly RowPlace[], from: number, to: numbe
   return to > from ? rows[to]!.bottom - rows[from]!.bottom : rows[to]!.top - rows[from]!.top;
 }
 
-/** How far the row `index` moves to make room while the item at `from` is in the place of the row `to`. */
+/** How far the row `index` moves to make room while the item at `from` is in the place of the row `to`. In a
+ * list that is `dense` the rows are edge to edge, and those next to the item may be missing in `rows`. */
 export function shiftOf(
   rows: readonly RowPlace[],
   from: number,
   to: number,
-  index: number
+  index: number,
+  dense = false
 ): number {
+  if (dense) {
+    const { bottom, top } = rows[from]!;
+    const isPassed = index > from ? index <= to : index >= to;
+    return index === from || !isPassed ? 0 : (bottom - top) * (index > from ? -1 : 1);
+  }
   if (index > from && index <= to) return rows[from]!.top - rows[from + 1]!.top;
   if (index < from && index >= to) return rows[from]!.bottom - rows[from - 1]!.bottom;
   return 0;

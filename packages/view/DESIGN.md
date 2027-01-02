@@ -703,10 +703,31 @@ may have the move while the page still shows the old order, and the next press w
 can hold a dropped row through the deltas that still show the old order. With nothing held, `showOrder()` keeps
 the array it was given and does no work for its length.
 
+## reorder-window.ts
+
+`reorder.ts` walks the whole order a few times for each move, which is right for a list that is all on the page. With
+100,000 rows in memory a press would take many times a frame, and with a window of a larger result there is no whole
+order to walk. A move changes nothing but the rows it passes, so the rows around both places and at both ends are
+enough. Whatever lies between them is one name in the order, which counts as many rows as it stands for.
+
+**Why a name carries the row after it.** The names must not say that two gaps are the same when they are not: a row that
+waits is put back after the item it follows. The gaps at the two ends have fixed names, since "before all others" stays
+true however many rows are loaded there.
+
+**Why Alt+ArrowUp stops before a gap.** A row put right after one could later not be told from one further up in it. It
+happens after 64 unanswered presses, or at a row that is not loaded, where the grid asks for more rows anyway.
+
+`reorder-window.property.test.ts` plays moves and late answers against the whole order.
+
+## reorder-menu.ts
+
+The handle and its menu are the same for a list and for a grid, so they are one module. What differs is given: which
+node is the handle of an item, and where the focus goes back to. A list gives it to the handle and a grid to itself.
+
 ## reorder-list.ts
 
-**Why it is in this package.** It stands on `menu-tree.ts`, which is internal here, and the grids will share
-`reorder.ts` with it.
+**Why it is in this package.** It stands on `menu-tree.ts`, which is internal here, and the grids share
+`reorder.ts` and the menu with it.
 
 **Why one menu for the list.** A `<sb-menu>` for each item would render four hidden choices per item and keep a
 controller for each. The choices are the same for every item but for which of them are unavailable.
@@ -778,6 +799,10 @@ clean. `pointermove` reads and writes nothing but a number.
 answered. Without them the item would jump back first. When the nodes change, each row goes on from where it was
 seen last, whether the application moved the nodes, made new ones or wrote new content into the old ones. When
 another drag starts before the answer, the first item shows at its old place again.
+
+**Why a surface.** The rows of a plain list are measured. Those of a grid are known from its row model, and asking the
+browser would make it lay out the page in the middle of each scroll. So the pointer asks a `ReorderSurface` for places,
+and with computed ones a row that stays in its host keeps its animation while others come and go around it.
 
 **A press that is not noticed.** WebKit on macOS announces a press after a drag of selected text with a `pointermove`
 (`press-start.ts`). Hearing it would take a listener for every move over an idle list. That one press opens the menu
@@ -1375,6 +1400,39 @@ another rank, which is a scroll.
 
 A slide belongs to a host at its rank. It ends early when the host shows another row, when a scroll takes the
 host to another rank, and when the rows get another height.
+
+## reorderable-rows.ts, virtual-list-reorder.ts
+
+The code is in an entry of its own, switched on with `enableReorderableRows()`, for the reasons given at `growing-rows.ts`
+below. It also brings the menu and `@floating-ui/dom`, which neither list reaches. In the lists remain the column and
+the calls to what was switched on.
+
+**Why the host of the dragged row leaves the pool.** A rank owns the host `rank % size`. Scrolled fifty rows on, another
+rank owns the host in the user's hand, and it would show that row. So the host is taken out, a spare one gets its slot,
+and the rank of the lifted row is skipped when rows are bound. It is offset with `translate`, beside the `transform` that
+places it. When everything is at rest it goes back to the slot its rank has then, or becomes the spare one.
+
+**Why the capture is on the grid.** Hosts change their place among their siblings as the list scrolls, and a node that
+is moved loses the capture.
+
+**Why no slide of the list during a drag.** Rows that are out of their places slide from where they are drawn, which
+`reorder-pointer.ts` knows. The list's own slide would start from where the layout had them. A move by the menu or a
+key has no lifted row, so there the list slides as for any other re-rank.
+
+**Why the column changes sides.** A mouse is beside the text that is read first. On a touch screen a hand comes from the
+right or from below, and covers what lies under it on the way to the far edge; there, the systems put the handle last.
+The media query is `(pointer: coarse)`, for the main pointer. The cells are moved and not drawn elsewhere with CSS,
+because the arrow keys, `aria-colindex` and what a screen reader reads have to agree with the screen.
+
+**Why the last track is written out.** Equal columns are tracks that the grid layout adds by itself, and those come after
+every track of a template. For a column after them, the list writes as many equal tracks as the page shows columns.
+
+**Why `tabindex="-1"` in the template.** A control of a cell is entered with Enter and gets its own focus. A handle is
+one button that opens one menu, so Enter opens it from the cell. With a press the focus stays on the grid, and nothing
+is lost when the host goes to another row.
+
+**Why the cursor is set when a row leaves the window.** After "Move to bottom" in a window of a larger result, the new
+order no longer has the row. The list knows from the held move where it is, goes there, and so asks for its rows.
 
 ## growing-rows.ts, virtual-list-growing-model.ts
 

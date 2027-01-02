@@ -433,6 +433,11 @@
           "valueSet": "v"
         },
         {
+          "name": "reorder-column",
+          "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+          "valueSet": "v"
+        },
+        {
           "name": "count",
           "description": "How many rows the whole result has. Default: `start` plus the rows given."
         },
@@ -520,6 +525,11 @@
         {
           "name": "selection-column",
           "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+          "valueSet": "v"
+        },
+        {
+          "name": "reorder-column",
+          "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
           "valueSet": "v"
         },
         {

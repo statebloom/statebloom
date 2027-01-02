@@ -12,6 +12,7 @@ import type {
   SelectionChangeDetail,
   WindowChangeDetail,
 } from './grid-view.js';
+import type { ItemMoveDetail } from './reorder-window.js';
 import * as overlays from './overlays/index.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from './overlays/index.js';
 import type { SortChangeDetail } from './table-element.js';
@@ -110,6 +111,7 @@ const callbacks: {
   table: {
     onCursorChange: (detail) => exactly<CursorChangeDetail<unknown>>()(detail),
     onEditCommit: (detail) => exactly<EditCommitDetail<unknown>>()(detail),
+    onItemMove: (detail) => exactly<ItemMoveDetail>()(detail),
     onRowActivate: (detail, event) => {
       exactly<RowActivateDetail<unknown>>()(detail);
       exactly<CustomEvent<RowActivateDetail<unknown>>>()(event);
@@ -128,6 +130,7 @@ const callbacks: {
   virtualList: {
     onCursorChange: (detail) => exactly<CursorChangeDetail<unknown>>()(detail),
     onEditCommit: (detail) => exactly<EditCommitDetail<unknown>>()(detail),
+    onItemMove: (detail) => exactly<ItemMoveDetail>()(detail),
     onRowActivate: (detail) => exactly<RowActivateDetail<unknown>>()(detail),
     onRowPreview: (detail) => exactly<RowPreviewDetail<unknown>>()(detail),
     onSelectionChange: (detail) => exactly<SelectionChangeDetail<unknown>>()(detail),

@@ -21,6 +21,11 @@ import { defineTable } from '@statebloom/view/table';
 
 enableGrowingRows();
 defineTable();`;
+const reorderableRows = `import { enableReorderableRows } from '@statebloom/view/reorderable-rows';
+import { defineTable } from '@statebloom/view/table';
+
+enableReorderableRows();
+defineTable();`;
 const pinnedColumns = `table.columns = [
   { key: 'title', header: 'Task', cell: (task) => task.title, pinned: true },
   { key: 'owner', header: 'Owner', cell: (task) => task.owner },
@@ -1036,6 +1041,19 @@ const tailwindEntry = `@import '@statebloom/ui/variants.css';
     <strong>Styles of your own:</strong> if your application styles the elements itself, switch the check off in
     its stylesheet with <code>{':root { --sb-styles: own }'}</code>.
   </p>
+
+  <h3 id="reorder-column-setup"><span id="SB416"></span>Rows that cannot be moved <code class="diag-code">{codeOf('reorder-column-setup')}</code></h3>
+
+  <p>
+    A list or table has <code>reorderColumn</code>, and shows no handles because the page has not called
+    <code>enableReorderableRows()</code>, or because there is no <code>rowId</code>. Development builds warn once per
+    grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> call the function before the first such grid is created, and give the grid a
+    <code>rowId</code>.
+  </p>
+  <CodeBlock lang="ts" code={reorderableRows} />
 
   <h2 id="store-data">Store data</h2>
 

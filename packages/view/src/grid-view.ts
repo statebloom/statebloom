@@ -43,7 +43,8 @@ import {
 } from './virtual-list.js';
 import type { GridMessages } from './messages.js';
 import { type CellControl, focusControl, focusedIn, locateControl } from './virtual-list-cells.js';
-import { SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
+import type { ItemMoveDetail } from './reorder-window.js';
+import { REORDER_COLUMN_KEY, SELECTION_COLUMN_KEY } from './virtual-list-scaffold.js';
 import { scrollPositionOf } from './virtual-list-scroll.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
@@ -125,6 +126,11 @@ export const gridProps = {
    * modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays
    * when the cursor moves or a row opens. */
   selectionColumn: false,
+  /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up
+   * or down arrow moves the cursor row. Needs `enableReorderableRows()` from
+   * `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and
+   * does not change `rows`. */
+  reorderColumn: false,
   /** How many rows the whole result has. Default: `start` plus the rows given. */
   count: { type: 'number' },
   /** The rank of the first of `rows` in the whole result. */
@@ -141,8 +147,14 @@ export const gridProperties = {
    * an open editor follow it from one array of `rows` to the next. */
   rowId: undefined as ((row: never) => string) | undefined,
   /** What the user calls a row, such as its title. It names the row's checkbox in the selection
-   * column. */
+   * column and its handle in the reorder column. */
   rowLabel: undefined as ((row: never) => string) | undefined,
+  /**
+   * Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row
+   * goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does
+   * not do it. It runs for each move at once, also while an earlier one is pending.
+   */
+  commitMove: undefined as ((move: ItemMoveDetail) => Promise<void> | void) | undefined,
   /** Attributes for a row, such as `data-task-id`. */
   rowAttrs: undefined as ((row: never) => Record<string, string | undefined>) | undefined,
   /** The `data-testid` of a row. */
@@ -172,6 +184,8 @@ export const gridEvents = {
   'selection-change': eventType<SelectionChangeDetail>(),
   /** The user chose another value in a cell editor. */
   'edit-commit': eventType<EditCommitDetail>(),
+  /** The user moved a row. Write the rows in the new order, or cancel the event to refuse the move. */
+  'item-move': eventType<ItemMoveDetail>({ cancelable: true }),
   /** Other rows are in view, for a host that loads them as they are needed. */
   'window-change': eventType<WindowChangeDetail>(),
   /** The preview key opened or closed the preview of a row, or the preview shows another row. */
@@ -205,12 +219,14 @@ export type GridFactoryOptions<D, Row, ColumnType extends VirtualListColumn<Row>
 export interface GridOptions<Row, ColumnType extends VirtualListColumn<Row>> {
   readonly announce: ((rank: number, count: number) => string) | undefined;
   readonly columns: ReadonlyArray<ColumnType> | undefined;
+  readonly commitMove: ((move: ItemMoveDetail) => Promise<void> | void) | undefined;
   readonly count: number | undefined;
   readonly gridTemplateColumns: string | undefined;
   readonly keymap: GridKeymap | undefined;
   readonly messages: Partial<GridMessages> | undefined;
   readonly multiselectable: boolean;
   readonly overscan: number | undefined;
+  readonly reorderColumn: boolean;
   readonly rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
   readonly rowHeight: number | string | undefined;
   readonly rowId: ((row: Row) => string) | undefined;
@@ -250,8 +266,8 @@ export interface GridHost<
 > {
   /** Create the list or table on `options.container`. */
   create(options: VirtualListOptions<Row> & { readonly columns: ReadonlyArray<ColumnType> }): Parts;
-  /** Fire the event `name` from the element. */
-  emit(name: string, detail: unknown): void;
+  /** Fire the event `name` from the element. Returns false when it was cancelled. */
+  emit(name: string, detail: unknown): boolean;
   /** The built-in text for a row, by 1-based position. */
   rowText(position: number, count: number): string;
   /** Store the selection the user made. */
@@ -265,16 +281,6 @@ interface HeldControl {
   readonly columnKey: string;
   readonly place: CellControl;
   readonly rowId: string; // parse-once-exempt: the consumer's own row id, as `rowId` returns it
-}
-
-/** The keys of the rendered columns, in order. */
-function columnKeys<Row, ColumnType extends VirtualListColumn<Row>>({
-  columns,
-  multiselectable,
-  selectionColumn,
-}: Applied<Row, ColumnType>): string[] {
-  const keys = columns.map(({ key }) => key);
-  return multiselectable && selectionColumn ? [SELECTION_COLUMN_KEY, ...keys] : keys;
 }
 
 /** Where the rows are in the result. */
@@ -383,12 +389,14 @@ export class GridView<
     const next = (this.#next = {
       announce: options.announce,
       columns: options.columns!,
+      commitMove: options.commitMove,
       count: options.count,
       gridTemplateColumns: options.gridTemplateColumns,
       keymap: options.keymap,
       messages: options.messages,
       multiselectable: options.multiselectable,
       overscan: options.overscan,
+      reorderColumn: options.reorderColumn,
       rowAttrs: options.rowAttrs,
       rowHeight: options.rowHeight!,
       rowId: options.rowId!,
@@ -475,6 +483,7 @@ export class GridView<
       viewportHeight,
       multiselectable,
       options.selectionColumn,
+      options.reorderColumn,
       columns.map((column) => [
         column.key,
         column.header,
@@ -484,6 +493,15 @@ export class GridView<
       keymap && [keymap.keepSelection, keymap.preview?.key, keymap.toggleSelection],
       this.#host.shape?.(columns),
     ];
+  }
+
+  /** The keys of the columns as the list shows them: its own, which it puts where they belong, and `columns`. */
+  #columnKeys({ columns }: Applied<Row, ColumnType>): string[] {
+    const keys = columns.map(({ key }) => key);
+    const own = [REORDER_COLUMN_KEY, SELECTION_COLUMN_KEY];
+    return [...this.container.querySelectorAll('[role="columnheader"]')].map(
+      ({ classList }) => own.find((key) => classList.contains(key)) ?? keys.shift()!
+    );
   }
 
   /** The column at `index`, as the list keeps it: it reads the current options' column. */
@@ -519,7 +537,7 @@ export class GridView<
     const place = locateControl(container, focused);
     const row = place && before.rows[place.rank - before.start];
     if (place && row) {
-      const columnKey = columnKeys(before)[place.column]!;
+      const columnKey = this.#columnKeys(before)[place.column]!;
       this.#heldControl = { columnKey, place, rowId: before.rowId(row) };
       queueMicrotask(this.#returnFocus);
     }
@@ -536,7 +554,7 @@ export class GridView<
     if (focusedIn(container) !== container) return;
     const { rowId, rows, start } = applied;
     const at = rows.findIndex((row) => row !== null && rowId(row) === held.rowId);
-    const column = columnKeys(applied).indexOf(held.columnKey);
+    const column = this.#columnKeys(applied).indexOf(held.columnKey);
     if (at === -1 || column === -1) return;
     focusControl(container, { ...held.place, column, rank: start + at });
   };
@@ -547,6 +565,7 @@ export class GridView<
     keymap,
     multiselectable,
     overscan,
+    reorderColumn,
     rowHeight,
     selectionColumn,
     viewportHeight,
@@ -567,6 +586,7 @@ export class GridView<
       onRowActivate: (rank, row) =>
         host.emit('row-activate', { rank, row } satisfies RowActivateDetail<Row>),
       onEditCommit: (commit) => host.emit('edit-commit', commit satisfies EditCommitDetail<Row>),
+      onItemMove: (move) => (host.emit('item-move', move) ? current().commitMove?.(move) : false),
       onCursorChange: (rank, row) =>
         host.emit('cursor-change', { rank, row } satisfies CursorChangeDetail<Row>),
       onSelectionChange: (ranks, rows, ids = [], all, pending) => {
@@ -588,6 +608,7 @@ export class GridView<
       rowId: (row) => current().rowId(row),
       rowLabel: (row) => this.#rowLabel()?.(row) ?? '',
       rowTestId: (row) => this.#rowTestId()?.(row),
+      reorderColumn,
       selectionColumn,
       ...(keymap && { keymap: this.#keymap(keymap) }),
       ...(overscan !== undefined && { overscan }),

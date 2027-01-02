@@ -46,7 +46,7 @@ import { untrack } from './signals.js';
 import { addHeaderControl } from './virtual-list-header.js';
 import { awaitsSortedRows } from './virtual-list-rows.js';
 import { gridText } from './virtual-list-state.js';
-import { PRESSABLE_CLASS } from './virtual-list-scaffold.js';
+import { countLeading, PRESSABLE_CLASS } from './virtual-list-scaffold.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 
 /** The text of the table, and of the list in it. */
@@ -154,6 +154,8 @@ export interface TableOptions<Row> {
   multiselectable?: boolean;
   onCursorChange?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
+  /** See `VirtualListOptions.onItemMove`. */
+  onItemMove?: VirtualListOptions<Row>['onItemMove'];
   onRowActivate?: (rank: number, row: Row | null) => void;
   /** See `VirtualListOptions.onSelectionChange`: `all` reports a select-all, `pending` the selected
    * ranks without a loaded row. */
@@ -166,6 +168,8 @@ export interface TableOptions<Row> {
   onSortChange?: (columnKey: string, direction: SortDirection | 'none') => void;
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
+  /** See `VirtualListOptions.reorderColumn`. While the table is sorted, no row can be moved. */
+  reorderColumn?: boolean;
   /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
   restore?: VirtualListOptions<Row>['restore'];
   rowAttrs?: VirtualListOptions<Row>['rowAttrs'];
@@ -299,6 +303,8 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   // Reflect `currentSort` onto every sortable header's `aria-sort` (single-sort: at most one is not
   // `none`). Also mirrors an ADR-0008 `data-sort` state attribute for styling.
   const applySortAttrs = (): void => {
+    // In the order of a column, no row has a place of the user's choice.
+    state.reorder?.allow(currentSort === null);
     for (const { cell, key } of sortableCells) {
       const dir = currentSort && currentSort.columnKey === key ? currentSort.direction : 'none';
       cell.setAttribute('aria-sort', dir);
@@ -316,8 +322,10 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
   };
 
   // The list renders its header row once, when it is created, so the cells exist and what is written on
-  // them here stays. The selection column's is not one of `columns`.
-  const headerCells = [...state.header.children].slice(-columns.length) as HTMLElement[];
+  // them here stays. Those of the list's own columns are not of `columns`.
+  const headerCells = [...state.header.children].slice(
+    countLeading(state.columns)
+  ) as HTMLElement[];
   for (const [i, col] of columns.entries()) {
     const cell = headerCells[i]!;
     if (col.filterable === true || col.searchable === true) {

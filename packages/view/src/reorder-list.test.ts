@@ -7,19 +7,17 @@ import { unmountAnnouncer } from './announcer.js';
 import { html } from './index.js';
 import { messageLocale, provideMessages } from './messages.js';
 import { defineToaster, toast } from './overlays/index.js';
+import { pointerKind } from './pointer-kind.test.support.js';
 import { render } from './render.js';
-import {
-  defineReorderList,
-  reorderList,
-  type ReorderListElement,
-  type ReorderListItemMoveDetail,
-} from './reorder-list.js';
+import { defineReorderList, reorderList, type ReorderListElement } from './reorder-list.js';
+import type { ItemMoveDetail } from './reorder-window.js';
 
 beforeAll(() => {
   defineReorderList();
   defineToaster();
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.replaceChildren();
   unmountAnnouncer();
 });
@@ -34,7 +32,7 @@ const NAMES: Readonly<Record<string, string>> = {
 interface Mounted {
   readonly element: ReorderListElement;
   readonly list: HTMLElement;
-  readonly moves: ReorderListItemMoveDetail[];
+  readonly moves: ItemMoveDetail[];
 }
 
 /** A plain page: markup, one listener, and the nodes moved by hand. */
@@ -45,7 +43,7 @@ function mount(ids = ['a', 'b', 'c'], answer: 'later' | 'now' = 'now'): Mounted 
   document.body.append(host);
   const element = host.querySelector('sb-reorder-list')!;
   const list = element.querySelector('ul')!;
-  const moves: ReorderListItemMoveDetail[] = [];
+  const moves: ItemMoveDetail[] = [];
   element.addEventListener('item-move', ({ detail }) => {
     moves.push(detail);
     if (answer === 'now') show(list, detail);
@@ -61,8 +59,8 @@ const orderOf = (list: Element): string =>
   [...list.children].map((item) => item.getAttribute('data-reorder-list-item')).join('');
 
 /** What a page does with a move. */
-function show(list: Element, { id, nextId }: ReorderListItemMoveDetail): void {
-  list.insertBefore(itemOf(list, id), nextId === null ? null : itemOf(list, nextId));
+function show(list: Element, { id, nextId }: ItemMoveDetail): void {
+  list.insertBefore(itemOf(list, id), nextId == null ? null : itemOf(list, nextId));
 }
 
 const spoken = (): string =>
@@ -78,7 +76,7 @@ describe('the handle', () => {
     expect(handle).toHaveAttribute('aria-haspopup', 'menu');
     expect(handle).toHaveAttribute('aria-expanded', 'false');
     expect(handle).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
-    expect(itemOf(list, 'a').firstChild!.nodeValue).toBe('Apples');
+    expect(itemOf(list, 'a').lastChild!.nodeValue).toBe('Apples');
     expect(itemOf(list, 'a').getAttributeNames()).toEqual(['data-reorder-list-item']);
     expect(page.getByRole('list', { name: 'Food' }).query()).toBe(list);
   });
@@ -88,7 +86,25 @@ describe('the handle', () => {
     itemOf(list, 'b').innerHTML = '<b>Rye</b>\n bread <button>Delete</button><i hidden>x</i>';
     await mutationsSeen();
     expect(handleOf(list, 'b')).toHaveAccessibleName('Reorder Rye bread');
-    expect(itemOf(list, 'b').lastChild).toBe(handleOf(list, 'b'));
+    expect(itemOf(list, 'b').firstChild).toBe(handleOf(list, 'b'));
+  });
+
+  it('is before the text for a mouse and after it for a finger, and follows a change', async () => {
+    const change = pointerKind(false);
+    const { list } = mount();
+    const { firstChild: first, lastChild: text } = itemOf(list, 'a');
+    expect(first).toBe(handleOf(list, 'a'));
+    change(true);
+    expect([...itemOf(list, 'a').childNodes]).toEqual([text, first]);
+    change(false);
+    expect([...itemOf(list, 'a').childNodes]).toEqual([first, text]);
+    change(true);
+    const later = document.createElement('li');
+    later.dataset.reorderListItem = 'd';
+    later.textContent = 'Dates';
+    list.append(later);
+    await mutationsSeen();
+    expect(later.lastChild).toBe(handleOf(list, 'd'));
   });
 
   it('has the position for a name when the item has no text', () => {
@@ -256,7 +272,8 @@ describe('the menu', () => {
     expect(document.activeElement).toBe(handleOf(list, 'b'));
   });
 
-  it('opens below the handle at its end, also from right to left', async () => {
+  it('opens below the handle at its end for a finger, also from right to left', async () => {
+    pointerKind(true);
     const { element, list } = mount();
     element.parentElement!.style.width = '300px';
     // Where the stylesheet of the components puts it.
@@ -413,14 +430,14 @@ describe('the focus', () => {
       ids.forEach((id, index) => {
         const node = list.children[index]!;
         node.setAttribute('data-reorder-list-item', id);
-        node.firstChild!.nodeValue = NAMES[id]!;
+        node.lastChild!.nodeValue = NAMES[id]!;
       });
     handleOf(list, 'a').focus();
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
     write(['b', 'a', 'c']);
     await mutationsSeen();
     expect(document.activeElement).toBe(handleOf(list, 'a'));
-    expect(document.activeElement).toBe(list.children[1]!.lastChild);
+    expect(document.activeElement).toBe(list.children[1]!.firstChild);
     expect(document.activeElement).toHaveAccessibleName('Reorder Apples');
   });
 
@@ -463,6 +480,7 @@ describe('the built-in text', () => {
               moved: (name, position) => `${name} op plaats ${position}`,
               notMoved: (name) => `${name} niet verplaatst`,
               position: (name, position) => `${name} op plaats ${position}`,
+              sorted: 'Hef de sortering op',
             },
           }
         : undefined
@@ -604,7 +622,7 @@ describe('a move that could not be stored', () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error('You are offline.'))
       .mockResolvedValue();
-    const store = async (move: ReorderListItemMoveDetail): Promise<void> => {
+    const store = async (move: ItemMoveDetail): Promise<void> => {
       try {
         await save();
       } catch (error) {

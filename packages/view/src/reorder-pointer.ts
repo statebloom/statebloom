@@ -1,4 +1,4 @@
-// The pointer of `<sb-reorder-list>`: the events of a drag, the pointer's capture, and what moves on the
+// The pointer of `<sb-reorder-list>` and of the handles in a grid: the events of a drag, the pointer's capture, and what moves on the
 // page. What the events mean and where the items go is in `reorder-drag.ts`. Internal.
 //
 // Rules:
@@ -53,19 +53,71 @@ export interface ReorderPointerHost {
   readonly catchUp: () => void;
   /** `id` goes before or after the item `beside`. `false` when that was refused. */
   readonly dropped: (id: string, beside: string, isAfter: boolean) => boolean;
-  /** The id of a row, `undefined` for one that is no item. */
-  readonly idOf: (row: Element) => string | undefined;
-  /** The list, whose children are the rows. */
-  readonly list: () => Element | null;
+  /** Every row is at its own place again, and nothing of the drag is left. */
+  readonly settled?: () => void;
+  /** Where the rows are, `null` while there is no list. */
+  readonly surface: () => ReorderSurface | null;
   /** A drag starts or ends. */
   readonly toggled: (isDragging: boolean) => void;
 }
 
+/** Where the rows of a list are on the page: read from their nodes ({@link listSurface}), or known without them. */
+export interface ReorderSurface {
+  /** How much of the top of `scroller` something lies over, in px. */
+  readonly coveredBy?: (scroller: Element) => number;
+  /** What the rows are in. */
+  readonly element: Element;
+  /** Whether the places are computed. Then the rows are edge to edge, some of them may have no node, and the
+   * nodes may be anywhere while the places are read. */
+  readonly isComputed: boolean;
+  /** Where the places count from, in px from the top of the viewport. */
+  readonly origin: () => number;
+  /** The rows that are on the page, from the top down. With `target` also the row of that id, where its place is
+   * known without it. */
+  readonly rows: (target?: string) => readonly PlacedRow[];
+}
+
+/** A row and its place without the translations of a drag. */
+export interface PlacedRow extends RowPlace {
+  /** `undefined` for a row that is not on the page. */
+  readonly node: HTMLElement | undefined;
+}
+
+/** The surface of a `list` whose children are the rows. `idOf` has the id of a row, `undefined` for one that is
+ * no item. */
+export function listSurface(
+  list: Element,
+  idOf: (row: Element) => string | undefined
+): ReorderSurface {
+  const origin = (): number => list.getBoundingClientRect().top - list.scrollTop;
+  return {
+    element: list,
+    isComputed: false,
+    origin,
+    rows() {
+      const start = origin();
+      const rows: PlacedRow[] = [];
+      for (const node of list.children) {
+        const { bottom, height, top } = node.getBoundingClientRect();
+        if (height === 0) continue;
+        rows.push({
+          bottom: bottom - start,
+          id: idOf(node),
+          node: node as HTMLElement,
+          top: top - start,
+        });
+      }
+      return rows;
+    },
+  };
+}
+
 /** A row on the page. It is translated from `start` to `end`, as far as `animation` is, else to `end`. */
-interface Row extends RowPlace {
+interface Row extends PlacedRow {
   animation: Animation | undefined;
   end: number;
-  readonly node: HTMLElement;
+  /** Whether it is on the page only now: it does not slide, since nobody saw it elsewhere. */
+  isNew: boolean;
   start: number;
 }
 
@@ -84,6 +136,7 @@ interface Lift {
   readonly scrollers: readonly Element[];
   /** Where the pointer was when the drag started. */
   readonly startY: number;
+  surface: ReorderSurface;
   to: number;
   y: number;
 }
@@ -132,6 +185,14 @@ const translation = (from: number, to: number): PropertyIndexedKeyframes => ({
   translate: [`0 ${from}px`, `0 ${to}px`],
 });
 
+const atRest = (place: PlacedRow): Row => ({
+  ...place,
+  animation: undefined,
+  end: 0,
+  isNew: false,
+  start: 0,
+});
+
 /** How far `row` is from its place on the page now, also in the middle of a slide. */
 function offsetOf({ animation, end, start }: Row): number {
   return start + (end - start) * (animation?.effect?.getComputedTiming().progress ?? 1);
@@ -144,8 +205,8 @@ function slide(row: Row, end: number, timing: KeyframeAnimationOptions | undefin
   row.animation = undefined;
   row.start = start;
   row.end = end;
-  if (isMoving) row.animation = row.node.animate(translation(start, end), timing);
-  else if (end !== 0) row.animation = row.node.animate(translation(end, end), HOLD);
+  if (isMoving) row.animation = row.node?.animate(translation(start, end), timing);
+  else if (end !== 0) row.animation = row.node?.animate(translation(end, end), HOLD);
 }
 
 /** Put `row` at `offset`, for as long as the pointer has it. A paused animation keeps its layer. */
@@ -157,13 +218,10 @@ function hold(row: Row, offset: number): void {
   const keyframes = translation(offset, offset);
   if (animation !== undefined) (animation.effect as KeyframeEffect).setKeyframes(keyframes);
   else {
-    row.animation = row.node.animate(keyframes, HOLD);
-    row.animation.pause();
+    row.animation = row.node?.animate(keyframes, HOLD);
+    row.animation?.pause();
   }
 }
-
-/** Where the content of `list` starts in the viewport. */
-const originOf = (list: Element): number => list.getBoundingClientRect().top - list.scrollTop;
 
 /** What scrolls `list` up and down. The page does not when the list is in something fixed, as a dialog is, or
  * while the page is kept from scrolling. */
@@ -253,7 +311,12 @@ export class ReorderPointer {
     // Without the Web Animations API, as in jsdom, nothing plays.
     if (typeof item.animate !== 'function') return;
     if (wasShown) this.#goBack(move);
-    item.animate(TINT, MOTION_DURATION_SLOW * 1000);
+    this.tint(item);
+  }
+
+  /** Mark `item`, whose move could not be stored. */
+  public tint(item: HTMLElement): void {
+    item.animate?.(TINT, MOTION_DURATION_SLOW * 1000);
   }
 
   /** End everything at once, with each item at its own place. */
@@ -364,21 +427,22 @@ export class ReorderPointer {
   #liftUp(id: string, y: number): boolean {
     this.#clear();
     this.#host.catchUp();
-    const list = this.#host.list();
-    const rows = this.#measure(list);
+    const surface = this.#host.surface();
+    const rows = (surface?.rows() ?? []).map(atRest);
     const from = rows.findIndex((row) => row.id === id);
-    if (list === null || from < 0) return false;
+    if (surface === null || from < 0) return false;
     const { node, top } = rows[from]!;
     this.#lift = {
       from,
-      grabbedAt: y - originOf(list) - top,
+      grabbedAt: y - surface.origin() - top,
       id,
       isReduced: prefersReducedMotion(),
-      look: new AddedAttributes(node),
+      look: new AddedAttributes(node!),
       phase: 'dragging',
       rows,
-      scrollers: scrollersOf(list),
+      scrollers: scrollersOf(surface.element),
       startY: y,
+      surface,
       to: from,
       y,
     };
@@ -391,23 +455,21 @@ export class ReorderPointer {
 
   readonly #tick = (now: number): void => {
     const lift = this.#lift!;
-    const list = this.#host.list();
-    if (list !== null) {
-      this.#scroll(lift, list, Math.min(Math.max(now - this.#lastFrame, 0), LONGEST_FRAME_MS));
-      this.#follow(lift, list);
-    }
+    this.#scroll(lift, Math.min(Math.max(now - this.#lastFrame, 0), LONGEST_FRAME_MS));
+    this.#follow(lift);
     this.#lastFrame = now;
     this.#frame = requestAnimationFrame(this.#tick);
   };
 
   /** Scroll when the pointer is near an edge that hides a part of the list. */
-  #scroll({ rows, scrollers, startY, y }: Lift, list: Element, elapsed: number): void {
-    const origin = originOf(list);
-    const height = list.ownerDocument.documentElement.clientHeight;
+  #scroll({ rows, scrollers, startY, surface, y }: Lift, elapsed: number): void {
+    const origin = surface.origin();
+    const { documentElement, scrollingElement } = surface.element.ownerDocument;
+    const height = documentElement.clientHeight;
     for (const scroller of scrollers) {
-      const isPage = scroller === list.ownerDocument.scrollingElement;
+      const isPage = scroller === scrollingElement;
       const box = isPage ? { bottom: height, top: 0 } : scroller.getBoundingClientRect();
-      const top = Math.max(box.top, 0);
+      const top = Math.max(box.top + (surface.coveredBy?.(scroller) ?? 0), 0);
       const bottom = Math.min(box.bottom, height);
       const speed = scrollSpeed(y, top, bottom);
       // An item picked up near an edge stays until it is moved toward it.
@@ -425,10 +487,10 @@ export class ReorderPointer {
   }
 
   /** Put the item under the pointer, and the others out of its way. */
-  #follow(lift: Lift, list: Element): void {
-    const { from, grabbedAt, rows, y } = lift;
+  #follow(lift: Lift): void {
+    const { from, grabbedAt, rows, surface, y } = lift;
     const row = rows[from]!;
-    const offset = keepInside(rows, from, y - originOf(list) - grabbedAt - row.top);
+    const offset = keepInside(rows, from, y - surface.origin() - grabbedAt - row.top);
     hold(row, offset);
     const to = targetOf(rows, from, offset);
     if (to === lift.to) return;
@@ -438,10 +500,9 @@ export class ReorderPointer {
 
   #drop(lift: Lift): void {
     this.#host.catchUp();
-    const list = this.#host.list();
     // The item can have gone in that, and the drag with it.
-    if (lift.phase !== 'dragging' || list === null) return;
-    this.#follow(lift, list);
+    if (lift.phase !== 'dragging') return;
+    this.#follow(lift);
     const { from, id, rows, to } = lift;
     if (to === from) {
       this.#land(lift);
@@ -461,7 +522,9 @@ export class ReorderPointer {
     const lift = this.#lift;
     if (lift !== undefined && (lift.phase !== 'landing' || lift.id === id)) return;
     this.#clear();
-    const rows = this.#measure(this.#host.list());
+    const surface = this.#host.surface();
+    if (surface === null) return;
+    const rows = surface.rows().map(atRest);
     const from = rows.findIndex((row) => row.id === id);
     if (from < 0) return;
     const others = rows.toSpliced(from, 1);
@@ -470,7 +533,9 @@ export class ReorderPointer {
     if (to < 0 || to === from) return;
     for (const [index, row] of rows.entries()) {
       row.start = row.end =
-        index === from ? landingOffset(rows, from, to) : shiftOf(rows, from, to, index);
+        index === from
+          ? landingOffset(rows, from, to)
+          : shiftOf(rows, from, to, index, surface.isComputed);
     }
     this.#lift = {
       from,
@@ -482,6 +547,7 @@ export class ReorderPointer {
       rows,
       scrollers: [],
       startY: 0,
+      surface,
       to,
       y: 0,
     };
@@ -500,70 +566,72 @@ export class ReorderPointer {
   }
 
   /** Bring every row to where it belongs in this phase. The one in the user's hand follows the pointer. */
-  #arrange({ from, isReduced, phase, rows, to }: Lift): void {
+  #arrange({ from, isReduced, phase, rows, surface, to }: Lift): void {
     for (const [index, row] of rows.entries()) {
+      const { isNew } = row;
+      row.isNew = false;
       const isLifted = index === from;
       if (isLifted && phase === 'dragging') continue;
       let end = 0;
       if (phase !== 'landing') {
-        end = isLifted ? landingOffset(rows, from, to) : shiftOf(rows, from, to, index);
+        end = isLifted
+          ? landingOffset(rows, from, to)
+          : shiftOf(rows, from, to, index, surface.isComputed);
       }
-      // On its way there already.
-      if (row.end === end && row.animation?.playState === 'running') continue;
-      slide(row, end, isReduced ? undefined : isLifted ? SETTLE : SLIDE);
+      // There, or on its way, already.
+      if (row.end === end && (row.animation ? row.animation.playState !== 'paused' : end === 0)) {
+        continue;
+      }
+      slide(row, end, isReduced || isNew ? undefined : isLifted ? SETTLE : SLIDE);
     }
   }
 
-  /** The rows with a box, as they are without the translations of a drag. */
-  #measure(list: Element | null): readonly Row[] {
-    if (list === null) return [];
-    const origin = originOf(list);
-    const rows: Row[] = [];
-    for (const node of list.children) {
-      const { bottom, height, top } = node.getBoundingClientRect();
-      if (height === 0) continue;
-      rows.push({
-        animation: undefined,
-        bottom: bottom - origin,
-        end: 0,
-        id: this.#host.idOf(node),
-        node: node as HTMLElement,
-        start: 0,
-        top: top - origin,
-      });
-    }
-    return rows;
-  }
-
-  /** The nodes changed: find the rows again, by id, and let each go on from where it was seen last. */
+  /** The nodes changed: find the rows again, by id, and let each go on from where it was seen last. A row that
+   * is still at its place in its node is left alone. */
   #measureAgain(lift: Lift): void {
     const before = lift.rows;
     const wasDragging = lift.phase === 'dragging';
-    const seen = new Map(before.map((row) => [row.id ?? row.node, row.top + offsetOf(row)]));
-    for (const { animation } of before) animation?.cancel();
-    const beside = before[lift.to]?.id;
-    const list = this.#host.list();
-    const rows = this.#measure(list);
-    for (const row of rows) {
-      const place = seen.get(row.id ?? row.node);
-      if (place !== undefined) row.start = row.end = place - row.top;
+    const onPage = before.filter(({ node }) => node !== undefined);
+    const seen = new Map(onPage.map((row) => [row.id ?? row.node, row.top + offsetOf(row)]));
+    const kept = new Map<HTMLElement | undefined, Row>();
+    for (const row of onPage) {
+      if (lift.surface.isComputed) kept.set(row.node, row);
+      else row.animation?.cancel();
     }
+    const beside = before[lift.to]?.id;
+    const surface = this.#host.surface();
+    // The user may scroll away from where the item was dropped.
+    const target = lift.phase === 'dropped' ? beside : undefined;
+    const rows = (surface?.rows(target) ?? []).map((place): Row => {
+      const old = kept.get(place.node);
+      if (old?.id === place.id && old?.top === place.top && old?.bottom === place.bottom) {
+        kept.delete(place.node);
+        return old;
+      }
+      const row = atRest(place);
+      const top = seen.get(row.id ?? row.node);
+      if (top === undefined) row.isNew = true;
+      else row.start = row.end = top - row.top;
+      return row;
+    });
+    for (const { animation } of kept.values()) animation?.cancel();
     lift.rows = rows;
+    lift.surface = surface ?? lift.surface;
     lift.from = rows.findIndex(({ id }) => id === lift.id);
     lift.to = rows.findIndex(({ id }) => id === beside);
     const item = rows[lift.from];
     if (item !== undefined && lift.look !== undefined && item.node !== lift.look.element) {
       lift.look.release();
-      lift.look = new AddedAttributes(item.node);
+      lift.look = new AddedAttributes(item.node!);
       lift.look.apply({ class: lift.phase === 'dragging' ? liftedClass : heldClass });
     }
-    if (lift.phase === 'landing' || item === undefined || list === null) {
+    if (lift.phase === 'landing' || item === undefined || surface === null) {
       this.#land(lift);
       // Without its item there is nothing left to drag.
       if (wasDragging) this.#enter(givenUp(this.#gesture));
     } else if (lift.phase === 'dropped' && lift.to < 0) this.#land(lift);
     else {
-      if (lift.phase === 'dragging') this.#follow(lift, list);
+      if (lift.phase === 'dragging') this.#follow(lift);
       this.#arrange(lift);
     }
   }
@@ -574,5 +642,6 @@ export class ReorderPointer {
     this.#lift = undefined;
     for (const { animation } of lift.rows) animation?.cancel();
     lift.look?.release();
+    this.#host.settled?.();
   }
 }

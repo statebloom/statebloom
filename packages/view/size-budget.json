@@ -10,17 +10,18 @@
     "./latency-budget": 1600,
     "./forms": 21400,
     "./overlays": 53350,
-    "./virtual-list": 36850,
-    "./table": 37550,
-    "./growing-rows": 17500,
-    "./reorder-list": 32600,
+    "./virtual-list": 37450,
+    "./table": 38150,
+    "./growing-rows": 17950,
+    "./reorder-list": 33450,
+    "./reorderable-rows": 37800,
     "./shadow": 440,
     "./shortcuts": 4000,
     "./context": 3370,
     "./announcer": 1400,
     "./anchor": 7800,
     "./dev": 3200,
-    "./pre-upgrade": 1750,
+    "./pre-upgrade": 1800,
     "./content-security-policy": 340
   }
 }

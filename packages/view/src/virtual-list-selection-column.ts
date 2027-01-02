@@ -1,4 +1,4 @@
-// The opt-in checkbox column of `createVirtualList` (`selectionColumn`), always the first.
+// The opt-in checkbox column of `createVirtualList` (`selectionColumn`), before those of the application.
 //
 // It is an ordinary column to the layout and the keyboard, with a native checkbox in each cell. The
 // selection is the state and the boxes show it: a box that changed toggles its row, and is then set to
@@ -106,18 +106,22 @@ function setBox(box: HTMLInputElement, checked: boolean): void {
   box.checked = checked;
 }
 
-/** The theme's cell padding would be a part of the cell that is not its label. */
-function fillCell(cell: HTMLElement): void {
+/** Let the control in `cell` fill it: a press on the padding of a theme would miss it. */
+export function fillCell(cell: HTMLElement): void {
   cell.style.alignSelf = 'stretch';
   cell.style.padding = '0';
 }
 
+/** The cell of the column in `row`. It is before those of the application, where no other has its class. */
+const selectionCell = (row: HTMLElement): HTMLElement =>
+  row.getElementsByClassName(SELECTION_COLUMN_KEY)[0] as HTMLElement;
+
 /** Per-process sequence for the DOM ids of the header boxes. */
 let boxSeq = 0;
 
-/** Set up the column on a list whose first column is {@link SELECTION_COLUMN}. */
+/** Set up the column on a list that has {@link SELECTION_COLUMN} among its columns. */
 export function mountSelectionColumn<Row>(s: VirtualListState<Row>): SelectionColumn<Row> {
-  const headerCell = s.header.firstElementChild as HTMLElement;
+  const headerCell = selectionCell(s.header);
   fillCell(headerCell);
   render(boxTemplate(), headerCell);
   const headerBox = headerCell.querySelector('input')!;
@@ -155,7 +159,7 @@ export function mountSelectionColumn<Row>(s: VirtualListState<Row>): SelectionCo
   s.layer.addEventListener('change', (e) => {
     const box = e.target as HTMLInputElement;
     const host = box.closest<HTMLElement>('[data-rowindex]');
-    if (!host?.firstElementChild?.contains(box)) return;
+    if (!host || !selectionCell(host).contains(box)) return;
     toggleSelection(s, Number(host.dataset.rowindex));
     // The row has not rendered again if a listener undid the change.
     setBox(box, host.hasAttribute('data-selected'));
@@ -164,7 +168,7 @@ export function mountSelectionColumn<Row>(s: VirtualListState<Row>): SelectionCo
   return {
     sync,
     updateRow(host, row, rank, selected) {
-      const cell = host.firstElementChild as HTMLElement;
+      const cell = selectionCell(host);
       // A cell that sticks or stops doing so gets, or loses, an alignment of its own.
       if (cell.style.alignSelf === '' || cell.style.padding === '') fillCell(cell);
       const box = cell.querySelector('input')!;

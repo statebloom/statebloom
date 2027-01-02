@@ -93,7 +93,8 @@ looks like a button, wrap it in [`<sb-button>`](/components/button/).
 
 ## Order that the user sets
 
-How to store what [`<sb-reorder-list>`](/components/reorder-list/) reports, so that one move writes one row, and a
+How to store what [`<sb-reorder-list>`](/components/reorder-list/) and a [table](/components/table/) with
+`reorder-column` report, so that one move writes one row, and a
 move never conflicts with an edit of the item.
 
 **A table of its own.** Keep the position apart from the item:

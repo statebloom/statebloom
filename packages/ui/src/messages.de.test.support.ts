@@ -140,6 +140,7 @@ export const de: MessageCatalog = {
     notMoved: (item, position, count) =>
       `${item} ließ sich nicht verschieben und bleibt an Position ${position} von ${count}`,
     position: (item, position, count) => `${item} ist an Position ${position} von ${count}`,
+    sorted: 'Sortierung aufheben, um Zeilen zu verschieben',
   },
   resizable: { decrease: 'Verkleinern', increase: 'Vergrößern' },
   shortcut: { keyName: (name) => (name === 'Control' ? 'Strg' : name) },

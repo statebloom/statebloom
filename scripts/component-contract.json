@@ -401,6 +401,7 @@
         "overscan",
         "multiselectable",
         "selection-column",
+        "reorder-column",
         "global-filter",
         "count",
         "start"
@@ -410,6 +411,7 @@
         "rows",
         "rowId",
         "rowLabel",
+        "commitMove",
         "rowAttrs",
         "rowTestId",
         "sort",
@@ -424,6 +426,7 @@
         "cursor-change",
         "selection-change",
         "edit-commit",
+        "item-move",
         "window-change",
         "row-preview",
         "sort-change"
@@ -437,6 +440,7 @@
         "overscan",
         "multiselectable",
         "selection-column",
+        "reorder-column",
         "count",
         "start"
       ],
@@ -445,6 +449,7 @@
         "rows",
         "rowId",
         "rowLabel",
+        "commitMove",
         "rowAttrs",
         "rowTestId",
         "selection",
@@ -457,6 +462,7 @@
         "cursor-change",
         "selection-change",
         "edit-commit",
+        "item-move",
         "window-change",
         "row-preview"
       ]

@@ -1372,6 +1372,15 @@
               }
             },
             {
+              "name": "reorder-column",
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "count",
               "description": "How many rows the whole result has. Default: `start` plus the rows given.",
               "value": {
@@ -1447,6 +1456,11 @@
                 "type": "boolean"
               },
               {
+                "name": "reorderColumn",
+                "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+                "type": "boolean"
+              },
+              {
                 "name": "count",
                 "description": "How many rows the whole result has. Default: `start` plus the rows given.",
                 "type": "number | undefined"
@@ -1478,8 +1492,13 @@
               },
               {
                 "name": "rowLabel",
-                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column.",
+                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column.",
                 "type": "((row: never) => string) | undefined"
+              },
+              {
+                "name": "commitMove",
+                "description": "Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending.",
+                "type": "((move: ItemMoveDetail) => Promise<void> | void) | undefined"
               },
               {
                 "name": "rowAttrs",
@@ -1558,6 +1577,11 @@
                 "name": "edit-commit",
                 "description": "bubbles: true, cancelable: false, composed: true",
                 "type": "CustomEvent<EditCommitDetail>"
+              },
+              {
+                "name": "item-move",
+                "description": "bubbles: true, cancelable: true, composed: true",
+                "type": "CustomEvent<ItemMoveDetail>"
               },
               {
                 "name": "window-change",
@@ -1765,6 +1789,15 @@
               }
             },
             {
+              "name": "reorder-column",
+              "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "count",
               "description": "How many rows the whole result has. Default: `start` plus the rows given.",
               "value": {
@@ -1831,6 +1864,11 @@
                 "type": "boolean"
               },
               {
+                "name": "reorderColumn",
+                "description": "Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`.",
+                "type": "boolean"
+              },
+              {
                 "name": "count",
                 "description": "How many rows the whole result has. Default: `start` plus the rows given.",
                 "type": "number | undefined"
@@ -1857,8 +1895,13 @@
               },
               {
                 "name": "rowLabel",
-                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column.",
+                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column.",
                 "type": "((row: never) => string) | undefined"
+              },
+              {
+                "name": "commitMove",
+                "description": "Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending.",
+                "type": "((move: ItemMoveDetail) => Promise<void> | void) | undefined"
               },
               {
                 "name": "rowAttrs",
@@ -1927,6 +1970,11 @@
                 "name": "edit-commit",
                 "description": "bubbles: true, cancelable: false, composed: true",
                 "type": "CustomEvent<EditCommitDetail>"
+              },
+              {
+                "name": "item-move",
+                "description": "bubbles: true, cancelable: true, composed: true",
+                "type": "CustomEvent<ItemMoveDetail>"
               },
               {
                 "name": "window-change",

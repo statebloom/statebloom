@@ -8,11 +8,11 @@
  * above the part, is narrower than this length. */
 export type PreUpgradeRule =
   /** Declarations on the host or on a `part` of it: the space the element will take. `coarse`: only
-   * with a coarse pointer. A part that is `hidden` gets none. */
+   * with a coarse pointer, `'main'` only when that is the main one. A part that is `hidden` gets none. */
   | {
       readonly at?: string;
       readonly below?: string;
-      readonly coarse?: true;
+      readonly coarse?: 'main' | true;
       readonly part?: string;
       readonly style: readonly string[];
     }
@@ -96,8 +96,14 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
       part: '> * > [data-reorder-list-item]',
       style: [
         `padding-block: calc((${controlHeight('sm', 8)} - 1lh) / 2)`,
-        `padding-inline-end: calc(${controlHeight('sm', 8)} + var(--sb-unit) * 2)`,
+        `padding-inline-start: calc(${controlHeight('sm', 8)} + var(--sb-unit) * 2)`,
       ],
+    },
+    {
+      at: ':not(:has([data-reorder-list-handle]))',
+      coarse: 'main',
+      part: '> * > [data-reorder-list-item]',
+      style: [`padding-inline: 0 calc(${controlHeight('sm', 8)} + var(--sb-unit) * 2)`],
     },
     // Not on the button itself: Tailwind's preflight makes `hidden` `!important`.
     {
@@ -136,7 +142,7 @@ const BOXED = /^(?:border|padding)/;
  */
 export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: string): string {
   const reserved: string[] = [];
-  const coarse: string[] = [];
+  const coarse = { any: [] as string[], main: [] as string[] };
   const hidden: string[] = [];
   const narrow = new Map<string, { hidden: string[]; reserved: string[] }>();
   const narrowBelow = (width: string) => {
@@ -164,9 +170,10 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
         const boxed = rule.style.some((line) => BOXED.test(line))
           ? [...new Set(['box-sizing: border-box', ...rule.style])]
           : rule.style;
-        (below?.reserved ?? (rule.coarse ? coarse : reserved)).push(
-          [`    ${selector} {`, ...boxed.map((line) => `      ${line};`), '    }'].join('\n')
-        );
+        (
+          below?.reserved ??
+          (rule.coarse ? coarse[rule.coarse === 'main' ? 'main' : 'any'] : reserved)
+        ).push([`    ${selector} {`, ...boxed.map((line) => `      ${line};`), '    }'].join('\n'));
       }
     }
   }
@@ -182,12 +189,13 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
     ].join('\n');
     blocks.push(['  @layer statebloom.base {', [unit, ...reserved].join('\n\n'), '  }'].join('\n'));
   }
-  if (coarse.length > 0) {
+  for (const [which, rules] of Object.entries(coarse)) {
+    if (rules.length === 0) continue;
     blocks.push(
       [
         '  @layer statebloom.base {',
-        '    @media (any-pointer: coarse) {',
-        coarse.join('\n\n').replaceAll(/^(?=.)/gm, '  '),
+        `    @media (${which === 'any' ? 'any-pointer' : 'pointer'}: coarse) {`,
+        rules.join('\n\n').replaceAll(/^(?=.)/gm, '  '),
         '    }',
         '  }',
       ].join('\n')

@@ -23,6 +23,7 @@ import type { AccordionOpenChangeDetail } from '../dist/accordion.js';
 import type { CursorChangeDetail, EditCommitDetail, RowActivateDetail, RowPreviewDetail, SelectionChangeDetail, WindowChangeDetail } from '../dist/grid-view.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from '../dist/overlays/command.js';
 import type { ReorderListItemMoveDetail } from '../dist/reorder-list.js';
+import type { ItemMoveDetail } from '../dist/reorder-window.js';
 import type { ResizableSizeChangeDetail } from '../dist/resizable.js';
 import type { SortChangeDetail } from '../dist/table-element.js';
 
@@ -337,6 +338,8 @@ export interface PreactViewElements {
       'multiselectable'?: HTMLElementTagNameMap['sb-table']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selectionColumn'?: HTMLElementTagNameMap['sb-table']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorderColumn'?: HTMLElementTagNameMap['sb-table']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'count'?: HTMLElementTagNameMap['sb-table']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -349,8 +352,10 @@ export interface PreactViewElements {
       'rows'?: HTMLElementTagNameMap['sb-table']['rows'] | undefined;
       /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next. */
       'rowId'?: HTMLElementTagNameMap['sb-table']['rowId'] | undefined;
-      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column. */
+      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column. */
       'rowLabel'?: HTMLElementTagNameMap['sb-table']['rowLabel'] | undefined;
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      'commitMove'?: HTMLElementTagNameMap['sb-table']['commitMove'] | undefined;
       /** Attributes for a row, such as `data-task-id`. */
       'rowAttrs'?: HTMLElementTagNameMap['sb-table']['rowAttrs'] | undefined;
       /** The `data-testid` of a row. */
@@ -377,6 +382,8 @@ export interface PreactViewElements {
       'viewport-height'?: number | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selection-column'?: boolean | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorder-column'?: boolean | undefined;
       /** The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`. */
       'global-filter'?: string | undefined;
       /** The `data-testid` of the root the element renders. */
@@ -387,6 +394,7 @@ export interface PreactViewElements {
       'oncursor-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<CursorChangeDetail>> | undefined;
       'onselection-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<SelectionChangeDetail>> | undefined;
       'onedit-commit'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<EditCommitDetail>> | undefined;
+      'onitem-move'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<ItemMoveDetail>> | undefined;
       'onwindow-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<WindowChangeDetail>> | undefined;
       'onrow-preview'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<RowPreviewDetail>> | undefined;
       'onsort-change'?: Listener<HTMLElementTagNameMap['sb-table'], CustomEvent<SortChangeDetail>> | undefined;
@@ -453,6 +461,8 @@ export interface PreactViewElements {
       'multiselectable'?: HTMLElementTagNameMap['sb-virtual-list']['multiselectable'] | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selectionColumn'?: HTMLElementTagNameMap['sb-virtual-list']['selectionColumn'] | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorderColumn'?: HTMLElementTagNameMap['sb-virtual-list']['reorderColumn'] | undefined;
       /** How many rows the whole result has. Default: `start` plus the rows given. */
       'count'?: HTMLElementTagNameMap['sb-virtual-list']['count'] | undefined;
       /** The rank of the first of `rows` in the whole result. */
@@ -463,8 +473,10 @@ export interface PreactViewElements {
       'rows'?: HTMLElementTagNameMap['sb-virtual-list']['rows'] | undefined;
       /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next. */
       'rowId'?: HTMLElementTagNameMap['sb-virtual-list']['rowId'] | undefined;
-      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column. */
+      /** What the user calls a row, such as its title. It names the row's checkbox in the selection column and its handle in the reorder column. */
       'rowLabel'?: HTMLElementTagNameMap['sb-virtual-list']['rowLabel'] | undefined;
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the row goes back and the user is told. Write the rows in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      'commitMove'?: HTMLElementTagNameMap['sb-virtual-list']['commitMove'] | undefined;
       /** Attributes for a row, such as `data-task-id`. */
       'rowAttrs'?: HTMLElementTagNameMap['sb-virtual-list']['rowAttrs'] | undefined;
       /** The `data-testid` of a row. */
@@ -487,6 +499,8 @@ export interface PreactViewElements {
       'viewport-height'?: number | undefined;
       /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens. */
       'selection-column'?: boolean | undefined;
+      /** Adds a column of handles, by which the user drags a row or opens a menu that moves it; Alt with the up or down arrow moves the cursor row. Needs `enableReorderableRows()` from `@statebloom/view/reorderable-rows`; set `rowLabel` to name the handles. The element reports a move and does not change `rows`. */
+      'reorder-column'?: boolean | undefined;
       /** The `data-testid` of the root the element renders. */
       'test-id'?: string | undefined;
       /** Keeps the element inactive until the attribute is removed. */
@@ -495,6 +509,7 @@ export interface PreactViewElements {
       'oncursor-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<CursorChangeDetail>> | undefined;
       'onselection-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<SelectionChangeDetail>> | undefined;
       'onedit-commit'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<EditCommitDetail>> | undefined;
+      'onitem-move'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<ItemMoveDetail>> | undefined;
       'onwindow-change'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<WindowChangeDetail>> | undefined;
       'onrow-preview'?: Listener<HTMLElementTagNameMap['sb-virtual-list'], CustomEvent<RowPreviewDetail>> | undefined;
     }
