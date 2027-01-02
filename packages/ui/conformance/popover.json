@@ -35,8 +35,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-reading",
@@ -54,8 +54,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-reading",
@@ -73,8 +73,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-operation",
@@ -92,8 +92,8 @@
       "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-operation",
@@ -111,8 +111,8 @@
       "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-operation",
@@ -129,9 +129,9 @@
       "platform": "macOS",
       "date": "2027-01-02",
       "result": "pass",
-      "notes": "Heard as expected: the button says it is collapsed. Heard only on the second attempt: the button says it is collapsed.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "notes": "Heard as expected: the button says it is collapsed.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-overlay",
@@ -149,8 +149,8 @@
       "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened; close() from a button in the popover returns to the button that opens it. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-overlay",
@@ -168,8 +168,8 @@
       "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened; close() from a button in the popover returns to the button that opens it. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-overlay",
@@ -187,8 +187,8 @@
       "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened; close() from a button in the popover returns to the button that opens it. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-announcements",
@@ -206,8 +206,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-announcements",
@@ -225,8 +225,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "sr-announcements",
@@ -244,8 +244,8 @@
       "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/53248061550",
-      "sourceHash": "sha256-36317c7fab5c929d703cf54ac6a1e9e615865e6b7c066ff0f5ac78daa79159ac"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53268921967",
+      "sourceHash": "sha256-42d62597cb683a7dccad84ee174bcab06cfdb3ecc4ad8185596dd1c6cbbf13a1"
     },
     {
       "check": "1.1.1",
