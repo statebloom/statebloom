@@ -21,7 +21,7 @@
     "./announcer": 1400,
     "./anchor": 7800,
     "./dev": 3200,
-    "./pre-upgrade": 1850,
+    "./pre-upgrade": 1800,
     "./content-security-policy": 340
   }
 }
