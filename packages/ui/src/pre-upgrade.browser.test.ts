@@ -13,8 +13,7 @@
 // left out only if a script sets its content (`SCRIPT_CONTENT`), which no markup can hold. The test
 // also replaces a long hint or error message with one short line, since its wrapping depends on the
 // width of the page, and takes out the browser's own margin under the paragraph of such a note, which
-// an application's reset removes or keeps. A written item with media is left out until #1222 gives it its
-// columns.
+// an application's reset removes or keeps.
 //
 // The gallery writes few elements in HTML, so `AUTHORED` writes the HTML form of each kind that has
 // one, and each of its blocks is held to the same limit.
@@ -87,7 +86,7 @@ function holdDefinitions(): void {
 }
 
 /** What the measurement leaves out: see the top of this file. */
-const measureCss = `:is([data-script-content], sb-item:has(> [data-item-media])) { display: none !important; }
+const measureCss = `[data-script-content] { display: none !important; }
 :is(sb-date-picker, sb-file-input, sb-input, sb-otp-input, sb-number-input, sb-textarea) p { margin-block-end: 0; }
 #lines, #authored { width: 600px; }
 #authored .narrow { width: 384px; }`;
@@ -176,6 +175,9 @@ const AUTHORED: Record<string, string> = {
   'written error state': `<sb-error-state><p data-error-state-message>The list could not be loaded.</p>
     <div data-error-state-actions><a href="#retry">Retry</a></div></sb-error-state>`,
   'written item': `<sb-item><p data-item-heading>Maya Okafor</p><p data-item-description>Research</p></sb-item>`,
+  'written item with media and actions': `<sb-item><div data-item-media>MO</div>
+    <p data-item-heading>Maya Okafor</p><p data-item-description>Research</p>
+    <div data-item-actions><a href="#edit">Edit</a></div></sb-item>`,
   'written breadcrumb': `<sb-breadcrumb><nav aria-label="Breadcrumb"><ol><li><a href="#a">Home</a></li>
     <li><a href="#b">Acme Corp</a></li><li aria-current="page">Riverside Tower</li></ol></nav></sb-breadcrumb>`,
   'wrapping written breadcrumb': `<div class="narrow"><sb-breadcrumb><ol>

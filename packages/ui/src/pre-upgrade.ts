@@ -400,13 +400,44 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
       style: block(controlOf('md')),
     },
   ],
-  // Heading and description are in attributes. Media and actions are set by a script.
+  // Heading and description are in attributes, and media and actions are set by a script. Lines the author
+  // wrote are a grid, where the actions are beside the text on a page of 48rem.
   item: [
     { style: ['display: block'] },
     { at: '[heading]', part: '::before', style: [...content('heading'), 'font-weight: 600'] },
     { at: '[description]', part: '::after', style: [...content('description'), ...SMALL_TEXT] },
     { part: '> [data-item-heading]', style: ['margin: 0', 'font-weight: 600'] },
     { part: '> [data-item-description]', style: ['margin: 0', ...SMALL_TEXT] },
+    {
+      at: ':has(> [data-item-heading])',
+      style: [
+        'display: grid',
+        'grid-template-columns: auto minmax(0, 1fr) auto',
+        'align-items: start',
+      ],
+    },
+    { part: '> *', style: ['grid-column-start: 2'] },
+    {
+      part: '> [data-item-media]',
+      style: [
+        'grid-area: 1 / 1 / span 2',
+        'margin-inline-end: calc(var(--sb-unit) * 4)',
+        'padding: calc(var(--sb-unit) * 2)',
+      ],
+    },
+    {
+      part: '> [data-item-actions]',
+      style: ['display: flex', 'align-items: center', 'gap: calc(var(--sb-unit) * 6)'],
+    },
+    {
+      from: '48rem',
+      part: '> [data-item-actions]',
+      style: [
+        'grid-area: 1 / 3 / span 2',
+        'align-self: center',
+        'margin-inline-start: calc(var(--sb-unit) * 4)',
+      ],
+    },
   ],
   'number-input': field(row(5), controlOf),
   // One row of small buttons: where it is narrow it shows the previous and next page only.
