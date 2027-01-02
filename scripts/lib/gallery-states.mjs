@@ -90,6 +90,11 @@ export const STATES = [
   },
   {
     state: 'the current page',
+    on: 'sb-pagination a[data-current]',
+    change: { attribute: 'data-current', to: null },
+  },
+  {
+    state: 'the current page',
     on: 'sb-side-nav a[data-current]',
     change: { attribute: 'data-current', to: null },
   },

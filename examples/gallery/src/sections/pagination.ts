@@ -27,13 +27,16 @@ export const section: GallerySection = {
   group: 'Navigation',
   module: '@statebloom/ui/pagination',
   summary:
-    'Previous, numbered pages and Next for a caller-owned page, which switches to "Page N of M" in a narrow container.',
+    'Previous, numbered pages and Next for a caller-owned page, which switches to "Page N of M" in a narrow container. Or the links the page wrote.',
   keys: [
     {
       keys: 'Tab / Shift+Tab',
-      action: 'Move to the next or previous page button; each is a tab stop.',
+      action: 'Move to the next or previous page button or link; each is a tab stop.',
     },
-    { keys: 'Enter or Space', action: 'Go to the focused page, or to the previous or next page.' },
+    {
+      keys: 'Enter or Space',
+      action: 'Go to the focused page, or to the previous or next page. A link takes Enter.',
+    },
   ],
   render: () => {
     definePagination(); // registers <sb-pagination>
@@ -61,6 +64,20 @@ export const section: GallerySection = {
       <div class="sb-stack">
         <h3 class="sb-heading sb:text-sm sb:text-text-muted">As an element</h3>
         ${pagedElement(6, 12, 'Pagination, element')}
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written links</h3>
+        <sb-pagination>
+          <nav aria-label="Pagination, written">
+            <ul>
+              <li><a href="#pagination-1" rel="prev" aria-label="Previous page">Previous</a></li>
+              <li><a href="#pagination-1">1</a></li>
+              <li><a href="#pagination-2" aria-current="page">2</a></li>
+              <li><a href="#pagination-3">3</a></li>
+              <li><a href="#pagination-3" rel="next" aria-label="Next page">Next</a></li>
+            </ul>
+          </nav>
+        </sb-pagination>
       </div>
     </div>`;
   },
