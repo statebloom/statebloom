@@ -201,6 +201,18 @@ describe('the verdict', () => {
     expect(judge('empty-state', RERENDER, [again]).kinds).toEqual(['speech']);
   });
 
+  it('does not ask one reader for a message it leaves out of plain text too', () => {
+    const title = 'a written error state that was in the page is heard once when its script runs';
+    const silent = (reader: string) =>
+      evaluateSection({
+        reader,
+        section: 'error-state',
+        steps: [{ actions: [{ action: ['press', 'Enter'], heard: [] }], dom: true, title }],
+      }).flatMap(({ problems }) => problems.filter(({ step }) => step === title));
+    expect(silent('voiceover')).toEqual([]);
+    expect(silent('nvda')).toHaveLength(1);
+  });
+
   it('applies to each Tab stop and to each line that is read', () => {
     const transcript = (cut: number | null) => {
       const phrase = (text: string) => [{ at: 0, cut, text }];
@@ -217,6 +229,9 @@ describe('the verdict', () => {
                   'Owns the release checklist',
                   'Edit button',
                   'Annual calibration summary for the northern facility heading level 4',
+                  'Weekly reconciliation of the regional accounts heading level 4',
+                  'Sent to the finance team every Friday',
+                  'Open the report link',
                 ].map(phrase),
               },
             ],
@@ -226,9 +241,13 @@ describe('the verdict', () => {
             actions: [
               {
                 action: ['tour'],
-                stops: ['Edit', 'Open'].map((name) => ({
+                stops: [
+                  ['Edit', 'button'],
+                  ['Open', 'button'],
+                  ['Open the report', 'link'],
+                ].map(([name, role]) => ({
                   active: { name },
-                  heard: phrase(`${name} button`),
+                  heard: phrase(`${name} ${role}`),
                 })),
               },
             ],

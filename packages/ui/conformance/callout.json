@@ -2,6 +2,24 @@
   "section": "callout",
   "entries": [
     {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2027-01-02",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), a root font size of 200% (1.4.4), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53254194295",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
+    },
+    {
       "os": "macOS 27.3.1",
       "date": "2026-12-27",
       "sourceHash": "sha256-8309a3af1414a61ee3a9a714d5bf92096b7e69631e2349c80986e76582248905",
@@ -31,11 +49,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-reading",
@@ -50,11 +68,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-reading",
@@ -69,11 +87,11 @@
         "version": "26.7.3"
       },
       "platform": "macOS",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: the tone, the title and the text are read.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "os": "Windows",
@@ -142,11 +160,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-operation",
@@ -161,11 +179,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-operation",
@@ -180,11 +198,11 @@
         "version": "26.7.3"
       },
       "platform": "macOS",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions and each close button. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "os": "Windows",
@@ -253,11 +271,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-overlay",
@@ -272,11 +290,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-overlay",
@@ -291,11 +309,11 @@
         "version": "26.7.3"
       },
       "platform": "macOS",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "os": "Windows",
@@ -364,11 +382,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
-      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing; a written callout that answers an action is heard once, with its tone; rendering the page around it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-announcements",
@@ -383,11 +401,11 @@
         "version": "2026.3.2"
       },
       "platform": "Windows",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
-      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing; a written callout that answers an action is heard once, with its tone; rendering the page around it again says nothing. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "sr-announcements",
@@ -402,11 +420,11 @@
         "version": "26.7.3"
       },
       "platform": "macOS",
-      "date": "2026-12-29",
+      "date": "2027-01-02",
       "result": "pass",
-      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/52503155225",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Heard as expected: a callout that answers an action is heard once, with its tone; rendering it again says nothing; a written callout that answers an action is heard once, with its tone; rendering the page around it again says nothing. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/53253909057",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "os": "Windows",
@@ -474,10 +492,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "The glyphs are hidden from the accessibility tree. A hidden word before the title says the tone each one shows, and the close button is named Dismiss.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.3.1",
@@ -491,10 +509,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Read in the accessibility tree: the title with a heading level is a heading of level 4, the others are text, and the actions and the close button are buttons. The hidden word comes before the title.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Read in the accessibility tree: the title with a heading level is a heading of level 4, the others are text, and the actions and the close button are buttons. The written lines stay the heading, paragraph and link the page wrote. The hidden word comes before the title.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.3.2",
@@ -508,10 +526,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "The document order is the tone word, the title, the text, the actions and then the close button. The close button is shown at the top of the end side and comes last.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "The document order is the tone word, the title, the text, the actions and then the close button, also in the written form. The close button is shown at the top of the end side and comes last.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.3.3",
@@ -525,10 +543,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component gives no instructions that rely on a shape, a place or a sound.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.3.5",
@@ -542,10 +560,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component has no field.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.4.1",
@@ -559,10 +577,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "Each tone has a hidden word and a glyph of its own shape: a speech bubble, a circle with an i, a circle with a check, a triangle and an octagon, which differ in grayscale too. With forced colors the boxes also differ in border style, underline and weight.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.4.5",
@@ -576,10 +594,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.4.11",
@@ -593,10 +611,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "In the eight themes the glyph of each tone measures at least 4.57:1 against its box. The sign of the close button measures at least 6.03:1, also under the pointer. The outline button has a light edge (1.34:1 at the lowest) and is identified by its text, at least 6.03:1.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "In the eight themes the glyph of each tone measures at least 4.57:1 against its box. The sign of the close button measures at least 6.03:1, also under the pointer. The outlined button and the outlined written link have a light edge (1.34:1 at the lowest) and are identified by their text, at least 6.03:1.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "1.4.13",
@@ -610,10 +628,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone. Putting the pointer on each control changed nothing in the document, and no element has a title attribute.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.1.1",
@@ -627,10 +645,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "The actions and the close button are Tab stops. Enter closed one callout and Space the other. Driven in Chromium.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "The actions, the written link and the close buttons are Tab stops. Enter closed one callout and Space the next. Enter followed the written link and closed the written callout. Driven in Chromium.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.1.4",
@@ -644,10 +662,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.2.1",
@@ -661,10 +679,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component sets no time limit. A callout stays until it is closed.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.2.2",
@@ -678,10 +696,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.3.1",
@@ -695,10 +713,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.4.3",
@@ -712,10 +730,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Tab goes to Update payment, Remind me later and then each Dismiss button. Closing the first callout moved the focus to the Dismiss button of the next one. Closing that one, with no other Tab stop left in the page, moved it to main.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Tab goes to Update payment, Remind me later and the first two Dismiss buttons, then in the written callout to Manage storage and its Dismiss button. Closing the first callout moved the focus to the Dismiss button of the next one, and closing that one to Manage storage. Closing the last, with no other Tab stop left in the page, moved it to main.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.4.4",
@@ -729,10 +747,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
-      "result": "not-applicable",
-      "notes": "The component has no links.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "date": "2027-01-01",
+      "result": "pass",
+      "notes": "The written action is a link, \"Manage storage\", which says what it is for. The rendered callouts have no links.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.4.6",
@@ -746,10 +764,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Each title says what its message is about, and each button what it does.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Each title says what its message is about, and each button and link what it does.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.4.7",
@@ -763,10 +781,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "Each Tab stop showed a ring of at least 3.9:1 in the eight themes, and a solid 2 px outline with forced colors. Seen in Chromium.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.4.11",
@@ -780,10 +798,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.5.1",
@@ -797,10 +815,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "No function needs a path or more than one pointer.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.5.2",
@@ -814,10 +832,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Pressing the pointer on each button and leaving it before the release changed nothing.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Pressing the pointer on each button and on the written link and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.5.3",
@@ -831,10 +849,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "The actions are named by their visible text. The close button shows a glyph and no word.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "2.5.7",
@@ -848,10 +866,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "No function needs a drag.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.2.1",
@@ -865,10 +883,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.2.2",
@@ -882,10 +900,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.2.4",
@@ -899,10 +917,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Both close buttons have the same glyph and the same name.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "All close buttons have the same glyph and the same name.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.3.1",
@@ -916,10 +934,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component takes no input, so it reports no input error.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.3.2",
@@ -933,10 +951,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.3.3",
@@ -950,10 +968,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component takes no input.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "3.3.8",
@@ -967,10 +985,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "4.1.2",
@@ -984,10 +1002,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "Read in the accessibility tree: each button with its role and name, and the heading with its level.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "Read in the accessibility tree: each button and the written link with its role and name, and each heading with its level.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     },
     {
       "check": "4.1.3",
@@ -1001,10 +1019,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-29",
+      "date": "2027-01-01",
       "result": "pass",
-      "notes": "With announce, a callout added to the page put its tone word, title and text in the polite live region once. A render with the same text put nothing there, and a changed text was put there once. The callouts of the demo do not set it and are silent.",
-      "sourceHash": "sha256-19c64cc83c2f13df4955ef80dbf0e9b8d450f1a6ca0c52c6b7223077056993c0"
+      "notes": "With announce, a callout added to the page put its tone word, title and text in the polite live region once. A render with the same text put nothing there, and a changed text was put there once. The callouts of the demo do not set it and are silent. A written callout with announce did the same: its tone word and lines were put there once, and a render around it put nothing there.",
+      "sourceHash": "sha256-71cac069331f194009922f31aa07541c204be81ea24300bc4de020441fff523d"
     }
   ]
 }

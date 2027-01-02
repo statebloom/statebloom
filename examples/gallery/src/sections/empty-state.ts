@@ -1,4 +1,4 @@
-import { button } from '@statebloom/ui/button';
+import { button, buttonClass } from '@statebloom/ui/button';
 import { defineEmptyState, emptyState } from '@statebloom/ui/empty-state';
 import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
@@ -9,7 +9,7 @@ export const section: GallerySection = {
   group: 'Feedback',
   module: '@statebloom/ui/empty-state',
   summary:
-    'A dashed box for a view with no data: a title, an optional description and an optional action, with a configurable heading level.',
+    'A dashed box for a view with no data: a title, an optional description and an optional action, with a configurable heading level. Or a box around the lines the page wrote.',
   render: () => {
     defineEmptyState(); // registers <sb-empty-state>
     return html`<div class="sb-stack">
@@ -51,6 +51,18 @@ export const section: GallerySection = {
           size="sm"
           .action=${button({ size: 'sm', variant: 'outline' }, 'Reset the search')}
         ></sb-empty-state>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written lines</h3>
+        <sb-empty-state size="sm">
+          <h4 data-empty-state-heading>No invoices yet</h4>
+          <p data-empty-state-description>An invoice appears here when it is sent.</p>
+          <div data-empty-state-action>
+            <a class=${buttonClass({ size: 'sm', variant: 'outline' })} href="#empty-state"
+              >Create an invoice</a
+            >
+          </div>
+        </sb-empty-state>
       </div>
     </div>`;
   },

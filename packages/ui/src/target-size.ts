@@ -40,3 +40,12 @@ export const TARGET_SIZE_FIXED_BLOCK_CLASS = 'sb:min-h-[24px]';
  */
 export const TARGET_ROW_CLASS =
   'sb:any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]';
+
+/**
+ * For a plain link the author wrote in the action `<div>` of `sb-callout`, `sb-empty-state` or
+ * `sb-error-state`: 4px of padding above and below makes its target 24px high, and the margin takes
+ * the room back, so nothing moves when the element is defined. A link with a class of its own, such as
+ * `buttonClass()`, keeps its own size.
+ */
+export const WRITTEN_ACTION_LINK_CLASS =
+  'sb:[&>div>a:not([class])]:py-[4px] sb:[&>div>a:not([class])]:-my-[4px]';

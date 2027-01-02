@@ -7,6 +7,7 @@
 // `statebloom()` is the one entry point every consumer actually wires into
 // `vite.config.ts`'s `plugins: [...]`.
 export { statebloom, injectDefineViewHmr } from './vite-statebloom-hmr.js';
+export type { StatebloomOptions } from './vite-statebloom-hmr.js';
 export {
   assertRuntimeCompatibility,
   checkRuntimeCompatibility,

@@ -175,6 +175,9 @@ const AUTHORED: Record<string, string> = {
   'written error state': `<sb-error-state><p data-error-state-message>The list could not be loaded.</p>
     <div data-error-state-actions><a href="#retry">Retry</a></div></sb-error-state>`,
   'written item': `<sb-item><p data-item-heading>Maya Okafor</p><p data-item-description>Research</p></sb-item>`,
+  'written item with media and actions': `<sb-item><div data-item-media>MO</div>
+    <p data-item-heading>Maya Okafor</p><p data-item-description>Research</p>
+    <div data-item-actions><a href="#edit">Edit</a></div></sb-item>`,
   'written breadcrumb': `<sb-breadcrumb><nav aria-label="Breadcrumb"><ol><li><a href="#a">Home</a></li>
     <li><a href="#b">Acme Corp</a></li><li aria-current="page">Riverside Tower</li></ol></nav></sb-breadcrumb>`,
   'wrapping written breadcrumb': `<div class="narrow"><sb-breadcrumb><ol>

@@ -30,7 +30,7 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
 
 3. Open these when the work reaches them:
 
-   - [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-plugin`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1205 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 50, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 44, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 348, `@statebloom/view` 450, `@statebloom/vite-plugin` 6)<!-- /generated:exports -->.
+   - [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/store`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-plugin`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1206 documented exports (`@statebloom/boundaries` 9, `@statebloom/core` 50, `@statebloom/devtools` 20, `@statebloom/observe` 70, `@statebloom/router` 44, `@statebloom/store` 163, `@statebloom/testing` 45, `@statebloom/ui` 348, `@statebloom/view` 450, `@statebloom/vite-plugin` 7)<!-- /generated:exports -->.
    - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
    - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
    - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract and how composition works without `<slot>`.
@@ -60,6 +60,12 @@ inside it. It works before scripts load:
 own `<p id>` inside the tag, outside the `<label>`, named by the control's `aria-describedby`. Do not give
 the option the same text. For a refused value, add `invalid` on the tag and `aria-invalid="true"` on the
 control, and write the error last.
+
+Other elements show content you write inside them, without scripts too. `sb-callout`, `sb-empty-state`,
+`sb-error-state` and `sb-item` take parts marked by attribute: `data-callout-heading`, `-description` and
+`-action`; `data-empty-state-icon`, `-heading`, `-description` and `-action`; `data-error-state-message`
+and `-actions`; `data-item-media`, `-heading`, `-description` and `-actions`. `sb-breadcrumb` and
+`sb-pagination` take your `<nav>` with a list of links, and `sb-avatar` your `<img alt>`.
 
 Register each element once (`defineInput()`, `defineButton()`). Without a control of your own, write
 attributes (`<sb-input label="Email" name="email">`), which shows nothing until the script runs. Put a

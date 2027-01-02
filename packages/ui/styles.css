@@ -4200,6 +4200,12 @@
   :where(.sb\:\[\&\>\[data-item-media\]\]\:p-2) > [data-item-media] {
     padding: calc(var(--spacing) * 2);
   }
+  :where(.sb\:\[\&\>div\>a\:not\(\[class\]\)\]\:-my-\[4px\]) > div > a:not([class]) {
+    margin-block: calc(4px * -1);
+  }
+  :where(.sb\:\[\&\>div\>a\:not\(\[class\]\)\]\:py-\[4px\]) > div > a:not([class]) {
+    padding-block: 4px;
+  }
   :where(
       .sb\:\[\&\>header\]\:min-h-\[calc\(max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\+var\(--spacing\)\*4\)\]
     )

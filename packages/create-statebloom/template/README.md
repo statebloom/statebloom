@@ -235,6 +235,10 @@ path for adding it to an existing, non-scaffolded Vite app). Edit a component an
 updates **in place** — the counter keeps its count, no full page reload, no lost app state. This is
 dev-only: `npm run build` (production) includes none of the HMR machinery.
 
+The option `stripTableWhitespace` of the same plugin works in both. It removes the whitespace between the rows and
+cells of a `<table>` from your templates, where it never shows, so that each row has fewer nodes. Take it out of
+`vite.config.ts` if your CSS gives a row or a cell another `display`.
+
 How it reaches the page: a module that calls `defineView(` at top level accepts its own updates.
 Every component in the scaffold is a top-level `const X = defineView({ tag: … })`, so each module
 accepts itself and a new component needs no registration or accept-list edit beyond being imported.

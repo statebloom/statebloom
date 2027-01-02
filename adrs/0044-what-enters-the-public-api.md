@@ -4,7 +4,7 @@
 - Date: 2026-12-28
 - Amended: 2026-12-29 (#1026: §4 says that an application needs no `/internal` entry, since a store worker has one
   of its own); 2026-12-31 (#1081: §4 says that `devtools` imports `store/internal/inspect` across a version range); 2027-01-01 (#1146: six
-  helpers with no known user read again)
+  helpers with no known user read again; #1120: `stripTableWhitespace`)
 - Scope: every name a published package offers: exports and entry points, element tags, attributes,
   properties, events, `:state()` and `data-*` hooks, design tokens, commands and lint rules.
 - Related: [ADR-0040](0040-statebloom-changelog-and-pre-1-0-breaking-changes.md) (how a name changes after
@@ -109,6 +109,7 @@ and have no known user are read again, and each is kept for a stated reason or r
 | `conflictIntentId` on `NewIntent` and `WireNewIntent`                                    | It fixes a defect (§2.2): when the server's row is at revision 1, a second save of the same form and the user's choice to keep it are the same message, and one of them overwrites another client's row (owner, 2026-12-31).               | Added (#1128)           |
 | `conflict` on the `insert` of `IntentChange`                                             | A published contract needs it (§2.3): without it an `IntentPersistence` cannot store such a conflict with its row in one write, and a revocation reads from that row whose it is.                                                          | Added (#1128)           |
 | `enableReorderableRows`, `/reorderable-rows` and `ItemMoveDetail`                        | `reorder-column` is part of a component (§1). It needs code that few grids use, so an application asks for it, as with `enableGrowingRows`. A published contract needs the type (§2.3): it is the detail of `item-move` on three elements. | Added (#1160)           |
+| The option `stripTableWhitespace` of `statebloom()` and its type `StatebloomOptions`     | It cannot wait (§2.4): a new project has it on, and turning it on after the release could change a page whose CSS gives a cell another `display`. A published contract needs the type (§2.3): it is the parameter of `statebloom()`.       | Added (#1120)           |
 | `createMultiTabRuntime` and election                                                     | No application uses them.                                                                                                                                                                                                                  | Removed (#1007)         |
 | The components listed as unproven, such as `sb-accordion`, `sb-resizable` and the drawer | The audience needs them, and §1 asks for quality and not for a user.                                                                                                                                                                       | Stay                    |
 

@@ -47,7 +47,7 @@ look and what is missing around it:
 ```
 
 **A hint or an error from the server** shows without scripts when you write it yourself: a `<p>` inside
-`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` or `sb-file-input`, outside the `<label>`, named by the
+`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch`, a one-thumb `sb-slider` or `sb-file-input`, outside the `<label>`, named by the
 control's `aria-describedby`. The element leaves it there and gives it the look of a hint. With `invalid` on the
 tag, the last `<p>` looks like the error; write `aria-invalid="true"` on the control too. `hint=` and
 `error-message=` are added by script, so do not give them the same text, or it shows twice. Your page owns
@@ -1489,6 +1489,11 @@ consumer's schema, and this attribute is the DOM's echo of it. **Authoring rule:
 known accessibility complaint, and `hint` is the persistent `aria-describedby`-wired channel that
 answers it. Documented and unenforced, matching the `invalid` + `errorMessage` pairing.
 
+**In Safari, the first focus of a filled field moves the caret to the end** when a script or the label
+gives it: VoiceOver reads the label only if the element writes the value again at that moment. A caret
+position you set in the inner `<input>` before that focus is lost; set it after the focus. A selection
+you set stays. This concerns only the field the element renders.
+
 **`required` is visible.** `required` on `input`, `textarea`, `otp-input` and `file-input` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
@@ -2554,9 +2559,10 @@ markup.
   `dialog` named by its trigger; give it an `aria-labelledby` that points at its title when it has
   one. Your own `role` is kept, and the trigger's `aria-haspopup` follows it. The element closes the
   panel on Escape, on a press outside it, when focus moves from the trigger or the panel to anything
-  outside both (Tab past the panel's last control), and on a second click of the trigger, and has no
-  close method: a close button inside the panel
-  clicks the trigger, then focuses it. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
+  outside both (Tab past the panel's last control), and on a second click of the trigger. From code,
+  `show()` opens it and `close()` closes it, which moves focus from inside the panel to the trigger: a
+  close button inside the panel calls its own `focus()`, since Safari does not focus a clicked button, and then
+  `closest('sb-popover').close()`. `placement="bottom-start"`, `"bottom"` (the default) or `"bottom-end"`
   puts the panel below the trigger. The trigger has `data-state="open"` or `"closed"`, which
   `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps
@@ -2647,13 +2653,13 @@ decides whether that matters to you.
 
 ## Maturity
 
-Pre-release. Version `0.1.0`. The package is exercised by a11y and unit test suites.
+Below 1.0: a breaking change ships in a minor version, without a deprecation window. The package is exercised by
+a11y and unit test suites.
 
 `tokens.css` is a **starting-point** theme that offers no stable design-token API. There is no external
-adopter yet and the shape has not been through a public breaking-change cycle: treat every export as
-subject to change without a deprecation window until the package is published under
-`@statebloom/*`. Token _names_ are the stable contract; token _values_ are illustrative and may
-change in any `0.x` release. How a release records and ships a breaking change is decided in
+adopter yet and the shape has not been through a public breaking-change cycle. Token _names_ are the
+stable contract; token _values_ are illustrative and may change in any `0.x` release. How a release
+records and ships a breaking change is decided in
 [ADR-0040, the StateBloom changelog and breaking-change policy](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md).
 The site's [API reference](https://docs.statebloom.dev/api/ui/) lists the exports of this package.
 

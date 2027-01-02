@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-28
+- Amended: 2027-01-01 (#1119, #1120: §3 says which whitespace of a template a build may remove)
 - Scope: how `@statebloom/view` turns state into DOM.
 - Related: [ADR-0006](0006-reactive-controller-protocol-scoped-registry.md) (controllers),
   [ADR-0017](0017-progressive-custom-element-ownership.md) (ownership and the light DOM) and the
@@ -43,6 +44,16 @@ of it that changes a template is a breaking change of `@statebloom/view`.
 A component is a call of `defineView()` in ordinary TypeScript. It runs from an import map as well as from a
 bundler, and `packages/create-statebloom/template/no-build.html` is the proof that CI runs. Tools may add
 speed or checks to a build. None may be required for a component to work.
+
+**A build removes only whitespace that cannot show** (owner, 2026-12-31, #1119). That is the whitespace between the
+parts of an HTML table: rows, cells, sections, columns and the caption. CSS gives it no box there, whatever
+`white-space` says. `stripTableWhitespace` of `@statebloom/vite-plugin` removes it, in the dev server as in a build,
+so that both have the same nodes. It is off unless asked for, and `create-statebloom` asks for it in a new
+project. In a row of the benchmark it removes 7 of the 13 whitespace nodes.
+
+Whitespace anywhere else stays, also where it seldom shows, such as at the start of a cell or a list item:
+`white-space: pre-wrap` shows it, and a build does not see the CSS. CSS can also give a cell another `display`, and
+then the space between cells shows. That is why the option can be left out, and why its documentation says when.
 
 ### 4. A write is finished when it returns
 
@@ -166,6 +177,8 @@ dependency of it, since the published types name it, and adds no code to an entr
 - **Signals from Preact or the TC39 polyfill.** Both work. The diagnostics, the graph in the devtools and the
   grouping in `render()` need hooks that neither offers, and the proposal can still change.
 - **A template language of our own.** The largest part of the work, for the least gain.
+- **A stock minifier for the templates.** `minify-html-literals` with its default settings removed the space between
+  two inline custom elements, and the line breaks of a text with `white-space: pre-wrap`.
 - **Errors that leave through `set()`.** The writer learns of the error, and seldom knows anything about the element
   that threw. A setting to choose between the two would make every component author plan for both.
 - **Only reporting an effect that outlives its element.** A development check (SB215) and a lint rule did this for a

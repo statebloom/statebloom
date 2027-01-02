@@ -15,6 +15,9 @@ function silhouetteSrc(): string {
   )}`;
 }
 
+/** An image that fails to load without a request. */
+const BROKEN_SRC = 'data:image/png;base64,AAAA';
+
 const SIZES: ReadonlyArray<[AvatarSize, string]> = [
   ['sm', 'Small'],
   ['md', 'Medium'],
@@ -26,7 +29,8 @@ export const section: GallerySection = {
   title: 'Avatar',
   group: 'Data display',
   module: '@statebloom/ui/avatar',
-  summary: 'A round image that falls back to initials, in three sizes.',
+  summary:
+    'A round image that falls back to initials, in three sizes. Or a box around the image the page wrote.',
   render: () => {
     defineAvatar(); // registers <sb-avatar>
     const src = silhouetteSrc();
@@ -71,6 +75,19 @@ export const section: GallerySection = {
         <div class="sb-cluster">
           <sb-avatar initials="PN"></sb-avatar>
           <span>Priya Nair</span>
+        </div>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">
+          Written image, and one that does not load
+        </h3>
+        <div class="sb-cluster">
+          <sb-avatar initials="ER">
+            <img alt="Elena Rossi, a generic silhouette" height="40" src=${src} width="40" />
+          </sb-avatar>
+          <sb-avatar initials="JB">
+            <img alt="Jonas Berg" height="40" src=${BROKEN_SRC} width="40" />
+          </sb-avatar>
         </div>
       </div>
     </div>`;

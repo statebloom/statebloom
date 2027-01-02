@@ -5,7 +5,7 @@
 /** One rule for an element that is not defined yet. `at` narrows the host, as in `[size='sm']`, and
  * `part` names what the rule styles inside it, as in `> [data-card-body]`, or a pseudo-element of the
  * host, as in `::before`. `below`: only while the nearest container, a host with `container-type`
- * above the part, is narrower than this length. */
+ * above the part, is narrower than this length. `from`: only while the page is at least this wide. */
 export type PreUpgradeRule =
   /** Declarations on the host or on a `part` of it: the space the element will take. `coarse`: only
    * with a coarse pointer, `'main'` only when that is the main one. A part that is `hidden` gets none. */
@@ -13,6 +13,7 @@ export type PreUpgradeRule =
       readonly at?: string;
       readonly below?: string;
       readonly coarse?: 'main' | true;
+      readonly from?: string;
       readonly part?: string;
       readonly style: readonly string[];
     }
@@ -143,11 +144,17 @@ const BOXED = /^(?:border|padding)/;
 export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: string): string {
   const reserved: string[] = [];
   const coarse = { any: [] as string[], main: [] as string[] };
+  const wide = new Map<string, string[]>();
   const hidden: string[] = [];
   const narrow = new Map<string, { hidden: string[]; reserved: string[] }>();
   const narrowBelow = (width: string) => {
     let rules = narrow.get(width);
     if (rules === undefined) narrow.set(width, (rules = { reserved: [], hidden: [] }));
+    return rules;
+  };
+  const wideFrom = (width: string) => {
+    let rules = wide.get(width);
+    if (rules === undefined) wide.set(width, (rules = []));
     return rules;
   };
   const hosts: string[] = [];
@@ -172,6 +179,7 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
           : rule.style;
         (
           below?.reserved ??
+          (rule.from === undefined ? undefined : wideFrom(rule.from)) ??
           (rule.coarse ? coarse[rule.coarse === 'main' ? 'main' : 'any'] : reserved)
         ).push([`    ${selector} {`, ...boxed.map((line) => `      ${line};`), '    }'].join('\n'));
       }
@@ -189,12 +197,16 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
     ].join('\n');
     blocks.push(['  @layer statebloom.base {', [unit, ...reserved].join('\n\n'), '  }'].join('\n'));
   }
-  for (const [which, rules] of Object.entries(coarse)) {
+  for (const [query, rules] of [
+    ['any-pointer: coarse', coarse.any],
+    ['pointer: coarse', coarse.main],
+    ...[...wide].map(([width, found]) => [`width >= ${width}`, found] as const),
+  ] as const) {
     if (rules.length === 0) continue;
     blocks.push(
       [
         '  @layer statebloom.base {',
-        `    @media (${which === 'any' ? 'any-pointer' : 'pointer'}: coarse) {`,
+        `    @media (${query}) {`,
         rules.join('\n\n').replaceAll(/^(?=.)/gm, '  '),
         '    }',
         '  }',

@@ -612,6 +612,29 @@
       line-height: 1.25rem;
     }
 
+    :where(sb-item:has(> [data-item-heading]):not(:defined):not([hidden])) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: start;
+    }
+
+    :where(sb-item:not(:defined) > *:not([hidden])) {
+      grid-column-start: 2;
+    }
+
+    :where(sb-item:not(:defined) > [data-item-media]:not([hidden])) {
+      box-sizing: border-box;
+      grid-area: 1 / 1 / span 2;
+      margin-inline-end: calc(var(--sb-unit) * 4);
+      padding: calc(var(--sb-unit) * 2);
+    }
+
+    :where(sb-item:not(:defined) > [data-item-actions]:not([hidden])) {
+      display: flex;
+      align-items: center;
+      gap: calc(var(--sb-unit) * 6);
+    }
+
     :where(sb-number-input:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
       --sb-label: max(1lh, calc(var(--sb-unit) * 5));
       --sb-control: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
@@ -906,6 +929,16 @@
       :where(sb-reorder-list:not(:has([data-reorder-list-handle])):not(:defined) > * > [data-reorder-list-item]:not([hidden])) {
         box-sizing: border-box;
         padding-inline: 0 calc(max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) + var(--sb-unit) * 2);
+      }
+    }
+  }
+
+  @layer statebloom.base {
+    @media (width >= 48rem) {
+      :where(sb-item:not(:defined) > [data-item-actions]:not([hidden])) {
+        grid-area: 1 / 3 / span 2;
+        align-self: center;
+        margin-inline-start: calc(var(--sb-unit) * 4);
       }
     }
   }

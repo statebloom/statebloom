@@ -37,6 +37,7 @@ import { announcesContent } from './announce-content.js';
 import { button } from './button.js';
 import { calloutGlyph } from './callout-icons.js';
 import { cn } from './cn.js';
+import { WRITTEN_ACTION_LINK_CLASS } from './target-size.js';
 import type { EmptyStateHeadingLevel } from './empty-state.js';
 import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 import type { CalloutMessages } from './messages.js';
@@ -168,7 +169,9 @@ function calloutHeading(
 // and the spoken word before them, and the close button after them. Out of the flow, both keep the lines
 // where they are without script.
 const writtenBase =
-  'sb:[&:not([hidden])]:block sb:ps-[calc(var(--spacing)*6+1.25rem)] sb:[&>[data-callout-heading]]:m-0 sb:[&>[data-callout-heading]]:text-sm sb:[&>[data-callout-heading]]:font-semibold sb:[&>[data-callout-description]]:mt-1 sb:[&>[data-callout-description]]:mb-0 sb:[&>[data-callout-action]]:mt-3 sb:[&>[data-callout-action]]:flex sb:[&>[data-callout-action]]:flex-wrap sb:[&>[data-callout-action]]:items-center sb:[&>[data-callout-action]]:gap-2';
+  'sb:[&:not([hidden])]:block sb:ps-[calc(var(--spacing)*6+1.25rem)] sb:[&>[data-callout-heading]]:m-0 sb:[&>[data-callout-heading]]:text-sm sb:[&>[data-callout-heading]]:font-semibold sb:[&>[data-callout-description]]:mt-1 sb:[&>[data-callout-description]]:mb-0 sb:[&>[data-callout-action]]:mt-3 sb:[&>[data-callout-action]]:flex sb:[&>[data-callout-action]]:flex-wrap sb:[&>[data-callout-action]]:items-center sb:[&>[data-callout-action]]:gap-2' +
+  ' ' +
+  WRITTEN_ACTION_LINK_CLASS;
 
 const WRITTEN_PARTS =
   ':scope > [data-callout-word] > span, :scope > [data-callout-heading], :scope > [data-callout-description]';

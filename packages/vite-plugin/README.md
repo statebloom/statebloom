@@ -1,6 +1,7 @@
 # @statebloom/vite-plugin
 
-`@statebloom/vite-plugin` is the Vite plugin that hot-reloads StateBloom views without losing state.
+`@statebloom/vite-plugin` is the Vite plugin that hot-reloads StateBloom views without losing state. On request it
+also [removes the whitespace between the parts of a table](#whitespace-in-tables) from your templates.
 
 The Vite plugin behind state-preserving, custom-element-aware HMR for `defineView` components,
 shipped as a versioned, installable package.
@@ -40,7 +41,7 @@ export default defineConfig({
 });
 ```
 
-That's the whole integration — no other configuration. The plugin is `apply: 'serve'`, so it only
+That's the whole integration; nothing else has to be configured. Hot reloading is `apply: 'serve'`, so it only
 runs in the dev server; `vite build` includes none of it (see "Production safety" below). It
 transforms every module under a `src/` directory whose source calls `defineView(` (or
 `defineView<State>(`); a workspace dependency's `dist/` output is left alone, also when the
@@ -90,6 +91,30 @@ exported or not. These do not, and stay hot: the class `defineView` returns, str
 as a tag constant, other functions and classes, and re-exports of another module's state. State the
 module keeps to itself does not reload the page either, but an edit creates it anew.
 
+## Whitespace in tables
+
+The indentation between two rows or cells becomes a text node in every row. It never shows, but the browser has to
+create it, keep it and remove it. `stripTableWhitespace` takes it out of the `html` templates, in the dev server and in
+a build:
+
+```ts
+plugins: [statebloom({ stripTableWhitespace: true })],
+```
+
+A new project has the option on. Without it, it is off.
+
+- **What is removed:** whitespace between the parts of a table, which are its rows, cells, sections, columns and caption.
+  The sides of a `${value}` or a comment next to such a tag count too, and so do the start and the end of a template
+  that begins or ends with one.
+- **What stays:** everything else, such as the whitespace inside a cell, between two elements or custom elements, and in
+  `<pre>` and `<textarea>`. It can show, and a build cannot see the CSS that decides, such as `white-space: pre-wrap`.
+- **Where:** modules under `src/` that import `html` from `@statebloom/view`. Templates of installed packages stay as
+  they are, and so does a template that contains a backslash.
+
+Leave the option off when your CSS gives a part of a table another `display`, as some layouts for small screens do with
+`td { display: inline-block }`. The space between the cells then shows, and the option would remove it. The selector
+`:empty` also begins to match a `<tbody>` or `<tr>` that held only whitespace.
+
 ## The snapshot of a running page
 
 The dev server answers `GET /__statebloom/snapshot` with what `devSnapshot()` of `@statebloom/view/dev` returns in a page
@@ -137,10 +162,12 @@ general plugin/runtime negotiation protocol.
 
 ## Production safety
 
-`apply: 'serve'` means Vite only invokes this plugin's `transform` hook in the dev server — a
+This section is about hot reloading. `stripTableWhitespace` runs in a build too and adds no code to it.
+
+`apply: 'serve'` means Vite only invokes the hot-reload plugin's `transform` hook in the dev server — a
 production `vite build` never calls it, so the built output contains no `import.meta.hot` and no
 install-hook call. This is asserted directly
-(`statebloom()`'s returned `Plugin` object has `apply === 'serve'`, tested in
+(the `statebloom:define-view-hmr` plugin that `statebloom()` returns has `apply === 'serve'`, tested in
 `src/vite-statebloom-hmr.test.ts`) and proven end-to-end by `scripts/check-create-statebloom-smoke.mjs`, which
 greps a real scaffolded project's production build output for the plugin's injection marker and
 asserts zero matches.

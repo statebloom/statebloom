@@ -22,8 +22,8 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
   <h1>Hot reloading and devtools</h1>
 
   <p>
-    Two development-only packages: a Vite plugin that updates an edited component in place, and a set
-    of panels that show what the page's signals, renders and data store are doing. Neither is in a
+    Two development packages: a Vite plugin that updates an edited component in place, and a set
+    of panels that show what the page's signals, renders and data store are doing. Neither adds code to a
     production build.
   </p>
 
@@ -52,10 +52,21 @@ const devtoolsSample = exampleFromText(toolsSource, TOOLS, 'devtools');
     when the edited module exports state it creates at module scope, such as
     <code>export const count = signal(0)</code>: keep shared state in its own module. At start-up the
     plugin checks the installed <code>@statebloom/view</code> against the version it was built for
-    and stops with an error that names both if they do not match. It applies only to
+    and stops with an error that names both if they do not match. Hot reloading applies only to
     <code>vite serve</code>. The
     <a href={publicSourceUrl('packages/vite-plugin', { tree: true, suffix: '#readme' })}>plugin's README</a>
     says which edits keep state.
+  </p>
+
+  <h2 id="table-whitespace">Whitespace in tables</h2>
+
+  <p>
+    With <code>stripTableWhitespace: true</code> the plugin removes the whitespace between the rows, cells and
+    other parts of a <code>&lt;table&gt;</code> from your templates, in the dev server and in a build. It never
+    shows there, and each row has fewer nodes. All other whitespace stays, since it can show:
+    between two elements, inside a cell, and in <code>&lt;pre&gt;</code> and <code>&lt;textarea&gt;</code>. A new project has
+    the option on. Take it out if your CSS gives a row or a cell another <code>display</code>, such as
+    <code>inline-block</code>, because the space between cells shows then.
   </p>
 
   <h2 id="devtools">Devtools</h2>

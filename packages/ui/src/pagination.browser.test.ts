@@ -166,8 +166,11 @@ describe.each(engines)('pagination focus in %s', (_name, type) => {
     ]);
     await page.keyboard.press('Enter');
     expect(await changes()).toHaveLength(2);
-    // The focused control is still a tab stop: Shift+Tab moves back to the current page.
-    await page.keyboard.press('Shift+Tab');
+    // The focused control is still a tab stop: Shift+Tab moves back to the current page. With keyboard
+    // navigation off, macOS WebKit's Tab passes over buttons unless Option is held.
+    await page.keyboard.press(
+      type === webkit && process.platform === 'darwin' ? 'Alt+Shift+Tab' : 'Shift+Tab'
+    );
     expect((await focused()).name).toBe('Page 4');
   });
 

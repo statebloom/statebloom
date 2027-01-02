@@ -106,14 +106,16 @@ See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox a
 The maintainers' pre-push hook runs `just check`: lint and formatting, and no tests. `just
 test-changed` builds and tests what your changes since `origin/main` can affect, in all three
 browser engines. Run it before you push when you change a component: the required checks of `main`
-run the component tests in Chromium and Firefox, and their WebKit run is in the macOS job "Gallery,
-docs search and component tests in macOS WebKit, keyboard navigation off", which is not required. Do
-not merge while that job is red.
+run the component tests in Chromium and Firefox, and in WebKit in the macOS job "Gallery, docs search
+and component tests in macOS WebKit, keyboard navigation off".
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
-(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-test-changed` tests only `create-statebloom`.
+(`scripts/lib/change-scope.mjs`). For such a pull request CI skips the gallery jobs, the scaffold
+smokes, the tests of `view` and `ui` and, except for the usage samples, the runtime checks in real
+browsers. Two kinds of documentation still start some of these: a file under `site/brand-guide/`, which
+the smokes load, starts all but the tests of `view` and `ui`, and a file that those tests read starts
+them. `just test-changed` tests only `create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
@@ -126,11 +128,12 @@ changes `store`, a workspace package it depends on, directly or through others, 
 package shares: the lockfile, a root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
 dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
 does a change set that cannot be read. A push to `main` and a manual run always start it. The job
-`unit-tests-packages` runs on every pull request, in four parts at once: `view`, the two halves of
-`ui`, and every other package and example but `store`, so a new package needs no change there. The
-required check "Unit tests" passes when all of them passed, or when only the `store` job was skipped for
-this reason. Locally, `pnpm test` runs everything, and `pnpm --filter @statebloom/store test` runs
-the `store` part once `pnpm build` has built the packages.
+`unit-tests-components` runs the tests of `view` and the two halves of `ui` at once, except when a pull
+request changes only documentation that they do not read. The job `unit-tests-packages` runs on every pull
+request and tests every other package and example but `store`, so a new package needs no change there. The
+required check "Unit tests" passes when all of them passed, or when only the `store` job or the component
+tests were skipped for these reasons. Locally, `pnpm test` runs everything, and `pnpm --filter
+@statebloom/store test` runs the `store` part once `pnpm build` has built the packages.
 
 A Linux job that drives a browser installs it with `.github/actions/playwright`, which keeps the
 Ubuntu packages the browsers need in the Actions cache, since Ubuntu's mirror is at times too slow for
@@ -181,9 +184,9 @@ that failed for a real reason, so decide what to do with any such job before you
 gh run rerun <run-id> --failed
 ```
 
-The macOS jobs are not among the required checks of `main` (#247). A pull request can therefore merge
-while they have not run, so a red CI run whose only problem is an unacquired macOS job reflects
-capacity, and says nothing about the change.
+The required check "Browser conformance in real browsers" needs both macOS jobs. A pull request that
+starts them cannot merge until both have passed: a job that got no runner turns the check red until a
+rerun gets it one. A pull request whose changes skip a macOS job is not held back by it.
 
 ## Dependency advisories
 
@@ -318,7 +321,7 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
 (`vitest.browser-mode.ts`):
 
 - `*.test.ts` runs in Vitest Browser Mode, in Chromium, Firefox and WebKit. CI runs Chromium and
-  Firefox in the `unit-tests-packages` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
+  Firefox in the `unit-tests-components` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
   for example `STATEBLOOM_ENGINES=chromium pnpm --filter @statebloom/view test`. These files take
   no `@vitest-environment` line.
 - `*.node.test.ts` runs in Node, for a test that needs `process`, `node:*` or a production bundle.
@@ -335,6 +338,21 @@ In a browser test, drive interactions through `userEvent` from `vitest/browser`,
 input; `el.click()` and `dispatchEvent` skip the engine's own handling. An exception from
 `connectedCallback`, `disconnectedCallback` or `attributeChangedCallback` is reported to `window`;
 assert it with `surfaceReactionErrors` (`packages/view/src/reaction-errors.test.support.ts`).
+
+A test waits for a settled state. A sleep, or a count of frames or round trips that happens to
+be enough on your machine, fails on a busy CI runner, where one `userEvent` call can take over 300 ms.
+
+- Wait for the state the next step needs, with `expect.poll`, `expect.element` or `vi.waitFor`.
+- Before you measure where something is or what is painted (`getBoundingClientRect`,
+  `elementFromPoint`, a screenshot), wait for what moves it: `await updateComplete`, the frames an
+  observer needs, then `finished` of each of `getAnimations()`. An element that fades or slides in is not
+  yet in its place.
+- Do not read a short animation or timer that may already be over. Note that it started, as
+  `watchTints` (`packages/view/src/reorder-tint.test.support.ts`) does, or hold it still
+  (`pause()` with `currentTime`). An assertion that nothing plays passes for the wrong reason once the
+  time is up.
+- On a Mac with keyboard navigation off, Tab in WebKit passes over buttons and links: press
+  `Alt+Tab` or `Alt+Shift+Tab` there.
 
 In every other package a file runs under Vitest's `node` environment unless its first line says
 otherwise, so a test that needs a DOM opts in per file: `// @vitest-environment happy-dom` or
@@ -470,6 +488,40 @@ changeset (ADR-0040). Do not run `pnpm run version-packages` for it: that would 
 
 `pnpm release` stops at its step "changesets" until that is done.
 
+### Prereleases of 0.1.0
+
+A prerelease is `0.1.0-next.<n>` under the npm tag `next`. ADR-0040, Decision 4, says what it promises: any
+prerelease may break the one before it. It needs no version commit, uses up no changeset, and is not held back
+by stale accessibility evidence. To cut one:
+
+1. Pick `<n>`, one more than the last: `npm view @statebloom/view versions`. The first is 0.
+2. Check that CI passed on the commit of `main` you publish, and that the setup under "Before the first publish
+   through the workflow" below is done.
+3. Dispatch the Publish workflow from `main` with `prerelease` set to `<n>` and `dry-run` ticked:
+   `gh workflow run publish.yml --ref main -f dry-run=true -f prerelease=<n>`. Its log lists what would
+   block 0.1.0.
+4. Dispatch it with `dry-run` unticked: `gh workflow run publish.yml --ref main -f dry-run=false -f prerelease=<n>`.
+   The disclosure scans run first, and the run then stops for the approval of its `publish` job.
+5. Before you approve it, read the packed files, because a published version cannot be taken back:
+   `gh run download <run id> --name release-pack --dir <dir>`, then unpack each `<dir>/packages/*.tgz`.
+   The publish plan beside them has to give every package the tag `next`. The artifact is kept for one day; after
+   that, dispatch again.
+6. Approve the run. Then check, for each package, `npm view <package> dist-tags` (`next` is the new version and
+   `latest` is not) and `npm view <package>@next dist.attestations` (there is one).
+7. Outside this repository, create a project by exact version and run its checks:
+   `npm create statebloom@0.1.0-next.<n> my-app`, then `npm install`, `npm run build` and `npm test` in it.
+8. Tag the commit: `git tag v0.1.0-next.<n> <commit>`, then `git push origin v0.1.0-next.<n>`. `pnpm changeset
+   git-tag` would tag 0.1.0, the version of the manifests.
+
+When a publish stops part-way, dispatch the same `<n>` again from the same commit: the plan leaves out what
+is on the registry. Once `main` has moved on, use the next number instead, so that one prerelease never holds
+packages of two commits.
+
+`pnpm release --dry-run --prerelease <n>` does the same as step 3 on your machine. It writes the version into the
+checkout while it runs and puts the files back. If it is killed, `git diff` shows what is left to undo.
+`--pack-only <dir>` takes `--prerelease <n>` too. A publish from a machine does not, because it would have no
+provenance.
+
 ### Later releases
 
 Versions are independent, so `create-statebloom` is released only by a changeset of its own, and
@@ -546,8 +598,9 @@ before anything is published:
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
-   is incomplete, stale or not tested (see "Screen reader pass before a release" above), and while a
-   changeset is pending.
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above), while a
+   changeset is pending, and while a manifest holds a prerelease version, which would be published as `latest`.
+   With `--prerelease <n>` it lists the conformance and changeset findings and goes on.
 2. `pnpm check:pack` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
@@ -577,7 +630,10 @@ environment: it waits until its required reviewer approves the run.
 Before the first publish through the workflow, an owner of the npm organization sets up:
 
 - the npm names: the `@statebloom` organization, which owns the scope of the thirteen
-  `@statebloom/*` packages, and the unscoped name `create-statebloom`.
+  `@statebloom/*` packages, and the unscoped name `create-statebloom`. Each of the fourteen needs a placeholder
+  version below 0.1.0 before its first prerelease. A trusted publisher needs the name to exist, and npm gives the
+  first version of a name the tag `latest` whatever tag it is published with. On 2027-01-01 `@statebloom/vite-plugin`,
+  `@statebloom/template-check`, `@statebloom/mcp` and `@statebloom/lint-preset` had none.
   The command names `statebloom-help` and `statebloom-verify` are reserved too, by placeholder
   packages that are never released: they are `bin` entries of `@statebloom/view` and
   `@statebloom/testing`, and a bare `npx <command>` outside a project would otherwise install

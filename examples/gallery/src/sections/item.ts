@@ -11,7 +11,7 @@ export const section: GallerySection = {
   group: 'Data display',
   module: '@statebloom/ui/item',
   summary:
-    'A list row with optional media, a heading, a description and trailing actions; it stacks when its container is narrow.',
+    'A list row with optional media, a heading, a description and trailing actions; it stacks when its container is narrow. Or a row around the lines the page wrote.',
   render: () => {
     defineItem(); // registers <sb-item>
     return html`<div class="sb-stack">
@@ -60,6 +60,17 @@ export const section: GallerySection = {
           .actions=${button({ size: 'sm', variant: 'outline' }, 'Edit')}
           .media=${avatar({ initials: 'RT', size: 'sm' })}
         ></sb-item>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading sb:text-sm sb:text-text-muted">Written lines</h3>
+        <sb-item>
+          <div data-item-media>${avatar({ initials: 'WR', size: 'sm' })}</div>
+          <h4 data-item-heading>Weekly reconciliation of the regional accounts</h4>
+          <p data-item-description>Sent to the finance team every Friday.</p>
+          <div data-item-actions>
+            ${badge({ tone: 'success' }, 'Sent')}<a href="#item">Open the report</a>
+          </div>
+        </sb-item>
       </div>
     </div>`;
   },

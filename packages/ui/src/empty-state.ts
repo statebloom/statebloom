@@ -23,6 +23,7 @@ import {
 } from '@statebloom/view';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
+import { WRITTEN_ACTION_LINK_CLASS } from './target-size.js';
 
 /** Size axis of `emptyState()`: two steps of the naming spine's `sm`/`md`/`lg` scale, with the same
  * meaning as everywhere else (`lg` is the bigger box). There is no `md` step because there is no
@@ -116,7 +117,9 @@ export function emptyStateClass(options: Pick<EmptyStateOptions, 'class' | 'size
 
 // The written form: the tag is the box, and these style the author's children in it.
 const writtenBase =
-  'sb:[&:not([hidden])]:flex sb:[&>[data-empty-state-icon]]:mb-4 sb:[&>[data-empty-state-icon]]:opacity-40 sb:[&>[data-empty-state-description]]:m-0 sb:[&>[data-empty-state-description]]:text-sm sb:[&>[data-empty-state-description]]:text-text-muted sb:[&>[data-empty-state-description]]:max-w-[60ch] sb:[&>[data-empty-state-description]]:text-start sb:[&>[data-empty-state-action]]:mt-4';
+  'sb:[&:not([hidden])]:flex sb:[&>[data-empty-state-icon]]:mb-4 sb:[&>[data-empty-state-icon]]:opacity-40 sb:[&>[data-empty-state-description]]:m-0 sb:[&>[data-empty-state-description]]:text-sm sb:[&>[data-empty-state-description]]:text-text-muted sb:[&>[data-empty-state-description]]:max-w-[60ch] sb:[&>[data-empty-state-description]]:text-start sb:[&>[data-empty-state-action]]:mt-4' +
+  ' ' +
+  WRITTEN_ACTION_LINK_CLASS;
 
 const writtenTitles: Record<EmptyStateSize, string> = {
   lg: 'sb:[&>[data-empty-state-heading]]:mt-0 sb:[&>[data-empty-state-heading]]:mb-2 sb:[&>[data-empty-state-heading]]:text-lg sb:[&>[data-empty-state-heading]]:font-semibold sb:[&>[data-empty-state-heading]]:text-app-fg',

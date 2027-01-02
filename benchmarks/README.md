@@ -227,7 +227,22 @@ and not judged. The rule was fixed before the first measured run (`PASS_RULE` in
 
 ### Measured runs
 
-2027-01-01 at `22d9d84`, with the same Chromium and machine as the run below:
+2027-01-02 at `6e74458`, after #1165 and #1169:
+[`results/element-cost-2027-01-02T0828-6e74458.json`](results/element-cost-2027-01-02T0828-6e74458.json).
+
+| Variant        | `mount` µs   | `update` µs | `remove` µs | `memory` bytes |
+| -------------- | ------------ | ----------- | ----------- | -------------- |
+| `define-view`  | 4.61 / 4.63  | 92 / 883    | 0.59 / 0.60 | 2,922 / 2,903  |
+| `html-element` | 3.56 / 3.73  | 100 / 885   | 0.21 / 0.19 | 1,741 / 1,759  |
+| `keyed-repeat` | 2.33 / 2.99  | 135 / 1,333 | 0.32 / 0.33 | 1,759 / 1,803  |
+| `lit`          | 4.03 / 4.86  | 91 / 976    | 0.43 / 0.53 | 2,743 / 2,724  |
+| `react`        | 2.70 / 11.18 | 164 / 2,185 | 0.31 / 0.40 | 1,624 / 1,604  |
+
+It **passes** the rule: `remove` is 1.37 and 1.13 times `lit`, `memory` 1.07 and 1.07, `mount` 1.14 and 0.95. The
+owner accepted (2027-01-01) that `remove` and `memory` stay above Lit: ADR-0017's teardown promise stays (#1091,
+#1092).
+
+2027-01-01 at `22d9d84`, with the same Chromium and machine as the 2026-12-31 run below:
 [`results/element-cost-2027-01-01T0802-22d9d84.json`](results/element-cost-2027-01-01T0802-22d9d84.json).
 
 | Variant        | `mount` µs   | `update` µs | `remove` µs | `memory` bytes |
