@@ -104,6 +104,11 @@ const DISABLED_COMBOBOX = unsaidBy(
   ['Office city', say.combobox, say.disabled],
   'The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.'
 );
+const ALERT_IN_PLACE = unsaidBy(
+  'voiceover',
+  ['Members did not load'],
+  'VoiceOver says nothing when text that is in the page becomes an alert, and does not for plain text either. It reads that message in its place in the page.'
+);
 /** Safari leaves links out of the Tab order by default, and Option+Tab (`Alt+Tab` here) reaches them. */
 const tabIntoPanel = () =>
   Object.entries({ nvda: 'Tab', voiceover: 'Alt+Tab' }).map(([only, key]) =>
@@ -737,6 +742,7 @@ export const SCENARIOS = {
         dom: `document.querySelector('sb-error-state').getAttribute('role') === 'alert'`,
         once: 'Members did not load',
         page: '/fixture.html?case=written-error-state-upgrade',
+        unsaid: ALERT_IN_PLACE,
       }
     ),
     // Comparisons: how the reader treats an alert that is not ours. They decide nothing by themselves.
