@@ -733,6 +733,13 @@ elsewhere. When the item itself is removed, the focus goes to the one that took 
 `role="listbox"` or a grid (the author's list stays a list), and Alt+Home and Alt+End (Alt+Home opens the home
 page in browsers on Windows).
 
+**A save that failed.** The page says why, and the element which item: one tint, and the slide back from where the
+move had it. The application may show the old order before it rejects, in between or after, and the element moves no
+node. So it keeps the failed move until the item is no longer beside the neighbors the move gave it, and computes
+the way back from the rows as they are then (`landingOffset()`, `shiftOf()`), with nothing measured before. A move
+the page never showed is tinted where it is. A cancelled `item-move` is a refusal of the application's own, at once,
+and is not tinted.
+
 ## reorder-drag.ts
 
 **Why the gesture and the places are apart from the nodes.** Which events end a drag is the part that goes wrong, and a
@@ -774,6 +781,7 @@ and does not drag.
 
 **Size.** Dragging adds about 3.3 kB of gzip to `/reorder-list`. It is not loaded on demand: the first press would
 wait for the network.
+Marking a failed save adds about 0.4 kB, and the budget went up by that.
 
 ## resizable.ts
 

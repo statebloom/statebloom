@@ -1431,8 +1431,8 @@ document.querySelector('sb-reorder-list').addEventListener('item-move', (event) 
 
 The element reports a move and changes no order itself. `previousId` and `nextId` are the items the moved one
 comes between, `null` at an end. Cancel the event to refuse the move. The property `commit`,
-`(move) => Promise<void> | void`, stores it. When it throws or rejects, the element forgets the move and announces
-that it failed. It moves no node, so your code puts the saved order back and shows the error, in `commit`:
+`(move) => Promise<void> | void`, stores it. When it throws or rejects, the element forgets the move, announces
+that it failed and, once the page does not show the move any more, slides the item back and tints it. It moves no node, so your code puts the saved order back and shows the error, in `commit`:
 
 ```js
 list.commit = async (move) => {
@@ -1440,7 +1440,7 @@ list.commit = async (move) => {
     await save(move);
   } catch (error) {
     renderSavedOrder(); // from your stored data, not from a copy taken before this move
-    showError(error);
+    showError(error); // why, for example with `toast.error()`
     throw error; // tells the element
   }
 };

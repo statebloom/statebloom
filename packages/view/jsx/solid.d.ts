@@ -421,11 +421,11 @@ export interface SolidViewElements {
     {
       /** The `data-testid` of the root the element renders. */
       'test-id'?: HTMLElementTagNameMap['sb-reorder-list']['testId'] | undefined;
-      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone and the user is told. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone, the user is told, and the item is tinted once the page does not show the move. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
       'commit'?: HTMLElementTagNameMap['sb-reorder-list']['commit'] | undefined;
       /** Overrides the built-in text for this element. */
       'messages'?: HTMLElementTagNameMap['sb-reorder-list']['messages'] | undefined;
-      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone and the user is told. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
+      /** Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move is undone, the user is told, and the item is tinted once the page does not show the move. Show the items in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending. */
       'prop:commit'?: HTMLElementTagNameMap['sb-reorder-list']['commit'] | undefined;
       /** What an item is called in the name of its handle and in announcements. Default: the text of the item without its controls, or its position when it has no text. */
       'prop:itemLabel'?: HTMLElementTagNameMap['sb-reorder-list']['itemLabel'] | undefined;

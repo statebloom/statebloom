@@ -14,6 +14,8 @@
 //     `<li>` drops the focus, and one that rewrites the `<li>`s in place leaves it on another item.
 //   - One menu for the whole list, built when it is first opened. Its behavior is `menu-tree.ts`, the one of
 //     `<sb-menu>`.
+//   - A move that `commit` could not store is marked once the page does not show it: the item slides back
+//     and is tinted (`reorder-pointer.ts`). A cancelled `item-move` is a refusal, not a failed save.
 //   - There is no mode in which the keyboard lifts an item: every key press is a complete move.
 //   - Dragging is `reorder-pointer.ts`. A drop is a move like any other.
 //
@@ -83,8 +85,8 @@ export const reorderListDeclaration = /* @__PURE__ */ declareElement({
   properties: {
     /**
      * Stores a move. It runs after `item-move`, unless that was cancelled. When it throws or rejects, the move
-     * is undone and the user is told. Show the items in their new order yourself: a promise that resolves does
-     * not do it. It runs for each move at once, also while an earlier one is pending.
+     * is undone, the user is told, and the item is tinted once the page does not show the move. Show the items
+     * in their new order yourself: a promise that resolves does not do it. It runs for each move at once, also while an earlier one is pending.
      */
     commit: undefined as ((move: ReorderListItemMoveDetail) => Promise<void> | void) | undefined,
     /**
@@ -145,6 +147,13 @@ interface Row {
   readonly text: string;
 }
 
+/** Whether `order` has the item of `move` where the move put it: beside either of its two neighbors, so
+ * that an item that came or went meanwhile changes nothing. */
+function isAt(order: readonly string[], { id, nextId, previousId }: Move): boolean {
+  const at = order.indexOf(id);
+  return at >= 0 && ((order[at - 1] ?? null) === previousId || (order[at + 1] ?? null) === nextId);
+}
+
 /** The text of `node` as it reads, without its controls. */
 function textOf(node: Node): string {
   let text = '';
@@ -188,6 +197,10 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   #order = showing([]);
   /** The last move of each item, while its `commit` is pending. */
   readonly #last = new Map<string, Move>();
+  /** Those of them that the page has shown. */
+  readonly #seen = new WeakSet<Move>();
+  /** The failed move of each item that the page still shows. */
+  readonly #failed = new Map<string, Move>();
   /** Whether the handles are made here, and not written by the author. */
   #own = true;
   #observer: MutationObserver | undefined;
@@ -302,6 +315,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#tree = undefined;
     this.#menu = null;
     this.#rows.clear();
+    this.#failed.clear();
     clearTimeout(this.#spoken);
   }
 
@@ -381,6 +395,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     }
     this.#keepFocus(previous.shown);
     this.#pointer.refresh(this.#order.held);
+    this.#lookForFailed();
     // What was written here is no news.
     this.#observer?.takeRecords();
   }
@@ -527,15 +542,21 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   ): boolean {
     const before = this.#order;
     const { move, state } = moveItem(before, id, to)!;
+    this.#failed.delete(id);
     // First, so that a handler that shows the move at once finds it.
     this.#order = state;
     this.#followed = follows ? id : null;
-    const isTaken = this.emit('item-move', move) && this.#commit(move);
+    const isAllowed = this.emit('item-move', move);
+    const isTaken = isAllowed && this.#commit(move);
     if (!isTaken) {
       this.#order = before;
       this.#followed = null;
     }
     this.#announce(id, isTaken ? 'moved' : 'notMoved', isHeld && isTaken);
+    if (isAllowed && !isTaken) {
+      this.#catchUp();
+      this.#fail(move);
+    }
     return isTaken;
   }
 
@@ -574,7 +595,32 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#order = showing(this.#order.shown);
     this.#pointer.putBack();
     if (this.#followed === id) this.#followed = null;
-    if (this.isConnected) this.#announce(id, 'notMoved');
+    if (!this.isConnected) return;
+    this.#announce(id, 'notMoved');
+    this.#fail(move);
+  }
+
+  /** `move` could not be stored. Mark its item now, or when the page no longer shows the move. */
+  #fail(move: Move): void {
+    if (isAt(this.#order.shown, move)) this.#failed.set(move.id, move);
+    else this.#mark(move, this.#seen.has(move));
+  }
+
+  /** After a change of the nodes: note which pending moves the page shows, and mark the failed ones that it
+   * has taken back. */
+  #lookForFailed(): void {
+    const { shown } = this.#order;
+    for (const move of this.#last.values()) if (isAt(shown, move)) this.#seen.add(move);
+    for (const [id, move] of this.#failed) {
+      if (isAt(shown, move)) continue;
+      this.#failed.delete(id);
+      this.#mark(move, true);
+    }
+  }
+
+  #mark(move: Move, wasShown: boolean): void {
+    const row = this.#rows.get(move.id);
+    if (row !== undefined) this.#pointer.failed(row.item, move, wasShown);
   }
 
   /** Say where `id` is. While a key is held, only the last place counts. */

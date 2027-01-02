@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2027-01-01
 - Amended: 2027-01-01 (#1160, #1164: §1 says what a drag keeps under reduced motion, and §6 how a dropped item
-  settles)
+  settles; #1198: §7 marks a move that was not saved)
 - Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, what
   stays of any animation under `prefers-reduced-motion: reduce`, when the rows of a list or table slide, and how
   a dragged item moves.
@@ -91,6 +91,14 @@ overshoots by 0.6%. It starts at rest whatever the speed of the pointer was. The
 `MOTION_EASE_SETTLE` in `packages/view/src/motion-tokens.ts`, with the formula it was sampled from. It is no public
 token while #1164 may still replace it with a solver, after a test on a phone. An application cannot reach it with a
 CSS property either way, since the element plays it from script.
+
+### 7. A move that was not saved is marked once
+
+When the save of a reorder fails, the item slides back as the page shows the old order, and is tinted for the `slow`
+token: a background and a line around it, which hold and fade. Only color changes, so the tint is the same under
+reduced motion, where the item jumps back. Forced colors drop the background and keep the line. The failure is
+announced as well, so the tint is never the only signal. A move that the application refuses by cancelling the event
+is not marked.
 
 ## Consequences
 

@@ -49,9 +49,50 @@ document.querySelector('sb-reorder-list')!.commit = async ({ id, previousId, nex
 };
 ```
 
-When it throws or rejects, the move is undone and a screen reader user is told. Show your own message for everybody
-else. If your page has shown the move already, show the old order again before you reject. To refuse a move at once,
-cancel the event with `event.preventDefault()`; `commit` does not run then.
+When it throws or rejects, the move is undone, a screen reader user is told, and the item gets one brief tint. To
+refuse a move at once, cancel the event with `event.preventDefault()`; `commit` does not run then, and nothing is
+tinted, since nothing failed to be saved.
+
+**Show the old order again** if your page has shown the move already. The element moves no node: when the page does,
+before or after your promise rejects, the item slides back and is tinted. Under reduced motion it jumps back and is
+still tinted. The tint is `--sb-danger-soft` with a line of `--sb-danger-strong`, which forced colors keep.
+
+**Say why.** The element shows which item went back, and your page says why, for example with a
+[toast](/components/toast/) that offers to try again. Put `<sb-toaster></sb-toaster>` in the page:
+
+```ts
+import { defineToaster, toast } from '@statebloom/view/overlays';
+
+defineToaster();
+
+type Move = ReorderListItemMoveDetail; // from '@statebloom/view/reorder-list'
+
+const show = ({ id, nextId }: Move) =>
+  list.insertBefore(itemOf(id), nextId === null ? null : itemOf(nextId));
+
+async function store(move: Move) {
+  try {
+    await save(move);
+  } catch (error) {
+    showSavedOrder(); // from your stored data, not from a copy taken before this move
+    toast.error(`The order was not saved. ${(error as Error).message}`, {
+      action: {
+        label: 'Try again',
+        onClick: () => {
+          show(move);
+          void store(move).catch(() => {});
+        },
+      },
+    });
+    throw error; // tells the element
+  }
+}
+
+document.querySelector('sb-reorder-list')!.commit = store;
+```
+
+`save()` and `showSavedOrder()` are yours. A second try is a call of your own, so the element does not mark the item
+if it fails again: the new toast says so.
 
 **Your page can show the move later,** for example when a server has answered. A dropped item stays where it was dropped
 until then, and goes back when `commit` fails or the user drags another item first. The element remembers a move until the

@@ -63,6 +63,19 @@ const fixture = {
     classes: element.className.includes('grabbing'),
     listening: [...listening.values()],
   }),
+  // Saves fail after a moment; the page then shows the old order.
+  failSaves() {
+    element.commit = ({ id, from }) => new Promise((_, reject) => setTimeout(() => {
+      const others = [...list.children].filter((item) => item !== itemOf(id));
+      list.insertBefore(itemOf(id), others[from] ?? null);
+      reject(new Error('offline'));
+    }, 600));
+  },
+  // What plays on an item: the tint has an outline, a slide a translate.
+  playing: (id, kind) => itemOf(id).getAnimations()
+    .filter((animation) => kind in animation.effect.getKeyframes()[0])
+    .map((animation) => animation.effect.getTiming().duration),
+  outline: (id) => getComputedStyle(itemOf(id)).outlineStyle,
   insert(beforeId, height) {
     const item = document.createElement('li');
     item.dataset.reorderListItem = 'x';
@@ -103,12 +116,15 @@ interface Fixture {
   clicks: number;
   element: HTMLElement & { commit: unknown };
   escapes: number;
+  failSaves: () => void;
   handle: (id: string) => { x: number; y: number };
   insert: (beforeId: string, height: number) => void;
   isMenuOpen: () => boolean;
   left: () => object;
   moves: object[];
   order: () => string;
+  outline: (id: string) => string;
+  playing: (id: string, kind: 'outlineStyle' | 'translate') => number[];
   pointerId: number;
   remove: (id: string) => void;
   rewrite: (ids: string) => void;
@@ -354,6 +370,37 @@ describe.each([
       await expect.poll(() => top(page, 'b')).toBe(60);
       expect(await page.evaluate(() => fixture.moves.length)).toBe(2);
     }));
+
+  it.each([
+    ['slides it back and tints it', {}, 'now'],
+    ['tints it after it jumped back, with reduced motion', { reducedMotion: 'reduce' }, 'now'],
+    ['marks it in forced colors', { forcedColors: 'active' }, 'now'],
+    ['slides it back from where it was dropped', {}, 'later'],
+  ] as const)('when the save of a drop fails, %s', (_case, options, answer) =>
+    on(
+      'plain',
+      async (page) => {
+        await page.evaluate((how) => {
+          fixture.answer = how;
+          fixture.failSaves();
+        }, answer);
+        await lift(page, 'a', 50);
+        await page.mouse.up();
+        const playing = (kind: 'outlineStyle' | 'translate'): Promise<number[]> =>
+          page.evaluate((which) => fixture.playing('a', which), kind);
+        // The drop has settled, and the save is still to fail.
+        await expect.poll(() => page.evaluate(() => fixture.running())).toBe(0);
+        await expect.poll(() => playing('outlineStyle'), { interval: 20 }).toEqual([300]);
+        const slides = (await playing('translate')).filter((duration) => duration > 1);
+        if ('reducedMotion' in options) expect(slides).toEqual([]);
+        else expect(slides).toHaveLength(1);
+        expect(await page.evaluate(() => fixture.outline('a'))).toBe('solid');
+        await expect.poll(() => top(page, 'a')).toBe(20);
+        expect(await order(page)).toBe('abcd');
+      },
+      options
+    )
+  );
 
   it('works from right to left, where the handle is at the other side', () =>
     on('rtl', async (page) => {
