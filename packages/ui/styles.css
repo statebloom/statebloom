@@ -2158,6 +2158,100 @@
   ) {
     --tw-ring-color: var(--sb-danger-strong);
   }
+  :where(.sb\:has-\[\>label\>input\]\:relative):has(> label > input) {
+    position: relative;
+  }
+  :where(.sb\:has-\[\>label\>input\]\:p-0):has(> label > input) {
+    padding: 0px;
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:border-\[color\:var\(--sb-accent-strong\)\]):has(
+    > label > input:checked
+  ) {
+    border-color: var(--sb-accent-strong);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:bg-accent-soft):has(> label > input:checked) {
+    background-color: var(--sb-accent-soft);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:bg-surface):has(> label > input:checked) {
+    background-color: var(--sb-surface);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:font-medium):has(> label > input:checked) {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:font-semibold):has(> label > input:checked) {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:inset-ring):has(> label > input:checked) {
+    --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:inset-ring-\[color\:var\(--sb-accent-strong\)\]):has(
+    > label > input:checked
+  ) {
+    --tw-inset-ring-color: var(--sb-accent-strong);
+  }
+  :where(.sb\:has-\[\>label\>input\:checked\]\:inset-ring-border-control):has(
+    > label > input:checked
+  ) {
+    --tw-inset-ring-color: var(--sb-border-control);
+  }
+  :where(.sb\:has-\[\>label\>input\:disabled\]\:cursor-not-allowed):has(> label > input:disabled) {
+    cursor: not-allowed;
+  }
+  :where(.sb\:has-\[\>label\>input\:disabled\]\:border-dashed):has(> label > input:disabled) {
+    --tw-border-style: dashed;
+    border-style: dashed;
+  }
+  :where(.sb\:has-\[\>label\>input\:disabled\]\:text-text-muted):has(> label > input:disabled) {
+    color: var(--sb-text-muted);
+  }
+  :where(.sb\:has-\[\>label\>input\:disabled\]\:active\:translate-y-0):has(
+      > label > input:disabled
+    ):active {
+    --tw-translate-y: 0px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  :where(.sb\:has-\[\>label\>input\:focus-visible\]\:ring-focus):has(
+    > label > input:focus-visible
+  ) {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+      calc(var(--sb-focus-ring-width) + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  :where(.sb\:has-\[\>label\>input\:focus-visible\]\:ring-focus-ring):has(
+    > label > input:focus-visible
+  ) {
+    --tw-ring-color: var(--sb-focus-ring);
+  }
+  :where(.sb\:has-\[\>label\>input\:focus-visible\]\:ring-offset-2):has(
+    > label > input:focus-visible
+  ) {
+    --tw-ring-offset-width: 2px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+      var(--tw-ring-offset-color);
+  }
+  :where(.sb\:has-\[\>label\>input\:focus-visible\]\:ring-offset-surface):has(
+    > label > input:focus-visible
+  ) {
+    --tw-ring-offset-color: var(--sb-surface);
+  }
+  :where(.sb\:has-\[\>label\>input\:focus-visible\]\:outline-hidden):has(
+    > label > input:focus-visible
+  ) {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
   :where(.sb\:aria-disabled\:cursor-not-allowed)[aria-disabled='true'] {
     cursor: not-allowed;
   }
@@ -2877,6 +2971,27 @@
     :where(.sb\:forced-colors\:disabled\:before\:\[border-color\:GrayText\]):disabled::before {
       content: var(--tw-content);
       border-color: GrayText;
+    }
+    :where(.sb\:forced-colors\:has-\[\>label\>input\:checked\]\:border-2):has(
+      > label > input:checked
+    ) {
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    :where(.sb\:forced-colors\:has-\[\>label\>input\:checked\]\:\[border-color\:Highlight\]):has(
+      > label > input:checked
+    ) {
+      border-color: Highlight;
+    }
+    :where(.sb\:forced-colors\:has-\[\>label\>input\:disabled\]\:\[color\:GrayText\]):has(
+      > label > input:disabled
+    ) {
+      color: GrayText;
+    }
+    :where(.sb\:forced-colors\:has-\[\>label\>input\:disabled\]\:line-through):has(
+      > label > input:disabled
+    ) {
+      text-decoration-line: line-through;
     }
     :where(.sb\:forced-colors\:aria-disabled\:\[color\:GrayText\])[aria-disabled='true'] {
       color: GrayText;
@@ -3970,6 +4085,50 @@
   }
   :where(.sb\:\[\&\>header\:not\(\[hidden\]\)\]\:flex) > header:not([hidden]) {
     display: flex;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:flex) > label:has(> input) {
+    display: flex;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:flex-1) > label:has(> input) {
+    flex: 1;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:cursor-\[inherit\]) > label:has(> input) {
+    cursor: inherit;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:items-center) > label:has(> input) {
+    align-items: center;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:items-start) > label:has(> input) {
+    align-items: flex-start;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:justify-center) > label:has(> input) {
+    justify-content: center;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:gap-1) > label:has(> input) {
+    gap: var(--spacing);
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:self-stretch) > label:has(> input) {
+    align-self: stretch;
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:p-3) > label:has(> input) {
+    padding: calc(var(--spacing) * 3);
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:px-3) > label:has(> input) {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+  :where(.sb\:\[\&\>label\:has\(\>input\)\]\:py-1\.5) > label:has(> input) {
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+  :where(.sb\:\[\&\>label\>input\]\:sr-only) > label > input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
   }
   :where(.sb\:\[\&\>nav\]\:fixed) > nav {
     position: fixed;
