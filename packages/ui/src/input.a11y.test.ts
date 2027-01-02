@@ -1,7 +1,7 @@
 import './test-setup.js';
 import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { server } from 'vitest/browser';
+import { server, userEvent } from 'vitest/browser';
 import type { AutocompleteToken } from './autocomplete.js';
 import { defineInput, input, type InputElement } from './input.js';
 import { renderInto, taskEnd } from './declared.test.support.js';
@@ -366,6 +366,75 @@ describe.skipIf(server.browser !== 'webkit')('InputElement — the wrapper WebKi
     input.blur();
     await update(el, { type: 'email', value: 'm@example' });
     expect(height(input)).toBeLessThan(empty);
+  });
+});
+
+// What VoiceOver with Safari needs to read the label of a filled field that a script focuses (#537).
+// No engine tells what a screen reader says, so this checks the write the runs with VoiceOver showed to
+// matter.
+describe.skipIf(server.browser !== 'webkit')('InputElement — the first focus by script', () => {
+  /** Every value written to the field from now on. */
+  const writes = (input: HTMLInputElement): string[] => {
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+    const written: string[] = [];
+    Object.defineProperty(input, 'value', {
+      ...native,
+      set(value: string) {
+        written.push(value);
+        native.set!.call(this, value);
+      },
+    });
+    return written;
+  };
+
+  it.each([
+    ['text', 'Maya'],
+    ['email', 'maya@example'],
+  ] as const)('writes the value of a filled %s field again, once', (type, value) => {
+    const input = inputOf(mount({ defaultValue: value, type }));
+    const written = writes(input);
+    input.focus();
+    expect(written).toEqual(['', value]);
+    input.blur();
+    input.focus();
+    expect(written).toHaveLength(2);
+  });
+
+  it('writes it when the field had the focus only while it was empty', async () => {
+    const el = mount();
+    const input = inputOf(el);
+    input.focus();
+    input.blur();
+    await update(el, { value: 'Maya' });
+    const written = writes(input);
+    input.focus();
+    expect(written).toEqual(['', 'Maya']);
+  });
+
+  it('leaves an autofocus field to the focusing steps of the browser', () => {
+    const input = inputOf(mount({ autofocus: true, defaultValue: 'Maya' }));
+    input.blur();
+    const written = writes(input);
+    input.focus();
+    expect(written).toEqual([]);
+  });
+});
+
+describe('InputElement — focus on a filled field', () => {
+  // The write on the first focus must not take away what Tab selects, in a type whose selection no
+  // script can read either.
+  it.each([
+    ['text', 'Maya'],
+    ['email', 'maya@example'],
+  ] as const)('by Tab lets typing replace the value of a %s field', async (type, value) => {
+    const before = document.createElement('button');
+    document.body.append(before);
+    const input = inputOf(mount({ defaultValue: value, type }));
+    before.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(input);
+    await userEvent.keyboard('x');
+    expect(input.value).toBe('x');
   });
 });
 
