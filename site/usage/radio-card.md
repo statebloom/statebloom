@@ -17,6 +17,9 @@ submission, and each `<sb-radio>` around one shows `:state(checked)` and `:state
 </sb-radio-group>
 ```
 
+With `radioCardClass()` on each `<sb-radio>`, the radio is out of sight and the card looks as it does without
+one, also before scripts load.
+
 Give the group a `<fieldset>` and `<legend>` around it if its name has to show without scripts.
 
 ```ts

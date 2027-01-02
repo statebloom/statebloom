@@ -520,6 +520,8 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
  */
 export class RadioElement extends CompoundHostElement {
   #groupContext: RadioGroupContext | null = null;
+  /** Sees a script disable the author's radio, which fires no event. */
+  #disabling: MutationObserver | undefined;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;
   // The radio's own `disabled` attribute as a signal, so the sync effect re-runs when it flips.
@@ -609,8 +611,11 @@ export class RadioElement extends CompoundHostElement {
   }
 
   #receive(context: RadioGroupContext): void {
-    if (this.#authoredRadio() !== null) {
+    const input = this.#authoredRadio();
+    if (input !== null) {
       this.setAttribute('data-radio', '');
+      this.#disabling ??= new MutationObserver(() => this[mirrorAuthored]());
+      this.#disabling.observe(input, { attributeFilter: ['disabled'] });
       this[mirrorAuthored]();
       return;
     }

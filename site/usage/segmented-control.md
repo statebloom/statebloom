@@ -18,7 +18,9 @@ one shows `:state(on)` and `:state(disabled)`:
 </sb-toggle-group>
 ```
 
-The controls stay visible, and a radio that is chosen cannot be cleared by pressing it again. `input` and `change`
+With `segmentedItemClass()` on each `<sb-toggle>`, the control is out of sight and the item looks as it does
+without one, also before scripts load; without the class the control stays visible. A radio that is chosen
+cannot be cleared by pressing it again. `input` and `change`
 come from the control, so a listener on the group reads `event.currentTarget.values`. Give the group a `<fieldset>`
 and `<legend>` around it if its name has to show without scripts.
 

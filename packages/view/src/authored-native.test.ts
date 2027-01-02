@@ -157,3 +157,15 @@ describe('radios inside the radio group', () => {
     expect(part.hasAttribute('data-radio')).toBe(true);
   });
 });
+
+describe('a radio a script disables', () => {
+  it('shows it on its part', async () => {
+    const { form, parts } = group();
+    form.querySelector('input')!.disabled = true;
+    await Promise.resolve();
+    expect(parts[0]!.matches(':state(disabled)')).toBe(true);
+    form.querySelector('input')!.disabled = false;
+    await Promise.resolve();
+    expect(parts[0]!.matches(':state(disabled)')).toBe(false);
+  });
+});
