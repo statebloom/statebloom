@@ -31,7 +31,7 @@ const CASES: Record<string, () => TemplateResult> = {
   'popover-close': () => {
     definePopover();
     const done = (event: Event): void =>
-      (event.currentTarget as HTMLElement).closest<PopoverElement>('sb-popover')!.close();
+      void (event.currentTarget as HTMLElement).closest<PopoverElement>('sb-popover')!.close();
     return html`<sb-popover>
       <button type="button" data-popover-trigger class=${popoverTriggerClass()}>Share</button>
       <div

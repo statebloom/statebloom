@@ -426,13 +426,40 @@ describe('PopoverElement a11y', () => {
         trigger.getAttribute('aria-expanded'),
         trigger.hasAttribute('popovertarget'),
       ];
-      el.close();
+      const closed = el.close();
+      expect(el.close()).toBe(closed);
       expect(now()).toEqual([field, true, 'false', false]);
       await new Promise(requestAnimationFrame);
       expect(now()).toEqual([field, true, 'false', false]);
-      await expect.poll(() => document.activeElement).toBe(trigger);
+      await closed;
+      expect(document.activeElement).toBe(trigger);
       expect(state(content, trigger)).toEqual([true, false, 'closed', 'false']);
+      // Closed already.
+      await el.close();
     });
+
+    it.each(['show()', 'removal', 'an outside press'])(
+      'resolves the promise of a close that %s ends before its frames',
+      async (end) => {
+        const { content, trigger } = mount();
+        const el = trigger.closest('sb-popover')!;
+        content.append(document.createElement('input'));
+        el.show();
+        // No frame comes: what ends the close has to resolve it.
+        const frame = window.requestAnimationFrame;
+        window.requestAnimationFrame = () => 0;
+        try {
+          const closed = el.close();
+          if (end === 'show()') el.show();
+          else if (end === 'removal') el.remove();
+          else document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+          await closed;
+        } finally {
+          window.requestAnimationFrame = frame;
+        }
+        expect(content.matches(':popover-open')).toBe(end === 'show()');
+      }
+    );
 
     it('does nothing before connect or without content', () => {
       const detached = new PopoverElement();

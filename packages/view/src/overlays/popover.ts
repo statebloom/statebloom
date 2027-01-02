@@ -68,7 +68,7 @@ const PLACEMENTS = ['bottom', 'bottom-end', 'bottom-start'] as const;
  * {@link show} and {@link close} do the same from code. Focus returns to this element's
  * `[data-popover-trigger]`, never to whatever control called them. After Escape or {@link close} with
  * the focus in the content the trigger says collapsed at once; the focus returns and the content
- * closes two frames later.
+ * closes two frames later, which is when the promise of {@link close} resolves.
  *
  * Consumers render the children declaratively; this element wires the behavior on connect. With the
  * browser's own `popover` and `popovertarget` the popover opens before the element is defined too, and
@@ -88,8 +88,9 @@ export class PopoverElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;
-  /** Escape or `close()` came from the content, which stays until the focus is on the trigger. */
-  private closing = false;
+  /** Set while Escape or `close()` from the content waits to move the focus to the trigger; the content
+   * stays until then. */
+  private closing: PromiseWithResolvers<void> | null = null;
   private disposeOutside: Dispose | null = null;
   private disposeLayer: Dispose | null = null;
   /** Ends the watch that makes the open content a Tab stop while it scrolls. */
@@ -149,7 +150,6 @@ export class PopoverElement extends HTMLElementBase {
     // no-op, since `setOpen`'s `next === this.open` early-return doesn't trip but the branch it takes
     // is already-closed) instead of opening.
     this.open = false;
-    this.closing = false;
     this.trigger.setAttribute('aria-controls', id);
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('data-state', 'closed');
@@ -193,7 +193,7 @@ export class PopoverElement extends HTMLElementBase {
     this.content?.removeEventListener('toggle', this.onContentToggle);
     this.removeEventListener('focusout', this.onFocusout);
     this.unlistenDismiss();
-    this.closing = false;
+    this.endClosing();
     // Release the scroll/resize listeners `autoUpdate` installs if we're torn down while open.
     this.anchor.stop();
     this.disposeScrollStop?.();
@@ -211,12 +211,22 @@ export class PopoverElement extends HTMLElementBase {
    * Dismiss the popover as an outside press does; a no-op when it is closed. Focus inside the content
    * moves to this element's trigger, whichever control called `close()`: the trigger says collapsed at
    * once, and the focus returns and the content closes two frames later.
+   *
+   * The promise resolves when the close is over, which is at once unless the focus was in the content.
+   * It never rejects. It also resolves when {@link show} or the removal of the element ends a close
+   * that was waiting, so after it the popover is open again only if something opened it.
    */
-  public close(): void {
+  public close(): Promise<void> {
     const { content, trigger } = this;
     const { activeElement } = this.getRootNode() as Document | ShadowRoot;
-    if (trigger && content?.contains(activeElement)) this.closeToTrigger(trigger);
-    else this.setOpen(false);
+    if (trigger && content?.contains(activeElement)) return this.closeToTrigger(trigger);
+    this.setOpen(false);
+    return Promise.resolve();
+  }
+
+  private endClosing(): void {
+    this.closing?.resolve();
+    this.closing = null;
   }
 
   private nameDialog(content: HTMLElement, trigger: HTMLElement): void {
@@ -280,7 +290,7 @@ export class PopoverElement extends HTMLElementBase {
     if (next === this.open) {
       if (next && this.closing) {
         // `show()` in the frames in which it is closing: it stays open.
-        this.closing = false;
+        this.endClosing();
         trigger.setAttribute('aria-expanded', 'true');
         if (supportsInvokerCommands()) trigger.setAttribute('popovertarget', content.id);
       }
@@ -303,7 +313,7 @@ export class PopoverElement extends HTMLElementBase {
       return;
     }
     this.open = next;
-    this.closing = false;
+    this.endClosing();
     trigger.setAttribute('aria-expanded', String(next));
     // ADR-0008 styling seam: the open/closed state as a valued `data-state` on both nodes.
     const state = next ? 'open' : 'closed';
@@ -370,26 +380,27 @@ export class PopoverElement extends HTMLElementBase {
   // trigger. And it takes the state of a button with `popovertarget` from the popover, whatever
   // `aria-expanded` is. So the trigger first gives up the attribute and says collapsed, two frames
   // later it takes the focus, and then the content goes.
-  private closeToTrigger(trigger: HTMLElement): void {
-    if (this.closing) return;
+  private closeToTrigger(trigger: HTMLElement): Promise<void> {
+    if (this.closing) return this.closing.promise;
     const { activeElement } = this.getRootNode() as Document | ShadowRoot;
     // Before `toggle` arrived the trigger does not say expanded yet.
     if (!this.open || trigger.contains(activeElement)) {
       this.setOpen(false);
       trigger.focus();
-      return;
+      return Promise.resolve();
     }
-    this.closing = true;
+    const closing = (this.closing = Promise.withResolvers<void>());
     trigger.removeAttribute('popovertarget');
     trigger.setAttribute('aria-expanded', 'false');
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         // Something else closed it, opened it again or removed it.
-        if (!this.closing) return;
+        if (this.closing !== closing) return;
         trigger.focus();
         this.setOpen(false);
       })
     );
+    return closing.promise;
   }
 }
 
