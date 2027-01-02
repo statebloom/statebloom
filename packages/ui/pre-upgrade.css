@@ -49,7 +49,7 @@
     :where(sb-reorder-list:not(:has([data-reorder-list-handle])):not(:defined) > * > [data-reorder-list-item]:not([hidden])) {
       box-sizing: border-box;
       padding-block: calc((max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) - 1lh) / 2);
-      padding-inline-end: calc(max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) + var(--sb-unit) * 2);
+      padding-inline-start: calc(max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) + var(--sb-unit) * 2);
     }
 
     :where(sb-reorder-list:not(:defined) [data-reorder-list-item]:has(> [data-reorder-list-handle]:first-child):not([hidden]))::before {
@@ -897,6 +897,15 @@
 
       :where(sb-switch:not(:defined):not([hidden])) {
         min-height: max(1lh, var(--sb-target-min, 44px));
+      }
+    }
+  }
+
+  @layer statebloom.base {
+    @media (pointer: coarse) {
+      :where(sb-reorder-list:not(:has([data-reorder-list-handle])):not(:defined) > * > [data-reorder-list-item]:not([hidden])) {
+        box-sizing: border-box;
+        padding-inline: 0 calc(max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px)) + var(--sb-unit) * 2);
       }
     }
   }

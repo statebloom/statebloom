@@ -11,11 +11,14 @@
 //     order, and a press looks at the rows around it alone, whatever the length of the list.
 //   - The row in the user's hand can be far from the rows in view. So its host leaves the pool, where a rank owns a
 //     host, and another one takes its slot (`VirtualListState.lifted`). It goes back when everything is at rest.
+//   - A row whose move could not be stored is tinted once the list shows it at its old place (#1198). A move that was
+//     refused is not.
 //   - A handle is no Tab stop and takes no focus from a press. Enter on its cell opens the menu at once.
 import { setOpenerState } from './overlays/menu-tree.js';
 import { render } from './render.js';
 import type { MoveDirection } from './reorder.js';
 import {
+  coarsePointer,
   handleClasses,
   handleStyle,
   KEY_REST_MS,
@@ -27,6 +30,7 @@ import {
 import { ReorderPointer, type PlacedRow, type ReorderSurface } from './reorder-pointer.js';
 import {
   dropEarlier,
+  isMoved,
   moveBeside,
   moveToward,
   placesOf,
@@ -70,7 +74,7 @@ import { html } from 'lit-html';
 /** How long the live region stays empty before a text, so that the same text is spoken again. */
 const SPEAK_MS = 50;
 
-const handleClass = `${handleClasses.join(' ')} sb:aria-disabled:cursor-default sb:aria-disabled:opacity-50`;
+const handleClass = `${handleClasses.join(' ')} sb:data-[disabled]:cursor-not-allowed sb:data-[disabled]:opacity-50`;
 /** The handle fills its cell, so that a finger finds it. */
 const HANDLE_STYLE: StyleProperties = {
   ...Object.fromEntries(handleStyle),
@@ -90,9 +94,6 @@ const REORDER_COLUMN: VirtualListColumn<unknown> = {
     ></button>`,
   key: REORDER_COLUMN_KEY,
 };
-
-/** Whether the handles belong at the end edge: a thumb covers what is before it. */
-const coarsePointer = (): MediaQueryList => window.matchMedia('(pointer: coarse)');
 
 function withHandles<Row>(
   columns: ReadonlyArray<VirtualListColumn<Row>>,
@@ -188,6 +189,8 @@ function mountRowReorder<Row>(
   let order: WindowOrder | undefined;
   /** The last move of each row, while the application stores it. */
   const last = new Map<string, ItemMoveDetail>();
+  /** The moves that could not be stored and that the list still shows. */
+  const failed = new Map<string, ItemMoveDetail>();
   /** The cursor row to keep in view until its move is shown. */
   let followed: string | null = null;
   /** Whether that move has been shown, so that it is time to scroll. */
@@ -256,7 +259,21 @@ function mountRowReorder<Row>(
     order = next && next.state.held.size > 0 ? next : undefined;
   };
 
-  /** The application refused `move`, later than at once. Answers can come in any order, and only the last move
+  /** Mark the rows whose move could not be stored, once the application has taken it back. The list slides them there,
+   * as after any change of the order. */
+  const markFailed = (): void => {
+    if (failed.size === 0) return;
+    const ranks = ranksOf([...failed.keys()]);
+    for (const [id, move] of failed) {
+      const rank = ranks.get(id);
+      if (rank !== undefined && isMoved(rows, rank, move)) continue;
+      failed.delete(id);
+      const host = entryOf(id)?.host;
+      if (host !== undefined) pointer.tint(host);
+    }
+  };
+
+  /** The application could not store `move`, and says so later than at once. Answers can come in any order, and only the last move
    * of a row counts. */
   const undo = (move: ItemMoveDetail): void => {
     const { id } = move;
@@ -270,20 +287,22 @@ function mountRowReorder<Row>(
     pointer.putBack();
     if (followed === id) followed = null;
     speakOf(id, 'notMoved');
+    failed.set(id, move);
+    markFailed();
   };
 
-  /** Hand `move` to the application. `false` when it was refused at once. */
-  const report = (move: ItemMoveDetail): boolean => {
+  /** Hand `move` to the application. Whether it took it, refused it, or failed to store it at once. */
+  const report = (move: ItemMoveDetail): 'failed' | 'refused' | 'taken' => {
     let outcome: Promise<void> | boolean | void;
     try {
       outcome = s.options.onItemMove?.(move);
     } catch {
-      return false;
+      return 'failed';
     }
     const { id } = move;
     if (typeof outcome !== 'object') {
       last.delete(id);
-      return outcome !== false;
+      return outcome === false ? 'refused' : 'taken';
     }
     last.set(id, move);
     // That it was stored ends nothing else: the move is held until the list shows it.
@@ -291,7 +310,7 @@ function mountRowReorder<Row>(
       () => last.get(id) === move && last.delete(id),
       () => undo(move)
     );
-    return true;
+    return 'taken';
   };
 
   const take = (
@@ -304,12 +323,18 @@ function mountRowReorder<Row>(
     hold(next);
     followed = follows ? id : null;
     isShown = false;
-    const isTaken = report(move);
+    failed.delete(id);
+    const answer = report(move);
+    const isTaken = answer === 'taken';
     if (!isTaken) {
       order = before;
       followed = null;
     }
     speakOf(id, isTaken ? 'moved' : 'notMoved', isHeld && isTaken);
+    if (answer === 'failed') {
+      failed.set(id, move);
+      markFailed();
+    }
     return isTaken;
   };
 
@@ -544,6 +569,7 @@ function mountRowReorder<Row>(
       }
     },
     followed() {
+      markFailed();
       if (followed === null || !isShown) return;
       followed = null;
       scrollIntoView(s, s.selected.peek());
@@ -564,6 +590,7 @@ function mountRowReorder<Row>(
       if (handle.getAttribute('aria-label') !== name) handle.setAttribute('aria-label', name);
       const isOpen = menu.opened === rowId(row);
       if (handle.getAttribute('aria-expanded') !== String(isOpen)) setOpenerState(handle, isOpen);
+      handle.toggleAttribute('data-disabled', !allowed());
       if (allowed()) {
         handle.removeAttribute('aria-disabled');
         handle.removeAttribute('title');

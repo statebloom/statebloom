@@ -3644,6 +3644,15 @@
     padding-block: calc((max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px)) - 1lh) / 2);
   }
   :where(
+      .sb\:\[\&\>\*\>\[data-reorder-list-item\]\]\:ps-\[calc\(max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\+var\(--spacing\,0\.25rem\)\*2\)\]
+    )
+    > *
+    > [data-reorder-list-item] {
+    padding-inline-start: calc(
+      max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px)) + var(--spacing, 0.25rem) * 2
+    );
+  }
+  :where(
       .sb\:\[\&\>\*\>\[data-reorder-list-item\]\]\:pe-\[calc\(max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\+var\(--spacing\,0\.25rem\)\*2\)\]
     )
     > *

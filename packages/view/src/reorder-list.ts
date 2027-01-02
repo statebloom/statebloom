@@ -6,7 +6,8 @@
 // application shows its items in the new order (ADR-0041 §4).
 //
 // Rules:
-//   - The author's nodes stay as they are. The element adds one button at the end of each item, or, where the
+//   - The author's nodes stay as they are. The element adds one button at the start of each item, or at the end
+//     where the main pointer is coarse, and it changes sides when that changes. Where the
 //     author wrote buttons with `data-reorder-list-handle`, classes and ARIA attributes on those.
 //   - `reorder.ts` holds the moves the application has not shown yet. A move counts from the order with
 //     those in it, which is also what is announced.
@@ -29,6 +30,7 @@ import { elementFactory } from './element-factory.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { setOpenerState } from './overlays/menu-tree.js';
 import {
+  coarsePointer,
   handleClasses,
   handleStyle,
   KEY_REST_MS,
@@ -88,12 +90,16 @@ export type ReorderListOptions = FactoryOptions<typeof reorderListDeclaration>;
 const ITEM = 'data-reorder-list-item';
 const HANDLE = 'data-reorder-list-handle';
 
-const ownHandleClasses = ['sb:absolute', 'sb:end-0', 'sb:inset-y-0', 'sb:my-auto'];
+const ownHandleClasses = ['sb:absolute', 'sb:inset-y-0', 'sb:my-auto'];
 
 // The item makes room for a handle of ours and keeps its `display`, which draws the number of an `<ol>`. One
 // line of text is at the middle of the handle.
+const startRoomClass =
+  'sb:[&>*>[data-reorder-list-item]]:ps-[calc(max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))+var(--spacing,0.25rem)*2)]';
+const endRoomClass =
+  'sb:[&>*>[data-reorder-list-item]]:pe-[calc(max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))+var(--spacing,0.25rem)*2)]';
 const ownLayoutClass =
-  'sb:[&>*>[data-reorder-list-item]]:relative sb:[&>*>[data-reorder-list-item]]:pe-[calc(max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))+var(--spacing,0.25rem)*2)] sb:[&>*>[data-reorder-list-item]]:py-[calc((max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))-1lh)/2)]';
+  'sb:[&>*>[data-reorder-list-item]]:relative sb:[&>*>[data-reorder-list-item]]:py-[calc((max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))-1lh)/2)]';
 
 /** What of an item is not its name: its controls and what is hidden. */
 const NOT_NAME =
@@ -166,6 +172,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
   readonly #failed = new Map<string, Move>();
   /** Whether the handles are made here, and not written by the author. */
   #own = true;
+  readonly #coarse = coarsePointer();
   #observer: MutationObserver | undefined;
   /** What the names were last made from. */
   #named: readonly unknown[] = [];
@@ -184,7 +191,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     focusBack: (handle) => handle?.focus({ preventScroll: true }),
     handle: (id) => this.#handle(id),
     move: (id, direction) => this.#move(id, direction),
-    placement: () => (this.#own ? 'bottom-end' : 'bottom-start'),
+    placement: () => (this.#own && this.#coarse.matches ? 'bottom-end' : 'bottom-start'),
     position: (id) => [this.#order.projected.indexOf(id), this.#order.projected.length],
     scope: this,
     text: () => this.text,
@@ -218,7 +225,7 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     return {
       attributes: { 'data-testid': this.testId },
       // The element has the pointer during a drag, and so its cursor.
-      class: `${this.#own ? ownLayoutClass : ''} ${this.#pointer.isDragging ? 'sb:cursor-grabbing' : ''}`,
+      class: `${this.#own ? `${ownLayoutClass} ${this.#coarse.matches ? endRoomClass : startRoomClass}` : ''} ${this.#pointer.isDragging ? 'sb:cursor-grabbing' : ''}`,
     };
   }
 
@@ -240,8 +247,14 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#changed(this.#observer.takeRecords(), renamed || this.#rows.size === 0);
   }
 
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.#coarse.addEventListener('change', this.#pointerKindChanged);
+  }
+
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#coarse.removeEventListener('change', this.#pointerKindChanged);
     this.#observer?.disconnect();
     this.#pointer.stop();
     this.#menu.dispose();
@@ -249,6 +262,14 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#failed.clear();
     clearTimeout(this.#spoken);
   }
+
+  /** Our handles go to the other side. */
+  readonly #pointerKindChanged = (): void => {
+    this.#pointer.stop();
+    this.#menu.close(true);
+    this.requestUpdate();
+    this.#changed(this.#observer?.takeRecords() ?? [], true);
+  };
 
   // ── The items ──────────────────────────────────────────────────────────────
 
@@ -331,7 +352,8 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
     this.#observer?.takeRecords();
   }
 
-  /** The handle of `item`: the author's, or one of ours as its last child. */
+  /** The handle of `item`: the author's, or one of ours as its first child. Where the main pointer is a finger it
+   * is the last one, beside the thumb. */
   #placeHandle(item: HTMLElement, found: HTMLElement | null, own: boolean): HTMLElement | null {
     if (!own) {
       if (found === null || !made.has(found)) return found;
@@ -347,7 +369,11 @@ export class ReorderListElement extends /* @__PURE__ */ declaredElement(reorderL
       made.add(button);
       handle = button;
     }
-    if (item.lastChild !== handle) item.append(handle);
+    const isLast = this.#coarse.matches;
+    if (isLast && item.lastChild !== handle) item.append(handle);
+    if (!isLast && item.firstChild !== handle) item.prepend(handle);
+    handle.classList.toggle('sb:end-0', isLast);
+    handle.classList.toggle('sb:start-0', !isLast);
     return handle;
   }
 

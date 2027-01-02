@@ -1,5 +1,5 @@
 A list whose items the user can put in another order. You write the list. Each item gets a button, its handle,
-at its end. Wrap a `<ul>` or an `<ol>` and give each item its id:
+before its text, or after it on a touch screen. Wrap a `<ul>` or an `<ol>` and give each item its id:
 
 ```html
 <sb-reorder-list>

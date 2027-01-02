@@ -203,6 +203,14 @@ export function rankOf({ gaps, state: { projected } }: WindowOrder, id: string):
   return index < 0 ? -1 : rankAt(projected, gaps, index);
 }
 
+/** Whether `rows` has the row of `move` at `rank` where the move put it: beside either of its two neighbours, so that a
+ * row that came or went meanwhile changes nothing. */
+export function isMoved({ count, idAt }: RankedRows, rank: number, move: ItemMoveDetail): boolean {
+  const isBeside = (at: number, wanted: string | null | undefined): boolean =>
+    wanted === null ? at < 0 || at >= count : wanted !== undefined && idAt(at) === wanted;
+  return isBeside(rank - 1, move.previousId) || isBeside(rank + 1, move.nextId);
+}
+
 /** See {@link dropEarlierMove}. */
 export const dropEarlier = (order: WindowOrder, id: string): WindowOrder => ({
   ...order,

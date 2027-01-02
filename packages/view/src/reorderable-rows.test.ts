@@ -4,6 +4,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { capture } from './diagnostics.js';
+import { pointerKind } from './pointer-kind.test.support.js';
 import { enableReorderableRows } from './reorderable-rows.js';
 import { defineTable, type TableElement } from './table-element.js';
 import { createVirtualList, type ItemMoveDetail } from './virtual-list.js';
@@ -85,20 +86,6 @@ const live = (element: Element): string =>
 const choice = (name: string) => page.getByRole('menuitem', { name });
 const keys = (element: Element): string[] =>
   [...element.querySelectorAll('[role="columnheader"]')].map((cell) => cell.classList[1]!);
-
-/** A `matchMedia` whose main pointer can be changed. */
-function pointerKind(isCoarse: boolean): (isCoarse: boolean) => void {
-  const original = window.matchMedia.bind(window);
-  const query = new EventTarget() as EventTarget & { matches: boolean };
-  query.matches = isCoarse;
-  vi.spyOn(window, 'matchMedia').mockImplementation((text) =>
-    text === '(pointer: coarse)' ? (query as unknown as MediaQueryList) : original(text)
-  );
-  return (next) => {
-    query.matches = next;
-    query.dispatchEvent(new Event('change'));
-  };
-}
 
 let events: ReturnType<typeof capture>;
 const reports = (): string[] => events.events.map(({ message }) => message);
@@ -207,6 +194,43 @@ describe('moves that are not shown at once', () => {
     element.addEventListener('item-move', (event) => event.preventDefault());
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
     expect(commitMove).toHaveBeenCalledTimes(2);
+  });
+
+  it('mark the row once it is back when they could not be stored, and not when they were refused', async () => {
+    const tinted = (element: Element): string[] =>
+      rowsOf(element)
+        .filter((row) =>
+          row
+            .getAnimations()
+            .some(({ effect }) =>
+              (effect as KeyframeEffect).getKeyframes().some((frame) => 'outlineColor' in frame)
+            )
+        )
+        .map((row) => row.querySelector('.title')!.textContent);
+    let fail = (): void => {};
+    const commitMove = (): Promise<void> =>
+      new Promise((_, reject) => (fail = () => reject(new Error('offline'))));
+    const { element, grid } = await mount({ commitMove });
+    grid.focus();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(shown(element)).toBe('1 0 2 3 4 5 6 7');
+    fail();
+    await expect.poll(() => live(element)).toContain('could not be moved');
+    expect(tinted(element)).toEqual([]);
+    element.rows = tasks(8);
+    await element.updateComplete;
+    expect(tinted(element)).toEqual(['Task 0']);
+    element.commitMove = () => {
+      throw new Error('full');
+    };
+    element.addEventListener('item-move', () => (element.rows = tasks(8)));
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Alt>}{ArrowDown}{/Alt}');
+    await element.updateComplete;
+    expect(tinted(element)).toContain('Task 2');
+    await expect.poll(() => tinted(element)).toEqual([]);
+    element.addEventListener('item-move', (event) => event.preventDefault());
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(tinted(element)).toEqual([]);
   });
 
   it('say where the row is when it can go no further', async () => {

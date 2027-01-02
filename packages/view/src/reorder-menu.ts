@@ -48,6 +48,10 @@ export function movesToward({
   return key === 'ArrowUp' ? 'up' : key === 'ArrowDown' ? 'down' : undefined;
 }
 
+/** The query for the side of the handles: a mouse has them before the text, and a finger after it, beside the thumb
+ * that would cover what lies between. */
+export const coarsePointer = (): MediaQueryList => window.matchMedia('(pointer: coarse)');
+
 // Two columns of dots, drawn with borders, which forced colors keep.
 export const handleClasses =
   "sb:inline-flex sb:size-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))] sb:shrink-0 sb:cursor-grab sb:items-center sb:justify-center sb:rounded-control sb:border-0 sb:bg-transparent sb:p-0 sb:text-text-muted sb:transition-colors sb:duration-fast sb:ease-standard sb:hover:bg-surface-muted sb:hover:text-app-fg sb:active:translate-y-px sb:active:bg-surface-muted sb:data-[state=open]:bg-surface-muted sb:focus-visible:outline-hidden sb:focus-visible:ring-focus sb:focus-visible:ring-focus-ring sb:print:hidden sb:before:box-border sb:before:block sb:before:h-4 sb:before:w-2.5 sb:before:border-0 sb:before:border-x-3 sb:before:border-dotted sb:before:border-current sb:before:content-['']".split(

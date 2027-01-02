@@ -32,20 +32,33 @@ Without scripts, a server that has the rows can write them in a `<noscript>` bes
 **Rows the user can move.** With `reorder-column` each row has a handle. The user drags the row by it or opens its menu,
 and <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves the cursor row. Switch it on once, before the first grid:
 
+```html
+<sb-virtual-list label="Tasks" row-height="calc(1lh + 0.75rem)" reorder-column></sb-virtual-list>
+```
+
 ```ts
 import { enableReorderableRows } from '@statebloom/view/reorderable-rows';
+import { defineVirtualList } from '@statebloom/view/virtual-list';
 
 enableReorderableRows();
+defineVirtualList(); // registers <sb-virtual-list>
 
-list.reorderColumn = true;
+const list = document.querySelector('sb-virtual-list')!;
+list.columns = [{ cell: (task) => task.title, header: 'Task', key: 'title' }];
+list.rowId = (task) => task.id;
 list.rowLabel = (task) => task.title; // names the handles
+list.rows = tasks;
 list.addEventListener('item-move', ({ detail: { id, previousId } }) => {
-  const others = tasks.filter((task) => task.id !== id);
+  const others = list.rows.filter((task) => task.id !== id);
   const at = others.findIndex((task) => task.id === previousId) + 1; // 0 when previousId is null
-  tasks = others.toSpliced(at, 0, tasks.find((task) => task.id === id)!);
-  list.rows = tasks;
+  const moved = list.rows.find((task) => task.id === id)!;
+  list.rows = others.toSpliced(at, 0, moved);
 });
-list.commitMove = (move) => save(move);
+list.commitMove = async ({ id, nextId, previousId }) => {
+  const body = JSON.stringify({ nextId, previousId });
+  const response = await fetch(`/tasks/${id}/position`, { method: 'POST', body });
+  if (!response.ok) throw new Error('The task was not moved.');
+};
 ```
 
 The element reports the move and your page shows the new order. When `commitMove` throws or rejects, the row goes back

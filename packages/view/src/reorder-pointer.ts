@@ -311,7 +311,12 @@ export class ReorderPointer {
     // Without the Web Animations API, as in jsdom, nothing plays.
     if (typeof item.animate !== 'function') return;
     if (wasShown) this.#goBack(move);
-    item.animate(TINT, MOTION_DURATION_SLOW * 1000);
+    this.tint(item);
+  }
+
+  /** Mark `item`, whose move could not be stored. */
+  public tint(item: HTMLElement): void {
+    item.animate?.(TINT, MOTION_DURATION_SLOW * 1000);
   }
 
   /** End everything at once, with each item at its own place. */
