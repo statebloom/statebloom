@@ -46,7 +46,8 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
 
 Use a component of `@statebloom/ui`, or a `@statebloom/view` element, before writing your own. Write
 HTML first. Where an element takes a native control (button, input, textarea, checkbox, switch,
-single-value slider, file input, select, radios in `sb-radio`), put your own inside it. It works before scripts load:
+single-value slider, file input, select, radios in `sb-radio`, checkboxes or radios in `sb-toggle`), put your own
+inside it. It works before scripts load:
 
 ```html
 <sb-input hint="We never share it">

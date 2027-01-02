@@ -376,11 +376,32 @@
         <form><sb-toggle pressed>Pin</sb-toggle></form>
       </section>
 
+      <section id="sb-toggle:authored">
+        <form>
+          <sb-toggle>
+            <label><input type="checkbox" name="pin" value="yes" checked /> Pin</label>
+          </sb-toggle>
+        </form>
+      </section>
+
       <section id="sb-toggle-group:attributes">
         <form>
           <sb-toggle-group aria-label="Text style" value="bold">
             <sb-toggle value="bold">Bold</sb-toggle>
             <sb-toggle value="italic">Italic</sb-toggle>
+          </sb-toggle-group>
+        </form>
+      </section>
+
+      <section id="sb-toggle-group:authored">
+        <form>
+          <sb-toggle-group aria-label="Text style">
+            <sb-toggle>
+              <label><input type="checkbox" name="style" value="bold" checked /> Bold</label>
+            </sb-toggle>
+            <sb-toggle>
+              <label><input type="checkbox" name="style" value="italic" /> Italic</label>
+            </sb-toggle>
           </sb-toggle-group>
         </form>
       </section>

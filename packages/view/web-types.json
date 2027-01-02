@@ -1619,12 +1619,12 @@
               },
               {
                 "name": "multiple",
-                "description": "Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected.",
+                "description": "Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. Around native controls their type decides: true for checkboxes.",
                 "type": "boolean"
               },
               {
                 "name": "disabled",
-                "description": "Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute.",
+                "description": "Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute, or the native controls inside the toggles.",
                 "type": "boolean"
               },
               {
@@ -1634,7 +1634,7 @@
               },
               {
                 "name": "values",
-                "description": "Controlled pressed set: the `multiple` analog of `value`.",
+                "description": "Controlled pressed set: the `multiple` analog of `value`. Values are in the order they were pressed, or around native controls in the order of the document.",
                 "type": "readonly string[]"
               }
             ],
@@ -1682,17 +1682,17 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected.",
+                "description": "The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected. Around a native control, the value of that.",
                 "type": "string"
               },
               {
                 "name": "disabled",
-                "description": "Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this.",
+                "description": "Whether this toggle is disabled: mirrors its own `disabled` boolean attribute, or the native control inside it. A disabled group disables it without setting this.",
                 "type": "boolean"
               },
               {
                 "name": "pressed",
-                "description": "Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state.",
+                "description": "Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state, or whether the native control inside it is checked.",
                 "type": "boolean"
               }
             ],

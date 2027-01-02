@@ -292,7 +292,7 @@ twice.
 | `sb-select`                                                            | `<select>`, which stays a native select without our popup  | Form, #1180                                  |
 | `sb-radio-group`                                                       | Radios                                                     | Form, #1180                                  |
 | `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
-| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, later, #1194                           |
+| `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, #1194                                  |
 | `sb-breadcrumb`                                                        | A list of links                                            | Form, later, #1195                           |
 | `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
 | `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
@@ -308,6 +308,12 @@ nothing. `sb-select` takes a `<select>` that is its child, in a `<label>` or not
 `sb-radio-group` takes radios anywhere inside, and an `<sb-radio>` around one has no role or tab stop: it
 only shows `:state(checked)` and `:state(disabled)`. An option of the control that is written on the tag is
 reported in development.
+
+**Checkboxes and radios in `sb-toggle`** follow the same rule (#1194), in an `sb-toggle-group` or alone. The
+`<sb-toggle>` around one has no role or tab stop and only shows `:state(on)` and `:state(disabled)`. The type of
+the controls decides whether several can be chosen, and the default role of the group is `group` around
+checkboxes and `radiogroup` around radios. The group gets no form members: `name`, `required` and validity stay
+on the controls. A checkbox or radio beside the toggles is no part of the group.
 
 **Callout, empty state, error state and item** take their lines as children, each marked with the
 name of the option it stands for: `data-<element>-heading` or `-message`, and `-description`, `-icon`,

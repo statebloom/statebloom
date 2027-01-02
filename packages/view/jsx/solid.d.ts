@@ -700,17 +700,17 @@ export interface SolidViewElements {
   'sb-toggle': Tag<
     'sb-toggle',
     {
-      /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
+      /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state, or whether the native control inside it is checked. */
       'pressed'?: HTMLElementTagNameMap['sb-toggle']['pressed'] | undefined;
-      /** The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected. */
+      /** The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected. Around a native control, the value of that. */
       'value'?: HTMLElementTagNameMap['sb-toggle']['value'] | undefined;
-      /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this. */
+      /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute, or the native control inside it. A disabled group disables it without setting this. */
       'disabled'?: HTMLElementTagNameMap['sb-toggle']['disabled'] | undefined;
-      /** The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected. */
+      /** The value this toggle registers under when grouped (ignored when standalone), from the `value` attribute or a write; not reflected. Around a native control, the value of that. */
       'prop:value'?: HTMLElementTagNameMap['sb-toggle']['value'] | undefined;
-      /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this. */
+      /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute, or the native control inside it. A disabled group disables it without setting this. */
       'prop:disabled'?: HTMLElementTagNameMap['sb-toggle']['disabled'] | undefined;
-      /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
+      /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership, driven by the Root, so setting it while grouped is a no-op; drive state through the group's `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state, or whether the native control inside it is checked. */
       'prop:pressed'?: HTMLElementTagNameMap['sb-toggle']['pressed'] | undefined;
       'attr:pressed'?: '' | undefined;
       'bool:pressed'?: boolean | undefined;
@@ -724,25 +724,25 @@ export interface SolidViewElements {
   'sb-toggle-group': Tag<
     'sb-toggle-group',
     {
-      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. */
+      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. Around native controls their type decides: true for checkboxes. */
       'multiple'?: HTMLElementTagNameMap['sb-toggle-group']['multiple'] | undefined;
       /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. Any other group takes the whole attribute as one value. */
       'value'?: HTMLElementTagNameMap['sb-toggle-group']['value'] | undefined;
-      /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
+      /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute, or the native controls inside the toggles. */
       'disabled'?: HTMLElementTagNameMap['sb-toggle-group']['disabled'] | undefined;
       /** `"horizontal"` (default) or `"vertical"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`. */
       'orientation'?: HTMLElementTagNameMap['sb-toggle-group']['orientation'] | undefined;
-      /** Controlled pressed set: the `multiple` analog of `value`. */
+      /** Controlled pressed set: the `multiple` analog of `value`. Values are in the order they were pressed, or around native controls in the order of the document. */
       'values'?: HTMLElementTagNameMap['sb-toggle-group']['values'] | undefined;
       /** `"horizontal"` (default) or `"vertical"`, from the `orientation` attribute or a write; not reflected. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`. */
       'prop:orientation'?: HTMLElementTagNameMap['sb-toggle-group']['orientation'] | undefined;
-      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. */
+      /** Whether several toggles can be pressed at once, from the `multiple` boolean attribute or a write; not reflected. Around native controls their type decides: true for checkboxes. */
       'prop:multiple'?: HTMLElementTagNameMap['sb-toggle-group']['multiple'] | undefined;
-      /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
+      /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute, or the native controls inside the toggles. */
       'prop:disabled'?: HTMLElementTagNameMap['sb-toggle-group']['disabled'] | undefined;
       /** Controlled pressed value without `multiple` (empty string ⇒ nothing pressed). With `multiple` use `values`. As the initial state, a `multiple` group also reads a comma-separated `value` attribute: `<sb-toggle-group multiple value="bold,italic">` presses `bold` and `italic`. Entries are trimmed and empty ones are dropped, so `" bold , ,italic"` presses the same two values. Any other group takes the whole attribute as one value. */
       'prop:value'?: HTMLElementTagNameMap['sb-toggle-group']['value'] | undefined;
-      /** Controlled pressed set: the `multiple` analog of `value`. */
+      /** Controlled pressed set: the `multiple` analog of `value`. Values are in the order they were pressed, or around native controls in the order of the document. */
       'prop:values'?: HTMLElementTagNameMap['sb-toggle-group']['values'] | undefined;
       'attr:multiple'?: '' | undefined;
       'bool:multiple'?: boolean | undefined;

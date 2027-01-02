@@ -630,6 +630,27 @@ Set `role="group"` on a toggle group inside another toolbar; it then gets no `ar
 </sb-toggle-group>
 ```
 
+A toggle, alone or in a group, also takes a checkbox or radio of your own, which works and is submitted without
+scripts:
+
+```html
+<sb-toggle-group aria-label="Text style">
+  <sb-toggle>
+    <label><input type="checkbox" name="style" value="bold" checked /> Bold</label>
+  </sb-toggle>
+  <sb-toggle>
+    <label><input type="checkbox" name="style" value="italic" /> Italic</label>
+  </sb-toggle>
+</sb-toggle-group>
+```
+
+The control then owns its value, keys and submission. `<sb-toggle>` has no role or Tab stop and shows
+`:state(on)` and `:state(disabled)`. `value`, `values`, `pressed` and `disabled` read and write the controls, and
+checkboxes make the group `multiple`. Write `value`, `checked` and `disabled` on the control: on the tag they have no
+effect, and development builds say so. The group's default role is `group` around checkboxes and `radiogroup` around
+radios. `input` and `change` come from the control, so read `event.currentTarget.values` in a listener on the
+group. After a script sets `checked` on a control itself, the state follows at the next `change`.
+
 Name the separator with `aria-label` or `aria-labelledby` on `<sb-resizable>`. A handle with no name
 of its own takes the element's and follows later changes, such as a locale switch. Development builds
 warn about an unnamed separator, as about every control without a name (SB405).

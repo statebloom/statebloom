@@ -1010,6 +1010,16 @@ underline, alignment) without acting as a form field. `attachInternals()` carrie
 requirement, so the Root still holds a handle through `ariaDefaults`, used only for the role and
 orientation defaults.
 
+A group that is a form field has the author's checkboxes or radios inside its toggles (ADR-0041 §4, #1194). The
+platform moves, checks and submits them, and a toggle around one only mirrors its state. Form association
+would not help there: a `<label>` around a form-associated toggle would label the toggle in place of the
+control. So each such toggle listens for `change` and `reset` on its root node, for `pageshow`, and for
+`disabled` on the control and the fieldsets around it. It listens there even in a group, because a toggle
+can stand alone and a radio is unchecked by another one without an event of its own. The mirror runs in a task
+after `reset`, since the form resets its controls after the event and, for a click, after its microtasks. The
+mirror does not see a script that writes `input.checked` itself. The group looks for controls only inside its toggles,
+because a checkbox beside them is a supported neighbour in a toolbar.
+
 ## safe-url.ts
 
 `safeUrl` refuses the schemes that can run script and passes every other one. A list of allowed

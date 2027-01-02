@@ -203,11 +203,20 @@ export const ROWS = [
   // An open modal dialog takes the toasts in, so that they stay reachable: here the overlay's.
   row('sb-toaster', { roles: [['region', 'Notifications']], anywhere: true }),
   row('sb-toggle', { roles: [['button', 'Pin']] }),
+  authored('sb-toggle', { roles: [['checkbox', 'Pin']], entries: { pin: ['yes'] } }),
   row('sb-toggle-group', {
     roles: [
       ['toolbar', 'Text style'],
       ['button', 'Bold'],
     ],
+  }),
+  authored('sb-toggle-group', {
+    roles: [
+      ['group', 'Text style'],
+      ['checkbox', 'Bold'],
+      ['checkbox', 'Italic'],
+    ],
+    entries: { style: ['bold'] },
   }),
   row('sb-tooltip', {
     roles: [
