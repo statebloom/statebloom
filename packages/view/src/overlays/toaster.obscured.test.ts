@@ -77,13 +77,17 @@ function visibleShare(control: Element): number {
   return visible.length / points.length;
 }
 
-/** Three frames: an `IntersectionObserver` reports after the frame in which its target moved. */
+/** Waits for the page at rest: three frames, since an `IntersectionObserver` reports after the frame in which
+ * its target moved, then the end of every animation. A toast on its way in is drawn up to 1rem nearer the edge
+ * than its place, and can cover a control that it does not cover at rest. */
 async function settled(): Promise<void> {
   for (let frame = 0; frame < 3; frame += 1) {
     const { promise, resolve } = Promise.withResolvers<unknown>();
     requestAnimationFrame(resolve);
     await promise;
   }
+  // `allSettled`: an animation that is cancelled has also ended.
+  await Promise.allSettled(document.getAnimations().map(({ finished }) => finished));
 }
 
 /** Presses Tab and waits until focus has moved. macOS WebKit's plain Tab skips buttons unless full
