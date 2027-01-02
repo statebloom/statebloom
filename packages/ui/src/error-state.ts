@@ -30,6 +30,7 @@ import {
   type TemplateResult,
 } from '@statebloom/view';
 import { cn } from './cn.js';
+import { WRITTEN_ACTION_LINK_CLASS } from './target-size.js';
 import { button } from './button.js';
 import { INLINE_MESSAGE_CLASS } from './inline-message.js';
 
@@ -177,7 +178,9 @@ export function errorState(options: ErrorStateOptions): TemplateResult {
 
 // The written form: the tag is the box and the alert, and these style the author's children in it.
 const writtenBase =
-  'sb:[&:not([hidden])]:block sb:[&>[data-error-state-message]]:m-0 sb:[&>[data-error-state-actions]]:mt-3 sb:[&>[data-error-state-actions]]:flex sb:[&>[data-error-state-actions]]:flex-wrap sb:[&>[data-error-state-actions]]:items-center sb:[&>[data-error-state-actions]]:justify-center sb:[&>[data-error-state-actions]]:gap-2';
+  'sb:[&:not([hidden])]:block sb:[&>[data-error-state-message]]:m-0 sb:[&>[data-error-state-actions]]:mt-3 sb:[&>[data-error-state-actions]]:flex sb:[&>[data-error-state-actions]]:flex-wrap sb:[&>[data-error-state-actions]]:items-center sb:[&>[data-error-state-actions]]:justify-center sb:[&>[data-error-state-actions]]:gap-2' +
+  ' ' +
+  WRITTEN_ACTION_LINK_CLASS;
 
 /**
  * `<sb-error-state>`: {@link errorState} as an element. Activating a button fires `action-activate`,
