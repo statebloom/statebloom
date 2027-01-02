@@ -1,9 +1,9 @@
 {
   "entries": {
-    ".": 81000,
+    ".": 82100,
     "./button": 15350,
     "./input": 17400,
-    "./styles.css": 16850,
-    "./pre-upgrade.css": 3000
+    "./styles.css": 17750,
+    "./pre-upgrade.css": 3200
   }
 }

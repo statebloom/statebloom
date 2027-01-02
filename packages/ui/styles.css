@@ -3283,13 +3283,6 @@
   :where(.sb\:\[\&_\:is\(ul\,ol\)\]\:p-0) :is(ul, ol) {
     padding: 0px;
   }
-  :where(.sb\:\[\&_\[aria-current\=page\]\]\:font-medium) [aria-current='page'] {
-    --tw-font-weight: var(--font-weight-medium);
-    font-weight: var(--font-weight-medium);
-  }
-  :where(.sb\:\[\&_\[aria-current\=page\]\]\:text-app-fg) [aria-current='page'] {
-    color: var(--sb-app-fg);
-  }
   :where(.sb\:\[\&_a\]\:box-border) a {
     box-sizing: border-box;
   }
@@ -3472,6 +3465,16 @@
   }
   :where(.sb\:\[\&_li\+li\]\:mt-1) li + li {
     margin-top: var(--spacing);
+  }
+  :where(.sb\:\[\&_li\:last-child\]\:font-medium) li:last-child {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  :where(.sb\:\[\&_li\:last-child\]\:text-app-fg) li:last-child {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_li\:last-child_a\]\:text-app-fg) li:last-child a {
+    color: var(--sb-app-fg);
   }
   :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:mx-0\.5) li:not(:last-child)::after {
     content: var(--tw-content);
