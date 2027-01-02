@@ -18,6 +18,18 @@ Object.assign(form, {
 });
 ```
 
+Without scripts there is no form: its fields are script, and so are the checks and the save. Where it has to work, write a `<form>` of your own in a `<noscript>` beside the element, and check what it sends on the server.
+
+```html
+<sb-declarative-form submit-label="Save"></sb-declarative-form>
+<noscript>
+  <form method="post" action="/tasks/42">
+    <label>Title <input name="title" required /></label>
+    <button>Save</button>
+  </form>
+</noscript>
+```
+
 ## Framework
 
 React 19 writes each property as it is.

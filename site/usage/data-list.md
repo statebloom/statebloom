@@ -15,4 +15,18 @@ document.querySelector('sb-data-list')!.items = [
 ];
 ```
 
+Without scripts, write the list as HTML in a `<noscript>` beside the element:
+
+```html
+<sb-data-list></sb-data-list>
+<noscript>
+  <dl>
+    <dt>Status</dt>
+    <dd>Active</dd>
+    <dt>Owner</dt>
+    <dd>Ada Lovelace</dd>
+  </dl>
+</noscript>
+```
+
 ## Framework
