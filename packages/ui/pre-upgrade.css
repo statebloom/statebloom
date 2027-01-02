@@ -11,6 +11,7 @@
       sb-app-shell:not(:defined),
       sb-avatar:not(:defined),
       sb-badge:not(:defined),
+      sb-breadcrumb:not(:defined),
       sb-button:not(:defined),
       sb-card:not(:defined),
       sb-callout:not(:defined),
@@ -135,6 +136,41 @@
     :where(sb-badge:not([root-class]):not(:defined):not([hidden])) {
       display: inline-block;
       min-height: calc(var(--sb-unit) * 5.5);
+    }
+
+    :where(sb-breadcrumb:has(ol, ul):not(:defined):not([hidden])) {
+      display: block;
+    }
+
+    :where(sb-breadcrumb:not(:defined) :is(ol, ul):not([hidden])) {
+      box-sizing: border-box;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--sb-unit);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    :where(sb-breadcrumb:not(:defined) li:not([hidden])) {
+      display: flex;
+      align-items: center;
+      gap: var(--sb-unit);
+    }
+
+    :where(sb-breadcrumb:not(:defined) li:not(:last-child):not([hidden]))::after {
+      content: '';
+      margin-inline: calc(var(--sb-unit) * 0.5);
+      width: 1px;
+    }
+
+    :where(sb-breadcrumb:not(:defined) a:not([hidden])) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
     }
 
     :where(sb-button:not([root-class]):not(:defined):not([hidden])) {

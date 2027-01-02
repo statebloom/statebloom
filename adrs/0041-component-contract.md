@@ -293,7 +293,7 @@ twice.
 | `sb-radio-group`                                                       | Radios                                                     | Form, #1180                                  |
 | `sb-callout`, `sb-empty-state`, `sb-error-state`, `sb-item`            | Headings, text and links                                   | Form, #1181                                  |
 | `sb-toggle-group`, `sb-toggle`                                         | Checkboxes or radios                                       | Form, #1194                                  |
-| `sb-breadcrumb`                                                        | A list of links                                            | Form, later, #1195                           |
+| `sb-breadcrumb`                                                        | A list of links                                            | Form, #1195                                  |
 | `sb-pagination`                                                        | Links                                                      | Form, later, #1196                           |
 | `sb-avatar`                                                            | `<img alt>`                                                | Form, later, #1197                           |
 | `sb-checkbox-group`                                                    | `sb-checkbox` elements with their inputs in a `<fieldset>` | Covered by `sb-checkbox`; no form of its own |
@@ -322,6 +322,10 @@ element styles those children and leaves them where they are, and the text optio
 content have no effect. A callout adds its icon and spoken word before the children, where the shell also
 puts a node, and its close button after them. An action is the author's link or button, so
 `action-activate` does not fire.
+
+**Breadcrumb** takes the author's `<ol>` or `<ul>` of links (#1195). The tag is then the box and styles the
+list, and it is the navigation landmark unless the author wrote a `<nav>` inside it. The links are the
+author's, so `items` has no effect and `item-activate` does not fire.
 
 The seven controls above have the form already. "Later" means outside the 0.1.0 milestone: adding a
 second form breaks nobody.
@@ -466,7 +470,7 @@ it would serve dialogs only.
 | `sb-app-shell`        |                                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `appShell()`        |
 | `sb-avatar`           | `alt`, `src`, `initials`, `size`                                                                                                                                    |                                                                                                           |                                                 |                                                  | `avatar()`          |
 | `sb-badge`            | `tone`, `label`                                                                                                                                                     |                                                                                                           |                                                 | (children are content)                           | `badge()`           |
-| `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 |                                                  | `breadcrumb()`      |
+| `sb-breadcrumb`       | `label`                                                                                                                                                             | **`items`**                                                                                               | `item-activate`                                 | `<ol>` or `<ul>` of links                        | `breadcrumb()`      |
 | `sb-button`           | **`label`**, `variant`, `tone`, `size`, `type`, `name`, `value`, `disabled`, `loading`                                                                              |                                                                                                           | native `click`                                  | `<button>`, `<a href>`                           | `button()`          |
 | `sb-callout`          | `tone`, **`heading`**, `description`, `heading-level`, `announce`, `dismissible`                                                                                    | `action`, `returnFocus`; rich `heading` and `description`                                                 | `dismiss`                                       | `[data-callout-heading]` and other lines         | `callout()`         |
 | `sb-card`             | `size`, `tone`                                                                                                                                                      |                                                                                                           |                                                 | (children are content)                           | `card()`            |

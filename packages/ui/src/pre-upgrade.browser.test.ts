@@ -175,6 +175,12 @@ const AUTHORED: Record<string, string> = {
   'written error state': `<sb-error-state><p data-error-state-message>The list could not be loaded.</p>
     <div data-error-state-actions><a href="#retry">Retry</a></div></sb-error-state>`,
   'written item': `<sb-item><p data-item-heading>Maya Okafor</p><p data-item-description>Research</p></sb-item>`,
+  'written breadcrumb': `<sb-breadcrumb><nav aria-label="Breadcrumb"><ol><li><a href="#a">Home</a></li>
+    <li><a href="#b">Acme Corp</a></li><li aria-current="page">Riverside Tower</li></ol></nav></sb-breadcrumb>`,
+  'wrapping written breadcrumb': `<div class="narrow"><sb-breadcrumb><ol>
+    <li><a href="#a">Home</a></li><li><a href="#b">Acme Construction Corporation</a></li>
+    <li><a href="#c">Riverside Tower, north block</a></li><li aria-current="page">Level 3 fit-out</li>
+    </ol></sb-breadcrumb></div>`,
   pagination: '<sb-pagination page="3" page-count="20" label="Results"></sb-pagination>',
   skeleton: '<sb-skeleton root-class="w-1/2"></sb-skeleton>',
   'sync status': '<sb-sync-status></sb-sync-status><sb-sync-status pending="2"></sb-sync-status>',

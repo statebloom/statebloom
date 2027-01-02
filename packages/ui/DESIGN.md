@@ -114,6 +114,11 @@ asserted directly; `pagination.ts` uses the same strategy for its ellipsis. The 
 than a chevron (`›`, `>`): a chevron points toward the current page and would have to flip under
 `dir="rtl"`, while a slash has no direction.
 
+A list the author wrote in `<sb-breadcrumb>` takes no added nodes, because the element changes none of
+the author's children. Its separator is a pseudo-element that draws a slanted line with an empty
+`content`, so there is still no generated text. The URLs are the author's own markup, which the element
+neither reads nor writes, so there is nothing for `safeUrl` to check.
+
 Right-to-left needs no dedicated work. The trail is a flex row, and the flex main axis follows the
 writing mode, so under `dir="rtl"` the crumbs reverse and read start to end with no `ms-*`, `me-*`
 or `rtl:` authoring. Each crumb is its own Tab stop, with no roving tabindex or arrow-key

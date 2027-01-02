@@ -39,6 +39,13 @@ export const ROWS = [
     ],
     text: 'Reports',
   }),
+  authored('sb-breadcrumb', {
+    roles: [
+      ['navigation', 'Trail'],
+      ['link', 'Home'],
+    ],
+    text: 'Reports',
+  }),
   row('sb-button', { roles: [['button', 'Save']] }),
   authored('sb-button', { roles: [['button', 'Publish']] }),
   row('sb-card', { text: 'Plan details' }),

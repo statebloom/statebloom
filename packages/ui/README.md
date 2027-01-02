@@ -861,7 +861,8 @@ JavaScript, such as a `<link>` in the page.
   compare the accordion's `value` with an item's, so mark each item that starts open with `open`. It
   hides nothing else. If the element is still not defined after
   ten seconds, the content shows again.
-- It keeps no room for content that a script sets: `sb-breadcrumb`, `sb-checkbox-group`,
+- It draws the list you wrote in `sb-breadcrumb` as it will be.
+- It keeps no room for content that a script sets: a `sb-breadcrumb` with `items`, `sb-checkbox-group`,
   `sb-command`, `sb-conflict-notice`, `sb-data-list`, `sb-declarative-form`, `sb-reject-notice`,
   `sb-sparkline`, `sb-table`,
   `sb-tabs` and `sb-virtual-list`, and on other elements the `action`, `actions`, `media`, `icon`, `marks`,

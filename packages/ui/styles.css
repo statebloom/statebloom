@@ -3234,11 +3234,52 @@
   :where(.sb\:\[\&_\:is\(a\,summary\)\:hover\]\:bg-surface-muted) :is(a, summary):hover {
     background-color: var(--sb-surface-muted);
   }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:m-0) :is(ol, ul) {
+    margin: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:flex) :is(ol, ul) {
+    display: flex;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:list-none) :is(ol, ul) {
+    list-style-type: none;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:flex-wrap) :is(ol, ul) {
+    flex-wrap: wrap;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:items-center) :is(ol, ul) {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:gap-x-1) :is(ol, ul) {
+    column-gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:gap-y-1) :is(ol, ul) {
+    row-gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:p-0) :is(ol, ul) {
+    padding: 0px;
+  }
+  :where(.sb\:\[\&_\:is\(ol\,ul\)\]\:text-sm) :is(ol, ul) {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  :where(.sb\:\[\&_\[aria-current\=page\]\]\:font-medium) [aria-current='page'] {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  :where(.sb\:\[\&_\[aria-current\=page\]\]\:text-app-fg) [aria-current='page'] {
+    color: var(--sb-app-fg);
+  }
   :where(.sb\:\[\&_a\]\:box-border) a {
     box-sizing: border-box;
   }
   :where(.sb\:\[\&_a\]\:flex) a {
     display: flex;
+  }
+  :where(.sb\:\[\&_a\]\:inline-flex) a {
+    display: inline-flex;
+  }
+  :where(.sb\:\[\&_a\]\:min-h-\[24px\]) a {
+    min-height: 24px;
   }
   :where(.sb\:\[\&_a\]\:items-center) a {
     align-items: center;
@@ -3246,11 +3287,60 @@
   :where(.sb\:\[\&_a\]\:gap-2) a {
     gap: calc(var(--spacing) * 2);
   }
+  :where(.sb\:\[\&_a\]\:rounded-control) a {
+    border-radius: var(--sb-radius-md);
+  }
   :where(.sb\:\[\&_a\]\:text-app-fg) a {
     color: var(--sb-app-fg);
   }
+  :where(.sb\:\[\&_a\]\:text-text-muted) a {
+    color: var(--sb-text-muted);
+  }
   :where(.sb\:\[\&_a\]\:no-underline) a {
     text-decoration-line: none;
+  }
+  :where(.sb\:\[\&_a\]\:transition-colors) a {
+    transition-property:
+      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+      --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  :where(.sb\:\[\&_a\:active\]\:text-app-fg) a:active {
+    color: var(--sb-app-fg);
+  }
+  :where(.sb\:\[\&_a\:active\]\:underline) a:active {
+    text-decoration-line: underline;
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-focus) a:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+      calc(var(--sb-focus-ring-width) + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-focus-ring) a:focus-visible {
+    --tw-ring-color: var(--sb-focus-ring);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-offset-2) a:focus-visible {
+    --tw-ring-offset-width: 2px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width)
+      var(--tw-ring-offset-color);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:ring-offset-surface) a:focus-visible {
+    --tw-ring-offset-color: var(--sb-surface);
+  }
+  :where(.sb\:\[\&_a\:focus-visible\]\:outline-hidden) a:focus-visible {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
+  :where(.sb\:\[\&_a\:hover\]\:text-app-fg) a:hover {
+    color: var(--sb-app-fg);
   }
   :where(.sb\:\[\&_a\[data-current\]\]\:border-s-4) a[data-current] {
     border-inline-start-style: var(--tw-border-style);
@@ -3278,8 +3368,45 @@
   :where(.sb\:\[\&_details\>ul\]\:ps-4) details > ul {
     padding-inline-start: calc(var(--spacing) * 4);
   }
+  :where(.sb\:\[\&_li\]\:flex) li {
+    display: flex;
+  }
+  :where(.sb\:\[\&_li\]\:items-center) li {
+    align-items: center;
+  }
+  :where(.sb\:\[\&_li\]\:gap-1) li {
+    gap: var(--spacing);
+  }
+  :where(.sb\:\[\&_li\]\:text-text-muted) li {
+    color: var(--sb-text-muted);
+  }
   :where(.sb\:\[\&_li\+li\]\:mt-1) li + li {
     margin-top: var(--spacing);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:mx-0\.5) li:not(:last-child)::after {
+    content: var(--tw-content);
+    margin-inline: calc(var(--spacing) * 0.5);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:h-\[1em\]) li:not(:last-child)::after {
+    content: var(--tw-content);
+    height: 1em;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:rotate-\[20deg\]) li:not(:last-child)::after {
+    content: var(--tw-content);
+    rotate: 20deg;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:border-s) li:not(:last-child)::after {
+    content: var(--tw-content);
+    border-inline-start-style: var(--tw-border-style);
+    border-inline-start-width: 1px;
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:border-text-soft) li:not(:last-child)::after {
+    content: var(--tw-content);
+    border-color: var(--sb-text-soft);
+  }
+  :where(.sb\:\[\&_li\:not\(\:last-child\)\]\:after\:content-\[\"\"\]) li:not(:last-child)::after {
+    --tw-content: '';
+    content: var(--tw-content);
   }
   :where(.sb\:\[\&_summary\]\:box-border) summary {
     box-sizing: border-box;

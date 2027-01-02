@@ -177,8 +177,30 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='lg']", style: square(12) },
   ],
   badge: [{ at: ':not([root-class])', style: inline(fixed(5.5)) }],
-  // Its items are data that a script sets.
-  breadcrumb: [],
+  // The list the author wrote, as it will be. `items` are data that a script sets.
+  breadcrumb: [
+    { at: ':has(ol, ul)', style: ['display: block'] },
+    {
+      part: ':is(ol, ul)',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'align-items: center',
+        'gap: var(--sb-unit)',
+        'margin: 0',
+        'padding: 0',
+        'list-style: none',
+        ...SMALL_TEXT,
+      ],
+    },
+    { part: 'li', style: ['display: flex', 'align-items: center', 'gap: var(--sb-unit)'] },
+    // The separator takes its room.
+    {
+      part: 'li:not(:last-child)::after',
+      style: ["content: ''", 'margin-inline: calc(var(--sb-unit) * 0.5)', 'width: 1px'],
+    },
+    { part: 'a', style: ['display: inline-flex', 'align-items: center', 'min-height: 24px'] },
+  ],
   button: [
     { at: ':not([root-class])', style: inline(controlOf('md')) },
     { at: "[size='sm']:not([root-class])", style: inline(controlOf('sm')) },
