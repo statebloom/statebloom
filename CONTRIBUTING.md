@@ -112,8 +112,11 @@ not merge while that job is red.
 
 A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
 `guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
-(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
-test-changed` tests only `create-statebloom`.
+(`scripts/lib/change-scope.mjs`). For such a pull request CI skips the gallery jobs, the scaffold
+smokes, the tests of `view` and `ui` and, except for the usage samples, the runtime checks in real
+browsers. Two kinds of documentation still start some of these: a file under `site/brand-guide/`, which
+the smokes load, starts all but the tests of `view` and `ui`, and a file that those tests read starts
+them. `just test-changed` tests only `create-statebloom`.
 
 A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
 or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
@@ -126,11 +129,12 @@ changes `store`, a workspace package it depends on, directly or through others, 
 package shares: the lockfile, a root config or `ci.yml`. `scripts/ci-scope.mjs` reads the dependencies from the manifests, dev and peer
 dependencies included. A path that `scripts/lib/change-scope.mjs` does not know starts the job, and so
 does a change set that cannot be read. A push to `main` and a manual run always start it. The job
-`unit-tests-packages` runs on every pull request, in four parts at once: `view`, the two halves of
-`ui`, and every other package and example but `store`, so a new package needs no change there. The
-required check "Unit tests" passes when all of them passed, or when only the `store` job was skipped for
-this reason. Locally, `pnpm test` runs everything, and `pnpm --filter @statebloom/store test` runs
-the `store` part once `pnpm build` has built the packages.
+`unit-tests-components` runs the tests of `view` and the two halves of `ui` at once, except when a pull
+request changes only documentation that they do not read. The job `unit-tests-packages` runs on every pull
+request and tests every other package and example but `store`, so a new package needs no change there. The
+required check "Unit tests" passes when all of them passed, or when only the `store` job or the component
+tests were skipped for these reasons. Locally, `pnpm test` runs everything, and `pnpm --filter
+@statebloom/store test` runs the `store` part once `pnpm build` has built the packages.
 
 A Linux job that drives a browser installs it with `.github/actions/playwright`, which keeps the
 Ubuntu packages the browsers need in the Actions cache, since Ubuntu's mirror is at times too slow for
@@ -318,7 +322,7 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
 (`vitest.browser-mode.ts`):
 
 - `*.test.ts` runs in Vitest Browser Mode, in Chromium, Firefox and WebKit. CI runs Chromium and
-  Firefox in the `unit-tests-packages` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
+  Firefox in the `unit-tests-components` job and WebKit on macOS. `STATEBLOOM_ENGINES` picks engines locally,
   for example `STATEBLOOM_ENGINES=chromium pnpm --filter @statebloom/view test`. These files take
   no `@vitest-environment` line.
 - `*.node.test.ts` runs in Node, for a test that needs `process`, `node:*` or a production bundle.
