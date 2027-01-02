@@ -7,6 +7,22 @@ The element styles it and adds the hint and the error.
 </sb-input>
 ```
 
+**A hint or a server error that shows without scripts** is a `<p>` of your own inside the tag, outside the
+`<label>`, named by the control's `aria-describedby`. Leave out `hint=` and `error-message=` for that text, or it
+shows twice. For a refused value, write `invalid` on the tag, `aria-invalid="true"` on the control, and the
+error last. Your page owns the text: remove it, with both attributes, once the value is fixed.
+
+```html
+<sb-input invalid>
+  <label
+    >Email
+    <input name="email" type="email" aria-invalid="true" aria-describedby="email-hint email-error"
+  /></label>
+  <p id="email-hint">We never share it.</p>
+  <p id="email-error">Enter a full email address.</p>
+</sb-input>
+```
+
 Or write attributes, and the element renders the field. Nothing shows before scripts load.
 
 ```html

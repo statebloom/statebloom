@@ -18,6 +18,20 @@ The input can also stand inside its `<label>`:
 </sb-file-input>
 ```
 
+**A hint or a server error that shows without scripts** is a `<p>` of your own inside the tag, outside the
+`<label>`, named by the control's `aria-describedby`. Leave out `hint=` and `error-message=` for that text, or it shows
+twice. For a refused value, write `invalid` on the tag, `aria-invalid="true"` on the control, and the error
+last.
+
+```html
+<sb-file-input invalid>
+  <label for="cv">CV</label>
+  <input type="file" id="cv" name="cv" aria-invalid="true" aria-describedby="cv-hint cv-error" />
+  <p id="cv-hint">PDF, up to 5 MB.</p>
+  <p id="cv-error">The file was not a PDF.</p>
+</sb-file-input>
+```
+
 Or write attributes, and the element renders the field. Nothing shows before scripts load.
 
 ```html

@@ -46,6 +46,24 @@ look and what is missing around it:
 <sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
 ```
 
+**A hint or an error from the server** shows without scripts when you write it yourself: a `<p>` inside
+`sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` or `sb-file-input`, outside the `<label>`, named by the
+control's `aria-describedby`. The element leaves it there and gives it the look of a hint. With `invalid` on the
+tag, the last `<p>` looks like the error; write `aria-invalid="true"` on the control too. `hint=` and
+`error-message=` are added by script, so do not give them the same text, or it shows twice. Your page owns
+what you wrote: remove the error and both attributes once the value is fixed.
+
+```html
+<sb-input invalid>
+  <label
+    >Email
+    <input name="email" type="email" aria-invalid="true" aria-describedby="email-hint email-error"
+  /></label>
+  <p id="email-hint">We never share it.</p>
+  <p id="email-error">Enter a full email address.</p>
+</sb-input>
+```
+
 Or write attributes, and the element renders the control. Nothing shows before scripts load:
 
 ```html

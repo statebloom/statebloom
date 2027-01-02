@@ -3855,6 +3855,27 @@
   :where(:where(.sb\:\[\:where\(\&\>label\)\]\:text-app-fg) > label) {
     color: var(--sb-app-fg);
   }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:my-1) > p) {
+    margin-block: var(--spacing);
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:basis-full) > p) {
+    flex-basis: 100%;
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:text-xs) > p) {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+  :where(:where(.sb\:\[\:where\(\&\>p\)\]\:text-text-muted) > p) {
+    color: var(--sb-text-muted);
+  }
+  :where(
+      :where(
+        .sb\:\[\:where\(\&\[invalid\]\)\>p\:where\(\:last-of-type\)\]\:text-danger-soft-text
+      )[invalid]
+    )
+    > p:where(:last-of-type) {
+    color: var(--sb-danger-soft-text);
+  }
   [dir='rtl']
     :where(.sb\:\[\[dir\=rtl\]_\&\:not\(\[dir\=rtl\]_\[dir\=ltr\]_\*\)\]\:translate-x-1\/2):not(
       [dir='rtl'] [dir='ltr'] *
