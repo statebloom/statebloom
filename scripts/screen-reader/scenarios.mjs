@@ -1148,6 +1148,18 @@ export const SCENARIOS = {
       { comparison: true, page: '/fixture.html?case=reference-popup' }
     ),
   ],
+  'popover-close': [
+    overlay(
+      'close() from a button in the popover returns to the trigger, which says collapsed',
+      [focus('button|Share'), press('Enter'), press('Tab'), press('Enter', LIVE)],
+      {
+        dom: `${activeIs('Share')} && window.__sr.active()?.states['aria-expanded'] === 'false'`,
+        hear: ['Share', say.button, say.collapsed],
+        page: '/fixture.html?case=popover-close',
+        fresh: true,
+      }
+    ),
+  ],
   progress: [
     reading('each bar is read with its name and value', [read()], {
       lines: [
