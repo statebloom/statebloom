@@ -930,6 +930,15 @@
               "fieldName": "persistent"
             },
             {
+              "name": "swipeable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens.",
+              "default": "false",
+              "fieldName": "swipeable"
+            },
+            {
               "name": "root-class",
               "type": {
                 "text": "string"
@@ -1018,6 +1027,15 @@
             },
             {
               "kind": "field",
+              "name": "swipeable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "body",
               "type": {
                 "text": "ElementContent | Node | undefined"
@@ -1054,7 +1072,7 @@
               "type": {
                 "text": "(() => Promise<void> | void) | undefined"
               },
-              "description": "Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, or script that called `dialog.close()`."
+              "description": "Runs before the dialog closes for the user, for an exit animation of your own. The dialog stays open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog plays none of its own animations. Without it the whole close is synchronous, and a centred dialog fades out after it. It is called once per close, and not for a dialog that is already hidden: a `<form method=\"dialog\">`, script that called `dialog.close()`, or a drawer that a finger has swiped off the screen."
             },
             {
               "kind": "field",

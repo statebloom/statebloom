@@ -51,6 +51,11 @@
 //     `@statebloom/ui` slides its drawer out in it. `handleClose`/`finishClose` keep an explicit
 //     no-hook branch so an overlay without one closes synchronously.
 //
+// Swiping (`swipeable`, `dialog-swipe.ts`). A drawer that a finger can swipe away is inside a scroller, so its
+// `<dialog>` fills the viewport and shows nothing of its own, and the surface is an element in it
+// (`surfaceOf`). Every other dialog is its own surface. Which of the two a dialog has is settled when it
+// opens.
+//
 // Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` from the
 // moment focus is inside it until it closes by any route (`finishClose`, a native close, `open` cleared,
 // removal while open). The toast stack and the announcer's live regions follow the topmost entry,
@@ -72,6 +77,7 @@ import {
   removeOpenModal,
   topmostOpenModal,
 } from '../open-modals.js';
+import { createSwipe, type Swipe } from './dialog-swipe.js';
 import { canAnimate, fadeBackdrop, playEnter, playExit } from './overlay-motion.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
@@ -133,6 +139,12 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
      * dialog itself, which counts as a close by the user.
      */
     persistent: false,
+    /**
+     * Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under
+     * `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not
+     * for a centred or a `persistent` dialog. Set it before the dialog opens.
+     */
+    swipeable: false,
   },
   properties: {
     /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
@@ -165,7 +177,8 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
      * open, and `open` true, until the promise settles; a rejection closes it too. With it the dialog
      * plays none of its own animations. Without it the whole close is synchronous, and a centred dialog
      * fades out after it. It is called once per close, and not for a dialog that is already hidden: a
-     * `<form method="dialog">`, or script that called `dialog.close()`.
+     * `<form method="dialog">`, script that called `dialog.close()`, or a drawer that a finger has swiped off
+     * the screen.
      */
     beforeClose: undefined as (() => Promise<void> | void) | undefined,
   },
@@ -175,7 +188,7 @@ export const dialogDeclaration = /* @__PURE__ */ declareElement({
   },
   messages: dialogText,
   required: ['heading', 'body'],
-  // On the `<dialog>`.
+  // On the surface: the `<dialog>`, or the element in it that is swiped.
   rootClass: true,
 });
 
@@ -317,27 +330,73 @@ const SIZE_CLASS: Record<DialogSize, string> = {
 // (`max-w-none`) so it spans the viewport.
 // The padding, border and scroll behavior of every placement. `scroll-p-*` keeps the ring of a control
 // that focus scrolls to inside the scroller, on the content region and on a stacked dialog.
-const SURFACE_BASE =
-  'sb:overflow-hidden sb:data-[dialog-stacked]:overflow-auto sb:data-[dialog-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface)] sb:p-[var(--sb-dialog-padding,calc(var(--spacing,0.25rem)*6))] sb:backdrop:bg-overlay sb:open:flex sb:open:flex-col sb:print:open:hidden';
+const SURFACE_LOOK =
+  'sb:overflow-hidden sb:data-[dialog-stacked]:overflow-auto sb:data-[dialog-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:border sb:border-[color:var(--sb-border)] sb:bg-[color:var(--sb-surface)] sb:p-[var(--sb-dialog-padding,calc(var(--spacing,0.25rem)*6))]';
 
-const DRAWER_SURFACE_BASE = `sb:fixed sb:m-0 ${SURFACE_BASE}`;
+const SURFACE_BASE = `${SURFACE_LOOK} sb:backdrop:bg-overlay sb:open:flex sb:open:flex-col sb:print:open:hidden`;
+
+type DrawerPlacement = Exclude<DialogPlacement, 'center'>;
+
+/** Which edge a drawer's `<dialog>` is pinned to. */
+const DRAWER_EDGE_CLASS: Record<DrawerPlacement, string> = {
+  'block-end': 'sb:inset-x-0 sb:top-auto sb:bottom-0',
+  'inline-end': 'sb:inset-y-0 sb:start-auto sb:end-0',
+  'inline-start': 'sb:inset-y-0 sb:start-0 sb:end-auto',
+};
 
 // Rounded only on the edge that is not flush with the viewport; the flush edge stays square.
 // `rounded-e-*`/`rounded-s-*` are logical (they mirror alongside the drawer's own `start-0`/`end-0`);
 // `rounded-t-*` is block-axis and therefore direction-independent (§5j rule 4), so it needs no logical
 // counterpart.
-function drawerSurfaceClass(
-  placement: Exclude<DialogPlacement, 'center'>,
-  widthClass: string
-): string {
+function drawerShapeClass(placement: DrawerPlacement, widthClass: string): string {
   switch (placement) {
     case 'inline-start':
-      return `${DRAWER_SURFACE_BASE} sb:inset-y-0 sb:start-0 sb:end-auto sb:h-full sb:w-full ${widthClass} sb:rounded-e-surface`;
+      return `sb:h-full sb:w-full ${widthClass} sb:rounded-e-surface`;
     case 'inline-end':
-      return `${DRAWER_SURFACE_BASE} sb:inset-y-0 sb:start-auto sb:end-0 sb:h-full sb:w-full ${widthClass} sb:rounded-s-surface`;
+      return `sb:h-full sb:w-full ${widthClass} sb:rounded-s-surface`;
     case 'block-end':
-      return `${DRAWER_SURFACE_BASE} sb:inset-x-0 sb:top-auto sb:bottom-0 sb:w-full sb:max-w-none sb:rounded-t-surface`;
+      return 'sb:w-full sb:max-w-none sb:rounded-t-surface';
   }
+}
+
+// A swipeable drawer (`dialog-swipe.ts`). The `<dialog>` fills the viewport, with a scrim in place of its
+// backdrop, which fades as the drawer is swiped. The scroller has two snap points: the stage, of its own size,
+// with the drawer at its edge, and an empty one, which makes the room to scroll the drawer away. That one comes
+// after the stage for an `inline-start` drawer and before it otherwise. It scrolls only where there is a touch screen, and not under
+// reduced motion or while the drawer is `persistent`.
+const SWIPE_DIALOG_CLASS =
+  'sb:fixed sb:inset-0 sb:m-0 sb:size-full sb:max-h-none sb:max-w-none sb:overflow-hidden sb:border-0 sb:bg-transparent sb:p-0 sb:backdrop:bg-transparent sb:print:open:hidden';
+const SWIPE_SCROLLER_CLASS =
+  'sb:absolute sb:inset-0 sb:flex sb:snap-mandatory sb:overflow-hidden sb:overscroll-contain sb:[scrollbar-width:none]';
+const SWIPE_STAGE_CLASS =
+  'sb:flex sb:min-h-0 sb:min-w-0 sb:flex-[0_0_100%] sb:snap-start sb:snap-always';
+const SWIPE_CLASSES: Record<
+  DrawerPlacement,
+  { readonly axis: string; readonly gone: string; readonly scrolls: string; readonly stage: string }
+> = {
+  'block-end': {
+    axis: 'sb:flex-col sb:snap-y',
+    gone: 'sb:snap-start',
+    scrolls: 'sb:motion-safe:any-pointer-coarse:overflow-y-auto',
+    stage: 'sb:items-end',
+  },
+  'inline-end': {
+    axis: 'sb:snap-x',
+    gone: 'sb:snap-start',
+    scrolls: 'sb:motion-safe:any-pointer-coarse:overflow-x-auto',
+    stage: 'sb:justify-end',
+  },
+  'inline-start': {
+    axis: 'sb:snap-x',
+    gone: 'sb:order-last sb:snap-end',
+    scrolls: 'sb:motion-safe:any-pointer-coarse:overflow-x-auto',
+    stage: '',
+  },
+};
+
+/** The box of `dialog` that the user sees: the dialog itself, or the element a finger can swipe. */
+function surfaceOf(dialog: HTMLDialogElement): HTMLElement {
+  return dialog.querySelector<HTMLElement>(':scope > * > * > [data-dialog-surface]') ?? dialog;
 }
 
 // The small-viewport height containment (see the module header) is a mandatory outer ceiling
@@ -360,14 +419,15 @@ const BLOCK_END_HEIGHT_REM: Record<DialogSize, string> = {
 
 // The cap last written to each dialog. Compared instead of read back from the style: an engine
 // re-serializes a `calc()`/`min()` value, so the read-back is not the string that was written.
-const appliedHeightCaps = new WeakMap<HTMLDialogElement, string>();
+const appliedHeightCaps = new WeakMap<HTMLElement, string>();
 
-/** Writes the height cap onto `dialog` through the CSSOM, in `dvh`.
- * Writes nothing when the cap is already in place. */
+/** Writes the height cap onto `surface` through the CSSOM, in `dvh`, less the height in px that the
+ * `keyboard` covers. Writes nothing when the cap is already in place. */
 function applyOverlayHeightCap(
-  dialog: HTMLDialogElement,
+  surface: HTMLElement,
   size: DialogSize,
-  placement: DialogPlacement
+  placement: DialogPlacement,
+  keyboard: number
 ): void {
   const viewportCap = `calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
   let cap: string;
@@ -383,9 +443,10 @@ function applyOverlayHeightCap(
       cap = '100dvh';
       break;
   }
-  if (appliedHeightCaps.get(dialog) === cap) return;
-  dialog.style.setProperty('max-height', cap);
-  appliedHeightCaps.set(dialog, cap);
+  if (keyboard > 0) cap = `min(${cap}, 100dvh - ${keyboard}px)`;
+  if (appliedHeightCaps.get(surface) === cap) return;
+  surface.style.setProperty('max-height', cap);
+  appliedHeightCaps.set(surface, cap);
 }
 
 /** The least height, in px, the content region keeps under a header that does not scroll. */
@@ -402,24 +463,24 @@ function outerHeight(element: HTMLElement): number {
   );
 }
 
-/** The footer of `dialog`, when it has one. */
-function footerOf(dialog: HTMLDialogElement): HTMLElement | null {
-  return dialog.querySelector(':scope > [data-overlay-footer]');
+/** The footer on `surface`, when it has one. */
+function footerOf(surface: HTMLElement): HTMLElement | null {
+  return surface.querySelector(':scope > [data-overlay-footer]');
 }
 
 /** Whether all of the content shows, so that nothing of it is left to read below the fold. */
-function isAllShown(dialog: HTMLDialogElement, region: Element): boolean {
-  const scroller = dialog.hasAttribute('data-dialog-stacked') ? dialog : region;
+function isAllShown(surface: HTMLElement, region: Element): boolean {
+  const scroller = surface.hasAttribute('data-dialog-stacked') ? surface : region;
   // A pixel of rounding scrolls nothing.
   return scroller.scrollHeight <= scroller.clientHeight + 1;
 }
 
-/** Sets `data-dialog-stacked` on `dialog` and its content region when the header and footer leave the
+/** Sets `data-dialog-stacked` on `surface` and its content region when the header and footer leave the
  * region less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the
  * cap's, which does not depend on the current layout, so the two layouts cannot alternate. */
-function fitOverlayHeader(dialog: HTMLDialogElement, header: HTMLElement, region: Element): void {
-  const style = getComputedStyle(dialog);
-  const footer = footerOf(dialog);
+function fitOverlayHeader(surface: HTMLElement, header: HTMLElement, region: Element): void {
+  const style = getComputedStyle(surface);
+  const footer = footerOf(surface);
   const room =
     Number.parseFloat(style.maxHeight) -
     Number.parseFloat(style.paddingTop) -
@@ -427,12 +488,13 @@ function fitOverlayHeader(dialog: HTMLDialogElement, header: HTMLElement, region
     outerHeight(header) -
     (footer ? outerHeight(footer) : 0);
   const stacked = room < MIN_REGION_HEIGHT;
-  if (dialog.hasAttribute('data-dialog-stacked') === stacked) return;
-  dialog.toggleAttribute('data-dialog-stacked', stacked);
+  if (surface.hasAttribute('data-dialog-stacked') === stacked) return;
+  surface.toggleAttribute('data-dialog-stacked', stacked);
   region.toggleAttribute('data-dialog-stacked', stacked);
   // The focused control may have been in view only in the previous layout.
   const focused = document.activeElement;
-  if (focused !== dialog && dialog.contains(focused)) focused?.scrollIntoView({ block: 'nearest' });
+  if (focused !== surface && surface.contains(focused))
+    focused?.scrollIntoView({ block: 'nearest' });
 }
 
 /**
@@ -471,6 +533,15 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   #headerObserver: ResizeObserver | null = null;
   /** Ends the watch that makes the content region a Tab stop while it scrolls. */
   #stopScrollWatch: Dispose | null = null;
+  /** Whether a finger can swipe the dialog away. It changes the structure around the content, so it is settled
+   * when the dialog opens. */
+  #swipes = false;
+  /** Watches for that swipe while the dialog is open. */
+  #swipe: Swipe | undefined;
+  /** The edge the drawer was last rendered at. */
+  #edge: DialogPlacement = 'center';
+  /** Set during a close request for a drawer that has been swiped off the screen. */
+  #gone = false;
   /** The animations of the last enter or exit. */
   #motion: readonly Animation[] = [];
   /** The one of them that fades the backdrop in. */
@@ -495,10 +566,14 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     // A required option was cleared, and the dialog is gone.
     if (this.#shown !== null && this.#shown !== dialog) this.#hideAndRestoreFocus();
     if (dialog === null) return;
-    applyOverlayHeightCap(dialog, this.size, this.placement);
-    if (this.open && this.#shown === null && !dialog.open) this.#show(dialog);
+    const surface = surfaceOf(dialog);
+    applyOverlayHeightCap(surface, this.size, this.placement, this.#swipe?.keyboard() ?? 0);
+    if (this.open && this.#shown === null && !dialog.open) this.#show(dialog, surface);
+    // The other edge has its snap points in another place.
+    else if (this.#edge !== this.placement) this.#swipe?.rest();
+    this.#edge = this.placement;
     // One rendered now or since the dialog opened. Observing one again does nothing.
-    const footer = footerOf(dialog);
+    const footer = footerOf(surface);
     if (footer) this.#headerObserver?.observe(footer);
   }
 
@@ -521,6 +596,8 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     if (dialog === null) return;
     this.#shown = null;
     releaseScrollLock();
+    this.#swipe?.dispose();
+    this.#swipe = undefined;
     this.#headerObserver?.disconnect();
     this.#headerObserver = null;
     this.#stopScrollWatch?.();
@@ -599,7 +676,7 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     removeOpenModal(dialog);
   }
 
-  #show(dialog: HTMLDialogElement): void {
+  #show(dialog: HTMLDialogElement, surface: HTMLElement): void {
     // The backdrop of a dialog that is fading out already dims the page: a second one that fades in would
     // let the page flash between two dialogs.
     const dimmed = leaving > 0;
@@ -613,15 +690,24 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     }
     this.#shown = dialog;
     acquireScrollLock();
+    // Before anything is measured or focused, since it puts the drawer where it rests.
+    if (this.#swipes) {
+      this.#swipe = createSwipe(
+        surface,
+        () => this.placement,
+        (gone) => this.#requestClose(dialog, gone),
+        (keyboard) => applyOverlayHeightCap(surface, this.size, this.placement, keyboard)
+      );
+    }
     const contentRegion = this.querySelector<HTMLElement>('[data-dialog-content]');
-    const header = dialog.querySelector<HTMLElement>(':scope > header');
-    if (header && contentRegion) this.#watchHeader(dialog, header, contentRegion);
+    const header = surface.querySelector<HTMLElement>(':scope > header');
+    if (header && contentRegion) this.#watchHeader(dialog, surface, header, contentRegion);
     if (contentRegion) {
-      // Stacked, the dialog is the scroller and the region's arrow keys scroll it. An empty region
+      // Stacked, the surface is the scroller and the region's arrow keys scroll it. An empty region
       // is no stop either way.
       this.#stopScrollWatch = watchScrollStop(contentRegion, () =>
         contentRegion.hasAttribute('data-dialog-stacked') && contentRegion.textContent?.trim()
-          ? dialog
+          ? surface
           : contentRegion
       );
     }
@@ -633,16 +719,16 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     // Not otherwise: `showModal()` has scrolled to the `[autofocus]` element, and focusing it again
     // does not.
     if (!this.initialFocus && !autofocus) {
-      dialog.scrollTop = 0;
+      surface.scrollTop = 0;
       if (contentRegion) contentRegion.scrollTop = 0;
     }
     // In a long text the first Tab stop of the body is at its end, which would open the dialog there
     // (#665). The footer is in view however long the text is, so its action takes the focus only when
     // all of the text shows: nobody accepts by pressing Enter at once what they could not read.
     const first = contentRegion && firstTabbable(contentRegion);
-    const footer = footerOf(dialog);
+    const footer = footerOf(surface);
     const action =
-      footer && contentRegion && isAllShown(dialog, contentRegion) ? firstTabbable(footer) : null;
+      footer && contentRegion && isAllShown(surface, contentRegion) ? firstTabbable(footer) : null;
     const targets = [
       this.initialFocus,
       autofocus,
@@ -702,6 +788,8 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
           const reached = this.#backdropEnter?.currentTime;
           this.#closeOwnDialog();
           dialog.showModal();
+          // A box that was not rendered has lost its scroll position.
+          this.#swipe?.rest();
           this.#resumeBackdrop(dialog, reached);
           target.autofocus = autofocus;
           notifyOpenModals(true);
@@ -725,14 +813,19 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
 
   // Fitted once at open, before focus is placed, so the focused control is scrolled into view in the
   // layout it will be seen in.
-  #watchHeader(dialog: HTMLDialogElement, header: HTMLElement, region: Element): void {
-    fitOverlayHeader(dialog, header, region);
+  #watchHeader(
+    dialog: HTMLDialogElement,
+    surface: HTMLElement,
+    header: HTMLElement,
+    region: Element
+  ): void {
+    fitOverlayHeader(surface, header, region);
     if (typeof ResizeObserver === 'undefined') return;
     this.#headerObserver?.disconnect();
     this.#headerObserver = new ResizeObserver(() => {
-      if (dialog.open) fitOverlayHeader(dialog, header, region);
+      if (dialog.open) fitOverlayHeader(surface, header, region);
     });
-    this.#headerObserver.observe(dialog);
+    this.#headerObserver.observe(surface);
     this.#headerObserver.observe(header);
   }
 
@@ -745,7 +838,8 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   // opt-in caller defers.
   readonly #handleClose = (): void => {
     const { beforeClose } = this;
-    if (beforeClose === undefined) {
+    // A drawer that has been swiped away has no exit left to play.
+    if (beforeClose === undefined || this.#gone) {
       this.#finishClose();
       return;
     }
@@ -768,6 +862,15 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     }
   }
 
+  /** Asks for the close that a swipe is for, as Escape does: {@link #handleCancel} decides, so a `persistent`
+   * dialog stays. `gone` says that the drawer has left the screen. */
+  #requestClose(dialog: HTMLDialogElement, gone: boolean): void {
+    this.#gone = gone;
+    if (typeof dialog.requestClose === 'function') dialog.requestClose();
+    else dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    this.#gone = false;
+  }
+
   // Do not replace `dialog.close()` in `#closeOwnDialog` with `dialog.requestClose()`.
   // `dialog.close()` closes unconditionally and fires only `close`. `dialog.requestClose()` instead
   // fires the same cancelable `cancel` event Escape triggers, synchronously, before closing; a
@@ -787,7 +890,8 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   // until this promise settles".
   //
   // The one thing `requestClose()` adds over `close()`, a "was this close request
-  // user/browser-initiated" signal via the vetoable `cancel` event, is not needed: every close path
+  // user/browser-initiated" signal via the vetoable `cancel` event, is needed only for a swipe
+  // (`#requestClose`): every other close path
   // (Escape via the dialog's native `cancel`, backdrop click, the header close button, `open`
   // cleared from code, and a native close observed through `#handleNativeClose`) is an explicit, named JS
   // entry point in this file.
@@ -848,11 +952,13 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
   // needs its own copy of this logic; there is no shared export (the public surface is frozen).
   #pressStartedInside = false;
 
-  #isOutsideSurface(dialog: HTMLElement, event: MouseEvent): boolean {
-    if (event.target !== dialog) {
+  #isOutsideSurface(dialog: HTMLDialogElement, event: MouseEvent): boolean {
+    const surface = surfaceOf(dialog);
+    // Around a surface that can be swiped is its stage, which fills the viewport.
+    if (event.target !== (surface === dialog ? dialog : surface.parentElement)) {
       return false;
     }
-    const rect = dialog.getBoundingClientRect();
+    const rect = surface.getBoundingClientRect();
     return (
       event.clientX < rect.left ||
       event.clientX > rect.right ||
@@ -904,6 +1010,26 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     nextTabStop(tabOrder(dialog, event.shiftKey), document.activeElement, event.shiftKey)?.focus();
   };
 
+  /** `panel` on a surface that a finger can swipe out of the scroller around it. */
+  #swipeScroller(panel: TemplateResult, shape: string): TemplateResult {
+    // A drawer that is open stays in its scroller when it is moved to the centre, and no longer scrolls.
+    const classes = this.placement === 'center' ? undefined : SWIPE_CLASSES[this.placement];
+    return html`
+      <div class="sb:absolute sb:inset-0 sb:bg-overlay sb:forced-color-adjust-none"></div>
+      <div class=${cx(SWIPE_SCROLLER_CLASS, classes?.axis, !this.persistent && classes?.scrolls)}>
+        <div class=${cx('sb:flex-none sb:snap-always', classes?.gone)}></div>
+        <div class=${cx(SWIPE_STAGE_CLASS, classes?.stage)}>
+          <div
+            class=${cx('sb:flex sb:min-h-0 sb:min-w-0 sb:flex-col', shape, SURFACE_LOOK, this.rootClass)}
+            data-dialog-surface
+          >
+            ${panel}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   protected override template(): TemplateResult {
     const size = SIZE_CLASS[this.size];
     const {
@@ -913,15 +1039,71 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
     // The true branch is the centered surface, which is the default; the false
     // branch is reached only for the three edge values. Its width leaves a 1rem gutter on each side:
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
-    const surfaceClass =
+    const shape =
       placement === 'center'
-        ? `sb:m-auto sb:w-[calc(100%-2rem)] ${size} sb:rounded-surface ${SURFACE_BASE}`
-        : drawerSurfaceClass(placement, size);
+        ? `sb:m-auto sb:w-[calc(100%-2rem)] ${size} sb:rounded-surface`
+        : drawerShapeClass(placement, size);
+    if (this.#shown === null) this.#swipes = this.swipeable && placement !== 'center';
+    // At the end of the content a finger goes on to swipe the drawer.
+    const overscroll = this.#swipes ? 'sb:overscroll-auto' : 'sb:overscroll-contain';
+    const panel = html`
+      <header class="sb:mb-4 sb:flex sb:shrink-0 sb:items-start sb:justify-between sb:gap-4">
+        <div class="sb:min-w-0 sb:space-y-1 sb:wrap-anywhere">
+          <h2
+            class="sb:text-xl sb:font-semibold sb:text-[color:var(--sb-app-fg)] sb:last:m-0"
+            id=${this.#titleId}
+          >
+            ${this.heading}
+          </h2>
+          ${
+            this.description
+              ? html`<p
+                  class="sb:m-0 sb:text-sm sb:text-[color:var(--sb-text-muted)]"
+                  data-overlay-description
+                  id=${this.#descriptionId}
+                >
+                  ${this.description}
+                </p>`
+              : nothing
+          }
+        </div>
+        <button
+          aria-label=${this.text.close}
+          class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)] sb:active:translate-y-px sb:active:bg-[color:var(--sb-surface-muted)] sb:active:text-[color:var(--sb-app-fg)]"
+          data-dialog-close
+          type="button"
+          @click=${this.#handleClose}
+        >
+          ✕
+        </button>
+      </header>
+      <div
+        class="sb:-m-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:min-h-0 sb:flex-1 sb:overflow-y-auto ${overscroll} sb:p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:data-[dialog-stacked]:flex-none sb:data-[dialog-stacked]:overflow-visible"
+        data-dialog-content
+      >
+        ${this.body}
+      </div>
+      ${
+        this.footer === undefined
+          ? nothing
+          : html`<div class="sb:mt-4 sb:shrink-0" data-overlay-footer>${this.footer}</div>`
+      }
+    `;
+    const content = this.#swipes ? this.#swipeScroller(panel, shape) : panel;
     return html`
       <dialog
         aria-describedby=${this.description ? this.#descriptionId : nothing}
         aria-labelledby=${this.#titleId}
-        class=${cx(surfaceClass, this.rootClass)}
+        class=${
+          this.#swipes
+            ? SWIPE_DIALOG_CLASS
+            : cx(
+                placement === 'center' ? '' : `sb:fixed sb:m-0 ${DRAWER_EDGE_CLASS[placement]}`,
+                shape,
+                SURFACE_BASE,
+                this.rootClass
+              )
+        }
         data-testid=${testId ?? 'dialog'}
         role=${ifDefined(this.alert ? 'alertdialog' : undefined)}
         @cancel=${this.#handleCancel}
@@ -931,47 +1113,7 @@ export class DialogElement extends /* @__PURE__ */ declaredElement(dialogDeclara
         @pointermove=${this.#handleBackdropPointerDown}
         @keydown=${this.#handleKeydown}
       >
-        <header class="sb:mb-4 sb:flex sb:shrink-0 sb:items-start sb:justify-between sb:gap-4">
-          <div class="sb:min-w-0 sb:space-y-1 sb:wrap-anywhere">
-            <h2
-              class="sb:text-xl sb:font-semibold sb:text-[color:var(--sb-app-fg)] sb:last:m-0"
-              id=${this.#titleId}
-            >
-              ${this.heading}
-            </h2>
-            ${
-              this.description
-                ? html`<p
-                    class="sb:m-0 sb:text-sm sb:text-[color:var(--sb-text-muted)]"
-                    data-overlay-description
-                    id=${this.#descriptionId}
-                  >
-                    ${this.description}
-                  </p>`
-                : nothing
-            }
-          </div>
-          <button
-            aria-label=${this.text.close}
-            class="sb:flex sb:h-8 sb:min-h-[var(--sb-target-min,24px)] sb:w-8 sb:min-w-[var(--sb-target-min,24px)] sb:shrink-0 sb:items-center sb:justify-center sb:rounded-full sb:border sb:border-transparent sb:bg-transparent sb:font-[family-name:inherit] sb:text-sm sb:text-[color:var(--sb-text-muted)] sb:hover:bg-[color:var(--sb-surface-muted)] sb:hover:text-[color:var(--sb-app-fg)] sb:active:translate-y-px sb:active:bg-[color:var(--sb-surface-muted)] sb:active:text-[color:var(--sb-app-fg)]"
-            data-dialog-close
-            type="button"
-            @click=${this.#handleClose}
-          >
-            ✕
-          </button>
-        </header>
-        <div
-          class="sb:-m-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:min-h-0 sb:flex-1 sb:overflow-y-auto sb:overscroll-contain sb:p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] sb:data-[dialog-stacked]:flex-none sb:data-[dialog-stacked]:overflow-visible"
-          data-dialog-content
-        >
-          ${this.body}
-        </div>
-        ${
-          this.footer === undefined
-            ? nothing
-            : html`<div class="sb:mt-4 sb:shrink-0" data-overlay-footer>${this.footer}</div>`
-        }
+        ${content}
       </dialog>
     `;
   }

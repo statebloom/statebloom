@@ -195,6 +195,11 @@ there is no wheel on iOS and no touch screen under desktop Safari. The listeners
 that the user is scrolling, so where the events do not exist, neither does the input they report.
 Re-check when the list takes anything else from them.
 
+**`packages/view/src/overlays/dialog-swipe.ts` listens for them too**, for a drawer that a finger can swipe away
+(#1161). They tell it whether a finger or something else scrolls, and under reduced motion `touchstart` and `touchend`
+are the swipe itself. A browser without the events has no finger to swipe with, and the close button, Escape and a
+click outside close the drawer everywhere. Re-check when a swipe does anything that has no such other way.
+
 #### Exception: `hidden="until-found"` on the accordion panel
 
 **The accordion panel (`packages/view/src/accordion.ts`) keeps `hidden="until-found"` although

@@ -85,7 +85,8 @@ const FORCED_MARKS = [
   },
   {
     what: 'the edge of the popup',
-    on: 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-testid="toast"]',
+    // The `<dialog>` of a drawer that can be swiped is a transparent box around what the user sees.
+    on: 'dialog[open]:not(:has(> * > * > [data-dialog-surface])), [data-dialog-surface], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-testid="toast"]',
     parts: ['edge', 'outline'],
   },
   {

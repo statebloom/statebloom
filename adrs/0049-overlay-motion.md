@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2027-01-01
 - Amended: 2027-01-01 (#1160, #1164: §1 says what a drag keeps under reduced motion, and §6 how a dropped item
-  settles; #1198: §7 marks a move that was not saved)
+  settles; #1198: §7 marks a move that was not saved); 2027-01-01 (#1161: §8 says how a drawer is swiped away)
 - Scope: how the components of `@statebloom/view` and `@statebloom/ui` animate what comes and goes, what
   stays of any animation under `prefers-reduced-motion: reduce`, when the rows of a list or table slide, and how
   a dragged item moves.
@@ -100,6 +100,31 @@ reduced motion, where the item jumps back. Forced colors drop the background and
 announced as well, so the tint is never the only signal. A move that the application refuses by cancelling the event
 is not marked.
 
+### 8. A swiped drawer follows the finger, and under reduced motion it does not
+
+With `swipeable`, a drawer on a touch screen is scrolled out through its edge. The browser's own scrolling with
+scroll snap is the gesture, so the drawer follows the finger, returns or goes on with the browser's own physics, and
+closes once it has left the screen. It has shown its exit by then, so none is played and the page has its input back at
+once. The dimmed page behind it gets lighter on the way.
+
+Every other way to open or close it (the close button, Escape, a tap outside) plays the one slide of §2, with the
+`base` token, and never a smooth scroll. The length of a smooth scroll is the browser's own, and differs between
+engines.
+
+Under reduced motion the drawer does not move by hand either. Its scroller stands still (`overflow: hidden`), and a
+swipe of more than 60 px towards its edge, read from where the finger went down and where it went up, closes it with the
+fade of §4. So do the close button and a tap outside. Not when the content of a drawer at the bottom is scrolled, when
+the swipe starts on a field, on something that scrolls sideways or on something that handles its own gestures, or while
+the page is zoomed.
+
+This departs from §1, where a dragged item follows the pointer, and from Apple's advice to
+[track the gesture](https://developer.apple.com/design/human-interface-guidelines/motion) under reduced motion. The
+owner decided it on an iPhone, with both versions at hand (#1161, 2027-01-01): a surface as large as the screen that
+moves is the movement the setting is meant to remove. A dragged item has to follow the pointer, since where it goes is
+the whole point of the drag; a drawer only closes.
+
+A `persistent` drawer cannot be swiped, with motion or without.
+
 ## Consequences
 
 - Code that looks for a dialog or a toast in the document right after it closed still finds its element for
@@ -110,6 +135,9 @@ is not marked.
 
 ## Rejected alternatives
 
+- **Pointer Events for the swipe of a drawer.** Script would have to do again what the browser does off the main
+  thread: momentum, the hand-over from the content to the drawer, and which of two scrollers a finger moves.
+- **A smooth scroll to close a swipeable drawer.** What its prototype did. Two drawers would leave in two ways.
 - **No animation at all under reduced motion.** What the drawer did. It removes the fade, which nobody asked to
   have removed.
 - **`beforeClose` for every dialog.** Simple, since the drawer has it. Every close would then keep the page inert

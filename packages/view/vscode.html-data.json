@@ -213,6 +213,11 @@
           "valueSet": "v"
         },
         {
+          "name": "swipeable",
+          "description": "Lets a finger swipe a drawer out through its edge, which closes it as the user's other ways do. Under `prefers-reduced-motion: reduce` the drawer does not follow the finger and closes after the swipe. Not for a centred or a `persistent` dialog. Set it before the dialog opens.",
+          "valueSet": "v"
+        },
+        {
           "name": "root-class",
           "description": "Classes for the root the element renders."
         },

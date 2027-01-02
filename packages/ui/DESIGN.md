@@ -496,6 +496,13 @@ the specificity. A short
 viewport is contained either way: the step is the preferred cap and the viewport limit wins when it
 is smaller.
 
+`swipeable` hands the gesture to `DialogElement`, whose `<dialog>` then fills the viewport around a scroller, with the
+panel in it as `[data-dialog-surface]` (packages/view/DESIGN.md, "overlays/dialog.ts"). `slide()` animates that
+element in place of the `<dialog>`. Opening and every close but the swipe keep the one slide: a smooth scroll to
+the other snap point would be a second exit, with a length that the browser chooses. A drawer that was swiped off
+the screen closes without `beforeClose`, so no slide runs where nobody sees it. It is an option because a drawer
+can hold input that a stray swipe would lose, and `persistent` turns it off.
+
 Only the edge away from the viewport is rounded. A flush square edge reads as part of the viewport
 frame, the right affordance for a slide-in panel.
 

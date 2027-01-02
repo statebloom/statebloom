@@ -17,7 +17,7 @@ export const section: GallerySection = {
   group: 'Overlays',
   module: '@statebloom/ui/drawer',
   summary:
-    'A modal panel that slides in from the start edge, the end edge or the bottom. Start and end follow the writing direction.',
+    'A modal panel that slides in from the start edge, the end edge or the bottom. Start and end follow the writing direction. On a touch screen, swipe it back to its edge to close it.',
   keys: [
     {
       keys: 'Tab / Shift+Tab',
@@ -33,6 +33,7 @@ export const section: GallerySection = {
       let draft = '';
       const handle = openDrawer({
         placement,
+        swipeable: true,
         heading: 'Filter tasks',
         description: 'Show only tasks whose title contains the text.',
         body: input({
